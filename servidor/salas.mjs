@@ -12,12 +12,14 @@ const salas = new Map();
 const conectados = new Set();
 let nAsiento = 0;
 let puerto = 0;
+let publico = false; // en internet no se anuncian las direcciones de la red local
 
 const enviar = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
 const texto = (v, max) => String(v || '').replace(/[<>&"]/g, '').trim().slice(0, max);
 
 function direcciones() {
   const lista = [];
+  if (publico) return lista;
   for (const redes of Object.values(os.networkInterfaces())) {
     for (const r of redes || []) if (r.family === 'IPv4' && !r.internal && !r.address.startsWith('169.254.')) lista.push(`http://${r.address}:${puerto}`);
   }
@@ -148,8 +150,9 @@ function recibir(ws, m) {
   }
 }
 
-export function adjuntarSalas(httpServer) {
+export function adjuntarSalas(httpServer, op = {}) {
   if (!httpServer) return;
+  publico = !!op.publico;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 2 * 1024 * 1024 });
   httpServer.on('upgrade', (req, socket, head) => {
     if (!req.url || !req.url.startsWith('/salas')) return;

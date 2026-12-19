@@ -889,8 +889,11 @@ export function crearUI(h) {
     </div>`;
   }
 
+  // Fuera de la red local (un dominio público) alcanza con compartir la dirección de la página.
+  const enInternet = !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[)/.test(location.hostname) && location.hostname.includes('.');
   const comoEntrar = () => (lobby.direcciones && lobby.direcciones.length
     ? `Desde otro equipo de la misma red se entra con: <b>${lobby.direcciones.join('</b> o <b>')}</b>`
+    : enInternet ? `Para invitar a alguien, pasale esta dirección: <b>${location.origin}</b>`
     : 'Para que entren desde otro equipo, tienen que estar en la misma red.');
 
   // Lista de salas abiertas, y la opción de crear una.
