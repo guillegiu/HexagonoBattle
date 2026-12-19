@@ -12,6 +12,7 @@ const salas = new Map();
 const conectados = new Set();
 let nAsiento = 0;
 let puerto = 0;
+const OCIO = Number(process.env.OCIO_MS) || 10 * 60 * 1000; // sin partida y sin mover nada: se corta a los 10 minutos
 let publico = false; // en internet no se anuncian las direcciones de la red local
 
 const enviar = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -164,13 +165,14 @@ export function adjuntarSalas(httpServer, op = {}) {
     ws.asiento = ++nAsiento;
     ws.sala = null;
     ws.viva = true;
+    ws.ultimo = Date.now();
     conectados.add(ws);
     if (publico) console.log(`sala+ ${ws.asiento} (${conectados.size} conectados)`);
     ws.on('pong', () => { ws.viva = true; });
     ws.on('message', datos => {
       let m;
       try { m = JSON.parse(datos.toString()); } catch { return; }
-      if (m && typeof m.t === 'string') recibir(ws, m);
+      if (m && typeof m.t === 'string') { ws.ultimo = Date.now(); recibir(ws, m); }
     });
     ws.on('close', codigo => { conectados.delete(ws); salir(ws); if (publico) console.log(`sala- ${ws.asiento} codigo ${codigo}`); });
     ws.on('error', () => {});
@@ -180,6 +182,8 @@ export function adjuntarSalas(httpServer, op = {}) {
   setInterval(() => {
     for (const ws of conectados) {
       if (!ws.viva) { ws.terminate(); continue; }
+      // Fuera de una partida, una pestaña olvidada no tiene que mantener prendido el servidor.
+      if (!(ws.sala && ws.sala.enJuego) && Date.now() - ws.ultimo > OCIO) { ws.close(4000, 'inactivo'); continue; }
       ws.viva = false;
       try { ws.ping(); } catch { /* ya cerrada */ }
     }

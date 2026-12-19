@@ -18,7 +18,7 @@ export function conectar(alMensaje, alCerrar) {
     recibio = true;
     alMensaje(m);
   });
-  ws.addEventListener('close', ev => { clearTimeout(vence); alCerrar(!abierta ? 'no abrió' : !recibio ? 'abrió sin datos' : `cortada (${ev.code})`); });
+  ws.addEventListener('close', ev => { clearTimeout(vence); alCerrar(!abierta ? 'no abrió' : !recibio ? 'abrió sin datos' : `cortada (${ev.code})`, ev.code); });
   return {
     enviar(msg) {
       const s = JSON.stringify(msg);
