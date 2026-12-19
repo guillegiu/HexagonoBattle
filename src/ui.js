@@ -1,0 +1,1574 @@
+// Interfaz en HTML sobre la escena: inicio, jugadores, mano en cartas, acciones, dados, comercio y final.
+
+import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, META_MIN, META_MAX, SEGUNDOS, opcionesDe, COLORES, COLOR_DE_CIV, colorDe } from './juego/consts.js';
+import { puntosPuerto, puntos, totalRes, rutaMasLarga, tasa, puertosDe, cuenta, caminosDe, valeBanco, limpiarLote, puedePagar } from './juego/reglas.js';
+import { REPARTO, SECUENCIA } from './juego/tablero.js';
+import { sonido } from './sonido.js';
+import { fuente, sinImagen } from './laminas.js';
+import { vitrina } from './vista/vitrina.js';
+
+const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
+const FOCO = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>`;
+const PLANO = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 4.5-8 4.5-8-4.5z"/><path d="M4 13l8 4.5 8-4.5" opacity="0.55"/></svg>`;
+const PESTANAS = [['reg', 'Registro'], ['logros', 'Logros'], ['cartas', 'Cartas'], ['mapa', 'Mapa'], ['reglas', 'Reglas']];
+
+const TIPOS = [['camino', 'Camino'], ['aldea', 'Pueblo'], ['ciudad', 'Ciudad']];
+
+const svg = cuerpo => `<svg viewBox="0 0 40 40" aria-hidden="true">${cuerpo}</svg>`;
+const ICONOS = {
+  madera: svg(`<g stroke="#3b2413" stroke-width="1.3"><rect x="4" y="22" width="27" height="11" rx="5.5" fill="#8a5a2b"/><circle cx="31" cy="27.5" r="5.5" fill="#dcae6e"/><rect x="9" y="9" width="27" height="11" rx="5.5" fill="#7a4d22"/><circle cx="9.5" cy="14.5" r="5.5" fill="#dcae6e"/></g><circle cx="31" cy="27.5" r="2" fill="none" stroke="#8a5a2b"/><circle cx="9.5" cy="14.5" r="2" fill="none" stroke="#8a5a2b"/>`),
+  arcilla: svg(`<g fill="#c8502e" stroke="#6e2514" stroke-width="1.3"><rect x="3" y="23" width="16" height="10" rx="1.5"/><rect x="21" y="23" width="16" height="10" rx="1.5"/><rect x="12" y="11" width="16" height="10" rx="1.5"/></g><g stroke="#e58a6a" stroke-width="1.2"><path d="M6 26h8M24 26h8M15 14h8"/></g>`),
+  grano: svg(`<path d="M20 37V13" stroke="#8a6a12" stroke-width="1.8"/><g fill="#e8c648" stroke="#8a6a12" stroke-width="1"><ellipse cx="20" cy="7.5" rx="3.3" ry="5.2"/><ellipse cx="14" cy="14" rx="3" ry="4.8" transform="rotate(-30 14 14)"/><ellipse cx="26" cy="14" rx="3" ry="4.8" transform="rotate(30 26 14)"/><ellipse cx="14" cy="22.5" rx="3" ry="4.8" transform="rotate(-30 14 22.5)"/><ellipse cx="26" cy="22.5" rx="3" ry="4.8" transform="rotate(30 26 22.5)"/></g>`),
+  carne: svg(`<g stroke="#2e2a28" stroke-width="1.6"><path d="M12 27v7M17 28v6M23 28v6M28 27v7"/></g><g fill="#f6f2e8" stroke="#8d877a" stroke-width="1"><circle cx="12" cy="20" r="6"/><circle cx="19" cy="16.5" r="6.5"/><circle cx="26" cy="19" r="6"/><circle cx="19" cy="23" r="6.5"/></g><ellipse cx="32.5" cy="17" rx="4.6" ry="5.2" fill="#2e2a28"/><circle cx="33.6" cy="15.8" r="0.9" fill="#fff"/>`),
+  piedra: svg(`<g stroke="#4c535a" stroke-width="1.3" stroke-linejoin="round"><path d="M4 32l5-13 10-6 9 5 8 14z" fill="#9aa3ad"/><path d="M19 13l-3 9 6 10M9 19l7 3M28 18l-6 14" fill="none"/><path d="M19 13l9 5-6 14-6-10z" fill="#b9c1c9"/></g>`),
+};
+const DIBUJO_CARTA = {
+  explorador: svg(`<circle cx="20" cy="20" r="13" fill="none" stroke="#f6d98a" stroke-width="2"/><path d="M20 9l4 11-4 11-4-11z" fill="#f6d98a"/><circle cx="20" cy="20" r="2" fill="#2a2440"/>`),
+  monumento: svg(`<path d="M8 33h24M11 33V17M17 33V17M23 33V17M29 33V17M7 17h26L20 7z" fill="none" stroke="#f6d98a" stroke-width="2" stroke-linejoin="round"/>`),
+  invento: svg(`<path d="M14 27h12M16 31h8M20 6a9 9 0 0 0-5.4 16.2c1 .9 1.6 2 1.6 3.3h7.6c0-1.3.6-2.4 1.6-3.3A9 9 0 0 0 20 6z" fill="none" stroke="#f6d98a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`),
+  monopolio: svg(`<ellipse cx="20" cy="27" rx="11" ry="4.5" fill="none" stroke="#f6d98a" stroke-width="2"/><ellipse cx="20" cy="20" rx="11" ry="4.5" fill="none" stroke="#f6d98a" stroke-width="2"/><ellipse cx="20" cy="13" rx="11" ry="4.5" fill="#f6d98a"/>`),
+  carreteras: svg(`<path d="M13 34l4-28h6l4 28z" fill="none" stroke="#f6d98a" stroke-width="2" stroke-linejoin="round"/><path d="M20 10v5M20 19v5M20 28v4" stroke="#f6d98a" stroke-width="2"/>`),
+};
+
+// Ilustraciones de public/: si falta el archivo, los imperios de fantasía muestran su lámina provisoria (laminas.js);
+// en los demás casos la imagen se quita y queda el dibujo de siempre.
+window.__sinImagen = sinImagen;
+const foto = (src, clase = 'arte') => `<img class="${clase}" src="${fuente(src)}" alt="" draggable="false" onerror="__sinImagen(this)">`;
+const arteRes = r => ICONOS[r] + foto(`/recursos/${r}.jpeg`);
+// Cada carta de evolución tiene una ilustración por civilización.
+const LAMINA = { explorador: 'caballero', monumento: 'monumento', carreteras: 'carreteras', invento: 'invento', monopolio: 'monopolio' };
+const lamina = (tipo, civ) => (LAMINA[tipo] && civ ? `/cartas/${LAMINA[tipo]}-${civ}.jpeg` : null);
+const arteCarta = (tipo, civ) => DIBUJO_CARTA[tipo] + (lamina(tipo, civ) ? foto(lamina(tipo, civ)) : '');
+// Icono chico de un material (costos, puertos, comercio): el PNG de public/iconos, o el dibujo si falta.
+const mini = r => `<i class="mi" title="${RES_INFO[r].nombre}">${ICONOS[r]}${foto(`/iconos/${r}.png`, 'ico')}</i>`;
+const costoHtml = (civ, tipo) => {
+  const c = Object.entries(costoDe(civ, tipo));
+  return c.length ? c.map(([r, n]) => mini(r).repeat(n)).join('') : 'gratis';
+};
+// Icono grande de un material y un lote de materiales con su cantidad.
+const icono = r => `<i class="mi g" title="${RES_INFO[r].nombre}">${ICONOS[r]}${foto(`/iconos/${r}.png`, 'ico')}</i>`;
+const loteHtml = lote => RES.filter(r => lote[r] > 0).map(r => `<span class="lote">${icono(r)}<b>×${lote[r]}</b></span>`).join('');
+const sumaDe = lote => RES.reduce((s, r) => s + (lote[r] || 0), 0);
+// Dibujos chicos de línea para las tarjetas de jugadores.
+const glifo = cuerpo => `<svg class="gl" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${cuerpo}</svg>`;
+const GL = {
+  mano: glifo('<rect x="3" y="5" width="9" height="12" rx="1.5" transform="rotate(-10 7 11)"/><rect x="8.5" y="4" width="9" height="12" rx="1.5" transform="rotate(8 13 10)"/>'),
+  carta: glifo('<rect x="4.5" y="2.5" width="11" height="15" rx="2"/><path d="M10 6.5l1.1 2.3 2.4.3-1.8 1.7.5 2.4-2.2-1.2-2.2 1.2.5-2.4-1.8-1.7 2.4-.3z"/>'),
+  espada: glifo('<path d="M15.5 2.5l2 2-9 9-2.5.5.5-2.5zM4.5 11.5l4 4M3 17l2.5-2.5"/>'),
+  ruta: glifo('<path d="M3 16c3-1 2-5 5-6s3-4 4.5-6M12.5 4l4-1.5-1 4"/><circle cx="3" cy="16" r="1.2"/>'),
+  camino: glifo('<path d="M6 17l2-14h4l2 14zM10 5.5v2M10 10v2M10 14.5v1.5"/>'),
+  aldea: glifo('<path d="M3.5 9.5L10 4l6.5 5.5V17h-13zM8.5 17v-4h3v4"/>'),
+  ciudad: glifo('<path d="M2.5 17V9l3-2.5 3 2.5v8M8.5 17V5.5L13 3l4.5 2.5V17zM11.5 8h3M11.5 11.5h3"/>'),
+};
+// Dibujos de los botones grandes del panel: tirar dados, comprar y comerciar.
+const BOTON = {
+  dados: svg(`<g stroke="#3b2f1c" stroke-width="1.4" stroke-linejoin="round"><rect x="3" y="14" width="19" height="19" rx="4" fill="#fff8e6" transform="rotate(-12 12.5 23.5)"/><rect x="19" y="6" width="18" height="18" rx="4" fill="#f6d98a" transform="rotate(14 28 15)"/></g><g fill="#3b2f1c"><circle cx="8.5" cy="20.5" r="1.7"/><circle cx="12.5" cy="23.5" r="1.7"/><circle cx="16.5" cy="26.5" r="1.7"/><circle cx="25" cy="11.5" r="1.6"/><circle cx="31" cy="18.5" r="1.6"/><circle cx="31.5" cy="11" r="1.6"/><circle cx="24.5" cy="19" r="1.6"/></g>`),
+  comprar: svg(`<g stroke="#3b2413" stroke-width="1.4" stroke-linejoin="round"><path d="M14 12c-6 5-9 11-9 16 0 6 5 8 13 8s13-2 13-8c0-5-3-11-9-16z" fill="#b27a3c"/><path d="M13 6h10l-1.5 6h-7z" fill="#8a5a2b"/><path d="M12.5 12h11" stroke="#f6d98a" stroke-width="2.2" stroke-linecap="round"/></g><circle cx="30" cy="27" r="7.5" fill="#f6d98a" stroke="#8a6a12" stroke-width="1.6"/><path d="M30 23v8M27.5 25.5c0-1.5 5-1.5 5 0s-5 1.5-5 3 5 1.500 5 0" fill="none" stroke="#8a6a12" stroke-width="1.4" stroke-linecap="round"/>`),
+  comerciar: svg(`<g fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14h24" stroke="#f6d98a"/><path d="M24 7l7 7-7 7" stroke="#f6d98a"/><path d="M34 27H10" stroke="#7fc4ee"/><path d="M16 20l-7 7 7 7" stroke="#7fc4ee"/></g>`),
+};
+const BARCO = `<svg class="barco" viewBox="0 0 40 30" aria-hidden="true"><path d="M4 20h32l-5 7H9z" fill="#7a5a3a" stroke="#2c241a" stroke-width="1.2"/><path d="M20 3v17" stroke="#2c241a" stroke-width="1.6"/><path d="M21.5 4.5c7 2 9 8 9 13h-9z" fill="#f6ecd2" stroke="#2c241a" stroke-width="1.2"/><path d="M18.5 7c-5 2-7 6-7 10.5h7z" fill="#e7d9b4" stroke="#2c241a" stroke-width="1.2"/></svg>`;
+const CORONA = `<svg class="corona" viewBox="0 0 60 36" aria-hidden="true"><path d="M5 31L2 8l14 11L30 3l14 16L58 8l-3 23z" fill="#f6d98a" stroke="#8a6a12" stroke-width="2" stroke-linejoin="round"/><circle cx="30" cy="3.5" r="3" fill="#e0483a"/><circle cx="2.5" cy="8" r="2.5" fill="#4fb0e0"/><circle cx="57.5" cy="8" r="2.5" fill="#4fb0e0"/></svg>`;
+const BONOS = {
+  ruta: { nombre: 'Mayor Ruta Comercial', min: RUTA_MIN, texto: `La tiene quien arma la cadena de caminos seguidos más larga, con un mínimo de ${RUTA_MIN}. Si otro jugador arma una más larga, se la lleva.` },
+  ejercito: { nombre: 'Mayor Ejército', min: EJERCITO_MIN, texto: `La tiene quien más cartas de Caballero jugó, con un mínimo de ${EJERCITO_MIN}. Si otro jugador juega más, se la lleva.` },
+  puerto: { nombre: 'Mayor Puerto', min: PUERTO_MIN, masc: true, texto: `Lo tiene quien suma más puntos en puertos, con un mínimo de ${PUERTO_MIN}: cada puerto donde tenés un pueblo vale 1 y cada puerto donde tenés una ciudad vale 2 (tres pueblos en tres puertos, o una ciudad y un pueblo en dos). Si otro jugador suma más, se lo lleva.` },
+};
+const pips = n => (n ? 6 - Math.abs(7 - n) : 0);
+const ceroSel = () => Object.fromEntries(RES.map(r => [r, 0]));
+
+export function crearUI(h) {
+  const raiz = document.getElementById('ui');
+  raiz.innerHTML = '<div id="jugadores"></div><div id="lateral"></div><div id="panel"></div><div id="tirada"></div><div id="robo"></div><div id="avisos"></div><div id="vuelos"></div><div id="logro"></div><div id="turno"></div><div id="sorteo"></div><div id="capa"></div><button id="tuerca" data-a="info" data-v="reg" title="Registro, logros, cartas, mapa, reglas y terminar la partida">' + TUERCA + '</button>';
+  const $ = id => document.getElementById(id);
+
+  // Control de música: queda fijo arriba y no se redibuja con el resto, así se puede arrastrar el volumen.
+  const audio = document.createElement('div');
+  audio.id = 'audio';
+  raiz.appendChild(audio);
+  const pintarAudio = () => {
+    const m = sonido.musica;
+    audio.innerHTML = `<button data-a="musica" class="${m.apagada ? '' : 'on'}" title="Prender o apagar la música"><b>Música</b><span>${m.apagada ? 'apagada' : 'prendida'}</span></button>
+      <input type="range" min="0" max="100" step="1" value="${Math.round(m.volumen * 100)}" title="Volumen de la música" ${m.apagada ? 'disabled' : ''}>`;
+  };
+  pintarAudio();
+  audio.addEventListener('input', ev => { if (ev.target.type === 'range') sonido.musica.fijar(ev.target.value / 100); });
+
+  let e = null, ctx = null;
+  let enInicio = true, civElegida = 'egipto', rivales = 3;
+  // elegirRecurso: carta que espera que se elijan materiales ({ tipo: 'invento' | 'monopolio', sel: [] }).
+  let comercio = null, ayuda = false, elegirRecurso = null, aviso = '';
+  let manoPrevia = {}, ultimoTiro = -1;
+  let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
+  let victimaSel = null, saqueo = null, avisoRobo = 0, enAssets = false, assetsOp = false, assetsVar = 'a', repisaMin = true;
+  let firmaRepisa = '', repisaVista = '|0|0', ofertaMin = false, cancionDe = null;
+  let confirmar = null, turnoLogro = 0;
+  // Modales del juego: información (tuerca), construir y la ficha de un logro. El panel de abajo se puede minimizar.
+  let info = null, salirConf = false, construir = false, bonoModal = null, panelMin = false;
+  let fotoDet = { clave: '', src: null }, turnoAviso = 0, sorteoPend = false, turnoSorteo = 0;
+  // Sorteo de inicio: cada jugador muestra sus dos dados, uno tras otro, y se marca quién empieza.
+  // Quien mira tira los suyos con el botón de su fila; los demás aparecen a medida que tiran.
+  const sorteoVisto = new Set();
+  function pintarSorteo() {
+    const s = e.sorteo, n = e.jugadores.length;
+    const listo = s.gana !== null;
+    const filas = e.jugadores.map((p, i) => {
+      const t = s.tiros[i];
+      // Los dados ruedan solo la primera vez que se ve esa tirada, no en cada redibujo.
+      const clave = s.ronda + ':' + i;
+      // Tras un empate siguen solo los que empataron: el resto queda atenuado con lo que sacó.
+      const fuera = s.vivos && !s.vivos.includes(i);
+      const nueva = t && !fuera && !sorteoVisto.has(clave);
+      if (t) sorteoVisto.add(clave);
+      const toca = !t && !listo && i === YO;
+      return `<div class="fila${fuera ? ' fuera' : ''}${i === s.gana ? ' gana' : ''}${t ? ' ver' + (nueva ? '' : ' quieta') : ''}${toca ? ' toca' : ''}" style="--c:${colorDe(p)};--i:${i};--n:${n}">
+        ${cara(p.civ, 'cara chica')}<b>${p.id === YO ? 'Vos' : p.nombre}</b>
+        ${toca ? '<button class="principal" data-a="sorteo"><b>Tirar dados</b></button>'
+    : `<span class="dados"><span>${t ? t[0] : ''}</span><span>${t ? t[1] : ''}</span></span><em>${t ? t[0] + t[1] : ''}</em>`}
+      </div>`;
+    }).join('');
+    const g = listo ? e.jugadores[s.gana] : null;
+    const el = $('sorteo');
+    el.innerHTML = `<div class="marco${listo ? ' listo' : ''}" style="--n:${n}"><small>Sorteo de inicio</small><h2>El que saca más, empieza</h2>
+      ${s.ronda > 1 && !listo ? `<div class="empate">Empate en lo más alto: tiran de nuevo ${s.vivos.map(i => (i === YO ? 'vos' : e.jugadores[i].nombre)).join(' y ')}</div>` : ''}${filas}
+      <p style="--c:${g ? colorDe(g) : '#f6d98a'}">${g ? (g.id === YO ? 'Empezás vos' : `Empieza ${g.nombre}`) : '&nbsp;'}</p></div>`;
+    el.className = 'visible';
+  }
+  const colaLogros = [];
+  const nuevoComercio = () => ({ da: ceroSel(), rec: ceroSel(), msg: '' });
+  // Lo que todavía se puede hacer en el turno, para avisar antes de terminarlo.
+  const pendientesDeTurno = () => {
+    const p = ctx.puede;
+    return [p.ciudad ? 'construir una ciudad' : '', p.aldea ? 'fundar un pueblo' : '', p.camino ? 'construir un camino' : '',
+      p.carta ? 'comprar una carta' : '', ctx.jugables.length ? 'jugar una carta de evolución' : ''].filter(Boolean);
+  };
+  // YO es el lugar de quien mira este navegador entre los jugadores de la partida.
+  let YO = 0;
+  // Menú de salas: lo que informa el servidor y lo que se está escribiendo.
+  let menu = 'bots', lobby = { conectado: false, salas: [], sala: null, tu: null, direcciones: [] }, avisoSala = '';
+  let miNombre = '';
+  // Opciones de la partida que se eligen en el menú. Se recuerdan entre partidas.
+  let opciones = opcionesDe(null);
+  try { opciones = opcionesDe(JSON.parse(localStorage.getItem('imperios-opciones') || 'null')); } catch { /* sin almacenamiento */ }
+  // Bloque del menú con las opciones: puntos para ganar, segundos por turno (solo en salas) y logros en juego.
+  function htmlOpciones(op, editable, conSegundos) {
+    const no = editable ? '' : 'disabled';
+    const metas = Array.from({ length: META_MAX - META_MIN + 1 }, (_, i) => META_MIN + i)
+      .map(n => `<button class="${op.meta === n ? 'on' : ''}" data-a="opmeta" data-v="${n}" ${no}>${n}</button>`).join('');
+    const segs = SEGUNDOS.map(n => `<button class="${op.segundos === n ? 'on' : ''}" data-a="opseg" data-v="${n}" ${no}>${n}</button>`).join('');
+    const logros = LOGROS.map(k => `<button class="oplogro${op.logros.includes(k) ? ' on' : ''}" data-a="oplogro" data-v="${k}" ${no} title="${BONOS[k].texto}">
+        ${foto(`/bonos/${k}-${civElegida}.jpeg`, 'lam')}<b>${BONOS[k].nombre}</b><small>${op.logros.includes(k) ? '+2 puntos' : 'no se juega'}</small></button>`).join('');
+    // En el menú queda solo un resumen; las opciones se cambian en un asistente por pasos.
+    const resumen = `<div class="ajustes resumen">
+      <span class="dato"><small>Se juega a</small><b>${op.meta} puntos</b></span>
+      ${conSegundos ? `<span class="dato"><small>Turno de</small><b>${op.segundos} segundos</b></span>` : ''}
+      <span class="dato logritos"><small>Logros en juego</small><span>${op.logros.map(k => `<i title="${BONOS[k].nombre}">${foto(`/bonos/${k}-${civElegida}.jpeg`, 'lam')}</i>`).join('')}<b>${op.logros.length} de ${LOGROS.length}</b></span></span>
+      ${editable ? '<button data-a="asistente" data-v="0"><b>Cambiar opciones</b></button>' : '<span class="tenue">las elige el anfitrión</span>'}
+    </div>`;
+    if (asistente === null || !editable) return resumen;
+    const pasos = [
+      ['Puntos', 'A cuántos puntos se juega', `<div class="linea grande">${metas}</div><p class="tenue">Gana quien llega primero. Con menos puntos la partida es más corta; lo habitual es 10.</p>`],
+      ...(conSegundos ? [['Tiempo', 'Segundos por turno', `<div class="linea grande">${segs}</div><p class="tenue">Si se acaba el tiempo, el turno pasa solo. Colocar las piezas iniciales y descartar tienen su propio reloj.</p>`]] : []),
+      ['Logros', 'Logros en juego', `<div class="linea logros">${logros}</div><p class="tenue">Cada logro da 2 puntos a quien lo tenga. Tienen que quedar al menos ${LOGROS_MIN} en juego.</p>`],
+    ];
+    const i = Math.min(asistente, pasos.length - 1);
+    return `${resumen}<div class="velo" data-a="asistente" data-v="cerrar"><div class="caja asistente ajustes" data-a="nada">
+      <div class="pasos">${pasos.map((p, n) => `<button class="${n === i ? 'on' : n < i ? 'hecho' : ''}" data-a="asistente" data-v="${n}"><i>${n + 1}</i>${p[0]}</button>`).join('<span></span>')}</div>
+      <h2>${pasos[i][1]}</h2>
+      ${pasos[i][2]}
+      <div class="linea fin">
+        ${i > 0 ? `<button data-a="asistente" data-v="${i - 1}"><b>Atrás</b></button>` : '<span></span>'}
+        ${i < pasos.length - 1 ? `<button class="principal" data-a="asistente" data-v="${i + 1}"><b>Siguiente</b></button>` : '<button class="principal" data-a="asistente" data-v="cerrar"><b>Listo</b></button>'}
+      </div>
+    </div></div>`;
+  }
+  // Paso abierto del asistente de opciones (null: cerrado) y color elegido (null: el del imperio).
+  let asistente = null, colorElegido = null;
+  try { const c = localStorage.getItem('imperios-color'); if (COLORES[c]) colorElegido = c; } catch { /* sin almacenamiento */ }
+  const miColor = () => colorElegido || COLOR_DE_CIV[civElegida];
+  // Cambia una opción: en una sala la manda el anfitrión al servidor; contra bots queda guardada acá.
+  function cambiarOpcion(a, v) {
+    const enSala = menu === 'salas' && lobby.sala;
+    const op = opcionesDe(enSala ? lobby.sala.op : opciones);
+    if (a === 'opmeta') op.meta = Number(v);
+    else if (a === 'opseg') op.segundos = Number(v);
+    else {
+      const quedan = op.logros.includes(v) ? op.logros.filter(k => k !== v) : [...op.logros, v];
+      if (quedan.length < LOGROS_MIN) { sonido.error(); return; }
+      op.logros = LOGROS.filter(k => quedan.includes(k));
+    }
+    sonido.clic();
+    opciones = opcionesDe(op);
+    try { localStorage.setItem('imperios-opciones', JSON.stringify(opciones)); } catch { /* sin almacenamiento */ }
+    if (enSala) h.salas('opciones', { op: opciones }); else pintarCapa();
+  }
+  try { miNombre = localStorage.getItem('imperios-nombre') || ''; } catch { /* sin almacenamiento */ }
+  const leerNombre = () => {
+    const campo = $('minombre');
+    if (campo) miNombre = campo.value.trim().slice(0, 16);
+    try { localStorage.setItem('imperios-nombre', miNombre); } catch { /* sin almacenamiento */ }
+    return miNombre || 'Jugador';
+  };
+  const victimaActual = () => (ctx.elegirVictima && ctx.elegirVictima.length === 1 ? ctx.elegirVictima[0] : victimaSel);
+
+  raiz.addEventListener('click', async ev => {
+    sonido.activar();
+    const b = ev.target.closest('[data-a]');
+    if (!b || b.disabled) return;
+    const a = b.dataset.a, v = b.dataset.v;
+    if (a !== 'carta') aviso = '';
+    if (['civ', 'rivales', 'info', 'ayuda', 'cerrar', 'comercio', 'desc', 'construir', 'minimizar', 'bono', 'salirpartida'].includes(a)) sonido.clic();
+    if (a === 'civ') { if ($('minombre')) leerNombre(); civElegida = v; sonido.muestra(v); pintarCapa(); }
+    else if (a === 'rivales') { rivales = Number(v); pintarCapa(); }
+    else if (a === 'opmeta' || a === 'opseg' || a === 'oplogro') cambiarOpcion(a, v);
+    else if (a === 'nada') return;
+    else if (a === 'gestos') { gestosAbierto = !gestosAbierto; sonido.clic(); pintarPanel(); }
+    else if (a === 'gesto') { const [t, r] = v.split(':'); gestosAbierto = false; sonido.clic(); h.gesto(t, r); pintarPanel(); }
+    else if (a === 'asistente') { sonido.clic(); asistente = v === 'cerrar' ? null : Number(v); pintarCapa(); }
+    else if (a === 'micolor') {
+      sonido.clic();
+      colorElegido = v;
+      try { localStorage.setItem('imperios-color', v); } catch { /* sin almacenamiento */ }
+      if (menu === 'salas' && lobby.sala) h.salas('color', { color: v }); else pintarCapa();
+    }
+    else if (a === 'empezar') { sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; manoPrevia = {}; detalle = null; descarte = null; asistente = null; h.empezar(civElegida, rivales, opciones, miColor()); }
+    else if (a === 'menu') {
+      menu = v; avisoSala = ''; sonido.clic();
+      if (v === 'salas') h.salas('abrir');
+      pintarCapa();
+    } else if (a === 'crearsala') { avisoSala = ''; h.salas('crear', { jugador: leerNombre(), sala: '', civ: civElegida, color: miColor(), op: opciones }); }
+    else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor() }); }
+    else if (a === 'salirsala') { h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
+    else if (a === 'civsala') { sonido.muestra(v); h.salas('civ', { civ: v }); }
+    else if (a === 'botsala') h.salas('bots', { n: Number(v) });
+    else if (a === 'iniciarsala') h.salas('iniciar', {});
+    else if (a === 'repisa') { repisaMin = !repisaMin; repisaVista = firmaRepisa; sonido.clic(); pintarPanel(); }
+    else if (a === 'ofertamin' || a === 'ofertaver') { ofertaMin = a === 'ofertamin'; sonido.clic(); pintarPanel(); pintarCapa(); }
+    else if (a === 'assetsvar') { assetsVar = v; sonido.clic(); pintarCapa(); }
+    else if (a === 'assetsop') { assetsOp = !assetsOp; sonido.clic(); pintarCapa(); }
+    else if (a === 'assets') { enAssets = v === 'si'; assetsOp = false; sonido.clic(); h.assets(enAssets); pintarCapa(); }
+    else if (a === 'probardados') h.probarDados();
+    else if (a === 'info') { if (!e || enInicio) return; info = v; salirConf = false; pintarCapa(); }
+    else if (a === 'salirpartida') { salirConf = v === 'si'; pintarCapa(); }
+    else if (a === 'construir') {
+      // Con una pieza ya elegida, el mismo botón cancela la colocación.
+      if (ctx.modo) h.modo(ctx.modo); else { construir = true; pintarCapa(); }
+    }
+    else if (a === 'minimizar') { panelMin = !panelMin; pintarPanel(); }
+    else if (a === 'ubicar') h.ubicar();
+    else if (a === 'verjug') h.inspeccionar({ clase: 'jugador', id: Number(v) });
+    else if (a === 'cerrardet') h.inspeccionar(null);
+    else if (a === 'musica') { sonido.musica.alternar(); sonido.clic(); pintarAudio(); }
+    else if (a === 'sonido') { sonido.alternar(); sonido.clic(); pintarPanel(); }
+    else if (a === 'desc') {
+      const [r, d] = v.split(':');
+      descarte[r] += Number(d);
+      pintarCapa();
+    } else if (a === 'descartar') h.descartar(descarte);
+    else if (a === 'tirar') h.tirar();
+    else if (a === 'sorteo') h.sorteo();
+    else if (a === 'modo') { construir = false; h.modo(v); pintarCapa(); }
+    else if (a === 'terminar') {
+      const queda = pendientesDeTurno();
+      if (queda.length) { confirmar = queda; sonido.clic(); pintarCapa(); } else h.terminar();
+    } else if (a === 'terminarsi') { confirmar = null; h.terminar(); }
+    else if (a === 'centrar') { sonido.clic(); h.centrar(); }
+    else if (a === 'bono') { bonoModal = v; pintarCapa(); }
+    else if (a === 'tsum' || a === 'tres') {
+      // Arma la oferta: suma o quita un recurso de lo que se da ("da") o de lo que se pide ("rec").
+      const [lado, r] = v.split(':');
+      const yo = e.jugadores[YO];
+      const d = a === 'tsum' ? 1 : -1;
+      const tope = lado === 'da' ? yo.res[r] : 19;
+      comercio[lado][r] = Math.max(0, Math.min(tope, comercio[lado][r] + d));
+      if (d > 0) comercio[lado === 'da' ? 'rec' : 'da'][r] = 0;
+      comercio.msg = '';
+      sonido.clic();
+      pintarCapa();
+    } else if (a === 'tvaciar') { comercio = nuevoComercio(); sonido.clic(); pintarCapa(); }
+    else if (a === 'cerrartrato') {
+      const hecho = await h.cerrarTrato(Number(v));
+      if (!comercio) return;
+      if (!hecho) sonido.error();
+      comercio = nuevoComercio();
+      comercio.msg = hecho ? 'Trato cerrado.' : 'Ese trato ya no se puede hacer.';
+      pintarCapa();
+    } else if (a === 'cancelaroferta') { sonido.clic(); h.cancelarOferta(); }
+    else if (a === 'responder') { sonido.clic(); h.responder(v === 'si'); }
+    else if (a === 'carta') {
+      const tipo = await h.carta();
+      construir = false;
+      pintarCapa();
+      if (tipo) { aviso = `Compraste: ${CARTAS[tipo].nombre}. ${tipo === 'monumento' ? 'Ya suma 1 punto.' : 'Podés jugarla desde el próximo turno.'}`; pintarPanel(); }
+    } else if (a === 'jugar') {
+      if (v === 'invento' || v === 'monopolio') { elegirRecurso = { tipo: v, sel: [] }; sonido.clic(); pintarCapa(); } else h.jugar(v);
+    } else if (a === 'recurso') {
+      // Monopolio: un material. Invento: se van sumando hasta completar los que da la carta.
+      const el = elegirRecurso;
+      if (!el) return;
+      sonido.clic();
+      if (el.tipo === 'monopolio') { elegirRecurso = null; h.jugar('monopolio', v); }
+      else {
+        el.sel.push(v);
+        if (el.sel.length >= RECURSOS_INVENTO) { elegirRecurso = null; h.jugar('invento', el.sel); }
+        else pintarCapa();
+      }
+    } else if (a === 'recursomenos') { if (elegirRecurso) { elegirRecurso.sel.pop(); sonido.clic(); pintarCapa(); } }
+    else if (a === 'comercio') { comercio = nuevoComercio(); pintarCapa(); }
+    else if (a === 'cerrar') {
+      if (comercio && e && e.oferta && e.oferta.de === YO) h.cancelarOferta();
+      // Lo de arriba se cierra primero: la ficha de un logro puede estar abierta sobre la información.
+      if (bonoModal) bonoModal = null;
+      else { comercio = null; ayuda = false; elegirRecurso = null; confirmar = null; info = null; construir = false; salirConf = false; }
+      pintarCapa();
+    }
+    else if (a === 'ayuda') { info = 'reglas'; pintarCapa(); }
+    else if (a === 'banco') {
+      const hecho = await h.banco(limpiarLote(comercio.da), limpiarLote(comercio.rec));
+      if (!comercio) return;
+      if (!hecho) sonido.error();
+      comercio = nuevoComercio();
+      comercio.msg = hecho ? 'Cambio hecho: llegó el barco del banco.' : 'El banco no acepta ese cambio.';
+      pintarCapa();
+    } else if (a === 'oferta') {
+      const hecho = await h.oferta(limpiarLote(comercio.da), limpiarLote(comercio.rec));
+      if (!comercio) return;
+      if (!hecho) { sonido.error(); comercio.msg = 'No se pudo hacer esa oferta.'; }
+      pintarCapa();
+    } else if (a === 'victima') { victimaSel = Number(v); sonido.clic(); pintarCapa(); }
+    else if (a === 'robar') {
+      if (saqueo) return;
+      const n = totalRes(e.jugadores[victimaActual()]);
+      const quien = victimaActual();
+      saqueo = { espera: true };
+      const recurso = await h.victima(quien);
+      saqueo = null;
+      if (!recurso) return;
+      saqueo = { victima: quien, n, idx: Number(v), recurso };
+      pintarCapa();
+      setTimeout(() => { saqueo = null; victimaSel = null; h.refrescar(); }, 1900);
+    }
+    else if (a === 'nueva') { enInicio = true; comercio = null; detalle = null; info = null; salirConf = false; construir = false; bonoModal = null; h.nueva(); pintarCapa(); }
+  });
+  // Vista plana: dura mientras se mantiene apretado su botón.
+  let enPlano = false;
+  const soltarPlano = () => { if (enPlano) { enPlano = false; h.plano(false); raiz.classList.remove('plano'); } };
+  raiz.addEventListener('pointerdown', ev => {
+    if (!ev.target.closest('[data-a=plano]')) return;
+    enPlano = true;
+    h.plano(true);
+    raiz.classList.add('plano');
+  });
+  for (const tipo of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(tipo, soltarPlano);
+  const nombreDe = p => (p.id === YO ? 'Vos' : p.nombre);
+  const valorBono = (clave, p) => (clave === 'ruta' ? rutaMasLarga(e, p.id) : clave === 'puerto' ? puntosPuerto(e, p.id) : p.exploradores);
+  // A cuántos puntos se juega esta partida y qué logros están en juego (se eligen antes de empezar).
+  const metaJ = () => (e && e.op ? e.op.meta : META);
+  const bonosActivos = () => Object.keys(BONOS).filter(k => !e || !e.op || e.op.logros.includes(k));
+  // En partida, la cara de un imperio lleva el color del jugador que lo usa; en el menú, el del imperio.
+  const colorCiv = civ => { const p = e && !enInicio ? e.jugadores.find(x => x.civ === civ) : null; return p ? colorDe(p) : CIVS[civ].color; };
+  const cara = (civ, clase = 'cara') => `<span class="${clase}" style="--c:${colorCiv(civ)}"><i>${CIVS[civ].nombre[0]}</i>${foto(`/cartas/caballero-${civ}.jpeg`, 'img')}</span>`;
+
+  // Insignia de punto de victoria, y una fila con una por cada punto.
+  const PV = '<img class="pv" src="/iconos/pv.png" alt="" draggable="false">';
+  const filaPuntos = n => `<div class="filapv" title="${n} de ${metaJ()} puntos">${PV.repeat(Math.min(n, metaJ()))}${'<i></i>'.repeat(Math.max(0, metaJ() - n))}</div>`;
+  // Puntos secretos propios (monumentos): se muestran aparte de los que ven todos. Al final ya no hay secretos.
+  const secretos = p => (p.id === YO && e.fase !== 'fin' ? puntos(e, p.id, true) - puntos(e, p.id, false) : 0);
+  const duenoBono = clave => (clave === 'ruta' ? e.granRuta : clave === 'puerto' ? e.granPuerto ?? null : e.granEjercito);
+  // Ficha de un logro: lámina, qué es, quién lo tiene y cuánto llevás vos. Se usa en su modal y en la información.
+  function bonoFicha(clave) {
+    const b = BONOS[clave], yo = e.jugadores[YO];
+    const dueno = duenoBono(clave);
+    const d = dueno !== null ? e.jugadores[dueno] : null;
+    const lider = Math.max(...e.jugadores.map(p => valorBono(clave, p)));
+    return `<div class="logroficha${d ? ' tomado' : ''}" style="--c:${d ? colorDe(d) : '#6b5a3c'}">
+      <div class="lamina">${foto(`/bonos/${clave}-${(d || yo).civ}.jpeg`, 'lam')}<em>+2 puntos</em></div>
+      <div>
+        <h3>${b.nombre}</h3>
+        <p>${b.texto}</p>
+        <p class="quien">${d ? `${cara(d.civ, 'cara chica')} ${b.masc ? 'Lo' : 'La'} tiene <b>${d.id === YO ? 'vos' : d.nombre}</b> con ${valorBono(clave, d)}.` : `Todavía no ${b.masc ? 'lo' : 'la'} tiene nadie. El que más lleva tiene ${lider}.`}</p>
+        <p class="tenue">Vos llevás ${valorBono(clave, yo)}; hace falta un mínimo de ${b.min}.</p>
+      </div>
+    </div>`;
+  }
+  // Insignias de los logros que tiene un jugador, para su tarjeta.
+  const insignias = p => bonosActivos().filter(k => duenoBono(k) === p.id)
+    .map(k => `<button class="insignia" data-a="bono" data-v="${k}" title="${BONOS[k].nombre}: +2 puntos. Tocá para ver de qué se trata.">${foto(`/bonos/${k}-${p.civ}.jpeg`, 'lam')}</button>`).join('');
+
+  const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  function pintarReloj() {
+    const el = $('reloj');
+    if (!el || !ctx || !ctx.reloj) return;
+    const falta = ctx.reloj - Date.now();
+    el.textContent = mmss(falta);
+    el.classList.toggle('poco', falta <= 15000);
+  }
+  setInterval(pintarReloj, 250);
+
+  // Mensajes rápidos ("quiero" / "doy" un recurso): un globo al lado de la tarjeta de quien lo manda, por unos segundos.
+  const GLOBO_DURA = 6000;
+  const globos = {};
+  let gestosAbierto = false;
+  let ultimoGesto = 0;
+  function verGestos() {
+    // Partida nueva: la cuenta de mensajes arranca de cero y se olvidan los globos de la anterior.
+    if ((e.nGestos || 0) < ultimoGesto) for (const k of Object.keys(globos)) delete globos[k];
+    ultimoGesto = e.nGestos || 0;
+    for (const [pid, g] of Object.entries(e.gestos || {})) {
+      const previo = globos[pid];
+      if (previo && previo.n >= g.n) continue;
+      // Al entrar a una partida ya empezada no se muestran los mensajes viejos.
+      globos[pid] = { ...g, hasta: gestosListos ? Date.now() + GLOBO_DURA : 0, nuevo: true };
+      if (gestosListos) {
+        sonido.clic();
+        setTimeout(() => { if (e && !enInicio) pintarJugadores(); }, GLOBO_DURA + 60);
+      }
+    }
+    gestosListos = true;
+  }
+  let gestosListos = false;
+  function globo(p) {
+    const g = globos[p.id];
+    if (!g || Date.now() >= g.hasta) return '';
+    const nuevo = g.nuevo;
+    g.nuevo = false;
+    return `<div class="globoancla" style="--c:${colorDe(p)}"><div class="globo ${g.tipo}${nuevo ? ' nuevo' : ''}">${arteRes(g.r)}<span><em>${g.tipo === 'quiero' ? 'Quiero' : 'Doy'}</em> ${RES_INFO[g.r].nombre.toLowerCase()}</span></div></div>`;
+  }
+  // Aviso de que te toca colocar algo en el mapa: entra grande y queda latiendo arriba mientras dure.
+  const colocarEl = document.createElement('div');
+  colocarEl.id = 'colocar';
+  raiz.appendChild(colocarEl);
+  let claveColocar = null;
+  const PIN = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.800 7-13a7 7 0 0 0-7-7zm0 9.500a2.500 2.500 0 1 1 0-5 2.500 2.500 0 0 1 0 5z"/></svg>';
+  function avisarColocar() {
+    let texto = null, clave = null, sub = 'Tocá uno de los lugares marcados en el mapa';
+    const mio = e.actual === YO && e.fase !== 'fin';
+    if (mio && e.fase === 'preparacion') { texto = e.prep.paso === 'aldea' ? 'Colocá tu pueblo' : 'Colocá tu camino'; clave = 'p' + e.prep.idx + e.prep.paso; }
+    else if (mio && e.fase === 'barbaros') { texto = 'Mové a los bandidos'; clave = 'b' + e.turno; sub = 'Tocá la casilla que van a cercar'; }
+    else if (mio && ctx.modo) { texto = `Colocá tu ${{ camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' }[ctx.modo] || ctx.modo}`; clave = 'm' + ctx.modo + e.turno; }
+    if (!texto) { colocarEl.className = ''; claveColocar = null; return; }
+    if (clave === claveColocar) return;
+    claveColocar = clave;
+    colocarEl.innerHTML = `<div style="--c:${colorDe(e.jugadores[YO])}">${PIN}<p><b>${texto}</b><span>${sub}</span></p></div>`;
+    colocarEl.className = '';
+    void colocarEl.offsetWidth;
+    colocarEl.className = 'visible';
+    if (e.fase === 'preparacion') sonido.turno();
+  }
+
+  function pintarJugadores() {
+    const fin = e.fase === 'fin';
+    $('jugadores').innerHTML = e.jugadores.map(p => {
+      const civ = { ...CIVS[p.civ], color: colorDe(p) };
+      const activo = e.actual === p.id && !fin;
+      const sel = detalle && detalle.clase === 'jugador' && detalle.id === p.id;
+      const piezas = [['camino', 'Caminos', caminosDe(e, p.id)], ['aldea', 'Pueblos', cuenta(e, p.id, 1)], ['ciudad', 'Ciudades', cuenta(e, p.id, 2)]]
+        .map(([t, n, usadas]) => `<span class="${usadas >= LIMITES[t] ? 'agotado' : ''}" title="${n} que le quedan por construir: ${LIMITES[t] - usadas} de ${LIMITES[t]}">${GL[t]}<b>${LIMITES[t] - usadas}</b></span>`).join('');
+      return `<div class="jug${activo ? ' activo' : ''}${sel ? ' sel' : ''}" data-a="verjug" data-v="${p.id}" style="--c:${civ.color}" title="Tocá para ver sus piezas en el mapa y sus cartas.">
+        ${cara(p.civ)}
+        <div class="nom"><b>${nombreDe(p)}</b><span>${civ.nombre}${p.esBot ? ' · bot' : ''}</span></div>
+        <div class="pts" title="Puntos de victoria${p.id !== YO && !fin ? ' a la vista' : ''}: se gana con ${metaJ()}${secretos(p) ? `. Tenés ${secretos(p)} en secreto por tus monumentos: los rivales no los ven.` : ''}">${PV}<b>${puntos(e, p.id, fin)}</b>${secretos(p) ? `<i class="secreto">+${secretos(p)}</i>` : ''}</div>
+        <div class="chips">
+          <span class="${totalRes(p) > LIMITE_MANO && !fin ? 'rojo' : ''}" title="Recursos en la mano${totalRes(p) > LIMITE_MANO && !fin ? `: más de ${LIMITE_MANO}. Si sale un 7, descarta ${Math.floor(totalRes(p) / 2)}` : ''}">${GL.mano}<b>${totalRes(p)}</b></span>
+          <span title="Cartas de evolución sin jugar">${GL.carta}<b>${p.cartas.length}</b></span>
+          <span class="${e.granEjercito === p.id ? 'oro' : ''}" title="Caballeros jugados${e.granEjercito === p.id ? ': tiene el Mayor Ejército' : ''}">${GL.espada}<b>${p.exploradores}</b></span>
+          <span class="${e.granRuta === p.id ? 'oro' : ''}" title="Cadena de caminos más larga${e.granRuta === p.id ? ': tiene la Mayor Ruta Comercial' : ''}">${GL.ruta}<b>${rutaMasLarga(e, p.id)}</b></span>
+        </div>
+        <div class="stock">${piezas}${activo && ctx.reloj ? '<u id="reloj" title="Tiempo que le queda para jugar"></u>' : ''}<span class="insig">${insignias(p)}</span></div>
+        ${activo ? `<em class="juega">${p.id === YO ? 'Tu turno' : 'Juega'}</em>` : ''}
+      </div>${globo(p)}`;
+    }).join('');
+    pintarReloj();
+  }
+
+  // Vista 3D de la casilla elegida, tomada de la escena. Se vuelve a sacar solo si cambió algo en la partida.
+  function fotoCasilla(id) {
+    const clave = `${id}:${e.registro.length}:${e.barbaros}`;
+    if (fotoDet.clave !== clave) fotoDet = { clave, src: h.fotoCasilla(id) };
+    return fotoDet.src ? `<img class="vista3d" src="${fotoDet.src}" alt="" draggable="false">` : '';
+  }
+  function fotoPuerto(id) {
+    const clave = `p${id}:${e.registro.length}`;
+    if (fotoDet.clave !== clave) fotoDet = { clave, src: h.fotoPuerto(id) };
+    return fotoDet.src ? `<img class="vista3d" src="${fotoDet.src}" alt="" draggable="false">` : '';
+  }
+
+  // Detalle de lo que se tocó en el mapa: una casilla o un jugador.
+  function detalleCasilla(c) {
+    const t = TERRENOS[c.terreno];
+    const cercada = e.barbaros === c.id;
+    const porJug = new Map();
+    for (const vid of c.vertices) {
+      const ed = e.vertices[vid].edificio;
+      if (!ed) continue;
+      if (!porJug.has(ed.dueno)) porJug.set(ed.dueno, [0, 0, 0]);
+      porJug.get(ed.dueno)[ed.nivel]++;
+    }
+    const filas = [...porJug].map(([pid, n]) => {
+      const p = e.jugadores[pid];
+      const saca = n[1] * PRODUCE_NIVEL[1] + n[2] * PRODUCE_NIVEL[2];
+      const partes = [n[1] ? `${n[1]} ${n[1] > 1 ? 'pueblos' : 'pueblo'}` : '', n[2] ? `${n[2]} ${n[2] > 1 ? 'ciudades' : 'ciudad'}` : ''].filter(Boolean).join(' y ');
+      const frenado = cercada;
+      return `<tr><td class="quiencosecha">${cara(p.civ, 'cara mini')} ${nombreDe(p)}</td><td>${partes}</td><td>${t.res ? (frenado ? 'frenado' : `+${saca} ${mini(t.res)}`) : ''}</td></tr>`;
+    }).join('');
+    const puertos = e.puertos.filter(p => c.vertices.includes(p.a) || c.vertices.includes(p.b))
+      .map(p => (p.tipo ? `${RES_INFO[p.tipo].nombre.toLowerCase()} 2:1` : 'general 3:1'));
+    const libres = c.vertices.filter(vid => !e.vertices[vid].edificio && e.vertices[vid].vecinos.every(w => !e.vertices[w].edificio)).length;
+    return `<header style="--c:${t.res ? RES_INFO[t.res].color : '#e3cf95'}"><b>${t.nombre}</b><button class="x" data-a="cerrardet" title="Cerrar">×</button></header>
+      ${fotoCasilla(c.id)}
+      <div class="cuerpo">
+        ${t.res ? `<p>${mini(t.res)} Da <b>${RES_INFO[t.res].nombre.toLowerCase()}</b> cuando sale el <b class="num${c.num === 6 || c.num === 8 ? ' fuerte' : ''}">${c.num}</b></p>
+        <p class="tenue">Sale ${pips(c.num)} de cada 36 tiradas (${Math.round((pips(c.num) / 36) * 100)} %).</p>` : '<p>No produce nada.</p>'}
+        ${cercada ? '<p class="alerta">Cercada por los bandidos: no produce.</p>' : ''}
+        <h4>Quién cosecha acá</h4>
+        ${filas ? `<table>${filas}</table>` : '<p class="tenue">Nadie todavía.</p>'}
+        <p class="tenue">${libres ? `${libres} ${libres > 1 ? 'esquinas libres' : 'esquina libre'} para fundar.` : 'Sin esquinas libres para fundar.'}${puertos.length ? ` Puerto: ${puertos.join(', ')}.` : ''}</p>
+      </div>`;
+  }
+
+  // Cartas de desarrollo de un jugador: las que jugó, a la vista; las que guarda, boca abajo (salvo las tuyas).
+  function cartasDe(p) {
+    const ver = p.id === YO || e.fase === 'fin';
+    const carta = (tipo, n, extra = '') => `<span class="cartita${extra}" title="${CARTAS[tipo].nombre}${n > 1 ? ' ×' + n : ''}">${arteCarta(tipo, p.civ)}${n > 1 ? `<b>${n}</b>` : ''}</span>`;
+    const jugadas = Object.entries(p.usadas || {}).map(([t, n]) => carta(t, n)).join('');
+    const cuenta = {};
+    for (const c of p.cartas) cuenta[c.tipo] = (cuenta[c.tipo] || 0) + 1;
+    const guarda = ver
+      ? Object.entries(cuenta).map(([t, n]) => carta(t, n, ' propia')).join('')
+      : p.cartas.map(() => '<span class="cartita dorso"></span>').join('');
+    return `<p class="tenue">Jugadas</p><div class="cartitas">${jugadas || '<span class="tenue">Ninguna todavía.</span>'}</div>
+      <p class="tenue">${ver ? 'En la mano' : `En la mano, boca abajo: ${p.cartas.length}`}</p><div class="cartitas">${guarda || '<span class="tenue">Ninguna.</span>'}</div>`;
+  }
+
+  function detalleJugador(p) {
+    const civ = { ...CIVS[p.civ], color: colorDe(p) };
+    const fin = e.fase === 'fin';
+    const prod = Object.fromEntries(RES.map(r => [r, { nums: new Map(), esperado: 0 }]));
+    for (const v of e.vertices) {
+      if (!v.edificio || v.edificio.dueno !== p.id) continue;
+      for (const cid of v.casillas) {
+        const c = e.casillas[cid];
+        const r = TERRENOS[c.terreno].res;
+        if (!r) continue;
+        const n = PRODUCE_NIVEL[v.edificio.nivel];
+        prod[r].nums.set(c.num, (prod[r].nums.get(c.num) || 0) + n);
+        if (e.barbaros !== c.id) prod[r].esperado += (n * pips(c.num)) / 36;
+      }
+    }
+    const filas = RES.map(r => {
+      const nums = [...prod[r].nums].sort((a, b) => a[0] - b[0]).map(([num, n]) => `<span class="ch">${num}${n > 1 ? `<sup>×${n}</sup>` : ''}</span>`).join('');
+      return `<tr><td>${mini(r)} ${RES_INFO[r].nombre}</td><td>${nums || '<span class="tenue">nada</span>'}</td><td class="tenue">${prod[r].esperado ? prod[r].esperado.toFixed(2) : ''}</td></tr>`;
+    }).join('');
+    const total = RES.reduce((s, r) => s + prod[r].esperado, 0);
+    const ps = [...puertosDe(e, p.id)].map(t => (t === 'general' ? 'general 3:1' : `${RES_INFO[t].nombre.toLowerCase()} 2:1`));
+    const bonos = bonosActivos().filter(k => duenoBono(k) === p.id).map(k => BONOS[k].nombre);
+    // Lo que se sabe de este jugador, con dibujos: piezas en el mapa, caballeros jugados, logros y lo que guarda.
+    const ver = p.id === YO || fin;
+    const nPueblos = cuenta(e, p.id, 1), nCiudades = cuenta(e, p.id, 2), nCaminos = caminosDe(e, p.id);
+    const renglon = (nombre, texto, glifo, n) => `<div class="ren"><span>${nombre}</span><div class="piezas">${n ? glifo.repeat(n) : '<i class="tenue">ninguno</i>'}</div><b>${texto}</b></div>`;
+    const naipe = (tipo, extra = '') => `<span class="cartita${extra}" title="${CARTAS[tipo].nombre}">${arteCarta(tipo, p.civ)}</span>`;
+    const caballeros = naipe('explorador').repeat(p.exploradores);
+    const otras = Object.entries(p.usadas || {}).filter(([t]) => t !== 'explorador').map(([t, n]) => naipe(t).repeat(n)).join('');
+    const manoRes = ver
+      ? RES.filter(r => p.res[r] > 0).map(r => `<span class="lote chico">${icono(r)}<b>×${p.res[r]}</b></span>`).join('')
+      : '<span class="cartita dorso res"></span>'.repeat(Math.min(totalRes(p), 14));
+    const guarda = ver ? p.cartas.map(c => naipe(c.tipo, ' propia')).join('') : '<span class="cartita dorso"></span>'.repeat(p.cartas.length);
+    const logros = bonosActivos().filter(k => duenoBono(k) === p.id)
+      .map(k => `<button class="logrojug" data-a="bono" data-v="${k}" title="${BONOS[k].nombre}: +2 puntos">${foto(`/bonos/${k}-${p.civ}.jpeg`, 'lam')}<span>${BONOS[k].nombre}<b>+2</b></span></button>`).join('');
+    const puertosJug = [...puertosDe(e, p.id)].map(t => `<span class="puertojug">${t === 'general' ? '<b>3:1</b> general' : `${icono(t)}<b>2:1</b>`}</span>`).join('');
+    return `<header style="--c:${civ.color}"><b class="conCara">${cara(p.civ, 'cara mini')}${p.esBot ? civ.nombre : nombreDe(p) + ' (' + civ.nombre + ')'}</b><button class="x" data-a="cerrardet" title="Cerrar">×</button></header>
+      ${foto(`/facciones/${p.civ}.jpeg`, 'vista3d presenta')}
+      <div class="cuerpo">
+        <p><b class="grande">${puntos(e, p.id, fin)}</b>${secretos(p) ? ` <b class="massecreto">+ ${secretos(p)} ${secretos(p) > 1 ? 'secretos' : 'secreto'}</b>` : ''} de ${metaJ()} puntos${!fin ? ' a la vista' : ''}${bonos.length ? ` · <em>${bonos.join(' y ')}</em>` : ''}</p>
+        ${filaPuntos(puntos(e, p.id, p.id === YO || fin))}
+        ${logros ? `<div class="logrosjug">${logros}</div>` : ''}
+        <div class="sabemos" style="--c:${civ.color}">
+          ${renglon('Pueblos', nPueblos, GL.aldea, nPueblos)}
+          ${renglon('Ciudades', nCiudades, GL.ciudad, nCiudades)}
+          ${renglon('Caminos', `${nCaminos} · ruta de ${rutaMasLarga(e, p.id)}`, GL.camino, nCaminos)}
+          <div class="ren"><span>Caballeros</span><div class="cartitas">${caballeros || '<i class="tenue">ninguno</i>'}</div><b>${p.exploradores}</b></div>
+          ${otras ? `<div class="ren"><span>Otras jugadas</span><div class="cartitas">${otras}</div><b></b></div>` : ''}
+          <div class="ren"><span>Recursos</span><div class="cartitas">${manoRes || '<i class="tenue">sin recursos</i>'}</div><b>${totalRes(p)}</b></div>
+          <div class="ren"><span>${ver ? 'Cartas' : 'Cartas ocultas'}</span><div class="cartitas">${guarda || '<i class="tenue">ninguna</i>'}</div><b>${p.cartas.length}</b></div>
+          ${puertosJug ? `<div class="ren"><span>Puertos</span><div class="cartitas">${puertosJug}</div><b></b></div>` : ''}
+        </div>
+        <h4>Qué cosecha y con qué número</h4>
+        <table>${filas}</table>
+        <p class="tenue">En promedio ${total.toFixed(2)} recursos por tirada.</p>
+      </div>`;
+  }
+
+  // Plano del panal con el orden en que se repartieron los números.
+  function mapaHtml() {
+    const K = 23;
+    const hexes = e.casillas.map(c => {
+      const pts = Array.from({ length: 6 }, (_, i) => {
+        const a = (Math.PI / 180) * (30 + 60 * i);
+        return `${(c.x + Math.cos(a) * 0.96) * K},${(c.z + Math.sin(a) * 0.96) * K}`;
+      }).join(' ');
+      const color = '#' + TERRENOS[c.terreno].color.toString(16).padStart(6, '0');
+      return `<polygon points="${pts}" fill="${color}" stroke="#2c241a" stroke-width="1.5"><title>Lugar ${c.id + 1} de la espiral: ${TERRENOS[c.terreno].nombre}${c.num ? ', número ' + c.num : ''}</title></polygon>
+        <text x="${c.x * K}" y="${c.z * K + 6}" class="n${c.num === 6 || c.num === 8 ? ' f' : ''}">${c.num || ''}</text>
+        <text x="${c.x * K}" y="${c.z * K - 8}" class="o">${c.id + 1}</text>`;
+    }).join('');
+    const camino = e.casillas.map(c => `${c.x * K},${c.z * K}`).join(' ');
+    const cuantos = Object.entries(REPARTO).map(([t, n]) => `${n} ${TERRENOS[t].nombre.toLowerCase()}`).join(', ');
+    return `<div class="cuerpo">
+      <svg class="plano" viewBox="-112 -98 224 196">${hexes}<polyline points="${camino}" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1.3" stroke-dasharray="3 3"/></svg>
+      <p class="tenue">El mapa es siempre un panal de 19 casillas: ${cuantos}. Dónde cae cada terreno se sortea en cada partida.</p>
+      <p class="tenue">Los números se reparten en un orden fijo (${SECUENCIA.join(', ')}) recorriendo el panal en espiral, de afuera hacia adentro: la línea punteada y el número chico de cada casilla muestran el recorrido de esta partida. El desierto no lleva número y se saltea.</p>
+    </div>`;
+  }
+
+  function estadoCarta(tipo, g) {
+    if (tipo === 'monumento') return 'Suma 1 punto sola: no hace falta jugarla y los rivales no la ven.';
+    if (g && g.nuevas === g.n) return 'La compraste en este turno: recién la podés jugar en tu próximo turno.';
+    if (ctx.jugables.includes(tipo)) return 'Lista: tocala para jugarla ahora.';
+    if (e.cartaJugada && e.actual === YO) return 'Ya jugaste una carta en este turno.';
+    return 'Se juega en tu turno, después de tirar los dados. Una sola carta por turno.';
+  }
+
+  function cartasInfoHtml() {
+    const yo = e.jugadores[YO];
+    const filas = Object.entries(CARTAS).map(([tipo, c]) => {
+      const tengo = yo.cartas.filter(x => x.tipo === tipo).length;
+      return `<div class="fichacarta"><i>${arteCarta(tipo, yo.civ)}</i><div><b>${c.nombre}</b> <span class="tenue">${c.n} en el mazo${tengo ? ` · tenés ${tengo}` : ''}</span><br>${c.texto}</div></div>`;
+    }).join('');
+    return `<div class="cuerpo">
+      <p class="tenue">Se compran boca abajo con el botón Carta. Una carta nunca se puede usar en el turno en que se compra: recién desde tu próximo turno, después de tirar los dados, y solo una por turno. Quedan ${e.mazo.length} en el mazo.</p>
+      ${filas}
+    </div>`;
+  }
+
+  function pintarLateral() {
+    // A la derecha queda solo la ficha de lo que se tocó en el mapa. El registro y lo informativo están en la tuerca.
+    const ficha = !detalle ? '' : detalle.clase === 'casilla' ? detalleCasilla(e.casillas[detalle.id])
+      : detalle.clase === 'puerto' ? detallePuerto(e.puertos[detalle.id]) : detalleJugador(e.jugadores[detalle.id]);
+    $('lateral').innerHTML = ficha ? `<section class="bloque detalle">${ficha}</section>` : '';
+  }
+
+  // Ficha de un puerto: qué cambia, quién lo usa y cómo se consigue.
+  function detallePuerto(p) {
+    if (!p) return '';
+    const r = p.tipo;
+    const nombre = r ? `Puerto de ${RES_INFO[r].nombre.toLowerCase()}` : 'Puerto general';
+    const duenos = [...new Set([p.a, p.b].map(v => e.vertices[v].edificio).filter(Boolean).map(ed => ed.dueno))];
+    const filas = duenos.map(pid => `<tr><td class="quiencosecha">${cara(e.jugadores[pid].civ, 'cara mini')} ${nombreDe(e.jugadores[pid])}</td><td>lo usa</td></tr>`).join('');
+    const libres = [p.a, p.b].filter(v => !e.vertices[v].edificio && e.vertices[v].vecinos.every(w => !e.vertices[w].edificio)).length;
+    const mio = duenos.includes(YO);
+    return `<header style="--c:${r ? RES_INFO[r].color : '#f1ece0'}"><b>${nombre}</b><button class="x" data-a="cerrardet" title="Cerrar">×</button></header>
+      ${fotoPuerto(e.puertos.indexOf(p))}
+      <div class="cuerpo">
+        <p class="tasagrande">${r ? `${icono(r)}${icono(r)} <span>→</span> 1 a elección` : '3 iguales <span>→</span> 1 a elección'}</p>
+        <p>${r ? `Quien tiene este puerto le cambia al banco <b>2 de ${RES_INFO[r].nombre.toLowerCase()} por 1</b> recurso cualquiera.` : 'Quien tiene este puerto le cambia al banco <b>3 recursos iguales por 1</b> cualquiera, sea cual sea.'} Sin puerto el banco cobra ${TASA_BANCO} por 1.</p>
+        <h4>Quién lo usa</h4>
+        ${filas ? `<table>${filas}</table>` : '<p class="tenue">Nadie todavía.</p>'}
+        <p class="${mio ? 'ok' : 'tenue'}">${mio ? 'Es tuyo: ya lo podés usar desde Comerciar.' : libres ? `Se consigue fundando un pueblo en una de sus dos esquinas (${libres} ${libres > 1 ? 'libres' : 'libre'}): son las que tienen pasarela al muelle.` : 'Sus esquinas ya no están libres para fundar.'}</p>
+        <p class="tenue">Los bandidos no frenan los puertos: solo cortan la cosecha de la casilla que cercan.</p>
+      </div>`;
+  }
+
+  // Modal de la tuerca: registro, logros, cartas, mapa, reglas y terminar la partida.
+  function htmlInfo() {
+    const color = pid => colorDe(e.jugadores[pid]);
+    let cuerpo = '';
+    if (info === 'reg') cuerpo = `<div class="lineas" id="lineas">${e.registro.slice(-80).map(l => `<p style="--c:${color(l.pid)}">${l.texto}</p>`).join('') || '<p class="tenue">Todavía no pasó nada.</p>'}</div>`;
+    else if (info === 'logros') cuerpo = bonosActivos().map(bonoFicha).join('');
+    else if (info === 'cartas') cuerpo = cartasInfoHtml();
+    else if (info === 'mapa') cuerpo = mapaHtml();
+    else cuerpo = reglasHtml();
+    const salir = salirConf
+      ? `<span class="alerta">Se pierde la partida en curso${ctx.reloj || e.jugadores.some(p => !p.esBot && p.id !== YO) ? ' y salís de la sala' : ''}.</span>
+         <button data-a="salirpartida" data-v="no"><b>Seguir jugando</b></button><button class="peligro" data-a="nueva"><b>Sí, terminar</b></button>`
+      : '<button class="peligro" data-a="salirpartida" data-v="si"><b>Terminar partida</b></button>';
+    return `<div class="caja infocaja">
+      <button class="cerrarx" data-a="cerrar" title="Cerrar"><b>Cerrar</b> ×</button>
+      <h2>Información</h2>
+      <div class="pestanas">${PESTANAS.map(([k, n]) => `<button class="${info === k ? 'on' : ''}" data-a="info" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
+      <div class="infocuerpo">${cuerpo}</div>
+      <div class="linea fin">${salir}</div>
+    </div>`;
+  }
+
+  function htmlBono() {
+    return `<div class="caja bonocaja"><button class="cerrarx" data-a="cerrar" title="Cerrar"><b>Cerrar</b> ×</button><h2>Logro</h2>${bonoFicha(bonoModal)}</div>`;
+  }
+
+  // Modal de construcción: cada pieza gira en 3D, con su costo y lo que te queda por poner.
+  function htmlConstruir() {
+    const yo = e.jugadores[YO], p = ctx.puede;
+    const usadas = { camino: caminosDe(e, YO), aldea: cuenta(e, YO, 1), ciudad: cuenta(e, YO, 2) };
+    const nota = {
+      camino: 'Une tus pueblos y abre lugar para fundar.',
+      aldea: 'Vale 1 punto y cosecha 1 por casilla.',
+      ciudad: 'Mejora un pueblo: 2 puntos y cosecha doble.',
+      carta: 'Carta de evolución, boca abajo.',
+    };
+    const tarjeta = (t, nombre) => {
+      const esCarta = t === 'carta';
+      const gratis = t === 'camino' && e.caminosGratis > 0 && e.actual === YO;
+      const queda = esCarta ? `Quedan ${e.mazo.length} en el mazo` : `Te quedan ${LIMITES[t] - usadas[t]} de ${LIMITES[t]}`;
+      return `<button class="obra" data-a="${esCarta ? 'carta' : 'modo'}" data-v="${t}" ${p[t] ? '' : 'disabled'}>
+        <canvas data-pieza="${t}"></canvas>
+        <b>${nombre}</b>
+        <span class="costo">${gratis ? 'gratis' : costoHtml(yo.civ, t)}</span>
+        <small>${nota[t]}</small>
+        <small class="tenue">${queda}</small>
+      </button>`;
+    };
+    return `<div class="caja construir" style="--c:${colorDe(yo)}">
+      <button class="cerrarx" data-a="cerrar" title="Cerrar"><b>Cerrar</b> ×</button>
+      <h2>Comprar</h2>
+      <p class="sub">${ctx.puede.terminar ? 'Elegí qué comprar. Lo que no alcanza a pagarse queda apagado.' : 'Podés comprar en tu turno, después de tirar los dados.'}</p>
+      <div class="obras">${[...TIPOS, ['carta', 'Carta']].map(([t, n]) => tarjeta(t, n)).join('')}</div>
+    </div>`;
+  }
+
+  function manoHtml(yo, animar) {
+    return RES.map(r => {
+      const n = yo.res[r];
+      const sube = animar && manoPrevia[r] !== undefined && n > manoPrevia[r];
+      return `<div class="naipe${n ? '' : ' vacio'}${n > 1 ? ' pila' : ''}${sube ? ' sube' : ''}" style="--c:${RES_INFO[r].color}">
+        <span class="cant">${n}</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`;
+    }).join('');
+  }
+
+  function desarrolloHtml(yo) {
+    const grupos = {};
+    for (const c of yo.cartas) {
+      const g = grupos[c.tipo] || (grupos[c.tipo] = { n: 0, nuevas: 0 });
+      g.n++;
+      if (c.turno >= e.turno) g.nuevas++;
+    }
+    // Los monumentos no se juegan: se muestran en la repisa de trofeos y no en la mano.
+    return Object.entries(grupos).filter(([tipo]) => tipo !== 'monumento').map(([tipo, g]) => {
+      const jugable = ctx.jugables.includes(tipo);
+      const nota = tipo === 'monumento' ? '+1 punto' : g.nuevas === g.n ? 'recién comprada' : jugable ? 'tocá para jugarla' : '';
+      return `<div class="contip"><button class="naipe des${jugable ? ' jugable' : ''}" data-a="jugar" data-v="${tipo}" ${jugable ? '' : 'disabled'}>
+        ${g.n > 1 ? `<u class="veces">×${g.n}</u>` : ''}${arteCarta(tipo, yo.civ)}<small>${CARTAS[tipo].nombre}</small><em>${nota}</em></button>
+        <div class="tip">${lamina(tipo, yo.civ) ? foto(lamina(tipo, yo.civ), 'lamina') : ''}<b>${CARTAS[tipo].nombre}</b>${CARTAS[tipo].texto}<i>${estadoCarta(tipo, g)}</i></div></div>`;
+    }).join('');
+  }
+
+  function pintarPanel() {
+    const yo = e.jugadores[YO];
+    const mano = manoHtml(yo, true);
+    manoPrevia = { ...yo.res };
+    const rodar = ctx.tiro !== ultimoTiro;
+    ultimoTiro = ctx.tiro;
+    const p = ctx.puede;
+    const des = desarrolloHtml(yo);
+    // Tus logros van con tus posesiones, al lado de los materiales.
+    const logros = bonosActivos().filter(k => duenoBono(k) === YO)
+      .map(k => `<button class="trofeo" data-a="bono" data-v="${k}" title="${BONOS[k].nombre}: es tuya y te da 2 puntos. Tocá para ver el detalle.">${foto(`/bonos/${k}-${yo.civ}.jpeg`, 'lam')}<span>${BONOS[k].nombre}<b>+2 ${PV}</b></span></button>`).join('');
+    // En la repisa van también los monumentos (dan 1 punto y no se juegan) y los caballeros ya jugados.
+    const nMonu = yo.cartas.filter(c => c.tipo === 'monumento').length;
+    // Las repetidas no se ponen una al lado de la otra: una sola carta con x2, x3 arriba.
+    const veces = n => (n > 1 ? `<u class="veces">×${n}</u>` : '');
+    const monus = nMonu
+      ? `<div class="trofeo monu" title="${nMonu > 1 ? nMonu + ' monumentos: valen' : 'Monumento: vale'} 1 punto cada uno. Son secretos: los rivales no los ven hasta el final.">${arteCarta('monumento', yo.civ)}${veces(nMonu)}<span>Monumento<b>+${nMonu} ${PV}</b></span></div>` : '';
+    const cabs = yo.exploradores
+      ? `<div class="trofeo monu" title="Caballeros que ya jugaste: ${yo.exploradores}. Con ${EJERCITO_MIN} o más, y más que nadie, tenés el Mayor Ejército.">${arteCarta('explorador', yo.civ)}${veces(yo.exploradores)}<span>Caballeros jugados</span></div>` : '';
+    const nRepisa = bonosActivos().filter(k => duenoBono(k) === YO).length + (nMonu ? 1 : 0) + (yo.exploradores ? 1 : 0);
+    // La solapa arranca cerrada. Si hay algo nuevo adentro, llama la atención hasta que se abre.
+    firmaRepisa = `${bonosActivos().filter(k => duenoBono(k) === YO).join()}|${nMonu}|${yo.exploradores}`;
+    if (!repisaMin) repisaVista = firmaRepisa;
+    const repisaNueva = repisaMin && firmaRepisa !== repisaVista;
+    const repisa = !nRepisa ? '' : repisaMin
+      ? `<button class="repisaboton${repisaNueva ? ' nuevo' : ''}" data-a="repisa" title="${repisaNueva ? 'Tenés algo nuevo: tocá para verlo' : 'Mostrar tus logros, monumentos y caballeros jugados'}"><b>Logros (${nRepisa}) ▴</b>${repisaNueva ? '<em>nuevo</em>' : ''}</button>`
+      : `${logros}${monus}${cabs}<button class="repisaboton" data-a="repisa" title="Esconder la repisa para ver mejor el mapa"><b>▾</b></button>`;
+    // Una propuesta de cambio minimizada: queda un botón para volver a abrirla.
+    const ofertaChica = ofertaMin && e.oferta && e.oferta.de !== YO && e.oferta.resp[YO] === null
+      ? `<button class="ofertamin" data-a="ofertaver" style="--c:${colorDe(e.jugadores[e.oferta.de])}" title="Volver a abrir la propuesta para aceptarla o rechazarla"><b>${e.jugadores[e.oferta.de].nombre} te propone un cambio ▴</b><span>tocá para responder</span></button>` : '';
+    const nombreModo = ctx.modo ? TIPOS.find(([t]) => t === ctx.modo)[1] : '';
+    // Costo de cada cosa con los materiales que ya tenés encendidos, uno por uno.
+    const costoTengo = (yo, t) => {
+      const c = Object.entries(costoDe(yo.civ, t));
+      if (!c.length) return 'gratis';
+      return c.map(([r, n]) => Array.from({ length: n }, (_, i) => mini(r).replace('class="mi"', `class="mi${i < yo.res[r] ? ' tengo' : ''}"`)).join('')).join('');
+    };
+    const algo = p.camino || p.aldea || p.ciudad || p.carta;
+    // Botones chicos sobre la esquina del panel: vista, sonido, dónde estoy y minimizar.
+    // Tus logros quedan siempre a la vista, en una repisa propia sobre el panel, y no mezclados con la mano.
+    const esquina = `${ofertaChica}${repisa ? `<div class="trofeos${repisaMin ? ' cerrada' : ''}">${repisa}</div>` : ''}${gestosAbierto ? `<div class="gestos" data-a="nada">
+          ${[['quiero', 'Quiero'], ['doy', 'Doy']].map(([t, n]) => `<div><span>${n}</span>${RES.map(r => `<button data-a="gesto" data-v="${t}:${r}" title="${n} ${RES_INFO[r].nombre.toLowerCase()}">${arteRes(r)}</button>`).join('')}</div>`).join('')}
+        </div>` : ''}<div class="esquina">
+        <button data-a="gestos" class="${gestosAbierto ? 'on' : ''}" title="Avisale a la mesa qué recurso querés o cuál ofrecés. Aparece al lado de tu tarjeta."><b>Avisar</b></button>
+        <button data-a="centrar" title="Arrastrar mueve el mapa, el botón derecho lo gira y la rueda acerca. Con el teclado: W A S D o las flechas mueven, Q y E giran. Este botón vuelve a centrar la vista."><b>Vista</b></button>
+        <button data-a="sonido" class="${sonido.callado ? '' : 'on'}" title="Activar o silenciar los efectos de sonido"><b>Sonido</b><span>${sonido.callado ? 'no' : 'sí'}</span></button>
+        <button data-a="ubicar" class="foco" title="¿Dónde estoy? Ilumina tus pueblos, ciudades y caminos y lleva la vista ahí.">${FOCO}</button>
+        <button data-a="plano" class="foco capas" title="Vista plana: mantené apretado para esconder árboles, cerros y demás adornos, y ver de un vistazo las construcciones de todos.">${PLANO}</button>
+        <button data-a="minimizar" title="${panelMin ? 'Mostrar tus cartas y acciones' : 'Minimizar para ver mejor el mapa'}"><b>${panelMin ? 'Mostrar ▴' : 'Minimizar ▾'}</b></button>
+      </div>`;
+    const panel = $('panel');
+    panel.classList.toggle('min', panelMin);
+    panel.classList.toggle('miturno', e.actual === YO && e.fase !== 'fin');
+    panel.style.setProperty('--c', colorDe(yo));
+    if (panelMin) {
+      panel.innerHTML = `${esquina}
+        <div class="resumen">
+          <div class="dados chicos"><span>${e.dados[0]}</span><span>${e.dados[1]}</span></div>
+          <span class="pista">${aviso || ctx.pista}</span>
+          <span class="minis">${RES.map(r => `<span>${icono(r)}<b>${yo.res[r]}</b></span>`).join('')}</span>
+          ${p.tirar ? '<button class="principal" data-a="tirar"><b>Tirar dados</b></button>' : ''}
+          ${p.terminar ? '<button class="principal" data-a="terminar"><b>Terminar turno</b></button>' : ''}
+        </div>`;
+      return;
+    }
+    panel.innerHTML = `${esquina}
+      <div class="pista">${aviso || ctx.pista}</div>
+      <div class="manofila">
+        <span class="totalmano${totalRes(yo) > LIMITE_MANO ? ' rojo' : ''}" title="Recursos que tenés en la mano${totalRes(yo) > LIMITE_MANO ? `: más de ${LIMITE_MANO}. Si sale un 7 perdés ${Math.floor(totalRes(yo) / 2)}` : `. Con más de ${LIMITE_MANO}, un 7 te hace perder la mitad`}">${GL.mano}<b>${totalRes(yo)}</b></span>
+        <div class="mano">${mano}${des ? '<span class="sep"></span>' + des : ''}</div>
+        <table class="precios" title="Lo que cuesta cada cosa. Se iluminan los materiales que ya tenés; en dorado, lo que hoy te alcanza para pagar.">
+          ${[...TIPOS, ['carta', 'Carta']].map(([t, n]) => `<tr class="${puedePagar(yo, costoDe(yo.civ, t)) ? 'alcanza' : ''}"><td>${n}</td><td>${costoTengo(yo, t)}</td></tr>`).join('')}
+        </table>
+      </div>
+      <div class="fila">
+        <div class="dados${rodar ? ' rodar' : ''}"><span>${e.dados[0]}</span><span>${e.dados[1]}</span></div>
+        <button class="principal conico" data-a="tirar" ${p.tirar ? '' : 'disabled'}><i class="icb">${BOTON.dados}</i><b>Tirar dados</b></button>
+        <button data-a="construir" class="conico ${ctx.modo ? 'on' : algo ? 'listo' : ''}" ${algo || ctx.modo ? '' : 'disabled'}>
+          <i class="icb">${BOTON.comprar}</i><b>${ctx.modo ? `Colocando: ${nombreModo}` : 'Comprar'}</b><span class="costo">${ctx.modo ? 'tocá para cancelar' : 'camino, pueblo, ciudad o carta'}</span></button>
+        <button class="conico" data-a="comercio" ${p.comercio ? '' : 'disabled'}><i class="icb">${BOTON.comerciar}</i><b>Comerciar</b><span class="costo">banco o rivales</span></button>
+        <button class="principal" data-a="terminar" ${p.terminar ? '' : 'disabled'}><b>Terminar turno</b></button>
+      </div>`;
+  }
+
+  // Elección de imperio: pestañas con todos y, debajo, la tarjeta ancha del elegido
+  // con su ilustración y sus construcciones girando en 3D.
+  function selectorImperio(accion, elegida, tomadas = [], color = miColor(), coloresTomados = []) {
+    const muestras = Object.entries(COLORES).map(([k, c]) => `<button class="muestra${k === color ? ' on' : ''}" data-a="micolor" data-v="${k}" style="--c:${c.color}"
+      title="${c.nombre}${coloresTomados.includes(k) ? ': ya lo eligió otro jugador' : ''}" ${coloresTomados.includes(k) ? 'disabled' : ''}></button>`).join('');
+    const fichas = Object.entries(CIVS).map(([id, c]) => `
+      <button class="imp${id === elegida ? ' on' : ''}" data-a="${accion}" data-v="${id}" style="--c:${c.color}" ${tomadas.includes(id) ? 'disabled title="Ya la eligió otro jugador"' : ''}>
+        ${cara(id, 'cara chica')}<b>${c.nombre}</b>
+      </button>`).join('');
+    const c = CIVS[elegida];
+    const obras = TIPOS.map(([t, n]) => `<figure><canvas data-pieza="${t}"></canvas><figcaption>${n}<span class="costo">${costoHtml(elegida, t)}</span></figcaption></figure>`).join('');
+    return `<div class="imps">${fichas}</div>
+      <div class="imperio" style="--c:${COLORES[color].color}" data-civ="${elegida}" data-color="${COLORES[color].color}">
+        ${foto(`/facciones/${elegida}.jpeg`, 'faccion')}
+        <div class="datos">
+          <h2>${c.nombre}</h2>
+          <p>Todos los imperios juegan con las mismas reglas y los mismos costos: solo cambia el aspecto de sus piezas y sus cartas.</p>
+          <div class="colores"><span>Tu color</span>${muestras}<b>${COLORES[color].nombre}</b></div>
+          <div class="obras3">${obras}</div>
+        </div>
+      </div>`;
+  }
+
+  function htmlInicio() {
+    const cartas = selectorImperio('civ', civElegida);
+    const pestanas = `<div class="pestanas">
+        <button class="${menu === 'bots' ? 'on' : ''}" data-a="menu" data-v="bots"><b>Contra bots</b></button>
+        <button class="${menu === 'salas' ? 'on' : ''}" data-a="menu" data-v="salas"><b>Salas</b></button>
+        <button class="chico" data-a="assets" data-v="si" title="Muestrario de piezas, terrenos, puertos y cartas"><b>Assets</b></button>
+      </div>`;
+    const cabeza = `<h1>Imperios del Hexágono</h1>
+      <p class="sub">Fundá pueblos, abrí caminos, tomá puertos y levantá ciudades antes que tus rivales.</p>${pestanas}`;
+    if (menu === 'salas') return `<div class="caja inicio">${cabeza}${lobby.sala ? htmlSala() : htmlSalas(cartas)}</div>`;
+    return `<div class="caja inicio">${cabeza}
+      ${cartas}
+      ${htmlOpciones(opciones, true, false)}
+      <div class="linea">
+        <span>Rivales</span>
+        ${[2, 3].map(n => `<button class="${rivales === n ? 'on' : ''}" data-a="rivales" data-v="${n}">${n}</button>`).join('')}
+        <button class="principal" data-a="empezar"><b>Empezar partida</b></button>
+      </div>
+    </div>`;
+  }
+
+  const comoEntrar = () => (lobby.direcciones && lobby.direcciones.length
+    ? `Desde otro equipo de la misma red se entra con: <b>${lobby.direcciones.join('</b> o <b>')}</b>`
+    : 'Para que entren desde otro equipo, tienen que estar en la misma red.');
+
+  // Lista de salas abiertas, y la opción de crear una.
+  function htmlSalas(cartas) {
+    if (!lobby.conectado) return '<p class="sub">Conectando con el servidor de salas... Si no conecta, revisá que el juego esté abierto con "npm run dev".</p>';
+    const filas = lobby.salas.map(s => `<tr>
+        <td><b>${s.nombre}</b></td><td>${s.n} de ${s.max} jugadores</td>
+        <td>${s.enJuego ? '<span class="tenue">jugando</span>' : s.n >= s.max ? '<span class="tenue">llena</span>' : `<button data-a="unirse" data-v="${s.codigo}"><b>Unirse</b></button>`}</td>
+      </tr>`).join('');
+    return `<div class="linea"><span>Tu nombre</span><input id="minombre" maxlength="16" value="${miNombre}" placeholder="Jugador"></div>
+      <h3>Tu civilización preferida</h3>
+      ${cartas}
+      <h3>Salas disponibles</h3>
+      ${filas ? `<table class="salas">${filas}</table>` : '<p class="tenue">No hay salas abiertas. Creá una y esperá a que se sumen.</p>'}
+      <p class="msg">${avisoSala || '&nbsp;'}</p>
+      <p class="tenue">${comoEntrar()}</p>
+      <div class="linea"><button class="principal" data-a="crearsala"><b>Crear sala</b></button></div>`;
+  }
+
+  // Dentro de una sala, esperando a que empiece.
+  function htmlSala() {
+    const s = lobby.sala;
+    const soyAnfitrion = s.anfitrion === lobby.tu;
+    const yo = s.jugadores.find(j => j.asiento === lobby.tu);
+    const gente = s.jugadores.map(j => `<tr>
+        <td><i class="pt" style="background:${colorDe(j)}"></i> <b>${j.nombre}</b>${j.asiento === lobby.tu ? ' (vos)' : ''}</td>
+        <td>${CIVS[j.civ].nombre}</td><td class="tenue">${j.asiento === s.anfitrion ? 'anfitrión' : ''}</td></tr>`).join('')
+      + Array.from({ length: s.bots }, () => '<tr><td class="tenue">Bot</td><td class="tenue">al azar</td><td></td></tr>').join('');
+    const tomadas = s.jugadores.filter(j => j.asiento !== lobby.tu).map(j => j.civ);
+    const civs = selectorImperio('civsala', yo ? yo.civ : civElegida, tomadas,
+      yo && COLORES[yo.color] ? yo.color : miColor(), s.jugadores.filter(j => j.asiento !== lobby.tu).map(j => j.color));
+    const maxBots = 4 - s.jugadores.length;
+    const minBots = s.jugadores.length < 2 ? 1 : 0;
+    const bots = Array.from({ length: maxBots - minBots + 1 }, (_, i) => minBots + i)
+      .map(n => `<button class="${s.bots === n ? 'on' : ''}" data-a="botsala" data-v="${n}" ${soyAnfitrion ? '' : 'disabled'}>${n}</button>`).join('');
+    return `<h3>${s.nombre}</h3>
+      <table class="salas">${gente}</table>
+      ${civs}
+      ${htmlOpciones(opcionesDe(s.op), soyAnfitrion, true)}
+      <p class="tenue">${comoEntrar()}</p>
+      <div class="linea">
+        <span>Bots</span>${bots}
+        <button data-a="salirsala"><b>Salir de la sala</b></button>
+        ${soyAnfitrion ? '<button class="principal" data-a="iniciarsala"><b>Empezar partida</b></button>' : '<span class="tenue">Esperando a que el anfitrión empiece...</span>'}
+      </div>`;
+  }
+
+  // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
+  function htmlAssets() {
+    const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
+    // El Caballero se muestra una vez por civilización, con su ilustración.
+    const desarrollo = Object.entries(CARTAS).flatMap(([tipo, c]) => (LAMINA[tipo] ? Object.keys(CIVS) : [null]).map(civ =>
+      `<div class="contip"><div class="naipe des jugable">${arteCarta(tipo, civ)}<small>${c.nombre}</small><em>${civ ? CIVS[civ].nombre : c.n + ' en el mazo'}</em></div>
+      <div class="tip">${civ ? foto(lamina(tipo, civ), 'lamina') : ''}<b>${c.nombre}</b>${c.texto}</div></div>`)).join('');
+    // Una carta de bono por civilización, para revisar las diez láminas.
+    const bonos = [['Mayor Ruta Comercial', DIBUJO_CARTA.carreteras, 'ruta'], ['Mayor Ejército', DIBUJO_CARTA.explorador, 'ejercito'], ['Mayor Puerto', DIBUJO_CARTA.monopolio, 'puerto']].map(([n, d, clave]) =>
+      Object.entries(CIVS).map(([civ, c]) => `<div class="bono tomado" style="--c:${c.color}">${d}${foto(`/bonos/${clave}-${civ}.jpeg`, 'lam')}<b>${n}</b><span>${c.nombre}</span><small>+2 puntos</small></div>`).join('')).join('<span class="sep"></span>');
+    if (assetsOp) {
+      // Tres maneras de ubicar monumentos, caballeros y logros, armadas con las piezas reales para comparar.
+      const civ = 'egipto';
+      const jugables = `<div class="naipe des jugable">${arteCarta('explorador', civ)}<small>Caballero</small><em>tocá para jugarla</em></div>
+        <div class="naipe des jugable">${arteCarta('invento', civ)}<small>Invento</small><em>tocá para jugarla</em></div>`;
+      const ruta = `<button class="trofeo">${foto(`/bonos/ruta-${civ}.jpeg`, 'lam')}<span>Mayor Ruta Comercial<b>+2 ${PV}</b></span></button>`;
+      const monu = `<div class="trofeo monu" title="Monumento: +1 punto">${arteCarta('monumento', civ)}<span>Monumento<b>+1 ${PV}</b></span></div>`;
+      const cab = `<div class="trofeo cabs" title="Caballeros jugados"><div>${`<i class="cartita">${arteCarta('explorador', civ)}</i>`.repeat(3)}</div><span>Caballeros jugados<b>3</b></span></div>`;
+      const sep = '<span class="sep"></span>';
+      return `<div class="barra">
+          <b>Opciones para la mano</b><span>Las tres con las piezas reales. Decime cuál te gusta.</span>
+          <button data-a="assetsop"><b>Ver piezas</b></button>
+          <button class="principal" data-a="assets" data-v="no"><b>Volver</b></button>
+        </div>
+        <div class="opciones una">
+          <div class="abc">${[['a', 'A'], ['b', 'B'], ['c', 'C']].map(([k, n]) => `<button class="${assetsVar === k ? 'on' : ''}" data-a="assetsvar" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
+          ${assetsVar === 'a' ? `<section><h3>A. Repisa de trofeos sobre el panel</h3>
+            <div class="repisa">${ruta}${monu}${monu}${cab}</div>
+            <div class="panelfalso"><div class="mano">${recursos}${sep}${jugables}</div></div></section>` : ''}
+          ${assetsVar === 'b' ? `<section><h3>B. Dos renglones rotulados dentro del panel</h3>
+            <div class="panelfalso">
+              <div class="renglon"><i>Materiales</i><div class="mano">${recursos}</div></div>
+              <div class="renglon"><i>Cartas y logros</i><div class="mano">${jugables}${sep}${monu}${monu}${ruta}${cab}</div></div>
+            </div></section>` : ''}
+          ${assetsVar === 'c' ? `<section><h3>C. Mano limpia y un botón que abre tus cartas</h3>
+            <div class="panelfalso abierta"><h4>Mis cartas <small>así se ve al abrir</small></h4><div class="mano">${jugables}${sep}${monu}${monu}${ruta}${cab}</div></div>
+            <div class="panelfalso"><div class="mano">${recursos}${sep}
+              <button class="abrecartas"><b>Mis cartas</b><span>2 para jugar · 4 guardadas</span></button>
+              <span class="totalpv">${PV}<b>+4</b></span></div></div></section>` : ''}
+        </div>`;
+    }
+    return `<div class="barra">
+        <b>Assets</b><span>Arrastrá para mover, botón derecho para girar, rueda para acercar.</span>
+        <button data-a="assetsop"><b>Opciones de mano</b></button>
+        <button data-a="probardados"><b>Tirar dados</b></button>
+        <button class="principal" data-a="assets" data-v="no"><b>Volver</b></button>
+      </div>
+      <div class="muestra">
+        <div class="mano">${recursos}<span class="sep"></span><div class="naipe tapada quieta" style="opacity:1"><span></span></div><span class="sep"></span>${desarrollo}<span class="sep"></span>${bonos}</div>
+      </div>`;
+  }
+
+  function reglasHtml() {
+    const yo = e.jugadores[YO];
+    const filas = [...TIPOS, ['carta', 'Carta de evolución']].map(([t, n]) => `<tr><td>${n}</td><td class="costo">${costoHtml(yo.civ, t)}</td></tr>`).join('');
+    const cartas = Object.values(CARTAS).map(c => `<tr><td>${c.nombre} (${c.n})</td><td>${c.texto}</td></tr>`).join('');
+    return `<div class="reglas">
+      <ul>
+        <li>Gana quien llega primero a <b>${metaJ()} puntos</b>: pueblo 1, ciudad 2, cada Monumento 1, y +2 por cada logro en juego: ${bonosActivos().map(k => ({ ruta: `Mayor Ruta Comercial (la ruta más larga, desde ${RUTA_MIN} caminos)`, ejercito: `Mayor Ejército (quien más Caballeros jugó, desde ${EJERCITO_MIN})`, puerto: `Mayor Puerto (quien más puntos en puertos suma, desde ${PUERTO_MIN}: pueblo en un puerto 1, ciudad 2)` }[k])).join('; ')}.</li>
+        <li>Cada turno se tiran dos dados: las casillas con ese número dan su recurso a quien tenga un edificio en sus esquinas (pueblo 1, ciudad 2).</li>
+        <li>Con un 7, todo jugador con más de ${LIMITE_MANO} recursos descarta la mitad, a su elección. Después quien tiró mueve a los bandidos: cercan una casilla, que deja de producir, y saquea un recurso a un rival que esté en ella.</li>
+        <li>Tocá una casilla del mapa para ver su número y quién cosecha ahí. Tocá un edificio o un camino para ver todo lo de ese jugador.</li>
+        <li>Los pueblos van unidos a tus caminos y nunca pegados a otro edificio. La ciudad mejora un pueblo.</li>
+        <li>El banco cambia ${TASA_BANCO} iguales por 1. Con un pueblo o ciudad en un puerto mejora: 3 a 1 en un puerto general, 2 a 1 en el puerto de ese recurso.</li>
+        <li>En tu turno podés ofrecerle un cambio a los rivales, con los recursos y cantidades que quieras. Cada uno acepta o rechaza, y vos elegís con quién cerrar el trato.</li>
+        <li>En salas con más de una persona cada turno tiene un minuto y medio. Si se acaba, se tiran los dados o termina el turno solo.</li>
+        <li>Las cartas de evolución se compran boca abajo. Se juega una por turno y nunca en el turno en que se compró.</li>
+      </ul>
+      <table>${filas}</table>
+      <h3>Cartas de evolución</h3>
+      <table>${cartas}</table>
+      <p class="sub">Todos los imperios juegan con las mismas reglas: ninguno tiene habilidades propias.</p>
+    </div>`;
+  }
+
+  function htmlComercio() {
+    const yo = e.jugadores[YO];
+    const c = comercio;
+    const ps = puertosDe(e, YO);
+    // Arriba de todo: lo que te cobra el banco por cada recurso y por qué (puerto propio o general).
+    const tasas = RES.map(r => {
+      const t = tasa(e, YO, r);
+      const motivo = ps.has(r) ? 'tu puerto' : ps.has('general') ? 'puerto general' : '';
+      return `<span class="tasa${t < TASA_BANCO ? ' buena' : ''}" style="--c:${RES_INFO[r].color}">${icono(r)}<b>${t}:1</b><small>${motivo || 'banco'}</small></span>`;
+    }).join('');
+    const propios = [...ps].map(t => (t === 'general' ? 'general (3:1)' : `de ${RES_INFO[t].nombre.toLowerCase()} (2:1)`));
+    const aviso = propios.length ? `Tenés puerto ${propios.join(' y ')}. El banco ya te cobra menos:`
+      : 'Todavía no tenés puertos. Esto te cobra el banco por 1 recurso a elección:';
+    const puertos = `<div class="puertosmios${propios.length ? ' con' : ''}"><p>${propios.length ? BARCO : ''}${aviso}</p><div class="tasas">${tasas}</div></div>`;
+    const cabeza = `<button class="cerrarx" data-a="cerrar" title="Cerrar"><b>Cerrar</b> ×</button><h2>Comerciar</h2>`;
+    const o = e.oferta && e.oferta.de === YO ? e.oferta : null;
+    // Con una oferta en la mesa: quién acepta, y con quién se cierra el trato.
+    if (o) {
+      const filas = e.jugadores.filter(p => p.id !== YO).map(p => {
+        const r = o.resp[p.id];
+        const estado = r === null ? '<span class="tenue">lo está pensando...</span>'
+          : r ? `<button class="principal" data-a="cerrartrato" data-v="${p.id}"><b>Cerrar trato con ${p.nombre}</b></button>`
+            : '<span class="no">no acepta</span>';
+        return `<div class="resp${r ? ' si' : ''}" style="--c:${colorDe(p)}">${cara(p.civ, 'cara chica')}<b>${p.nombre}</b>${estado}</div>`;
+      }).join('');
+      const alguno = Object.values(o.resp).some(r => r);
+      const todos = Object.values(o.resp).every(r => r !== null);
+      return `<div class="caja comercio">${cabeza}
+        <p class="sub">${alguno ? 'Elegí con quién cerrás el trato, o cancelá la oferta.' : todos ? 'Nadie aceptó esta oferta. Probá con otra.' : 'Esperando la respuesta de los rivales...'}</p>
+        <div class="trueque fijo">
+          <div class="lado"><h3>Das</h3><div class="bandeja">${loteHtml(o.da)}</div></div>
+          <div class="flecha">⇄</div>
+          <div class="lado"><h3>Recibís</h3><div class="bandeja">${loteHtml(o.recibe)}</div></div>
+        </div>
+        <div class="resps">${filas}</div>
+        <div class="linea fin"><button data-a="cancelaroferta"><b>${todos && !alguno ? 'Hacer otra oferta' : 'Cancelar la oferta'}</b></button></div>
+      </div>`;
+    }
+    const nDa = sumaDe(c.da), nRec = sumaDe(c.rec);
+    const k = valeBanco(e, YO, limpiarLote(c.da));
+    const banco = nDa > 0 && k > 0 && k === nRec;
+    const fichas = (lado) => RES.map(r => {
+      const n = lado === 'da' ? yo.res[r] - c.da[r] : null;
+      return `<button class="ficha" data-a="tsum" data-v="${lado}:${r}" style="--c:${RES_INFO[r].color}" ${lado === 'da' && n <= 0 ? 'disabled' : ''} title="${RES_INFO[r].nombre}">${icono(r)}<b>${lado === 'da' ? `×${n}` : '+'}</b></button>`;
+    }).join('');
+    const bandeja = (lado, vacio) => {
+      const items = RES.filter(r => c[lado][r] > 0).map(r =>
+        `<button class="ficha puesta" data-a="tres" data-v="${lado}:${r}" style="--c:${RES_INFO[r].color}" title="Tocá para sacar uno">${icono(r)}<b>×${c[lado][r]}</b></button>`).join('');
+      return `<div class="bandeja">${items || `<span class="tenue">${vacio}</span>`}</div>`;
+    };
+    let pista = c.msg;
+    if (!pista && nDa && !banco) pista = k ? `Con el banco, por eso recibís ${k}: elegí ${k} ${k === 1 ? 'recurso' : 'recursos'} a la derecha.` : 'Para el banco hacen falta cantidades exactas según la tasa de cada recurso.';
+    return `<div class="caja comercio">${cabeza}
+      ${puertos}
+      <p class="sub">Tocá tus recursos para ofrecerlos y elegí a la derecha qué pedís a cambio.</p>
+      <div class="trueque">
+        <div class="lado">
+          <h3>Tus recursos</h3><div class="fichas">${fichas('da')}</div>
+          <h3>Ofrecés</h3>${bandeja('da', 'Nada todavía')}
+        </div>
+        <div class="flecha">⇄</div>
+        <div class="lado">
+          <h3>Recursos para pedir</h3><div class="fichas">${fichas('rec')}</div>
+          <h3>Pedís</h3>${bandeja('rec', 'Nada todavía')}
+        </div>
+      </div>
+      <p class="msg">${pista || '&nbsp;'}</p>
+      <div class="linea fin">
+        <button data-a="tvaciar" ${nDa || nRec ? '' : 'disabled'}><b>Vaciar</b></button>
+        <button class="principal" data-a="banco" ${ctx.puede.comercio && banco ? '' : 'disabled'} title="El barco del banco trae el cambio al instante"><b>Cambiar con el banco</b></button>
+        <button class="principal" data-a="oferta" ${ctx.puede.comercio && nDa && nRec ? '' : 'disabled'} title="Cada rival responde si acepta"><b>Ofrecer a los rivales</b></button>
+      </div>
+    </div>`;
+  }
+
+  // Un rival te ofrece un cambio: aceptás o no. Quien ofrece decide después con quién cierra.
+  function htmlOfertaRecibida() {
+    const o = e.oferta;
+    const p = e.jugadores[o.de];
+    const yo = e.jugadores[YO];
+    const alcanza = puedePagar(yo, o.recibe);
+    return `<div class="caja comercio" style="--c:${colorDe(p)}">
+      <h2>${p.nombre} te propone un cambio</h2>
+      <div class="trueque fijo">
+        <div class="lado"><h3>Te da</h3><div class="bandeja">${loteHtml(o.da)}</div></div>
+        <div class="flecha">⇄</div>
+        <div class="lado"><h3>Te pide</h3><div class="bandeja">${loteHtml(o.recibe)}</div></div>
+      </div>
+      <p class="msg">${alcanza ? 'Si aceptás, el trato se hace solo si te elige a vos.' : 'No tenés lo que te pide.'}</p>
+      <div class="mano">${manoHtml(yo, false)}</div>
+      <div class="linea fin">
+        <button class="izq" data-a="ofertamin" title="Esconde la propuesta un momento para mirar el mapa o tus cartas. Queda un botón para volver a abrirla."><b>Minimizar ▾</b></button>
+        <button data-a="responder" data-v="no"><b>Rechazar</b></button>
+        <button class="principal" data-a="responder" data-v="si" ${alcanza ? '' : 'disabled'}><b>Aceptar</b></button>
+      </div>
+    </div>`;
+  }
+
+  function htmlConfirmar() {
+    return `<div class="caja">
+      <h2>¿Terminás el turno?</h2>
+      <p class="sub">Todavía podés ${confirmar.length > 1 ? confirmar.slice(0, -1).join(', ') + ' o ' + confirmar[confirmar.length - 1] : confirmar[0]}.</p>
+      <div class="linea fin">
+        <button data-a="cerrar"><b>Seguir jugando</b></button>
+        <button class="principal" data-a="terminarsi"><b>Terminar el turno</b></button>
+      </div>
+    </div>`;
+  }
+
+  function htmlRecurso() {
+    const el = elegirRecurso, yo = e.jugadores[YO];
+    const mono = el.tipo === 'monopolio';
+    // En el Monopolio cada material muestra cuántas cartas tienen en total los rivales en la mano: no se sabe de qué.
+    const sub = mono
+      ? `Elegí un material: cada rival te entrega todos los que tenga. Entre todos tienen ${e.jugadores.reduce((s, p) => s + (p.id === YO ? 0 : totalRes(p)), 0)} cartas en la mano.`
+      : `Tomá ${RECURSOS_INVENTO} materias primas de la reserva, iguales o distintas. Llevás ${el.sel.length} de ${RECURSOS_INVENTO}${el.sel.length ? ': ' + el.sel.map(r => mini(r)).join('') : '.'}`;
+    return `<div class="caja">
+      <h2>${CARTAS[el.tipo].nombre}</h2>
+      ${foto(lamina(el.tipo, yo.civ), 'laminaelige')}
+      <p class="sub">${sub}</p>
+      <div class="mano">${RES.map(r => `<button class="naipe" data-a="recurso" data-v="${r}" style="--c:${RES_INFO[r].color}">${arteRes(r)}<small>${RES_INFO[r].nombre}</small></button>`).join('')}</div>
+      <div class="linea">${!mono && el.sel.length ? '<button data-a="recursomenos"><b>Deshacer</b></button>' : ''}<button data-a="cerrar"><b>Cancelar</b></button></div>
+    </div>`;
+  }
+
+  function htmlDescarte() {
+    const yo = e.jugadores[YO];
+    const n = ctx.descartar;
+    const van = RES.reduce((s, r) => s + descarte[r], 0);
+    const cartas = RES.map(r => `<div class="elige">
+        <div class="naipe${yo.res[r] - descarte[r] ? '' : ' vacio'}" style="--c:${RES_INFO[r].color}"><span class="cant">${yo.res[r] - descarte[r]}</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>
+        <div class="masmenos">
+          <button data-a="desc" data-v="${r}:-1" ${descarte[r] > 0 ? '' : 'disabled'}>−</button>
+          <b>${descarte[r]}</b>
+          <button data-a="desc" data-v="${r}:1" ${descarte[r] < yo.res[r] && van < n ? '' : 'disabled'}>+</button>
+        </div>
+      </div>`).join('');
+    return `<div class="caja">
+      <h2>Salió un 7</h2>
+      <p class="sub">Tenés ${totalRes(yo)} recursos, más de ${LIMITE_MANO}: elegí ${n} para descartar. Llevás ${van} de ${n}.</p>
+      <div class="mano">${cartas}</div>
+      <div class="linea"><button class="principal" data-a="descartar" ${van === n ? '' : 'disabled'}><b>Descartar ${n}</b></button></div>
+    </div>`;
+  }
+
+  // La tarjeta final no lleva barra de desplazamiento: si no entra en la ventana, se achica entera hasta entrar.
+  function ajustarFinal() {
+    const c = $('capa').querySelector('.final');
+    if (!c) return;
+    let z = 1;
+    c.style.zoom = '';
+    c.style.maxHeight = '';
+    // Los rayos de fondo son un adorno que sobresale a propósito: no cuentan para medir.
+    const rayos = c.querySelector('.rayos');
+    if (rayos) rayos.style.display = 'none';
+    for (let i = 0; i < 8 && c.scrollHeight > c.clientHeight + 1; i++) {
+      z = Math.max(0.35, z * Math.max(0.6, c.clientHeight / c.scrollHeight) * 0.98);
+      c.style.zoom = z;
+      // Con zoom, el tope en vh también se achica: se fija en píxeles reales de la ventana.
+      c.style.maxHeight = (window.innerHeight - 32) / z + 'px';
+    }
+    if (rayos) rayos.style.display = '';
+  }
+  window.addEventListener('resize', ajustarFinal);
+
+  function htmlFin() {
+    const g = e.jugadores[e.ganador];
+    const gane = g.id === YO;
+    const dato = (glifo, n, titulo) => `<span title="${titulo}">${glifo}<b>${n}</b></span>`;
+    const ficha = (p, puesto) => {
+      const mon = p.cartas.filter(c => c.tipo === 'monumento').length;
+      const logros = bonosActivos().filter(k => duenoBono(k) === p.id).map(k => BONOS[k].nombre);
+      return `<div class="puesto" style="--c:${colorDe(p)}">
+        <i class="lugar">${puesto}°</i>${cara(p.civ)}
+        <div class="quien"><b>${p.esBot ? p.nombre : nombreDe(p)}</b><span>${CIVS[p.civ].nombre}${logros.length ? ' · ' + logros.join(' y ') : ''}</span>
+          <div class="chips">${dato(GL.aldea, cuenta(e, p.id, 1), 'Pueblos')}${dato(GL.ciudad, cuenta(e, p.id, 2), 'Ciudades')}${dato(GL.camino, caminosDe(e, p.id), 'Caminos')}${dato(GL.ruta, rutaMasLarga(e, p.id), 'Cadena de caminos más larga')}${dato(GL.espada, p.exploradores, 'Caballeros jugados')}${dato(GL.carta, mon, 'Monumentos')}</div>
+        </div>
+        <div class="pts">${puntos(e, p.id)}</div>
+      </div>`;
+    };
+    const orden = [...e.jugadores].sort((a, b) => puntos(e, b.id) - puntos(e, a.id));
+    const resto = orden.filter(p => p.id !== g.id).map((p, i) => ficha(p, i + 2)).join('');
+    const mon = g.cartas.filter(c => c.tipo === 'monumento').length;
+    return `<div class="caja final" style="--c:${colorDe(g)}">
+      <div class="ganador">
+        <div class="rayos"></div>
+        <div class="estampa">${foto(`/facciones/${g.civ}.jpeg`, 'faccion')}${cara(g.civ, 'cara enorme')}</div>
+        <h1>${gane ? 'Ganaste' : 'Ganó ' + g.nombre}</h1>
+        <p class="sub">${CIVS[g.civ].nombre} llega a <b>${puntos(e, g.id)} puntos</b>. ${gane ? 'Tu imperio domina la isla.' : 'Tu imperio quedó a la sombra esta vez.'}</p>
+        <div class="chips grandes">${dato(GL.aldea, cuenta(e, g.id, 1), 'Pueblos')}${dato(GL.ciudad, cuenta(e, g.id, 2), 'Ciudades')}${dato(GL.ruta, rutaMasLarga(e, g.id), 'Cadena de caminos más larga')}${dato(GL.espada, g.exploradores, 'Caballeros jugados')}${dato(GL.carta, mon, 'Monumentos')}</div>
+        <button class="principal" data-a="nueva"><b>Nueva partida</b></button>
+      </div>
+      <div class="resto"><h3>El resto de los imperios</h3>${resto}</div>
+    </div>`;
+  }
+
+  const dorso = (i, extra = '') => `<button class="naipe tapada${extra}" data-a="robar" data-v="${i}" style="--i:${i}"><span></span></button>`;
+
+  // Saqueo: primero a quién (si hay más de un rival en la casilla) y después cuál de sus cartas, boca abajo.
+  function htmlVictima() {
+    const v = victimaActual();
+    if (v === null || v === undefined) {
+      return `<div class="caja">
+        <h2>¿A quién saquean los bandidos?</h2>
+        <div class="linea">${ctx.elegirVictima.map(id => {
+          const p = e.jugadores[id];
+          return `<button data-a="victima" data-v="${id}" style="--c:${colorDe(p)}" class="civ"><b>${p.nombre}</b><span>${totalRes(p)} recursos</span></button>`;
+        }).join('')}</div>
+      </div>`;
+    }
+    const p = e.jugadores[v];
+    const n = totalRes(p);
+    return `<div class="caja" style="--c:${colorDe(p)}">
+      <h2>Saqueá a ${p.nombre}</h2>
+      <p class="sub">Tiene ${n} ${n === 1 ? 'carta' : 'cartas'} de recurso boca abajo. Elegí una.</p>
+      <div class="mano abanico">${Array.from({ length: n }, (_, i) => dorso(i)).join('')}</div>
+    </div>`;
+  }
+
+  function htmlSaqueo() {
+    const p = e.jugadores[saqueo.victima];
+    const r = saqueo.recurso;
+    const cartas = Array.from({ length: saqueo.n }, (_, i) => (i === saqueo.idx
+      ? `<div class="naipe voltea" style="--c:${RES_INFO[r].color}">${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`
+      : dorso(i, ' quieta'))).join('');
+    return `<div class="caja" style="--c:${colorDe(p)}">
+      <h2>Saqueá a ${p.nombre}</h2>
+      <p class="sub">Te llevás 1 ${RES_INFO[r].nombre.toLowerCase()}.</p>
+      <div class="mano abanico">${cartas}</div>
+    </div>`;
+  }
+
+  function pintarCapa() {
+    let html = '';
+    if (enInicio && enAssets) {
+      $('capa').dataset.obra = '';
+      $('capa').innerHTML = htmlAssets();
+      $('capa').className = 'visible libre';
+      raiz.classList.add('en-inicio');
+      return;
+    }
+    if (enInicio) html = htmlInicio();
+    else if (!e) html = '';
+    else if (e.fase === 'fin') html = htmlFin();
+    else if (saqueo && !saqueo.espera) html = htmlSaqueo();
+    else if (ctx && ctx.descartar && descarte) html = htmlDescarte();
+    else if (ctx && ctx.elegirVictima) html = htmlVictima();
+    else if (e.oferta && e.oferta.de !== YO && e.oferta.resp[YO] === null && !ofertaMin) html = htmlOfertaRecibida();
+    else if (confirmar) html = htmlConfirmar();
+    else if (bonoModal) html = htmlBono();
+    else if (elegirRecurso) html = htmlRecurso();
+    else if (comercio) html = htmlComercio();
+    else if (construir) html = htmlConstruir();
+    else if (info) html = htmlInfo();
+    const capa = $('capa');
+    raiz.classList.toggle('en-inicio', enInicio);
+    // El modal de construcción no se redibuja si no cambió: así las piezas siguen girando sin saltos.
+    const esObra = html.includes('data-pieza=');
+    if (esObra && capa.dataset.obra === html) return;
+    capa.dataset.obra = esObra ? html : '';
+    capa.innerHTML = html;
+    capa.className = html ? 'visible' : '';
+    ajustarFinal();
+    for (const im of capa.querySelectorAll('.final img')) if (!im.complete) im.addEventListener('load', ajustarFinal, { once: true });
+    if (esObra) {
+      const elegido = capa.querySelector('[data-civ]');
+      vitrina(capa, elegido ? elegido.dataset.civ : e.jugadores[YO].civ, elegido ? elegido.dataset.color || null : colorDe(e.jugadores[YO]));
+    }
+    const l = $('lineas');
+    if (l) l.scrollTop = l.scrollHeight;
+  }
+
+  return {
+    inicio() { enInicio = true; pintarCapa(); },
+    // Datos del servidor de salas: lista de salas abiertas o la sala en la que se está.
+    sala(datos) {
+      lobby = { ...lobby, ...datos };
+      if (enInicio && !enAssets && menu === 'salas') { if ($('minombre')) leerNombre(); pintarCapa(); }
+    },
+    salaAviso(texto) { avisoSala = texto; if (enInicio) pintarCapa(); },
+    // Empieza una partida de sala: se sale del menú.
+    enJuego() {
+      enInicio = false; comercio = null; manoPrevia = {}; detalle = null; descarte = null; e = null; ctx = null;
+      lobby.sala = null;
+      sorteoPend = true; sorteoVisto.clear(); turnoSorteo++;
+      sonido.muestra(null);
+      $('capa').dataset.obra = '';
+      $('capa').innerHTML = '<div class="caja"><h2>Repartiendo el mapa...</h2></div>';
+      $('capa').className = 'visible';
+      raiz.classList.remove('en-inicio');
+    },
+    pintar(estado, contexto) {
+      e = estado; ctx = contexto; YO = contexto.yo;
+      if (!e.jugadores[YO] || enInicio) { pintarCapa(); return; }
+      if (sorteoPend && e.sorteo) {
+        const s = e.sorteo;
+        if (e.fase === 'sorteo') pintarSorteo();
+        else {
+          // Ya tiraron todos: se marca quién empieza y el cartel se va solo.
+          sorteoPend = false;
+          if (e.fase === 'preparacion' && e.prep.idx === 0 && s.gana !== null) {
+            pintarSorteo();
+            const turno = ++turnoSorteo;
+            setTimeout(() => { if (turno === turnoSorteo) $('sorteo').className = ''; }, 2600);
+          } else $('sorteo').className = '';
+        }
+      }
+      if (!ctx.puede.comercio) { comercio = null; elegirRecurso = null; }
+      // Sin propuesta pendiente, la próxima vuelve a abrirse entera.
+      if (!e.oferta || e.oferta.de === YO || e.oferta.resp[YO] !== null) ofertaMin = false;
+      if (e.actual !== YO || e.fase === 'fin') construir = false;
+      if (e.fase === 'fin') { info = null; bonoModal = null; }
+      if (!ctx.puede.terminar) confirmar = null;
+      // Si cambió la mano, lo ofrecido no puede pasar de lo que hay.
+      if (comercio) for (const r of RES) comercio.da[r] = Math.min(comercio.da[r], e.jugadores[YO].res[r]);
+      if (!ctx.elegirVictima && !saqueo) victimaSel = null;
+      if (!ctx.descartar) descarte = null;
+      else if (!descarte) descarte = ceroSel();
+      verGestos();
+      avisarColocar();
+      pintarJugadores();
+      pintarLateral();
+      pintarPanel();
+      pintarCapa();
+    },
+    // Abre el detalle de una casilla o de un jugador ({ clase, id }), o lo cierra con null.
+    detalle(sel) {
+      detalle = sel;
+      // Al abrir la ficha de un imperio suena su canción; al cerrarla o pasar a otra cosa, se corta.
+      const civ = sel && sel.clase === 'jugador' && e && !enInicio ? e.jugadores[sel.id].civ : null;
+      if (civ !== cancionDe) { cancionDe = civ; sonido.muestra(civ); }
+      if (e && !enInicio) { pintarJugadores(); pintarLateral(); }
+    },
+    // Un rival te saqueó: se ve qué carta se lleva.
+    robado(ladron, recurso) {
+      const el = $('robo');
+      const civ = { ...CIVS[ladron.civ], color: colorDe(ladron) };
+      el.innerHTML = `<div class="quien" style="--c:${civ.color}">${ladron.nombre} te saquea 1${RES_INFO[recurso].nombre.toLowerCase()}</div>
+        <div class="naipe sevá" style="--c:${RES_INFO[recurso].color}">${arteRes(recurso)}<small>${RES_INFO[recurso].nombre}</small></div>`;
+      el.className = 'visible';
+      const turno = ++avisoRobo;
+      setTimeout(() => { if (turno === avisoRobo) el.className = ''; }, 2000);
+    },
+    // Cartel corto arriba de la pantalla. Se apilan si llegan varios.
+    cartel(html, ms = 3000, clase = '') {
+      if (enInicio) return;
+      const el = document.createElement('div');
+      el.className = 'aviso ' + clase;
+      el.innerHTML = html;
+      $('avisos').appendChild(el);
+      setTimeout(() => el.classList.add('sale'), ms - 350);
+      setTimeout(() => el.remove(), ms);
+    },
+    // Un saqueo entre otros dos jugadores: se ve quién a quién, no la carta.
+    saqueo(ladron, victima) {
+      this.cartel(`<span class="pj" style="--c:${colorDe(ladron)}">${ladron.nombre}</span> saquea a <span class="pj" style="--c:${colorDe(victima)}">${victima.nombre}</span>`, 2800, 'rojo');
+    },
+    // Un cambio hecho: los recursos viajan entre los dos jugadores, o los trae el barco del banco.
+    trato(c) {
+      const a = e.jugadores[c.de], b = c.con === null ? null : e.jugadores[c.con];
+      const fila = lote => RES.filter(r => lote[r] > 0).map(r => `<span class="lote">${icono(r)}<b>×${lote[r]}</b></span>`).join('');
+      // Con el banco: si quien cambia tiene un puerto que le sirve para lo que entrega, el trato es por el puerto.
+      const ps = b ? null : puertosDe(e, a.id);
+      const porPuerto = !!ps && (ps.has('general') || RES.some(r => c.da[r] > 0 && ps.has(r)));
+      this.cartel(`<span class="pj" style="--c:${colorDe(a)}">${nombreDe(a)}</span>
+        <div class="via"><div class="ida">${fila(c.da)}<i class="fl da">⟶</i></div><div class="vuelta"><i class="fl recibe">⟵</i>${fila(c.recibe)}</div></div>
+        ${b ? `<span class="pj" style="--c:${colorDe(b)}">${nombreDe(b)}</span>` : `<span class="pj banco">${BARCO}${porPuerto ? 'Puerto' : 'Banco'}</span>`}`, 4200, 'trato');
+    },
+    // Saqueo: una carta boca abajo viaja de la tarjeta de la víctima a la del ladrón.
+    // Descarte por un 7: cartel para todos y las cartas que salen volando de la tarjeta del jugador.
+    descarte(p, sel, orden = 0) {
+      if (enInicio || !e) return;
+      const n = sumaDe(sel);
+      setTimeout(() => {
+        if (enInicio || !e) return;
+        sonido.descarte();
+        this.cartel(`<span class="pj" style="--c:${colorDe(p)}">${nombreDe(p)}</span> ${p.id === YO ? 'perdés' : 'pierde'} la mitad por el 7: <b class="pierde">−${n}</b> ${loteHtml(sel)}`, 4200, 'rojo descarte');
+        const tarjeta = document.querySelector(`#jugadores .jug[data-v="${p.id}"]`);
+        if (!tarjeta) return;
+        const rc = tarjeta.getBoundingClientRect();
+        const capa = $('vuelos');
+        const x0 = rc.right - 30, y0 = rc.top + rc.height / 2;
+        const cx = innerWidth / 2, cy = innerHeight * 0.42;
+        tarjeta.classList.add('pierde');
+        setTimeout(() => tarjeta.classList.remove('pierde'), 1600);
+        let i = 0;
+        // Cada carta descartada sale de la tarjeta, se agranda para que se vea y se pierde hacia el centro.
+        for (const r of RES) for (let k = 0; k < Math.min(sel[r] || 0, 5); k++) {
+          const img = document.createElement('img');
+          img.className = 'vuelo descartada';
+          img.src = `/iconos/${r}.png`;
+          img.style.left = x0 + 'px';
+          img.style.top = y0 + 'px';
+          capa.appendChild(img);
+          const dx = cx - x0 + (Math.random() - 0.5) * 240, dy = cy - y0 + (Math.random() - 0.5) * 160;
+          const anim = img.animate([
+            { transform: 'translate(-50%, -50%) scale(0.3)', opacity: 0 },
+            { transform: 'translate(calc(-50% + 46px), -50%) scale(1.3)', opacity: 1, offset: 0.2 },
+            { transform: `translate(calc(-50% + ${dx * 0.6}px), calc(-50% + ${dy * 0.6 - 30}px)) scale(1.25) rotate(${k % 2 ? 25 : -25}deg)`, opacity: 1, offset: 0.65 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + 60}px)) scale(0.5) rotate(${k % 2 ? 70 : -70}deg)`, opacity: 0 },
+          ], { duration: 1500, delay: i * 120, easing: 'ease-in', fill: 'both' });
+          anim.onfinish = () => img.remove();
+          setTimeout(() => img.remove(), 5000);
+          i++;
+        }
+        const chip = document.createElement('div');
+        chip.className = 'ganancia menos';
+        chip.style.setProperty('--c', '#e0483a');
+        chip.style.left = rc.right + 14 + 'px';
+        chip.style.top = rc.top + rc.height / 2 + 'px';
+        chip.style.animationDelay = '0.1s';
+        chip.innerHTML = `<span>−${n} ${GL.mano}</span>`;
+        capa.appendChild(chip);
+        setTimeout(() => chip.classList.add('sale'), 3300);
+        setTimeout(() => chip.remove(), 3700);
+      }, orden * 700);
+    },
+    // Carta de evolución jugada: todos ven quién la jugó y qué hizo.
+    cartaJugada(j) {
+      if (enInicio || !e) return;
+      const p = e.jugadores[j.pid];
+      let efecto = '';
+      if (j.tipo === 'explorador') efecto = 'mueve a los bandidos';
+      else if (j.tipo === 'carreteras') efecto = '2 caminos sin costo';
+      else if (j.tipo === 'invento') efecto = `toma de la reserva ${loteHtml(j.lote)}`;
+      else if (j.tipo === 'monopolio') efecto = `todos le entregan ${icono(j.recurso)} <b>×${j.total}</b>`;
+      this.cartel(`<span class="cartita">${arteCarta(j.tipo, p.civ)}</span><span class="pj" style="--c:${colorDe(p)}">${nombreDe(p)}</span> ${p.id === YO ? 'jugás' : 'juega'} <b class="oro">${CARTAS[j.tipo].nombre}</b>${efecto ? ': ' + efecto : ''}`, 4200, 'cartajugada');
+      if (j.tipo !== 'monopolio') return;
+      // Monopolio: de cada rival sale una carta hacia quien la jugó, con lo que pierde cada uno.
+      const victimas = Object.keys(j.quitas).map(Number);
+      victimas.forEach((v, i) => setTimeout(() => {
+        if (!enInicio && e) this.cartaViaja(v, j.pid, `−${j.quitas[v]}`, i === victimas.length - 1 ? `+${j.total}` : null);
+      }, i * 450));
+    },
+    cartaViaja(victima, ladron, menos = '−1', mas = '+1') {
+      if (enInicio || !e) return;
+      const de = document.querySelector(`#jugadores .jug[data-v="${victima}"]`), a = document.querySelector(`#jugadores .jug[data-v="${ladron}"]`);
+      if (!de || !a) return;
+      const r0 = de.getBoundingClientRect(), r1 = a.getBoundingClientRect();
+      const capa = $('vuelos');
+      const x0 = r0.right - 30, y0 = r0.top + r0.height / 2, x1 = r1.right - 30, y1 = r1.top + r1.height / 2;
+      const carta = document.createElement('div');
+      carta.className = 'cartarobada';
+      carta.style.left = x0 + 'px';
+      carta.style.top = y0 + 'px';
+      capa.appendChild(carta);
+      // Sale hacia la derecha, hace un arco y cae sobre la tarjeta del ladrón.
+      const arco = 150 + Math.abs(y1 - y0) * 0.25;
+      const anim = carta.animate([
+        { transform: 'translate(-50%, -50%) scale(0.4) rotate(0deg)', opacity: 0 },
+        { transform: 'translate(calc(-50% + 40px), -50%) scale(1.25) rotate(-8deg)', opacity: 1, offset: 0.18 },
+        { transform: `translate(calc(-50% + ${arco}px), calc(-50% + ${(y1 - y0) / 2}px)) scale(1.5) rotate(200deg)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(calc(-50% + ${x1 - x0 + 40}px), calc(-50% + ${y1 - y0}px)) scale(1.2) rotate(352deg)`, opacity: 1, offset: 0.88 },
+        { transform: `translate(calc(-50% + ${x1 - x0}px), calc(-50% + ${y1 - y0}px)) scale(0.4) rotate(360deg)`, opacity: 0 },
+      ], { duration: 1700, easing: 'ease-in-out', fill: 'both' });
+      anim.onfinish = () => carta.remove();
+      setTimeout(() => carta.remove(), 4000);
+      const chip = (rc, texto, clase, espera) => {
+        const el = document.createElement('div');
+        el.className = 'ganancia ' + clase;
+        el.style.setProperty('--c', clase === 'menos' ? '#e0483a' : '#7fd37a');
+        el.style.left = rc.right + 14 + 'px';
+        el.style.top = rc.top + rc.height / 2 + 'px';
+        el.style.animationDelay = espera + 's';
+        el.innerHTML = `<span>${texto} ${GL.mano}</span>`;
+        capa.appendChild(el);
+        setTimeout(() => el.classList.add('sale'), 2900);
+        setTimeout(() => el.remove(), 3300);
+      };
+      chip(r0, menos, 'menos', 0.1);
+      if (mas) chip(r1, mas, '', 1.4);
+    },
+    // Aviso grande de que te toca jugar.
+    tuTurno() {
+      if (enInicio || !e) return;
+      const el = $('turno');
+      el.innerHTML = `<div style="--c:${colorDe(e.jugadores[YO])}">${cara(e.jugadores[YO].civ, 'cara')}<b>Tu turno</b><span>Tirá los dados</span></div>`;
+      el.className = '';
+      void el.offsetWidth;
+      el.className = 'visible';
+      const turno = ++turnoAviso;
+      setTimeout(() => { if (turno === turnoAviso) el.className = ''; }, 2100);
+    },
+    // Cosecha de una tirada: los recursos vuelan desde el mapa hasta la tarjeta de cada jugador
+    // que cosechó, y al lado queda un rato el detalle de lo que sumó.
+    cosecha(ganancias) {
+      if (enInicio || !e) return;
+      const capa = $('vuelos');
+      const cx = innerWidth / 2, cy = innerHeight * 0.42;
+      e.jugadores.forEach(p => {
+        const lote = ganancias[p.id];
+        const tarjeta = document.querySelector(`#jugadores .jug[data-v="${p.id}"]`);
+        if (!lote || !sumaDe(lote) || !tarjeta) return;
+        const rc = tarjeta.getBoundingClientRect();
+        let i = 0;
+        for (const r of RES) for (let k = 0; k < Math.min(lote[r], 4); k++) {
+          const img = document.createElement('img');
+          img.className = 'vuelo';
+          img.src = `/iconos/${r}.png`;
+          const x0 = cx + (Math.random() - 0.5) * 220, y0 = cy + (Math.random() - 0.5) * 150;
+          img.style.left = x0 + 'px';
+          img.style.top = y0 + 'px';
+          capa.appendChild(img);
+          const dx = rc.left + 30 - x0, dy = rc.top + rc.height / 2 - y0;
+          const anim = img.animate([
+            { transform: 'translate(-50%, -50%) scale(0.2)', opacity: 0 },
+            { transform: 'translate(-50%, -50%) scale(1.5)', opacity: 1, offset: 0.25 },
+            { transform: `translate(calc(-50% + ${dx * 0.55}px), calc(-50% + ${dy * 0.55 - 40}px)) scale(1.1)`, opacity: 1, offset: 0.65 },
+            { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.5)`, opacity: 0.2 },
+          ], { duration: 1150, delay: i * 110, easing: 'ease-in-out', fill: 'both' });
+          anim.onfinish = () => img.remove();
+          setTimeout(() => img.remove(), 4000);
+          i++;
+        }
+        const chip = document.createElement('div');
+        chip.className = 'ganancia';
+        chip.style.setProperty('--c', colorDe(p));
+        chip.style.left = rc.right + 14 + 'px';
+        chip.style.top = rc.top + rc.height / 2 + 'px';
+        chip.innerHTML = RES.filter(r => lote[r] > 0).map(r => `<span>+${lote[r] > 1 ? lote[r] : ''}${icono(r)}</span>`).join('');
+        capa.appendChild(chip);
+        setTimeout(() => chip.classList.add('sale'), 2900);
+        setTimeout(() => chip.remove(), 3300);
+      });
+    },
+    // Logro conseguido: cartel grande en el centro, para todos.
+    logro(clave, p, antes = null) {
+      if (enInicio) return;
+      colaLogros.push([clave, p, antes]);
+      if (colaLogros.length > 1) return;
+      const mostrar = () => {
+        const [k, quien, previo] = colaLogros[0];
+        const el = $('logro');
+        const nom = j => (j.id === YO ? 'Vos' : j.nombre);
+        // Si el logro ya era de otro, se muestra el traspaso: quién lo pierde y quién se lo queda.
+        const traspaso = previo && previo.id !== quien.id
+          ? `<div class="traspaso">
+              <span class="pierde" style="--c:${colorDe(previo)}">${cara(previo.civ, 'cara chica')}<b>${nom(previo)}</b><em>−2 ${PV}</em></span>
+              <i>→</i>
+              <span class="gana" style="--c:${colorDe(quien)}">${cara(quien.civ, 'cara chica')}<b>${nom(quien)}</b><em>+2 ${PV}</em></span>
+            </div>`
+          : `<p>${cara(quien.civ, 'cara chica')}<b>${nom(quien)}</b> suma 2 puntos ${PV}</p>`;
+        el.innerHTML = `<div class="marco" style="--c:${colorDe(quien)}">
+          <small>${traspaso.includes('traspaso') ? 'Cambia de manos' : 'Logro conseguido'}</small>
+          ${foto(`/bonos/${k}-${quien.civ}.jpeg`, 'lam')}
+          <h2>${BONOS[k].nombre}</h2>
+          ${traspaso}
+        </div>`;
+        el.className = 'visible';
+        const turno = ++turnoLogro;
+        setTimeout(() => {
+          if (turno !== turnoLogro) return;
+          el.className = '';
+          colaLogros.shift();
+          if (colaLogros.length) mostrar();
+        }, 3800);
+      };
+      mostrar();
+    },
+    // Cartel de la tirada: quién tira y cuánto sumó. Los dados los dibuja la escena 3D.
+    dados(vals, titulo, color) {
+      const cont = $('tirada');
+      cont.innerHTML = `<div class="quien" style="--c:${color}">${titulo}</div><div class="hueco"></div><div class="suma${vals[0] + vals[1] === 7 ? ' siete' : ''}">${vals[0] + vals[1]}</div>`;
+      cont.className = 'visible';
+      return new Promise(listo => setTimeout(() => {
+        cont.className = '';
+        listo();
+      }, 2150));
+    },
+  };
+}

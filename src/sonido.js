@@ -1,0 +1,313 @@
+// Efectos de sonido hechos con Web Audio, sin archivos. Se activan con el primer clic.
+
+let ctx = null;
+let maestro = null;
+let blanco = null;
+let callado = false;
+try { callado = localStorage.getItem('imperios-sonido') === 'no'; } catch { /* sin almacenamiento */ }
+
+const VOLUMEN = 0.55;
+
+// Música de fondo: public/musica/fondo.mp3, en bucle. Tiene su propio volumen y su propio apagado.
+let pista = null;
+let musicaVol = 0.35;
+let musicaOff = false;
+try {
+  const v = parseFloat(localStorage.getItem('imperios-musica-vol'));
+  if (v >= 0 && v <= 1) musicaVol = v;
+  musicaOff = localStorage.getItem('imperios-musica') === 'no';
+} catch { /* sin almacenamiento */ }
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+
+function sonarMusica() {
+  if (musicaOff || musicaVol <= 0) { if (pista) pista.pause(); return; }
+  if (!pista) {
+    pista = new Audio('/musica/fondo.mp3');
+    pista.loop = true;
+  }
+  pista.volume = musicaVol;
+  if (pista.paused) pista.play().catch(() => {});
+}
+
+const musica = {
+  get volumen() { return musicaVol; },
+  get apagada() { return musicaOff; },
+  fijar(v) {
+    musicaVol = Math.max(0, Math.min(1, Number(v) || 0));
+    guardar('imperios-musica-vol', String(musicaVol));
+    sonarMusica();
+  },
+  alternar() {
+    musicaOff = !musicaOff;
+    guardar('imperios-musica', musicaOff ? 'no' : 'si');
+    sonarMusica();
+    return musicaOff;
+  },
+};
+
+function activar() {
+  sonarMusica();
+  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  ctx = new AC();
+  maestro = ctx.createGain();
+  maestro.gain.value = callado ? 0 : VOLUMEN;
+  maestro.connect(ctx.destination);
+  blanco = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const d = blanco.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // Un poco de sala: le da cuerpo a los efectos, que solos suenan secos.
+  const largo = Math.floor(ctx.sampleRate * 1.4);
+  const impulso = ctx.createBuffer(2, largo, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const ch = impulso.getChannelData(c);
+    for (let i = 0; i < largo; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / largo, 3.2);
+  }
+  const sala = ctx.createConvolver();
+  sala.buffer = impulso;
+  const mojado = ctx.createGain();
+  mojado.gain.value = 0.3;
+  maestro.connect(sala);
+  sala.connect(mojado);
+  mojado.connect(ctx.destination);
+  oleaje();
+}
+
+// Nota con ataque corto y caída. "hasta" desliza la frecuencia.
+function tono(f, t0, dur, { tipo = 'sine', vol = 0.2, hasta = null } = {}) {
+  const t = ctx.currentTime + t0;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = tipo;
+  o.frequency.setValueAtTime(f, t);
+  if (hasta) o.frequency.exponentialRampToValueAtTime(hasta, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(maestro);
+  o.start(t);
+  o.stop(t + dur + 0.03);
+}
+
+// Golpe de ruido filtrado: sirve para madera, piedra, cartas y dados.
+function golpe(t0, dur, { vol = 0.25, f = 1200, q = 1, filtro = 'bandpass', hasta = null } = {}) {
+  const t = ctx.currentTime + t0;
+  const s = ctx.createBufferSource();
+  s.buffer = blanco;
+  const fl = ctx.createBiquadFilter();
+  fl.type = filtro;
+  fl.frequency.setValueAtTime(f, t);
+  if (hasta) fl.frequency.exponentialRampToValueAtTime(hasta, t + dur);
+  fl.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(fl).connect(g).connect(maestro);
+  s.start(t, Math.random());
+  s.stop(t + dur + 0.03);
+}
+
+// Mar de fondo: ruido grave que sube y baja despacio.
+function oleaje() {
+  const s = ctx.createBufferSource();
+  s.buffer = blanco;
+  s.loop = true;
+  const fl = ctx.createBiquadFilter();
+  fl.type = 'lowpass';
+  fl.frequency.value = 520;
+  const g = ctx.createGain();
+  g.gain.value = 0.035;
+  const lfo = ctx.createOscillator();
+  lfo.frequency.value = 0.11;
+  const prof = ctx.createGain();
+  prof.gain.value = 0.022;
+  lfo.connect(prof).connect(g.gain);
+  s.connect(fl).connect(g).connect(maestro);
+  s.start();
+  lfo.start();
+}
+
+const con = fn => (...a) => { if (ctx && !callado) fn(...a); };
+
+// Efectos grabados de public/sonidos. Si el archivo falta, no suena nada.
+const grabados = {};
+function archivo(nombre, vol = 0.5) {
+  if (callado) return;
+  const a = grabados[nombre] || (grabados[nombre] = new Audio(`/sonidos/${nombre}.mp3`));
+  a.volume = vol;
+  a.currentTime = 0;
+  a.play().catch(() => {});
+}
+// Sonido de un material al tocar su casilla. Los archivos largos se cortan con una caída a los 3 segundos.
+let ambiente = null, turnoAmbiente = 0, muestraActual = null;
+// Puerto: sus dos grabaciones suenan a la vez, superpuestas, y se apagan juntas a los 5 segundos.
+let delPuerto = [];
+function puerto() {
+  if (callado) return;
+  const turno = ++turnoAmbiente;
+  if (ambiente) ambiente.pause();
+  for (const a of delPuerto) a.pause();
+  const audios = delPuerto = ['puerto-1', 'puerto-2'].map(n => {
+    const a = new Audio(`/sonidos/${n}.mp3`);
+    a.volume = 0.6;
+    return a;
+  });
+  for (const a of audios) a.play().catch(() => {});
+  setTimeout(() => {
+    const baja = setInterval(() => {
+      if (turno !== turnoAmbiente || audios[0].volume <= 0.05) { for (const a of audios) a.pause(); clearInterval(baja); return; }
+      for (const a of audios) a.volume = Math.max(0, a.volume - 0.04);
+    }, 60);
+  }, 5000);
+}
+function material(r) {
+  if (callado) return;
+  const turno = ++turnoAmbiente;
+  if (ambiente) ambiente.pause();
+  for (const a of delPuerto) a.pause();
+  const a = ambiente = new Audio(`/sonidos/res-${r}.mp3`);
+  // La arcilla está grabada más baja que el resto: suena al doble.
+  a.volume = r === 'arcilla' ? 1 : 0.5;
+  a.play().catch(() => {});
+  // El del trigo es muy corto (menos de un segundo): suena dos veces seguidas.
+  if (r === 'grano') {
+    a.addEventListener('ended', () => {
+      if (turno !== turnoAmbiente || callado) return;
+      a.currentTime = 0;
+      a.play().catch(() => {});
+    }, { once: true });
+  }
+  setTimeout(() => {
+    const baja = setInterval(() => {
+      if (turno !== turnoAmbiente || a.volume <= 0.05) { a.pause(); clearInterval(baja); return; }
+      a.volume = Math.max(0, a.volume - 0.05);
+    }, 60);
+  }, 3000);
+}
+// Baja la música un rato para que se luzca un efecto largo.
+function bajarMusica(seg) {
+  if (!pista || pista.paused) return;
+  pista.volume = musicaVol * 0.25;
+  setTimeout(() => { if (pista) pista.volume = musicaVol; }, seg * 1000);
+}
+// Acorde de metales: varias sierras apenas desafinadas.
+function metal(notas, t0, dur, vol = 0.07) {
+  for (const f of notas) for (const d of [0.996, 1, 1.004]) tono(f * d, t0, dur, { tipo: 'sawtooth', vol });
+}
+const timbal = (t0, vol = 0.4) => { tono(98, t0, 0.5, { vol, hasta: 55 }); golpe(t0, 0.18, { vol: vol * 0.6, f: 180, q: 0.8 }); };
+
+// Temas cortos de los imperios de fantasía, para mientras no tengan su música grabada.
+const TEMAS = {
+  // Tambores de guerra y cuernos graves.
+  orcos() {
+    for (const t of [0, 0.22, 0.44, 0.88, 1.1, 1.32, 1.76, 1.98, 2.2, 2.42, 2.64]) timbal(t, t % 0.88 < 0.01 ? 0.5 : 0.34);
+    metal([98, 147], 0, 0.8, 0.09); metal([117, 175], 0.88, 0.8, 0.09); metal([131, 196], 1.76, 0.8, 0.09);
+    timbal(3.08, 0.6); metal([98, 147, 196, 294], 3.08, 1.5, 0.08);
+  },
+  // Órgano menor y campana.
+  muertos() {
+    const acorde = (notas, t, d) => { for (const f of notas) { tono(f, t, d, { tipo: 'square', vol: 0.035 }); tono(f * 2, t, d, { tipo: 'triangle', vol: 0.05 }); } };
+    acorde([147, 175, 220], 0, 1.3); acorde([117, 147, 175], 1.1, 1.3); acorde([98, 117, 147], 2.2, 1.3); acorde([110, 139, 165], 3.1, 0.9); acorde([73, 147, 175, 220], 3.8, 2);
+    for (const t of [0, 2.2, 3.8]) { tono(440, t, 1.8, { vol: 0.1 }); tono(1108, t, 1.1, { vol: 0.04 }); }
+  },
+  // Arpa y flauta.
+  elfos() {
+    [294, 370, 440, 587, 740, 587, 440, 370, 330, 415, 494, 659, 831, 659, 494, 415, 294, 370, 440, 587, 740, 880, 1175]
+      .forEach((f, i) => tono(f, i * 0.16, 0.9, { tipo: 'triangle', vol: 0.11 }));
+    for (const [f, t, d] of [[880, 0.3, 0.7], [988, 1, 0.5], [831, 1.5, 0.9], [740, 2.5, 0.5], [880, 3, 0.6], [1175, 3.6, 1.6]]) tono(f, t, d, { vol: 0.09 });
+  },
+};
+const tema = con(civ => TEMAS[civ]());
+
+export const sonido = {
+  activar,
+  musica,
+  get callado() { return callado; },
+  alternar() {
+    callado = !callado;
+    try { localStorage.setItem('imperios-sonido', callado ? 'no' : 'si'); } catch { /* sin almacenamiento */ }
+    if (maestro) maestro.gain.value = callado ? 0 : VOLUMEN;
+    return callado;
+  },
+  clic: con(() => golpe(0, 0.04, { vol: 0.12, f: 2600, q: 2 })),
+  // Los tiempos acompañan los rebotes de los dados en pantalla.
+  dados: con(() => {
+    for (let i = 0; i < 5; i++) golpe(i * 0.035, 0.03, { vol: 0.1, f: 2200 + Math.random() * 1500, q: 3 });
+    for (const [t, v] of [[0.2, 0.42], [0.27, 0.3], [0.6, 0.3], [0.68, 0.22], [1.0, 0.16], [1.06, 0.1]]) {
+      golpe(t, 0.07, { vol: v, f: 900 + Math.random() * 500, q: 1.5 });
+      tono(150, t, 0.06, { vol: v * 0.5, hasta: 70 });
+    }
+  }),
+  recurso: con(() => { tono(880, 0, 0.16, { tipo: 'triangle', vol: 0.14 }); tono(1320, 0.07, 0.22, { tipo: 'triangle', vol: 0.12 }); }),
+  // Camino: el mismo impacto que pueblos y ciudades, más suave, cuando toca el mapa.
+  camino: con(() => setTimeout(() => archivo('impacto', 0.45), 450)),
+  // Pueblo y ciudad: el impacto grabado (public/sonidos/impacto.mp3), un poco más fuerte para la ciudad.
+  // Suena cuando la pieza toca el mapa: la caída dura 0,48 s (Mundo.caer).
+  pueblo: con(() => setTimeout(() => archivo('impacto', 0.7), 450)),
+  ciudad: con(() => setTimeout(() => archivo('impacto', 1), 450)),
+  carta: con(() => { golpe(0, 0.16, { vol: 0.22, f: 3200, q: 0.7, filtro: 'highpass', hasta: 6000 }); tono(700, 0.1, 0.12, { vol: 0.08 }); }),
+  jugarCarta: con(() => {
+    archivo('magia', 0.35);
+    golpe(0, 0.12, { vol: 0.2, f: 3000, q: 0.7, filtro: 'highpass' });
+    for (const [f, t] of [[587, 0.06], [880, 0.16], [1175, 0.26]]) tono(f, t, 0.3, { vol: 0.12 });
+  }),
+  bandidos: con(() => {
+    tono(110, 0, 0.7, { tipo: 'sawtooth', vol: 0.12, hasta: 62 });
+    tono(165, 0.05, 0.6, { tipo: 'square', vol: 0.05, hasta: 90 });
+    for (const t of [0.1, 0.32]) golpe(t, 0.12, { vol: 0.3, f: 220, q: 1.2 });
+  }),
+  cerco: con(() => { for (const t of [0, 0.09, 0.18, 0.27]) golpe(t, 0.07, { vol: 0.28, f: 800 - t * 900, q: 2 }); }),
+  descarte: con(() => { for (const t of [0, 0.08, 0.16]) golpe(t, 0.1, { vol: 0.16, f: 2400, q: 0.8, filtro: 'highpass' }); tono(330, 0.1, 0.3, { vol: 0.1, hasta: 196 }); }),
+  // Monedas: varios tintineos metálicos.
+  cambio: con(() => {
+    for (const [f, t] of [[2637, 0], [3136, 0.07], [2349, 0.15], [3520, 0.22], [2794, 0.31]]) {
+      tono(f, t, 0.22, { tipo: 'triangle', vol: 0.09 });
+      tono(f * 1.5, t, 0.12, { vol: 0.04 });
+      golpe(t, 0.03, { vol: 0.08, f: 6000, q: 2 });
+    }
+  }),
+  // Logro: toque de trompetas con redoble.
+  logro: con(() => {
+    bajarMusica(3.5);
+    // Suena solo el efecto grabado (public/sonidos/logro.mp3).
+    archivo('logro', 0.8);
+  }),
+  turno: con(() => { tono(659, 0, 0.35, { vol: 0.13 }); tono(988, 0.12, 0.5, { vol: 0.11 }); }),
+  error: con(() => tono(180, 0, 0.18, { tipo: 'square', vol: 0.06, hasta: 120 })),
+  ver: con(() => { tono(1245, 0, 0.09, { vol: 0.08 }); tono(1661, 0.05, 0.14, { vol: 0.07 }); }),
+  material,
+  puerto,
+  // Final de partida: suena la música de victoria de la civilización que ganó (public/sonidos/victoria-<civ>.mp3).
+  // Si el archivo falta, queda la fanfarria hecha por código.
+  victoria(civ) {
+    if (callado) return;
+    bajarMusica(7);
+    const a = new Audio(`/sonidos/victoria-${civ}.mp3`);
+    a.volume = 0.7;
+    a.play().catch(() => (TEMAS[civ] ? tema(civ) : sonido.fanfarria()));
+  },
+  // Al elegir un imperio en el menú suena su música. Con null se corta la que esté sonando.
+  muestra(civ) {
+    if (muestraActual) { muestraActual.pause(); muestraActual = null; }
+    if (!civ || callado) return;
+    bajarMusica(6);
+    const a = muestraActual = new Audio(`/sonidos/victoria-${civ}.mp3`);
+    a.volume = 0.6;
+    // Si falta el archivo suena el tema hecho por código, salvo que ya se haya elegido otro imperio.
+    a.play().catch(() => { if (muestraActual === a && TEMAS[civ]) tema(civ); });
+  },
+  fanfarria: con(() => {
+    const DO = [262, 330, 392, 523], FA = [349, 440, 523, 698], SOL = [392, 494, 587, 784], LAm = [220, 330, 440, 523];
+    for (const t of [0, 0.3, 0.45, 0.6]) timbal(t, 0.4);
+    metal(DO, 0, 0.28); metal(DO, 0.3, 0.13); metal(DO, 0.45, 0.13); metal(SOL, 0.6, 0.85);
+    timbal(1.5, 0.45); metal(LAm, 1.5, 0.7); timbal(2.25, 0.45); metal(FA, 2.25, 0.7);
+    for (const t of [3, 3.18, 3.36]) timbal(t, 0.42);
+    metal(SOL, 3, 0.5); metal([523, 659, 784, 1047, 1319], 3.55, 2.6, 0.075);
+    timbal(3.55, 0.6);
+    tono(131, 3.55, 2.6, { tipo: 'sawtooth', vol: 0.09 });
+    for (const [f, t] of [[1047, 3.6], [1319, 3.85], [1568, 4.1], [2093, 4.35], [1568, 4.7], [2093, 5.05]]) tono(f, t, 0.9, { tipo: 'triangle', vol: 0.1 });
+    for (let i = 0; i < 10; i++) golpe(3.55 + i * 0.05, 0.4, { vol: 0.05, f: 7000, q: 0.5, filtro: 'highpass' });
+  }),
+  derrota: con(() => { for (const [f, t] of [[392, 0], [349, 0.28], [311, 0.56], [262, 0.84]]) tono(f, t, 0.5, { tipo: 'triangle', vol: 0.16 }); }),
+};

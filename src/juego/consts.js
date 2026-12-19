@@ -1,0 +1,101 @@
+// Datos fijos del juego: recursos, terrenos, civilizaciones, cartas y costos.
+
+export const RES = ['madera', 'arcilla', 'grano', 'carne', 'piedra'];
+
+export const RES_INFO = {
+  madera: { nombre: 'Madera', color: '#4f9a45' },
+  arcilla: { nombre: 'Arcilla', color: '#c9603a' },
+  grano: { nombre: 'Trigo', color: '#e8c648' },
+  carne: { nombre: 'Oveja', color: '#e58a9a' },
+  piedra: { nombre: 'Piedra', color: '#9aa3ad' },
+};
+
+export const TERRENOS = {
+  bosque: { nombre: 'Bosque', res: 'madera', color: 0x3c7a36 },
+  barrial: { nombre: 'Barrial', res: 'arcilla', color: 0xb7603d },
+  campos: { nombre: 'Campos', res: 'grano', color: 0xd9bf4a },
+  pradera: { nombre: 'Pradera', res: 'carne', color: 0x86c25a },
+  montana: { nombre: 'Montaña', res: 'piedra', color: 0x8b9299 },
+  desierto: { nombre: 'Desierto', res: null, color: 0xe3cf95 },
+};
+
+export const CIVS = {
+  egipto: { nombre: 'Egipto', color: '#e0b040' },
+  roma: { nombre: 'Roma', color: '#c8362e' },
+  china: { nombre: 'China', color: '#1e9e7a' },
+  maya: { nombre: 'Maya', color: '#2d7dd2' },
+  india: { nombre: 'India', color: '#b0409a' },
+  // Imperios de fantasía: como los demás, cambian solo el aspecto.
+  orcos: { nombre: 'Orcos', color: '#e2772a' },
+  muertos: { nombre: 'No-muertos', color: '#e6e2d6' },
+  elfos: { nombre: 'Elfos', color: '#4fc3e8' },
+};
+
+// Mazo de cartas de evolución (25 en total): n es cuántas hay de cada una.
+export const CARTAS = {
+  explorador: { nombre: 'Caballero', n: 14, texto: 'Mové a los bandidos a otra casilla y saqueá a un rival.' },
+  monumento: { nombre: 'Monumento', n: 5, texto: 'Vale 1 punto. Queda oculto y cuenta sin jugarlo.' },
+  carreteras: { nombre: 'Carreteras', n: 2, texto: 'Colocá 2 caminos sin costo, en el momento.' },
+  invento: { nombre: 'Invento', n: 2, texto: 'Tomá de la reserva 2 materias primas a tu elección.' },
+  monopolio: { nombre: 'Monopolio', n: 2, texto: 'Elegí un material: cada rival te entrega todos los que tenga en la mano.' },
+};
+export const CAMINOS_CARRETERAS = 2;
+export const RECURSOS_INVENTO = 2;
+
+// Colores de jugador: se eligen aparte del imperio. Los cinco primeros son los de siempre de cada imperio.
+export const COLORES = {
+  dorado: { nombre: 'Dorado', color: '#e0b040' },
+  rojo: { nombre: 'Rojo', color: '#c8362e' },
+  verde: { nombre: 'Verde', color: '#1e9e7a' },
+  azul: { nombre: 'Azul', color: '#2d7dd2' },
+  violeta: { nombre: 'Violeta', color: '#b0409a' },
+  naranja: { nombre: 'Naranja', color: '#e2772a' },
+  celeste: { nombre: 'Celeste', color: '#4fc3e8' },
+  blanco: { nombre: 'Blanco', color: '#e6e2d6' },
+  negro: { nombre: 'Negro', color: '#4a4652' },
+};
+export const COLOR_DE_CIV = { egipto: 'dorado', roma: 'rojo', china: 'verde', maya: 'azul', india: 'violeta', orcos: 'naranja', muertos: 'blanco', elfos: 'celeste' };
+// Color de un jugador de la partida (las partidas viejas no lo traen: vale el de su imperio).
+export const colorDe = p => (p && COLORES[p.color] ? COLORES[p.color].color : CIVS[p.civ].color);
+
+export const LIMITES ={ camino: 15, aldea: 5, ciudad: 4 };
+export const PUNTOS_NIVEL = [0, 1, 2];
+export const PRODUCE_NIVEL = [0, 1, 2];
+export const META = 10;
+export const RUTA_MIN = 5;
+export const EJERCITO_MIN = 3;
+// Mayor Puerto: puntos en puertos (pueblo 1, ciudad 2, por cada puerto distinto que ocupa el jugador).
+export const PUERTO_MIN = 3;
+// Opciones que se eligen antes de empezar: a cuántos puntos se juega, segundos por turno y qué logros valen.
+export const LOGROS = ['ruta', 'ejercito', 'puerto'];
+export const META_MIN = 8, META_MAX = 12;
+export const SEGUNDOS = [45, 60, 90, 120, 180];
+export const LOGROS_MIN = 2;
+export function opcionesDe(op) {
+  const o = op || {};
+  const meta = Math.round(Number(o.meta));
+  const logros = LOGROS.filter(k => Array.isArray(o.logros) && o.logros.includes(k));
+  return {
+    meta: meta >= META_MIN && meta <= META_MAX ? meta : META,
+    segundos: SEGUNDOS.includes(Number(o.segundos)) ? Number(o.segundos) : 90,
+    logros: logros.length >= LOGROS_MIN ? logros : [...LOGROS],
+  };
+}
+// Con un 7, quien tenga más recursos que esto descarta la mitad.
+export const LIMITE_MANO = 7;
+export const TASA_BANCO = 4;
+export const TASA_GENERAL = 3;
+export const TASA_PUERTO = 2;
+export const N_PUERTOS = 8;
+
+const COSTOS = {
+  camino: { madera: 1, arcilla: 1 },
+  aldea: { madera: 1, arcilla: 1, grano: 1, carne: 1 },
+  ciudad: { grano: 2, piedra: 3 },
+  carta: { grano: 1, carne: 1, piedra: 1 },
+};
+
+// Todas las civilizaciones pagan lo mismo: ninguna tiene habilidades propias.
+export function costoDe(civ, tipo) {
+  return { ...COSTOS[tipo] };
+}

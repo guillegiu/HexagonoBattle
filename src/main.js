@@ -1,0 +1,748 @@
+// Conduce la partida: une reglas, bots, escena 3D, sonido, salas e interfaz.
+// La partida corre en un solo navegador: el de quien juega solo o el del anfitrión de la sala.
+// Los invitados mandan sus acciones al anfitrión y dibujan el estado que él les devuelve.
+
+import './estilo.css';
+import { Mundo } from './vista/mundo.js';
+import { crearUI } from './ui.js';
+import { sonido } from './sonido.js';
+import { conectar } from './red.js';
+import * as R from './juego/reglas.js';
+import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta } from './juego/bot.js';
+import { mezclar } from './juego/tablero.js';
+import { CIVS, TERRENOS, colorDe } from './juego/consts.js';
+
+const TIPOS = ['camino', 'aldea', 'ciudad'];
+const NOMBRE = { camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' };
+const SONIDO_DE = { camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad', carta: 'jugarCarta', compra: 'carta' };
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+const mundo = new Mundo(document.getElementById('escena'));
+// Cuando el cerco de los bandidos cambia de casilla, suenan los bandidos en todos los navegadores.
+mundo.alBandidos = () => sonido.material('ladron');
+let e = null;
+let YO = 0;
+let modo = null;
+let tiro = 0;
+let partida = 0;
+let ocupado = false;
+let alDescartar = null;
+let finSonado = false;
+let roboVisto = 0;
+let descarteVisto = 0, cartaVista = 0;
+let pausaRobo = false;
+let vistoRuta = null, vistoEjercito = null, vistoPuerto = null, cambioVisto = 0, cosechaVista = 0;
+// Reloj de turno: solo corre en salas con más de una persona. Lo lleva el anfitrión.
+const T_TURNO = 90000, T_PREP = 60000, T_CORTO = 20000;
+const reloj = { clave: null, fin: null };
+let finLocal = null, venciendo = false;
+
+// Sala: rol 'solo' (contra bots), 'anfitrion' o 'invitado'.
+let rol = 'solo';
+let red = null;
+let sala = null;
+let miAsiento = null;
+let pidDe = new Map();
+let nPedido = 0;
+const pendientes = new Map();
+
+const ui = crearUI({
+  empezar, nueva, assets, probarDados, inspeccionar, salas,
+  tirar: () => pedir({ t: 'tirar' }),
+  sorteo: () => pedir({ t: 'sorteo' }),
+  modo: cambiarModo,
+  terminar: () => { modo = null; sonido.clic(); return pedir({ t: 'terminar' }); },
+  banco: (da, recibe) => pedir({ t: 'banco', da, recibe }),
+  oferta: (da, recibe) => pedir({ t: 'oferta', da, recibe }),
+  gesto: (tipo, r) => pedir({ t: 'gesto', tipo, r }),
+  responder: si => pedir({ t: 'responder', si }),
+  cerrarTrato: con => pedir({ t: 'cerrar', con }),
+  cancelarOferta: () => pedir({ t: 'cancelar' }),
+  centrar: () => mundo.camaraInicial(),
+  // Marca en el mapa todo lo del jugador de este navegador y lleva la vista ahí.
+  ubicar: () => { if (!e) return; inspeccionar({ clase: 'jugador', id: YO }); mundo.enfocarJugador(e, YO); },
+  fotoCasilla: id => mundo.fotoCasilla(id),
+  fotoPuerto: id => mundo.fotoPuerto(id),
+  plano: si => mundo.plano(si),
+  victima: v => pedir({ t: 'robar', victima: v }),
+  carta: () => pedir({ t: 'carta' }),
+  jugar: (tipo, opcion) => pedir({ t: 'jugar', tipo, opcion }).then(ok => { if (ok) { modo = tipo === 'carreteras' ? 'camino' : null; pintar(); } }),
+  descartar: sel => pedir({ t: 'descartar', sel }),
+  refrescar: () => { if (!e) return; if (rol === 'invitado') pintar(); else refrescar(); },
+});
+mundo.alInspeccionar = inspeccionar;
+fondo();
+if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
+
+// Tablero de muestra que gira detrás de la pantalla de inicio.
+function fondo() {
+  const demo = R.crearPartida({ civ: 'egipto', bots: 3, todosBots: true });
+  R.sortear(demo);
+  while (demo.fase === 'preparacion') botPreparar(demo);
+  mundo.construir(demo);
+  mundo.girarSolo(true);
+  ui.inicio();
+}
+
+// Muestrario de piezas para revisar cómo quedaron.
+function assets(abrir) {
+  if (!abrir) return fondo();
+  mundo.girarSolo(false);
+  mundo.galeria();
+}
+
+function probarDados() {
+  sonido.dados();
+  mundo.tirarDados([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]);
+}
+
+function reiniciar() {
+  partida++;
+  modo = null;
+  ocupado = false;
+  alDescartar = null;
+  finSonado = false;
+  roboVisto = 0;
+  descarteVisto = 0; cartaVista = 0;
+  pausaRobo = false;
+  vistoRuta = null; vistoEjercito = null; vistoPuerto = null; cambioVisto = 0; cosechaVista = 0;
+  reloj.clave = null; reloj.fin = null; finLocal = null;
+  pendientes.clear();
+}
+
+function empezar(civ, bots, opciones = null, color = null) {
+  reiniciar();
+  rol = 'solo';
+  YO = 0;
+  e = R.crearPartida({ humanos: [{ civ, nombre: 'Vos', color }], bots, opciones });
+  mundo.girarSolo(false);
+  mundo.construir(e);
+  arrancar();
+}
+
+function nueva() {
+  reiniciar();
+  e = null;
+  if (rol !== 'solo' && red) red.enviar({ t: 'salir' });
+  rol = 'solo';
+  sala = null;
+  fondo();
+}
+
+// ---- Salas.
+
+function salas(que, dato) {
+  if (que === 'abrir') {
+    if (!red) red = conectar(recibir, () => { red = null; if (rol !== 'solo' && e) { ui.salaAviso('Se cortó la conexión con la sala.'); nueva(); } else { sala = null; ui.sala({ conectado: false }); } });
+    red.enviar({ t: 'listar' });
+    return;
+  }
+  if (!red) return;
+  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op });
+  else if (que === 'unirse') red.enviar({ t: 'unirse', codigo: dato.codigo, jugador: dato.jugador, civ: dato.civ, color: dato.color });
+  else red.enviar({ t: que, ...dato });
+}
+
+function recibir(m) {
+  if (m.t === 'salas') { if (!sala) ui.sala({ conectado: true, salas: m.salas, direcciones: m.direcciones, sala: null }); }
+  else if (m.t === 'sala') { sala = m.sala; miAsiento = m.tu; if (!e) ui.sala({ conectado: true, sala: m.sala, tu: m.tu, direcciones: m.direcciones }); }
+  else if (m.t === 'error') ui.salaAviso(m.texto);
+  else if (m.t === 'cerrada') {
+    sala = null;
+    if (e) { ui.salaAviso('El anfitrión cerró la sala.'); nueva(); }
+    red.enviar({ t: 'listar' });
+  } else if (m.t === 'iniciar') iniciarSala(m);
+  else if (m.t === 'estado') recibirEstado(m.e);
+  else if (m.t === 'ev') recibirEvento(m);
+  else if (m.t === 'accion') {
+    const pid = pidDe.get(m.de);
+    const v = pid === undefined ? null : aplicar(pid, m.a);
+    Promise.resolve(v).then(valor => red && red.enviar({ t: 'res', para: m.de, id: m.id, v: valor === undefined ? null : valor }));
+  } else if (m.t === 'res') {
+    const ok = pendientes.get(m.id);
+    pendientes.delete(m.id);
+    if (ok) ok(m.v);
+  } else if (m.t === 'salio') alIrse(m.asiento);
+}
+
+function iniciarSala(m) {
+  reiniciar();
+  YO = m.asientos.indexOf(miAsiento);
+  pidDe = new Map(m.asientos.map((a, i) => [a, i]));
+  mundo.girarSolo(false);
+  ui.enJuego();
+  if (sala && sala.anfitrion === miAsiento) {
+    rol = 'anfitrion';
+    e = R.crearPartida({ humanos: m.humanos, bots: m.bots, opciones: m.op });
+    mundo.construir(e);
+    arrancar();
+  } else {
+    rol = 'invitado';
+    e = null;
+  }
+}
+
+// Invitado: llega el estado nuevo desde el anfitrión.
+function recibirEstado(nuevo) {
+  if (rol !== 'invitado') return;
+  const antes = e;
+  const primero = !e;
+  e = nuevo;
+  finLocal = typeof e.resta === 'number' ? Date.now() + e.resta : null;
+  ocupado = false;
+  if (primero) mundo.construir(e);
+  if (antes) {
+    if (R.totalRes(e.jugadores[YO]) > R.totalRes(antes.jugadores[YO]) && e.tiradas.length > antes.tiradas.length) sonido.recurso();
+    if (e.fase === 'tirar' && e.actual === YO && !(antes.fase === 'tirar' && antes.actual === YO)) avisarTurno();
+  }
+  pintar();
+}
+
+function recibirEvento(m) {
+  if (rol !== 'invitado' || !e) return;
+  if (m.ev === 'son') sonido[m.n]();
+  else if (m.ev === 'destacar') { if (mundo.destacarCasillas(m.ids)) sonido.material('ladron'); }
+  else if (m.ev === 'dados') {
+    const p = e.jugadores[m.pid];
+    ocupado = true;
+    pintar();
+    sonido.dados();
+    ui.dados(m.vals, m.pid === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p));
+    mundo.tirarDados(m.vals);
+  }
+}
+
+// Anfitrión: alguien se fue en plena partida. Su imperio lo sigue un bot.
+function alIrse(asiento) {
+  const pid = pidDe.get(asiento);
+  pidDe.delete(asiento);
+  if (!e || pid === undefined || e.fase === 'fin') return;
+  const p = e.jugadores[pid];
+  p.esBot = true;
+  p.nombre = CIVS[p.civ].nombre;
+  if (e.oferta && e.oferta.resp[pid] === null) R.responderOferta(e, pid, botAcepta(e, pid, e.oferta.de, e.oferta.da, e.oferta.recibe));
+  if (e.oferta && e.oferta.de === pid) e.oferta = null;
+  if (e.fase === 'sorteo') {
+    tirarEnSorteo(pid);
+  } else if (e.fase === 'descartar') {
+    botDescartar(e, pid);
+    revisarDescartes();
+  } else if (e.actual === pid) {
+    if (e.fase === 'barbaros') botBarbaros(e);
+    if (e.fase === 'robar') R.robar(e, pid, e.victimas[0]);
+    if (!ocupado) turnoBot();
+  }
+  refrescar();
+}
+
+const difundir = msg => { if (rol === 'anfitrion' && red) red.enviar(msg); };
+// Suena acá y en los demás navegadores de la sala.
+function son(n) {
+  sonido[n]();
+  difundir({ t: 'ev', ev: 'son', n });
+}
+
+// Pide una acción del jugador de este navegador. Devuelve una promesa con el resultado.
+function pedir(a) {
+  if (!e) return Promise.resolve(null);
+  if (rol !== 'invitado') return Promise.resolve(aplicar(YO, a));
+  return new Promise(ok => {
+    const id = ++nPedido;
+    pendientes.set(id, ok);
+    red.enviar({ t: 'accion', id, a });
+  });
+}
+
+// Aplica la acción de un jugador sobre la partida (solo en el navegador que la lleva).
+function aplicar(pid, a) {
+  if (!e || e.fase === 'fin') return null;
+  const esTurno = e.actual === pid;
+  switch (a.t) {
+    case 'sorteo':
+      return tirarEnSorteo(pid);
+    case 'prepAldea': {
+      const ok = esTurno && R.prepAldea(e, a.id);
+      if (ok) son('pueblo');
+      refrescar();
+      return ok;
+    }
+    case 'prepCamino': {
+      const ok = esTurno && R.prepCamino(e, a.id);
+      if (ok) { son('camino'); avanzar(); }
+      return ok;
+    }
+    case 'tirar':
+      if (!esTurno || e.fase !== 'tirar' || ocupado) return false;
+      lanzar();
+      return true;
+    case 'mover': {
+      const ok = R.moverBarbaros(e, pid, a.id);
+      if (ok) son('cerco');
+      refrescar();
+      return ok;
+    }
+    case 'robar': {
+      const r = R.robar(e, pid, a.victima);
+      if (r) son('carta');
+      // Quien roba desde este navegador refresca cuando termina de ver la carta.
+      if (pid !== YO) refrescar();
+      return r;
+    }
+    case 'construir': {
+      const ok = R.construir(e, pid, a.tipo, a.id);
+      if (ok) son(SONIDO_DE[a.tipo]);
+      refrescar();
+      return ok;
+    }
+    case 'terminar':
+      if (!esTurno || e.fase !== 'principal') return false;
+      R.terminarTurno(e);
+      avanzar();
+      return true;
+    case 'banco': {
+      const ok = R.cambioBanco(e, pid, a.da, a.recibe);
+      refrescar();
+      return ok;
+    }
+    // Oferta a los rivales: los bots responden al instante; las personas, desde su pantalla.
+    case 'oferta': {
+      if (!R.proponer(e, pid, a.da, a.recibe)) return false;
+      const o = e.oferta;
+      for (const b of e.jugadores) if (b.esBot && b.id !== pid) R.responderOferta(e, b.id, botAcepta(e, b.id, pid, o.da, o.recibe));
+      refrescar();
+      return true;
+    }
+    case 'gesto': {
+      const ok = R.gesto(e, pid, a.tipo, a.r);
+      if (ok) refrescar();
+      return ok;
+    }
+    case 'responder': {
+      const ok = R.responderOferta(e, pid, a.si);
+      if (ok) refrescar();
+      return ok;
+    }
+    case 'cerrar': {
+      const ok = R.cerrarOferta(e, pid, a.con);
+      refrescar();
+      return ok;
+    }
+    case 'cancelar': {
+      const ok = R.cancelarOferta(e, pid);
+      refrescar();
+      return ok;
+    }
+    case 'carta': {
+      const tipo = R.comprarCarta(e, pid);
+      if (tipo) son('carta');
+      refrescar();
+      return tipo;
+    }
+    case 'jugar': {
+      const ok = R.jugarCarta(e, pid, a.tipo, a.opcion);
+      if (ok) son('jugarCarta');
+      refrescar();
+      return ok;
+    }
+    case 'descartar': {
+      const ok = R.descartar(e, pid, a.sel);
+      // El sonido y la animación del descarte salen al dibujar, en todos los navegadores.
+      if (ok) { revisarDescartes(); refrescar(); }
+      return ok;
+    }
+  }
+  return null;
+}
+
+function pista() {
+  if (e.fase === 'fin') return '';
+  if (e.fase === 'sorteo') return e.sorteo.tiros[YO] ? (e.sorteo.vivos ? 'Sorteo de inicio: desempatan los que sacaron más.' : 'Sorteo de inicio: faltan tirar los demás.') : 'Sorteo de inicio: tirá tus dados.';
+  if (e.fase === 'descartar') {
+    return e.descartes[YO] ? 'Salió un 7: descartá la mitad de tus recursos.' : 'Salió un 7: los demás descartan.';
+  }
+  const p = e.jugadores[e.actual];
+  if (e.actual !== YO) return `Juega ${p.nombre}...`;
+  if (e.fase === 'preparacion') {
+    return e.prep.paso === 'aldea' ? 'Elegí una esquina para fundar tu pueblo.' : 'Elegí hacia dónde sale el camino de ese pueblo.';
+  }
+  if (e.fase === 'tirar') return 'Tu turno: tirá los dados.';
+  if (e.fase === 'barbaros') return 'Elegí qué casilla cercan los bandidos.';
+  if (e.fase === 'robar') return 'Elegí a quién saquear.';
+  if (modo) return `Elegí dónde va: ${NOMBRE[modo]}. Tocá de nuevo el botón para cancelar.`;
+  return 'Construí, comprá o jugá una carta, comerciá o terminá el turno.';
+}
+
+function contexto() {
+  const mio = e.actual === YO && !ocupado && e.fase !== 'sorteo';
+  const principal = mio && e.fase === 'principal';
+  const puede = { tirar: mio && e.fase === 'tirar', comercio: principal, terminar: principal, carta: principal && R.puedeComprarCarta(e, YO) };
+  for (const t of TIPOS) puede[t] = principal && R.puedeConstruir(e, YO, t);
+  return {
+    yo: YO, puede, modo, tiro, pista: pista(),
+    reloj: rol === 'invitado' ? finLocal : reloj.fin,
+    jugables: principal ? R.cartasJugables(e, YO) : [],
+    elegirVictima: mio && e.fase === 'robar' ? e.victimas : null,
+    descartar: !ocupado && e.fase === 'descartar' ? e.descartes[YO] || 0 : 0,
+  };
+}
+
+function marcar() {
+  if (e.fase === 'fin' || e.fase === 'sorteo' || e.actual !== YO || ocupado) return mundo.marcar(e, {}, null);
+  if (e.fase === 'preparacion') {
+    if (e.prep.paso === 'aldea') {
+      return mundo.marcar(e, { vertices: R.sitiosAldea(e, YO, true) }, (_, id) => pedir({ t: 'prepAldea', id }));
+    }
+    return mundo.marcar(e, { aristas: R.sitiosCamino(e, YO, e.prep.ultimo) }, (_, id) => pedir({ t: 'prepCamino', id }));
+  }
+  if (e.fase === 'barbaros') {
+    const casillas = e.casillas.filter(c => c.id !== e.barbaros).map(c => c.id);
+    return mundo.marcar(e, { casillas }, (_, id) => pedir({ t: 'mover', id }));
+  }
+  if (e.fase === 'principal' && modo) {
+    const ids = R.sitios(e, YO, modo);
+    const tipo = modo;
+    // Con la carta Carreteras se colocan solo los caminos sin costo: al terminarlos se sale del modo,
+    // así el siguiente toque no compra un camino sin querer.
+    const deRegalo = tipo === 'camino' && e.caminosGratis > 0;
+    return mundo.marcar(e, tipo === 'camino' ? { aristas: ids } : { vertices: ids }, (_, id) => {
+      pedir({ t: 'construir', tipo, id }).then(() => {
+        if (!e) return;
+        if (!R.puedeConstruir(e, YO, tipo) || tipo !== 'camino' || (deRegalo && e.caminosGratis === 0)) modo = null;
+        pintar();
+      });
+    });
+  }
+  return mundo.marcar(e, {}, null);
+}
+
+// Dibuja el estado en este navegador.
+function pintar() {
+  mundo.sincronizar(e);
+  marcar();
+  ui.pintar(e, contexto());
+  // Si alguien acaba de saquearte, se muestra qué carta se llevó.
+  const robo = e.ultimoRobo;
+  if (robo && robo.n !== roboVisto) {
+    roboVisto = robo.n;
+    if (robo.victima === YO) {
+      sonido.bandidos();
+      ui.robado(e.jugadores[robo.ladron], robo.recurso);
+      pausaRobo = true;
+    } else if (robo.ladron !== YO) ui.saqueo(e.jugadores[robo.ladron], e.jugadores[robo.victima]);
+    // En todos los navegadores, una carta boca abajo viaja de la víctima al ladrón.
+    ui.cartaViaja(robo.victima, robo.ladron);
+  }
+  // Descartes por un 7: en todos los navegadores se ve quién pierde la mitad y qué entrega.
+  const nuevos = (e.avisosDescarte || []).filter(d => d.n > descarteVisto);
+  nuevos.forEach((d, i) => {
+    descarteVisto = d.n;
+    ui.descarte(e.jugadores[d.pid], d.sel, i);
+  });
+  // Carta de evolución jugada: cartel para todos; el Monopolio muestra además a quién le saca.
+  const jugada = e.ultimaCarta;
+  if (jugada && jugada.n !== cartaVista) {
+    cartaVista = jugada.n;
+    ui.cartaJugada(jugada);
+  }
+  // Cosecha de la tirada: los recursos vuelan hacia cada jugador que cosechó.
+  const cosecha = e.ultimaCosecha;
+  if (cosecha && cosecha.n !== cosechaVista) {
+    cosechaVista = cosecha.n;
+    ui.cosecha(cosecha.ganancias);
+  }
+  // Comercio y logros: se muestran en todos los navegadores.
+  const cambio = e.ultimoCambio;
+  if (cambio && cambio.n !== cambioVisto) {
+    cambioVisto = cambio.n;
+    sonido.cambio();
+    ui.trato(cambio);
+  }
+  if (e.granRuta !== vistoRuta) {
+    const antes = vistoRuta ?? null;
+    vistoRuta = e.granRuta;
+    if (vistoRuta !== null && e.fase !== 'fin') { sonido.logro(); ui.logro('ruta', e.jugadores[vistoRuta], antes !== null ? e.jugadores[antes] : null); }
+  }
+  if (e.granEjercito !== vistoEjercito) {
+    const antes = vistoEjercito ?? null;
+    vistoEjercito = e.granEjercito;
+    if (vistoEjercito !== null && e.fase !== 'fin') { sonido.logro(); ui.logro('ejercito', e.jugadores[vistoEjercito], antes !== null ? e.jugadores[antes] : null); }
+  }
+  if ((e.granPuerto ?? null) !== vistoPuerto) {
+    const antes = vistoPuerto;
+    vistoPuerto = e.granPuerto ?? null;
+    if (vistoPuerto !== null && e.fase !== 'fin') { sonido.logro(); ui.logro('puerto', e.jugadores[vistoPuerto], antes !== null ? e.jugadores[antes] : null); }
+  }
+  if (e.fase === 'fin' && !finSonado) {
+    finSonado = true;
+    sonido.victoria(e.jugadores[e.ganador].civ);
+  }
+}
+
+// Dibuja y, si hay invitados, les manda el estado.
+function refrescar() {
+  armarReloj();
+  pintar();
+  if (rol === 'anfitrion') e.resta = reloj.fin ? reloj.fin - Date.now() : null;
+  difundir({ t: 'estado', e });
+}
+
+// ---- Reloj de turno.
+
+function armarReloj() {
+  const corre = rol === 'anfitrion' && e && e.fase !== 'fin' && e.jugadores.filter(p => !p.esBot).length > 1
+    && (e.fase === 'sorteo' ? e.jugadores.some(p => !p.esBot && !e.sorteo.tiros[p.id])
+      : e.fase === 'descartar' ? e.jugadores.some(p => !p.esBot && e.descartes[p.id]) : !e.jugadores[e.actual].esBot);
+  if (!corre) { reloj.clave = null; reloj.fin = null; return; }
+  const clave = e.fase === 'sorteo' ? 's' + e.sorteo.ronda : e.fase === 'preparacion' ? 'p' + e.prep.idx : e.fase === 'descartar' ? 'd' + e.turno : 't' + e.turno;
+  if (clave !== reloj.clave) {
+    reloj.clave = clave;
+    reloj.fin = Date.now() + (e.fase === 'preparacion' ? T_PREP : e.fase === 'descartar' || e.fase === 'sorteo' ? T_CORTO : e.op && e.op.segundos ? e.op.segundos * 1000 : T_TURNO);
+  }
+}
+
+// Se acabó el tiempo: se hace lo mínimo por el jugador y la partida sigue.
+function vencer() {
+  venciendo = true;
+  try {
+    if (e.fase === 'sorteo') {
+      // Quien no tiró a tiempo en el sorteo: se tiran sus dados.
+      const ronda = e.sorteo.ronda;
+      for (const p of e.jugadores) if (e.fase === 'sorteo' && e.sorteo.ronda === ronda && !e.sorteo.tiros[p.id]) tirarEnSorteo(p.id);
+      return;
+    }
+    if (e.fase === 'descartar') {
+      for (const p of e.jugadores) if (e.descartes[p.id]) botDescartar(e, p.id);
+      revisarDescartes();
+      refrescar();
+      return;
+    }
+    const pid = e.actual;
+    if (pid === YO) modo = null;
+    if (e.fase === 'tirar') {
+      R.anotar(e, pid, `${e.jugadores[pid].nombre} se quedó sin tiempo: se tiran los dados.`);
+      reloj.fin = Date.now() + T_CORTO;
+      lanzar();
+      return;
+    }
+    R.anotar(e, pid, `${e.jugadores[pid].nombre} se quedó sin tiempo.`);
+    if (e.fase === 'preparacion') {
+      const hecho = botPreparar(e);
+      if (hecho.tipo === 'aldea' && e.fase === 'preparacion' && e.actual === pid) botPreparar(e);
+      son('pueblo');
+      avanzar();
+      return;
+    }
+    if (e.fase === 'barbaros') botBarbaros(e);
+    if (e.fase === 'robar') R.robar(e, pid, e.victimas[0]);
+    if (e.fase === 'principal') R.terminarTurno(e);
+    avanzar();
+  } finally { venciendo = false; }
+}
+setInterval(() => {
+  if (rol !== 'anfitrion' || !e || e.fase === 'fin' || !reloj.fin || ocupado || venciendo || Date.now() < reloj.fin) return;
+  vencer();
+}, 400);
+
+// Arranque de una partida: primero se ve el sorteo de dados que decide quién empieza.
+// Cada persona tira sus dados con un botón; los bots tiran solos, uno tras otro.
+function arrancar() {
+  refrescar();
+  botsSortean();
+}
+
+async function botsSortean() {
+  const id = partida;
+  for (const p of e.jugadores) {
+    if (!p.esBot) continue;
+    await espera(800);
+    if (id !== partida || !e || e.fase !== 'sorteo') return;
+    if (!e.sorteo.tiros[p.id]) tirarEnSorteo(p.id);
+  }
+}
+
+// Tira los dados de un jugador en el sorteo. Cuando ya tiraron todos, se ve quién ganó y arranca
+// la partida; si hubo empate arriba, se vuelve a tirar.
+function tirarEnSorteo(pid) {
+  const ronda = e.sorteo.ronda;
+  const tiro = R.tirarSorteo(e, pid);
+  if (!tiro) return null;
+  son('dados');
+  refrescar();
+  const id = partida;
+  if (e.fase === 'preparacion') {
+    setTimeout(() => {
+      // Si quien empieza ya jugó mientras tanto, la partida sigue sola.
+      if (id === partida && e && e.fase === 'preparacion' && e.prep.idx === 0 && e.prep.paso === 'aldea') avanzar();
+    }, 2600);
+  } else if (e.sorteo.ronda !== ronda) {
+    setTimeout(() => { if (id === partida && e && e.fase === 'sorteo') botsSortean(); }, 1200);
+  }
+  return tiro;
+}
+
+function avanzar() {
+  refrescar();
+  if (e.fase !== 'fin' && e.jugadores[e.actual].esBot) turnoBot();
+  else if (e.fase === 'tirar' && e.actual === YO) avisarTurno();
+}
+
+function avisarTurno() {
+  sonido.turno();
+  ui.tuTurno();
+}
+
+// Con un 7: los bots cargados descartan solos y se espera a que cada persona elija.
+async function resolverDescartes() {
+  for (const p of e.jugadores) if (p.esBot) botDescartar(e, p.id);
+  if (e.fase !== 'descartar') return;
+  refrescar();
+  await new Promise(ok => { alDescartar = ok; });
+}
+
+function revisarDescartes() {
+  if (e.fase === 'descartar' || !alDescartar) return;
+  const ok = alDescartar;
+  alDescartar = null;
+  ok();
+}
+
+// Tira los dados, muestra cómo ruedan y recién después reparte lo producido en pantalla.
+async function lanzar() {
+  const id = partida;
+  const p = e.jugadores[e.actual];
+  const t = R.tirarDados(e);
+  if (!t) return false;
+  ocupado = true;
+  mundo.marcar(e, {}, null);
+  sonido.dados();
+  difundir({ t: 'ev', ev: 'dados', vals: e.dados, pid: p.id });
+  // Si la pestaña queda oculta la escena no avanza: el tope evita que la partida se trabe.
+  await Promise.all([
+    ui.dados(e.dados, p.id === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p)),
+    Promise.race([mundo.tirarDados(e.dados), espera(2600)]),
+  ]);
+  if (id !== partida || !e) return false;
+  ocupado = false;
+  tiro++;
+  if (t.suma === 7) son('bandidos');
+  else if (Object.values(t.ganancias[YO]).some(n => n > 0)) sonido.recurso();
+  // Si salió el número de la casilla cercada, se levanta con el cerco encima y suenan los bandidos.
+  if (mundo.destacarCasillas(t.casillas)) sonido.material('ladron');
+  difundir({ t: 'ev', ev: 'destacar', ids: t.casillas });
+  if (e.fase === 'descartar') {
+    await resolverDescartes();
+    if (id !== partida || !e) return false;
+  }
+  refrescar();
+  // Si quien tiró quedó a cargo de un bot mientras rodaban los dados, sigue el bot.
+  if (e.fase !== 'fin' && e.jugadores[e.actual].esBot && !botCorriendo) turnoBot();
+  return true;
+}
+
+let botCorriendo = false;
+async function turnoBot() {
+  if (botCorriendo) return;
+  botCorriendo = true;
+  try { await jugarBots(); } finally { botCorriendo = false; }
+}
+
+async function jugarBots() {
+  const id = partida;
+  const sigue = () => id === partida && e && e.fase !== 'fin';
+  const pausa = async () => { if (pausaRobo) { pausaRobo = false; await espera(1900); } };
+  while (sigue() && e.jugadores[e.actual].esBot) {
+    if (e.fase === 'preparacion') {
+      await espera(520);
+      if (!sigue()) return;
+      const hecho = botPreparar(e);
+      son(SONIDO_DE[hecho.tipo]);
+      refrescar();
+      continue;
+    }
+    if (e.fase === 'tirar') {
+      await espera(350);
+      if (!sigue()) return;
+      if (!(await lanzar())) return;
+    }
+    if (!sigue()) return;
+    if (e.fase === 'barbaros') {
+      await espera(850);
+      if (!sigue()) return;
+      botBarbaros(e);
+      son('cerco');
+      refrescar();
+      await pausa();
+      if (!sigue()) return;
+    }
+    // A veces, antes de construir, el bot le propone un cambio a los demás.
+    if (sigue() && e.fase === 'principal' && Math.random() < 0.35) {
+      await ofertaDeBot(sigue);
+      if (!sigue()) return;
+    }
+    for (let i = 0; i < 60; i++) {
+      await espera(650);
+      if (!sigue() || e.fase !== 'principal') break;
+      const hecho = botActuar(e);
+      if (!hecho) break;
+      if (SONIDO_DE[hecho.tipo]) son(SONIDO_DE[hecho.tipo]);
+      refrescar();
+      await pausa();
+    }
+    if (!sigue() || e.fase !== 'principal') break;
+    R.terminarTurno(e);
+    refrescar();
+  }
+  if (id === partida && e) {
+    if (e.fase === 'tirar' && e.actual === YO) avisarTurno();
+    refrescar();
+  }
+}
+
+// Un bot ofrece un cambio: los otros bots responden solos y las personas ven la propuesta
+// en su pantalla, con unos segundos para aceptar o rechazar. El bot cierra con quien acepte.
+async function ofertaDeBot(sigue) {
+  const pid = e.actual;
+  const idea = botOferta(e, pid);
+  if (!idea || !R.proponer(e, pid, idea.da, idea.recibe)) return;
+  const o = e.oferta;
+  for (const p of e.jugadores) {
+    if (p.id === pid) continue;
+    if (p.esBot) R.responderOferta(e, p.id, botAcepta(e, p.id, pid, o.da, o.recibe));
+    else if (!R.puedePagar(p, o.recibe)) R.responderOferta(e, p.id, false);
+  }
+  refrescar();
+  const tope = Date.now() + 20000;
+  while (sigue() && e.oferta === o && Object.values(o.resp).some(r => r === null) && Date.now() < tope) await espera(250);
+  if (!sigue() || e.oferta !== o) return;
+  // Prefiere cerrar con una persona; si no, con otro bot.
+  const aceptan = Object.keys(o.resp).map(Number).filter(id => o.resp[id] === true);
+  const con = aceptan.find(id => !e.jugadores[id].esBot) ?? aceptan[0];
+  if (con === undefined || !R.cerrarOferta(e, pid, con)) R.cancelarOferta(e, pid);
+  refrescar();
+  await espera(900);
+}
+
+function cambiarModo(t) {
+  if (!e || e.actual !== YO || e.fase !== 'principal') return;
+  modo = modo === t ? null : t;
+  sonido.clic();
+  pintar();
+}
+
+// Lo que se tocó en el mapa o en la lista de jugadores: { clase: 'casilla' | 'jugador', id } o null.
+function inspeccionar(sel) {
+  if (!e) return;
+  // Una casilla suena a su material; lo demás, con el aviso corto de siempre.
+  // Con los bandidos encima suena el ladrón; el desierto tiene su propio viento.
+  if (sel && sel.clase === 'puerto') {
+    sonido.puerto();
+    mundo.resaltar(e, sel);
+    ui.detalle(sel);
+    return;
+  }
+  const material = sel && sel.clase === 'casilla'
+    ? (e.barbaros === sel.id ? 'ladron' : TERRENOS[e.casillas[sel.id].terreno].res || 'desierto') : null;
+  if (material) sonido.material(material); else if (sel) sonido.ver();
+  mundo.resaltar(e, sel);
+  ui.detalle(sel);
+}
