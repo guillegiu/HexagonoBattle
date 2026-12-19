@@ -80,6 +80,18 @@ export function crearUI(h) {
   const raiz = document.getElementById('ui');
   raiz.innerHTML = '<div id="jugadores"></div><div id="lateral"></div><div id="panel"></div><div id="tirada"></div><div id="robo"></div><div id="avisos"></div><div id="vuelos"></div><div id="logro"></div><div id="turno"></div><div id="sorteo"></div><div id="capa"></div><button id="tuerca" data-a="info" data-v="reg" title="Registro, logros, cartas, mapa, reglas y terminar la partida">' + TUERCA + '</button>';
   const $ = id => document.getElementById(id);
+  // Pantalla chica (celular): los jugadores van en una tira arriba y no en una columna a la izquierda.
+  const chica = matchMedia('(max-width: 760px), (max-height: 520px)');
+  // Ubica un cartelito junto a la tarjeta de un jugador: a su derecha, o debajo (alternando la altura) si van en tira.
+  const junto = (el, rc) => {
+    if (chica.matches) {
+      el.style.left = Math.max(4, Math.min(rc.left, innerWidth - 120)) + 'px';
+      el.style.top = rc.bottom + 18 + (Math.round(rc.left / Math.max(1, rc.width)) % 2) * 30 + 'px';
+    } else {
+      el.style.left = rc.right + 14 + 'px';
+      el.style.top = rc.top + rc.height / 2 + 'px';
+    }
+  };
 
   // Control de música: queda fijo arriba y no se redibuja con el resto, así se puede arrastrar el volumen.
   const audio = document.createElement('div');
@@ -1052,10 +1064,10 @@ export function crearUI(h) {
       return `<div class="bandeja">${items || `<span class="tenue">${vacio}</span>`}</div>`;
     };
     let pista = c.msg;
-    if (!pista && nDa && !banco) pista = k ? `Con el banco, por eso recibís ${k}: elegí ${k} ${k === 1 ? 'recurso' : 'recursos'} a la derecha.` : 'Para el banco hacen falta cantidades exactas según la tasa de cada recurso.';
+    if (!pista && nDa && !banco) pista = k ? `Con el banco, por eso recibís ${k}: elegí ${k} ${k === 1 ? 'recurso' : 'recursos'} para pedir.` : 'Para el banco hacen falta cantidades exactas según la tasa de cada recurso.';
     return `<div class="caja comercio">${cabeza}
       ${puertos}
-      <p class="sub">Tocá tus recursos para ofrecerlos y elegí a la derecha qué pedís a cambio.</p>
+      <p class="sub">Tocá tus recursos para ofrecerlos y elegí qué pedís a cambio.</p>
       <div class="trueque">
         <div class="lado">
           <h3>Tus recursos</h3><div class="fichas">${fichas('da')}</div>
@@ -1409,8 +1421,7 @@ export function crearUI(h) {
         const chip = document.createElement('div');
         chip.className = 'ganancia menos';
         chip.style.setProperty('--c', '#e0483a');
-        chip.style.left = rc.right + 14 + 'px';
-        chip.style.top = rc.top + rc.height / 2 + 'px';
+        junto(chip, rc);
         chip.style.animationDelay = '0.1s';
         chip.innerHTML = `<span>−${n} ${GL.mano}</span>`;
         capa.appendChild(chip);
@@ -1462,8 +1473,7 @@ export function crearUI(h) {
         const el = document.createElement('div');
         el.className = 'ganancia ' + clase;
         el.style.setProperty('--c', clase === 'menos' ? '#e0483a' : '#7fd37a');
-        el.style.left = rc.right + 14 + 'px';
-        el.style.top = rc.top + rc.height / 2 + 'px';
+        junto(el, rc);
         el.style.animationDelay = espera + 's';
         el.innerHTML = `<span>${texto} ${GL.mano}</span>`;
         capa.appendChild(el);
@@ -1518,8 +1528,7 @@ export function crearUI(h) {
         const chip = document.createElement('div');
         chip.className = 'ganancia';
         chip.style.setProperty('--c', colorDe(p));
-        chip.style.left = rc.right + 14 + 'px';
-        chip.style.top = rc.top + rc.height / 2 + 'px';
+        junto(chip, rc);
         chip.innerHTML = RES.filter(r => lote[r] > 0).map(r => `<span>+${lote[r] > 1 ? lote[r] : ''}${icono(r)}</span>`).join('');
         capa.appendChild(chip);
         setTimeout(() => chip.classList.add('sale'), 2900);

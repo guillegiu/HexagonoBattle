@@ -951,3 +951,235 @@ button.peligro:hover:not(:disabled) { background: #8a352b; border-color: #ff9c8f
   #lateral { display: none; }
   #jugadores { width: 170px; }
 }
+
+/* ===== Celulares y pantallas chicas =====
+   Arriba, los jugadores en una tira; abajo, la mano y las acciones en una hoja de ancho completo.
+   El mapa queda libre en el medio. Vale también para un teléfono acostado (poca altura). */
+html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; touch-action: manipulation; overscroll-behavior: none; }
+html, body { height: 100dvh; }
+#ui { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#ui input { -webkit-user-select: text; user-select: text; }
+.caja { max-height: calc(100dvh - 32px); }
+/* En pantallas táctiles no hay "pasar por encima": lo que se levanta al pasar el mouse quedaría pegado tras tocarlo. */
+@media (hover: none) {
+  .jug:hover { filter: none; }
+  .naipe.tapada:hover:not(.quieta), .naipe.des.jugable:hover, button.naipe:not(.des):hover, .obra:hover:not(:disabled) { transform: none; }
+  #tuerca:hover svg { transform: none; }
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  body { font-size: 13px; }
+  h1 { font-size: 25px; }
+  h2 { font-size: 19px; }
+
+  /* Jugadores: una tira arriba, a la izquierda de la tuerca. Cada uno muestra cara, puntos, nombre, mano y cartas;
+     el resto (caminos, caballeros, piezas) está en su ficha, que se abre al tocarlo. */
+  #jugadores { top: calc(6px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); right: calc(68px + env(safe-area-inset-right)); width: auto; flex-direction: row; gap: 5px; }
+  #jugadores .jug { flex: 1 1 0; min-width: 0; max-width: 150px; grid-template-columns: 30px 1fr; gap: 2px 4px; padding: 5px 5px 4px; border-radius: 10px; }
+  #ui .jug.activo { transform: translateY(3px); }
+  #jugadores .jug .cara { width: 30px; height: 30px; grid-row: 1; grid-column: 1; }
+  #jugadores .jug .cara i { font-size: 15px; }
+  #ui #jugadores .jug .pts { grid-row: 1; grid-column: 2; justify-self: end; height: 24px; padding: 0 4px 0 1px; border-radius: 7px; }
+  #ui #jugadores .jug .pts b { font-size: 17px; }
+  #ui #jugadores .jug .pts { min-width: 24px; justify-content: center; padding: 0 5px; }
+  #ui #jugadores .jug .pts .pv { display: none; }
+  #ui #jugadores .jug .pts .secreto { font-size: 11px; }
+  #jugadores .jug .nom { grid-row: 2; grid-column: 1 / -1; }
+  #jugadores .jug .nom b { font-size: 12px; }
+  #jugadores .jug .nom span { display: none; }
+  #jugadores .jug .chips { grid-column: 1 / -1; gap: 4px; justify-content: flex-start; }
+  #jugadores .jug .chips span { font-size: 11.5px; }
+  #jugadores .jug .chips span:nth-child(n + 3) { display: none; }
+  #jugadores .jug .chips .gl { width: 13px; height: 13px; }
+  #jugadores .jug .stock { border: 0; padding: 0; gap: 0; min-height: 0; }
+  #jugadores .jug .stock > span:not(.insig) { display: none; }
+  #jugadores .jug .stock .insig { position: absolute; right: 3px; bottom: 3px; gap: 2px; }
+  #jugadores .insignia { width: 18px; height: 18px; border-width: 1px; }
+  #reloj { position: absolute; right: 3px; bottom: 3px; font-size: 11px; padding: 0 4px; }
+  #jugadores .jug:has(#reloj) .insig { display: none; }
+  .jug .juega { font-size: 8px; padding: 2px 5px; letter-spacing: 0.5px; }
+  /* El globo de "quiero / doy" sale debajo de la tarjeta de quien lo manda. */
+  #jugadores .globoancla { flex: 0 0 0; width: 0; margin: 0 0 0 -5px; align-self: flex-end; }
+  #jugadores .globoancla .globo { left: auto; right: 0; top: 10px; transform: none; font-size: 12.5px; padding: 4px 9px 4px 6px; }
+  #jugadores .globoancla .globo::before { right: 18px; top: -13px; margin: 0; border-right-color: transparent; border-bottom-color: var(--c); }
+  #jugadores .globoancla .globo img { width: 24px; height: 24px; }
+  @keyframes saleGlobo { from { transform: scale(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* Tuerca y música: en columna, contra el borde derecho. En partida la música es solo su botón. */
+  #tuerca { top: calc(6px + env(safe-area-inset-top)); right: calc(6px + env(safe-area-inset-right)); }
+  #audio { top: calc(56px + env(safe-area-inset-top)); right: calc(6px + env(safe-area-inset-right)); padding: 2px; z-index: 29; }
+  #audio input, #audio button span { display: none; }
+  #audio button { padding: 6px 8px; font-size: 11px; }
+  #ui.en-inicio #audio { top: calc(6px + env(safe-area-inset-top)); right: calc(6px + env(safe-area-inset-right)); padding: 3px 10px 3px 3px; }
+  #ui.en-inicio #audio input { display: block; width: 90px; }
+  #ui.en-inicio #audio button span { display: inline; }
+
+  /* Carteles de arriba: debajo de la tira de jugadores y sin salirse de la pantalla. */
+  #avisos { top: calc(92px + env(safe-area-inset-top)); gap: 5px; }
+  .aviso, .aviso.descarte, .aviso.cartajugada { max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px 10px; font-size: 13px; }
+  .aviso.descarte .pierde { font-size: 15px; }
+  .aviso .mi.g { width: 22px; height: 22px; }
+  .via { min-width: 0; }
+  .pj { font-size: 13px; padding: 2px 8px; }
+  #colocar { top: calc(92px + env(safe-area-inset-top)); width: max-content; max-width: calc(100vw - 16px); }
+  #colocar > div { white-space: normal; gap: 8px; padding: 6px 16px 6px 10px; border-radius: 18px; }
+  #colocar svg { width: 26px; height: 26px; }
+  #colocar b { font-size: 16px; }
+  #colocar span { font-size: 11.5px; line-height: 1.2; }
+  @keyframes entraColocar {
+    0% { transform: translate(-50%, 24vh) scale(0.4); opacity: 0; }
+    25% { transform: translate(-50%, 24vh) scale(1.25); opacity: 1; }
+    60% { transform: translate(-50%, 24vh) scale(1.18); }
+    100% { transform: translate(-50%, 0) scale(1); }
+  }
+  #turno > div { padding: 14px 30px 16px; }
+  #turno .cara { width: 56px; height: 56px; }
+  #turno b { font-size: 32px; }
+  #sorteo .marco { min-width: 0; width: min(360px, calc(100vw - 16px)); padding: 14px 14px 12px; }
+  #logro h2 { font-size: 22px; }
+  #logro .traspaso { gap: 8px; }
+  #logro .traspaso > span { min-width: 0; padding: 6px 10px; }
+  #tirada .hueco { height: 20vh; }
+  .ganancia { font-size: 14px; padding: 3px 9px; }
+  .ganancia .mi { width: 21px; height: 21px; }
+  .vuelo { width: 40px; height: 40px; }
+
+  /* Ficha de lo que se toca en el mapa: flota arriba, bajo la tira de jugadores. */
+  #lateral, #ui #lateral { display: flex; top: calc(92px + env(safe-area-inset-top)); left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 300px); z-index: 31; }
+  #lateral .bloque { background: rgba(28, 24, 18, 0.96); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); overflow-y: auto; max-height: 100%; }
+  #lateral .bloque > header { position: sticky; top: 0; z-index: 2; background: rgb(60, 50, 34); }
+  .bloque .x { padding: 4px 12px; font-size: 20px; }
+  .vista3d { aspect-ratio: 5 / 2; }
+  .vista3d.presenta { aspect-ratio: 16 / 6; }
+  .tip.der { top: calc(100% + 8px); left: 0; width: min(250px, 80vw); }
+
+  /* Panel de abajo: hoja de ancho completo con la mano en una fila y las acciones en otra. */
+  #panel, #ui #panel { left: 0; right: 0; bottom: 0; width: auto; max-width: none; margin: 0; border-radius: 14px 14px 0 0; border-width: 1px 0 0; padding: 5px calc(7px + env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) calc(7px + env(safe-area-inset-left)); }
+  #panel.miturno { box-shadow: 0 -2px 0 0 var(--c), 0 0 20px 1px var(--c); }
+  #panel .pista { font-size: 12.5px; line-height: 1.25; margin-bottom: 3px; min-height: 16px; }
+  #panel .precios { display: none; }
+  #panel .manofila { display: block; margin-bottom: 6px; }
+  #panel .mano { flex-wrap: nowrap; gap: 5px; justify-content: flex-start; overflow-x: auto; padding: 11px 9px 2px 4px; scrollbar-width: none; }
+  #panel .mano::-webkit-scrollbar { display: none; }
+  #panel .mano > :first-child { margin-left: auto; }
+  #panel .mano > :last-child { margin-right: auto; }
+  #panel .mano .contip { flex: none; }
+  #panel .mano .sep { flex: none; margin: 0 1px; }
+  #panel .naipe { flex: none; width: 50px; height: 62px; padding: 4px 2px 2px; border-radius: 7px; }
+  #panel .naipe svg { width: 28px; height: 28px; }
+  #panel .naipe small { font-size: 9.5px; }
+  #panel .naipe .arte ~ small { margin: 0 -2px -2px; padding: 1px 0 2px; }
+  #panel .naipe .cant { top: -7px; right: -6px; min-width: 20px; height: 20px; font-size: 12px; padding: 0 4px; }
+  #panel .naipe.des { width: 56px; }
+  #panel .naipe.des em { display: none; }
+  #panel .totalmano { left: 0; top: -2px; font-size: 11.5px; padding: 0 6px 0 4px; }
+  #panel .mano .tip { position: fixed; left: 8px; right: 8px; bottom: auto; top: calc(92px + env(safe-area-inset-top)); width: auto; transform: none; }
+  #panel .mano .tip .lamina { max-height: 26vh; object-fit: cover; }
+  #panel .fila { flex-wrap: nowrap; gap: 5px; }
+  #panel .fila .dados { flex: none; gap: 3px; }
+  #panel .fila .dados span { width: 28px; height: 28px; border-radius: 6px; font-size: 16px; }
+  #panel .fila button, #panel .fila button.conico { flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 2px; font-size: 11px; line-height: 1.1; text-align: center; }
+  #panel .fila button.conico .icb { width: 24px; height: 24px; }
+  #panel .fila button .costo { display: none; }
+  /* Botones chicos sobre el panel: una fila de ancho completo, con lugar para el dedo. */
+  #panel .esquina { left: 0; right: 0; width: auto; justify-content: flex-end; padding: 0 6px; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  #panel .esquina::-webkit-scrollbar { display: none; }
+  #panel .esquina button { height: 34px; padding: 4px 9px; }
+  #panel .esquina button span { display: none; }
+  #panel .esquina .foco { width: 40px; }
+  #panel .esquina button[data-a=sonido]:not(.on) { text-decoration: line-through; opacity: 0.7; }
+  #panel .trofeos, #panel .trofeos.cerrada, #panel .trofeos:has(> :nth-child(2)) { bottom: calc(100% + 40px); left: 6px; right: 6px; gap: 5px; overflow-x: auto; }
+  #panel .trofeos.cerrada .repisaboton { border-radius: 9px; border-bottom: 1px solid #6b5a3c; height: 32px; }
+  .trofeo { width: 84px; }
+  .trofeo.monu { width: 62px; height: 68px; }
+  .repisaboton { height: 32px; }
+  #panel .gestos { bottom: calc(100% + 40px); right: 6px; }
+  #panel .gestos > div > span { width: 46px; }
+  #panel .gestos button { width: 44px; height: 44px; }
+  #panel .ofertamin { bottom: calc(100% + 80px); max-width: calc(100vw - 16px); white-space: normal; text-align: center; }
+  #panel.min, #ui #panel.min { padding: 6px 8px calc(7px + env(safe-area-inset-bottom)); }
+  #panel .resumen { gap: 6px 10px; }
+  #panel .resumen .pista { flex: 1 1 100%; order: -1; }
+  #panel .resumen .minis { gap: 7px; font-size: 13px; }
+  #panel .resumen .minis .mi.g { width: 24px; height: 24px; }
+  #panel .resumen button { min-height: 40px; }
+
+  /* Ventanas: casi todo el ancho y con menos margen. En partida tapan la tira de jugadores, la tuerca y la música. */
+  #ui:not(.en-inicio) #capa.visible:not(.libre) { z-index: 35; }
+  .caja { padding: 14px 13px; border-radius: 12px; max-width: calc(100vw - 12px); max-height: calc(100dvh - 12px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .inicio, .comercio, .infocaja, .bonocaja, .construir, .final, .final:has(.estampa .faccion) { width: calc(100vw - 12px); }
+  .caja.asistente { width: calc(100vw - 12px); padding: 14px 12px; }
+  .cerrarx { top: 8px; right: 8px; padding: 7px 13px; }
+  .sub { margin: 4px 0 10px; }
+  .linea { gap: 6px; }
+  button { padding: 9px 12px; }
+  button.chico { padding: 8px 10px; }
+  .pestanas { gap: 5px; margin-bottom: 10px; padding-bottom: 8px; }
+  .pestanas button { padding: 8px 12px; }
+  .infocuerpo { max-height: calc(100dvh - 190px); }
+  /* Inicio: lugar arriba para la música y los imperios en cuatro columnas con el nombre debajo de la cara. */
+  #ui.en-inicio #capa { place-items: end center; padding-bottom: 6px; }
+  #ui.en-inicio .caja { max-height: calc(100dvh - 56px - env(safe-area-inset-top)); }
+  .inicio input { font-size: 16px; width: min(180px, 100%); }
+  .imps { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .imp { flex-direction: column; gap: 3px; padding: 6px 2px 5px; border-radius: 12px; }
+  .imp b { font-size: 11.5px; max-width: 100%; white-space: nowrap; }
+  .imperio .faccion { aspect-ratio: 16 / 7; }
+  .imperio .datos { padding: 10px 12px; }
+  .imperio h2 { font-size: 22px; }
+  .imperio p { font-size: 13px; }
+  .colores .muestra { width: 30px; height: 30px; }
+  .obras3 figcaption { font-size: 12px; }
+  .civs { grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  .ajustes.resumen { gap: 10px 16px; }
+  .ajustes.resumen > button, .ajustes.resumen > .tenue { margin-left: 0; flex: 1 1 100%; }
+  .asistente .linea.grande button { min-width: 52px; }
+  .asistente .oplogro img { height: 64px; }
+  .asistente .pasos button { padding: 4px 9px 4px 4px; font-size: 12px; }
+  table.salas td { padding: 6px 8px 6px 0; }
+  /* Comercio: lo que das arriba y lo que pedís abajo, a todo el ancho. */
+  .trueque { grid-template-columns: 1fr; gap: 4px; }
+  .trueque .flecha { justify-self: center; font-size: 24px; line-height: 1; transform: rotate(90deg); }
+  .trueque h3 { margin: 6px 0 4px; }
+  .trueque .ficha { height: 58px; padding: 4px 2px 2px; }
+  .trueque .bandeja { min-height: 66px; padding: 6px; }
+  .ficha .mi.g { width: 30px; height: 30px; }
+  .puertosmios { padding: 7px 8px; }
+  .tasas { gap: 4px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tasas .tasa small { font-size: 9.5px; white-space: normal; text-align: center; line-height: 1.05; }
+  .resp { flex-wrap: wrap; gap: 6px; }
+  .masmenos button { min-width: 38px; min-height: 38px; font-size: 18px; }
+  .abanico { padding: 10px 18px 4px; flex-wrap: wrap; justify-content: center; }
+  .obras { gap: 8px; }
+  .obra { padding: 8px 6px 10px; }
+  .obra canvas { max-width: 110px; }
+  .obra b { font-size: 16px; }
+  .logroficha { gap: 10px; padding: 10px; }
+  .final { padding: 14px 13px; }
+  .ganador h1 { font-size: 28px; }
+  .ganador .rayos { width: 300px; height: 300px; margin-left: -150px; }
+  .chips.grandes { gap: 6px; flex-wrap: wrap; }
+  .chips.grandes span { font-size: 13.5px; padding: 2px 7px; }
+  .barra { margin-top: 8px; padding: 6px 10px; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 12px); }
+  .barra > b { font-size: 16px; }
+}
+
+/* Teléfono acostado: la mano y las acciones van en un solo renglón, para no tapar el mapa. */
+@media (max-height: 520px) and (orientation: landscape) {
+  #jugadores .jug { grid-template-columns: 26px auto 1fr; align-items: center; padding: 3px 6px; }
+  #jugadores .jug .cara { width: 26px; height: 26px; }
+  #jugadores .jug .nom { grid-column: auto; grid-row: 1; order: 2; }
+  #ui #jugadores .jug .pts { order: 3; }
+  #jugadores .jug .chips { display: none; }
+  #avisos, #colocar, #lateral, #ui #lateral { top: calc(52px + env(safe-area-inset-top)); }
+  #lateral, #ui #lateral { left: auto; width: min(320px, 46vw); max-height: calc(100dvh - 64px); }
+  #panel, #ui #panel { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); column-gap: 10px; align-items: end; }
+  #panel .pista { grid-column: 1 / -1; }
+  #panel .manofila { margin: 0; min-width: 0; }
+  #panel .resumen { grid-column: 1 / -1; }
+  #panel .resumen .pista { flex: 0 1 auto; order: 0; }
+  #panel .naipe { height: 54px; }
+  #ui.en-inicio .caja { max-height: calc(100dvh - 12px); }
+  #ui.en-inicio #audio { display: none; }
+  .infocuerpo { max-height: calc(100dvh - 150px); }
+}

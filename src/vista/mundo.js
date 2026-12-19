@@ -145,7 +145,8 @@ export class Mundo {
       if (!abajo) return;
       const movido = Math.hypot(ev.clientX - abajo[0], ev.clientY - abajo[1]);
       abajo = null;
-      if (movido > 6) return;
+      // Con el dedo el toque se corre más que con el mouse.
+      if (movido > (ev.pointerType === 'mouse' ? 6 : 14)) return;
       const m = this.bajoPuntero(ev);
       if (m && this.alElegir) { this.alElegir(m.userData.clase, m.userData.id); return; }
       if (this.alInspeccionar) this.alInspeccionar(this.queHay(ev));
@@ -169,7 +170,26 @@ export class Mundo {
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
     this.dados.cam.aspect = w / h;
+    // En una pantalla angosta los dados se miran desde más lejos, para que no caigan fuera de la vista.
+    const kd = Math.max(1, 0.95 / (w / h));
+    this.dados.cam.position.set(0, 16 * kd, 6.8 * kd);
+    this.dados.cam.lookAt(0, 0, 0.3);
     this.dados.cam.updateProjectionMatrix();
+    // En pantallas angostas (un celular parado) la cámara se aleja para que entre el tablero a lo ancho.
+    const lejos = this.lejania();
+    this.ctl.maxDistance = 22 * (1 + lejos * 0.55);
+    this.escena.fog.near = 22 + lejos * 9;
+    this.escena.fog.far = 48 + lejos * 12;
+    // Forma de la pantalla: parada, acostada y baja (un celular de costado) o normal. Si cambia, la vista se vuelve a centrar.
+    const forma = lejos > 0.5 ? 'parada' : h < 520 ? 'baja' : 'normal';
+    const antes = this.forma;
+    this.forma = forma;
+    if (antes !== undefined && antes !== forma) this.camaraInicial();
+  }
+
+  // Cuánto hay que alejar la vista según la forma de la pantalla: 0 en una ancha, 1 en un celular parado.
+  lejania() {
+    return Math.min(1, Math.max(0, (0.92 / this.cam.aspect - 1) / 0.7));
   }
 
   apuntar(ev) {
@@ -182,7 +202,18 @@ export class Mundo {
     if (!this.marcas.children.length) return null;
     this.apuntar(ev);
     const g = this.rayo.intersectObjects(this.marcas.children, false);
-    return g.length ? g[0].object : null;
+    if (g.length) return g[0].object;
+    // Con el dedo no hace falta acertarle justo a la marca: vale la más cercana al toque.
+    if (ev.pointerType === 'mouse') return null;
+    const b = this.r.domElement.getBoundingClientRect(), v = new THREE.Vector3();
+    let mejor = null, dMin = 30;
+    for (const m of this.marcas.children) {
+      m.getWorldPosition(v).project(this.cam);
+      if (v.z > 1) continue;
+      const d = Math.hypot(b.left + (v.x + 1) / 2 * b.width - ev.clientX, b.top + (1 - v.y) / 2 * b.height - ev.clientY);
+      if (d < dMin) { dMin = d; mejor = m; }
+    }
+    return mejor;
   }
 
   // Qué se tocó en el mapa: una pieza de un jugador o una casilla.
@@ -373,8 +404,11 @@ export class Mundo {
   }
 
   camaraInicial() {
-    this.cam.position.set(0, 10.6, 10.4);
-    this.ctl.target.set(0, 0, 1.3);
+    const k = this.lejania();
+    // En una pantalla baja el panel de abajo tapa buena parte: la vista se aleja un poco y el tablero sube.
+    const b = this.forma === 'baja' ? 1 : 0;
+    this.cam.position.set(0, 10.6 + 10.4 * k + 0.8 * b, 10.4 + 2 * k + 2.2 * b);
+    this.ctl.target.set(0, 0, 1.3 - 0.9 * k + 1.7 * b);
   }
 
   // Muestrario para revisar todas las piezas: terrenos, edificios y caminos de cada civilización, puertos y bandidos.
