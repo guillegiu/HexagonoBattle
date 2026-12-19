@@ -3,13 +3,17 @@
 export function conectar(alMensaje, alCerrar) {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/salas`);
   const cola = [];
-  ws.addEventListener('open', () => { for (const m of cola.splice(0)) ws.send(m); });
+  let abierta = false, recibio = false;
+  // Si en 8 segundos no llegó nada del servidor, se corta para que se vuelva a intentar.
+  const vence = setTimeout(() => { if (!recibio) ws.close(); }, 8000);
+  ws.addEventListener('open', () => { abierta = true; for (const m of cola.splice(0)) ws.send(m); });
   ws.addEventListener('message', ev => {
     let m;
     try { m = JSON.parse(ev.data); } catch { return; }
+    recibio = true;
     alMensaje(m);
   });
-  ws.addEventListener('close', () => alCerrar());
+  ws.addEventListener('close', ev => { clearTimeout(vence); alCerrar(!abierta ? 'no abrió' : !recibio ? 'abrió sin datos' : `cortada (${ev.code})`); });
   return {
     enviar(msg) {
       const s = JSON.stringify(msg);

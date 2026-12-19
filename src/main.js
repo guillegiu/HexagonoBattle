@@ -135,11 +135,11 @@ let reintento = 0, intentos = 0;
 function salas(que, dato) {
   if (que === 'abrir') {
     clearTimeout(reintento);
-    if (!red) red = conectar(recibir, () => {
+    if (!red) red = conectar(recibir, motivo => {
       red = null;
       if (rol !== 'solo' && e) { ui.salaAviso('Se cortó la conexión con la sala.'); nueva(); return; }
       sala = null;
-      ui.sala({ conectado: false });
+      ui.sala({ conectado: false, falla: `${motivo}, intento ${intentos + 1}` });
       // En el celular la conexión se cae seguido (cambio de red, pantalla apagada): se vuelve a intentar sola.
       if (intentos++ < 20) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 5000));
     });

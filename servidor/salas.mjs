@@ -163,16 +163,27 @@ export function adjuntarSalas(httpServer, op = {}) {
     if (dir && typeof dir === 'object') puerto = dir.port;
     ws.asiento = ++nAsiento;
     ws.sala = null;
+    ws.viva = true;
     conectados.add(ws);
+    if (publico) console.log(`sala+ ${ws.asiento} (${conectados.size} conectados)`);
+    ws.on('pong', () => { ws.viva = true; });
     ws.on('message', datos => {
       let m;
       try { m = JSON.parse(datos.toString()); } catch { return; }
       if (m && typeof m.t === 'string') recibir(ws, m);
     });
-    ws.on('close', () => { conectados.delete(ws); salir(ws); });
+    ws.on('close', codigo => { conectados.delete(ws); salir(ws); if (publico) console.log(`sala- ${ws.asiento} codigo ${codigo}`); });
     ws.on('error', () => {});
     avisarLista();
   });
+  // Latido: mantiene viva la conexión en redes de celular y suelta las que quedaron colgadas.
+  setInterval(() => {
+    for (const ws of conectados) {
+      if (!ws.viva) { ws.terminate(); continue; }
+      ws.viva = false;
+      try { ws.ping(); } catch { /* ya cerrada */ }
+    }
+  }, 25000).unref();
 }
 
 // Complemento de Vite: las salas viven en el mismo servidor y puerto que el juego.
