@@ -131,9 +131,18 @@ function nueva() {
 
 // ---- Salas.
 
+let reintento = 0, intentos = 0;
 function salas(que, dato) {
   if (que === 'abrir') {
-    if (!red) red = conectar(recibir, () => { red = null; if (rol !== 'solo' && e) { ui.salaAviso('Se cortó la conexión con la sala.'); nueva(); } else { sala = null; ui.sala({ conectado: false }); } });
+    clearTimeout(reintento);
+    if (!red) red = conectar(recibir, () => {
+      red = null;
+      if (rol !== 'solo' && e) { ui.salaAviso('Se cortó la conexión con la sala.'); nueva(); return; }
+      sala = null;
+      ui.sala({ conectado: false });
+      // En el celular la conexión se cae seguido (cambio de red, pantalla apagada): se vuelve a intentar sola.
+      if (intentos++ < 20) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 5000));
+    });
     red.enviar({ t: 'listar' });
     return;
   }
@@ -144,6 +153,7 @@ function salas(que, dato) {
 }
 
 function recibir(m) {
+  intentos = 0;
   if (m.t === 'salas') { if (!sala) ui.sala({ conectado: true, salas: m.salas, direcciones: m.direcciones, sala: null }); }
   else if (m.t === 'sala') { sala = m.sala; miAsiento = m.tu; if (!e) ui.sala({ conectado: true, sala: m.sala, tu: m.tu, direcciones: m.direcciones }); }
   else if (m.t === 'error') ui.salaAviso(m.texto);

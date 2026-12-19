@@ -898,7 +898,7 @@ export function crearUI(h) {
 
   // Lista de salas abiertas, y la opción de crear una.
   function htmlSalas(cartas) {
-    if (!lobby.conectado) return '<p class="sub">Conectando con el servidor de salas... Si no conecta, revisá que el juego esté abierto con "npm run dev".</p>';
+    if (!lobby.conectado) return `<p class="sub">Conectando con el servidor de salas...${enInternet ? ' Si tarda, revisá tu conexión o recargá la página.' : ' Si no conecta, revisá que el juego esté abierto con "npm run dev".'}</p>`;
     const filas = lobby.salas.map(s => `<tr>
         <td><b>${s.nombre}</b></td><td>${s.n} de ${s.max} jugadores</td>
         <td>${s.enJuego ? '<span class="tenue">jugando</span>' : s.n >= s.max ? '<span class="tenue">llena</span>' : `<button data-a="unirse" data-v="${s.codigo}"><b>Unirse</b></button>`}</td>
