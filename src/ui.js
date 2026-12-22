@@ -1089,9 +1089,9 @@ export function crearUI(h) {
     if (as.pag === 'futuros') {
       const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones'], ['cam', 'Caminos'], ['bloq', 'Bandidos']], as.tipo);
       if (porImperio()) {
-        const que = as.tipo === 'cam' ? 'sus caminos nuevos con los' : 'sus construcciones nuevas con las', notas = as.tipo === 'cam' ? CAMINOS : CONSTRUCCIONES;
+        const que = as.tipo === 'cam' ? 'sus caminos con los' : 'sus construcciones con las', notas = as.tipo === 'cam' ? CAMINOS : CONSTRUCCIONES;
         const cuerpo = `${chips('futciv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.civ)}
-          <p class="anota">${as.civ === 'todos' ? 'Tocá un imperio para comparar ' + que + ' que usa hoy el juego.' : `<b>${CIVS[as.civ].nombre}.</b> ${notas[as.civ].nota} Tocá una pieza para acercarte y otra vez para volver.`}</p>`;
+          <p class="anota">${as.civ === 'todos' ? 'Tocá un imperio para comparar ' + que + ' que usaba antes el juego.' : `<b>${CIVS[as.civ].nombre}.</b> ${notas[as.civ].nota} Tocá una pieza para acercarte y otra vez para volver.`}</p>`;
         return barra + panel('Agregados futuros', cuerpo, { extra: tipos });
       }
       if (as.tipo === 'bloq') {

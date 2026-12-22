@@ -1,5 +1,5 @@
 // Construcciones rediseñadas: un pueblo y una ciudad con trazado, muralla y vida propios para cada imperio.
-// Por ahora se ven en Assets > Agregados futuros; el juego sigue usando las de piezas.js.
+// Son las que usa la partida; las anteriores quedan en piezas.js y se comparan en Assets.
 // El frente de cada una mira hacia +z. Lo que se mueve queda en userData.animar(t).
 
 import * as THREE from 'three';
@@ -610,18 +610,34 @@ export {
   palmera, cipres, copa, bambu, secoArbol, lapida, obelisco, estela, techoChino, craneo, colmillo, estaca, hongo,
 };
 
+// Los materiales opacos sin brillo propio que solo difieren en el color se reemplazan por uno común,
+// y el color pasa a los vértices. Así una pieza de quince colores se dibuja casi de una vez.
+const comunes = new Map();
+function materialComun(m) {
+  if (!m.isMeshStandardMaterial || !m.flatShading || m.transparent || m.map || (m.emissive.getHex() && m.emissiveIntensity)) return null;
+  const k = [m.roughness, m.metalness, m.side].join();
+  if (!comunes.has(k)) comunes.set(k, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: m.roughness, metalness: m.metalness, side: m.side }));
+  return comunes.get(k);
+}
+
 // Junta en una sola malla todo lo quieto que comparte material: mucho detalle con pocas llamadas de dibujo.
 function fundir(raiz) {
   raiz.updateMatrixWorld(true);
   const inv = raiz.matrixWorld.clone().invert(), porMat = new Map(), usadas = [];
   const juntar = o => {
     if (o !== raiz && o.userData.suelto) return;
-    if (o.isMesh) {
+    if (o.isMesh && o !== raiz) {
       let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
       geo.deleteAttribute('uv');
-      if (!porMat.has(o.material)) porMat.set(o.material, []);
-      porMat.get(o.material).push(geo);
+      const comun = materialComun(o.material), material = comun || o.material;
+      if (comun && !geo.attributes.color) {
+        const { r, g, b } = o.material.color, c = new Float32Array(geo.attributes.position.count * 3);
+        for (let i = 0; i < c.length; i += 3) { c[i] = r; c[i + 1] = g; c[i + 2] = b; }
+        geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      }
+      if (!porMat.has(material)) porMat.set(material, []);
+      porMat.get(material).push(geo);
       usadas.push(o);
     }
     o.children.forEach(juntar);
@@ -633,6 +649,15 @@ function fundir(raiz) {
     malla.castShadow = malla.receiveShadow = true;
     raiz.add(malla);
     geos.forEach(x => x.dispose());
+  }
+  // Cada parte que se mueve se funde por su lado. Las de una sola malla quedan como están: algunas cambian de forma.
+  const partes = [];
+  const buscar = o => o.children.forEach(h => { if (h.userData.suelto) partes.push(h); else buscar(h); });
+  buscar(raiz);
+  for (const p of partes) {
+    let n = 0;
+    p.traverse(o => { if (o.isMesh) n++; });
+    if (n > 1) fundir(p);
   }
 }
 

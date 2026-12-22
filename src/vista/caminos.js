@@ -1,5 +1,5 @@
 // Caminos rediseñados: cada imperio con su calzada, sus bordes y su cruce.
-// Por ahora se ven en Assets > Agregados futuros; el juego sigue usando crearCamino y crearUnion de piezas.js.
+// Son los que usa la partida; los anteriores quedan en piezas.js y se comparan en Assets.
 // Van a lo largo de x y miden 0,6 como los actuales. El centro queda libre para el viajero, que camina a 0,043 de alto.
 
 import * as THREE from 'three';
@@ -17,6 +17,8 @@ function alLargo(x0, x1, paso, fn) {
   const n = Math.max(1, Math.round((x1 - x0) / paso)), w = (x1 - x0) / n;
   for (let i = 0; i < n; i++) fn(x0 + (i + 0.5) * w, i, w);
 }
+// Bolita de pocas caras, para lo que se repite mucho.
+const perla = (g, r, m, x, y, z, sy = 1) => { const o = poner(g, new THREE.IcosahedronGeometry(r, 0), m, x, y, z); o.scale.y = sy; return o; };
 const tira = (g, x0, x1, h, d, m, y, z) => caja(g, x1 - x0, h, d, m, (x0 + x1) / 2, y, z);
 
 // ---------- Egipto: avenida de esfinges
@@ -54,12 +56,14 @@ const roma = {
   borde(k, g, a, b) { for (const s of LADOS) { tira(g, a, b, 0.05, 0.024, k.col, 0, s * 0.092); alLargo(a, b, 0.1, x => caja(g, 0.03, 0.057, 0.03, M(MARMOL), x, 0, s * 0.092)); } },
   adorno(k, g) {
     // Acueducto con agua corriendo.
+    const todo = g; g = en(todo, 0, 0);
     const z = -0.135, n = 5, w = 0.112;
     for (let i = 0; i <= n; i++) { const x = (i - n / 2) * w; caja(g, 0.024, 0.095, 0.03, M(0xe3d5b8), x, 0, z); caja(g, 0.03, 0.008, 0.036, M(MARMOL), x, 0.074, z); }
     for (let i = 0; i < n; i++) poner(g, new THREE.TorusGeometry(0.047, 0.01, 5, 12, Math.PI), M(0xd6c4a0), (i - (n - 1) / 2) * w, 0.082, z).scale.z = 1.35;
     caja(g, 0.59, 0.014, 0.034, M(0xe3d5b8), 0, 0.132, z); for (const s of LADOS) caja(g, 0.59, 0.013, 0.007, M(MARMOL), 0, 0.146, z + s * 0.0135); caja(g, 0.592, 0.007, 0.036, k.col, 0, 0.126, z); caja(g, 0.588, 0.007, 0.02, agua(), 0, 0.146, z);
     const brillos = Array.from({ length: 5 }, () => { const s = suelto(g); caja(s, 0.03, 0.002, 0.008, M(0xe8f8ff)); return s; });
     k.vivos.push(t => brillos.forEach((s, i) => { const u = (t * 0.12 + i / 5) % 1; s.position.set((u - 0.5) * 0.54, 0.153, z + Math.sin(i * 4 + t) * 0.005); }));
+    g = todo;
     // Miliario, cipreses y estandarte.
     cil(g, 0.016, 0.018, 0.07, 10, M(MARMOL), 0, 0, 0.13); cil(g, 0.0185, 0.0185, 0.011, 10, k.col, 0, 0.045, 0.13); cupula(g, 0.016, M(MARMOL), 0, 0.07, 0.13, 0.5);
     for (const x of [-0.22, 0.22]) cipres(g, x, 0.132, 0.12);
@@ -133,15 +137,15 @@ const india = {
     for (const s of LADOS) {
       const z = s * 0.097;
       px.forEach((x, i) => { if (!x) return; cil(g, 0.009, 0.011, 0.1, 8, M(0xf6f0e4), x, 0, z); cil(g, 0.0125, 0.0125, 0.008, 8, k.col, x, 0.094, z); cupula(g, 0.0125, i % 2 ? oro() : k.col, x, 0.102, z, 1.2); cono(g, 0.003, 0.012, 5, oro(), x, 0.114, z); });
-      for (let i = 0; i < 4; i++) for (let j = 1; j < 8; j++) { const u = j / 8; bola(g, 0.0072, M(FLOR[j % 3]), px[i] + u * 0.14, 0.096 - Math.sin(u * Math.PI) * 0.028, z); }
+      for (let i = 0; i < 4; i++) for (let j = 1; j < 8; j++) { const u = j / 8; perla(g, 0.008, M(FLOR[j % 3]), px[i] + u * 0.14, 0.096 - Math.sin(u * Math.PI) * 0.028, z); }
       // Pilares del portal.
       cil(g, 0.013, 0.016, 0.185, 10, M(0xf6f0e4), 0, 0, z); for (const y of [0.06, 0.13]) cil(g, 0.0165, 0.0165, 0.01, 10, k.col, 0, y, z); cupula(g, 0.024, k.col, 0, 0.21, z, 1.15); cono(g, 0.004, 0.022, 5, oro(), 0, 0.234, z);
     }
     const p = en(g, 0, 0, Math.PI / 2); caja(p, 0.24, 0.026, 0.026, M(0xf6f0e4), 0, 0.184, 0); caja(p, 0.22, 0.01, 0.029, k.col, 0, 0.192, 0); cupula(p, 0.04, oro(), 0, 0.21, 0, 1.1); cono(p, 0.005, 0.03, 5, oro(), 0, 0.25, 0); for (let i = 0; i < 9; i++) poner(p, new THREE.TorusGeometry(0.0095, 0.0035, 4, 8, Math.PI), M(0xf6f0e4), -0.076 + i * 0.019, 0.178, 0).rotation.z = Math.PI;
-    for (let i = 0; i < 5; i++) { const s = suelto(p, -0.06 + i * 0.03, 0.182, 0); for (let j = 0; j < 3; j++) bola(s, 0.0055, M(FLOR[(i + j) % 3]), 0, -0.008 - j * 0.009, 0); fundir(s); k.vivos.push(t => { s.rotation.x = Math.sin(t * 1.8 + i) * 0.25; }); }
+    for (let i = 0; i < 5; i++) { const s = suelto(p, -0.06 + i * 0.03, 0.182, 0); for (let j = 0; j < 3; j++) perla(s, 0.006, M(FLOR[(i + j) % 3]), 0, -0.008 - j * 0.009, 0); fundir(s); k.vivos.push(t => { s.rotation.x = Math.sin(t * 1.8 + i) * 0.25; }); }
     // Lámparas de aceite y flores al pie.
     for (const [x, z] of [[-0.21, 0.13], [0.07, 0.13], [0.21, -0.13], [-0.07, -0.13]]) { torno(g, [[0.006, 0], [0.015, 0.01], [0.012, 0.012]], M(0xb5623a), x, 0, z, 8); fuego(k, g, x, 0.01, z, 0.0065); }
-    for (let i = 0; i < 14; i++) bola(g, 0.008, M([...FLOR, 0xe0407a][i % 4]), -0.26 + i * 0.04, 0.004, (i % 2 ? 1 : -1) * (0.125 + (i % 3) * 0.008), 0.6);
+    for (let i = 0; i < 14; i++) perla(g, 0.009, M([...FLOR, 0xe0407a][i % 4]), -0.26 + i * 0.04, 0.004, (i % 2 ? 1 : -1) * (0.125 + (i % 3) * 0.008), 0.6);
   },
   centro(k, g) { cil(g, 0.13, 0.14, 0.047, 24, k.col); cil(g, 0.116, 0.116, 0.051, 24, M(0xf6f0e4)); for (const [n, r, w, m, y] of [[12, 0.082, 0.02, M(FLOR[0]), 0.05], [8, 0.052, 0.017, M(0xe0407a), 0.053], [6, 0.028, 0.013, oro(), 0.056]]) for (let i = 0; i < n; i++) { const a = (i / n) * TAU, o = bola(g, w, m, Math.cos(a) * r, y, Math.sin(a) * r, 0.22); o.rotation.y = -a; o.scale.x = 1.35; } bola(g, 0.015, k.col, 0, 0.06, 0, 0.6); },
 };
@@ -199,7 +203,7 @@ const elfos = {
   },
   borde(k, g, a, b) {
     // Dos raíces trenzadas, una con la savia del color del jugador.
-    for (const s of LADOS) { const n = Math.max(3, Math.round((b - a) / 0.03)), p = (i, f) => { const u = i / n, x = a + u * (b - a); return [x, 0.045 + Math.sin(x * 34 + f) * 0.014, s * 0.09 + Math.cos(x * 34 + f) * 0.009]; }; for (let i = 0; i < n; i++) { barra(g, p(i, 0), p(i + 1, 0), 0.0125, 0.0125, k.col, 7); barra(g, p(i, Math.PI), p(i + 1, Math.PI), 0.0085, 0.0085, M(CORTEZA), 6); } tira(g, a, b, 0.036, 0.018, k.col, 0, s * 0.09); alLargo(a, b, 0.055, (x, i) => { bola(g, 0.012, M(HOJAS[i % 3]), x, 0.064 + (i % 2) * 0.006, s * (0.096 + (i % 2) * 0.008), 0.45); }); }
+    for (const s of LADOS) { const n = Math.max(3, Math.round((b - a) / 0.03)), p = (i, f) => { const u = i / n, x = a + u * (b - a); return [x, 0.045 + Math.sin(x * 34 + f) * 0.014, s * 0.09 + Math.cos(x * 34 + f) * 0.009]; }; for (let i = 0; i < n; i++) { barra(g, p(i, 0), p(i + 1, 0), 0.0125, 0.0125, k.col, 7); barra(g, p(i, Math.PI), p(i + 1, Math.PI), 0.0085, 0.0085, M(CORTEZA), 6); } tira(g, a, b, 0.036, 0.018, k.col, 0, s * 0.09); alLargo(a, b, 0.055, (x, i) => { perla(g, 0.0135, M(HOJAS[i % 3]), x, 0.064 + (i % 2) * 0.006, s * (0.096 + (i % 2) * 0.008), 0.45); }); }
   },
   adorno(k, g) {
     // Arco de ramas con un cristal colgando.
@@ -234,12 +238,41 @@ function armar(color, fn) {
   return { g, k };
 }
 
+// Hasta dónde llega la calzada desde el centro, según lo que haya en esa punta: nada, pueblo o ciudad.
+const PUNTA = [0.3, 0.22, 0.11];
+// Acomoda los adornos al tramo libre: lo largo se acorta y lo que quedaría dentro de un edificio se saca.
+function ajustarAdornos(g, a, b) {
+  const caja3 = new THREE.Box3(), f = (b - a) / 0.6, medio = (a + b) / 2;
+  for (const o of [...g.children]) {
+    caja3.setFromObject(o);
+    if (!o.userData.suelto && caja3.max.x - caja3.min.x > 0.3) { o.scale.x *= f; o.position.x = medio + o.position.x * f; continue; }
+    const x = o.userData.suelto ? o.position.x : (caja3.min.x + caja3.max.x) / 2;
+    if (x < a + 0.012 || x > b - 0.012) g.remove(o);
+  }
+}
+
+// userData.recortar(n1, n2) acorta el camino según el nivel del edificio en cada punta (0 = vacía).
 export function crearCaminoNuevo(civ, color, conAnimal) {
-  const c = CAMINOS[civ];
-  const { g, k } = armar(color, (k, g) => { c.piso(k, g, -0.3, 0.3); c.borde(k, g, -0.3, 0.3); c.adorno(k, g); });
-  const viaje = ponerViajero(g, civ, k.col, conAnimal);
-  if (viaje) k.vivos.push(viaje);
-  if (k.vivos.length) g.userData.animar = t => { for (const f of k.vivos) f(t); };
+  const c = CAMINOS[civ], g = new THREE.Group(), tramo = { centro: 0, alcance: 0.19 };
+  let calzada = null, clave = null;
+  g.userData.recortar = (n1, n2) => {
+    if (clave === n1 + ':' + n2) return;
+    clave = n1 + ':' + n2;
+    const a = -PUNTA[n1], b = PUNTA[n2];
+    if (calzada) { g.remove(calzada.g); calzada.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    calzada = armar(color, (k, q) => {
+      const ad = en(q, 0, 0);
+      c.adorno(k, ad);
+      if (n1 || n2) ajustarAdornos(ad, a, b);
+      c.piso(k, q, a, b); c.borde(k, q, a, b);
+    });
+    g.add(calzada.g);
+    tramo.centro = (a + b) / 2;
+    tramo.alcance = Math.max(0.03, (b - a) / 2 - 0.11);
+  };
+  g.userData.recortar(0, 0);
+  const viaje = ponerViajero(g, civ, calzada.k.col, conAnimal, tramo);
+  g.userData.animar = t => { for (const f of calzada.k.vivos) f(t); if (viaje) viaje(t); };
   return g;
 }
 

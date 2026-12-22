@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RES_INFO } from '../juego/consts.js';
 import { M, poner, caja, cil, cono, cupula, tejado, EDIFICIOS as EDIFICIOS_BASE } from './modelos.js';
 import { EDIFICIOS_FANTASIA, VIAS_FANTASIA, SUELOS, PIELES_FANTASIA, GENTE, MONTURAS } from './fantasia.js';
+import { fundir } from './construcciones.js';
 
 const EDIFICIOS = { ...EDIFICIOS_BASE, ...EDIFICIOS_FANTASIA };
 
@@ -381,23 +382,36 @@ export function crearCamino(civ, color, conAnimal) {
   return g;
 }
 
+// Junta las partes quietas de un viajero. Las que se mueven se descubren haciendo correr su gesto.
+function fundirViajero({ grupo, patas, gesto }) {
+  const partes = [];
+  grupo.traverse(o => { if (o !== grupo) partes.push(o); });
+  const pose = o => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray()].map(n => n.toFixed(5)).join();
+  const antes = partes.map(pose), mueve = new Set(patas);
+  for (const t of [0.13, 0.41, 0.97, 1.73, 2.9, 4.6, 7.7]) { gesto(t); partes.forEach((o, i) => { if (pose(o) !== antes[i]) mueve.add(o); }); }
+  for (const o of mueve) o.userData.suelto = true;
+  fundir(grupo);
+}
+
 // Por algunos caminos va y viene el animal de la civilización: camello en Egipto, caballo con
 // jinete en Roma, búfalo de agua en China, jaguar entre los mayas y elefante en la India.
 // En los demás va gente a pie con la ropa de su cultura; entre los mayas, cargadores o un señor con tocado.
 // Devuelve la función que lo mueve, o nada si el camino quedó vacío.
-export function ponerViajero(g, civ, col, conAnimal) {
+// tramo: centro y alcance de la caminata; puede cambiar si después se acorta el camino.
+export function ponerViajero(g, civ, col, conAnimal, tramo = { centro: 0, alcance: 0.19 }) {
   if (conAnimal ?? Math.random() < 0.6) {
     const azar = Math.random();
     const viajero = conAnimal === true || azar < 0.5 ? crearAnimal(civ, col)
       : azar < 0.8 ? crearPersona(civ, col)
         : crearFila([crearPersona(civ, col), crearPersona(civ, col, civ === 'maya' ? 'cargador' : undefined)], 0.05);
     const { grupo, patas, gesto } = viajero;
+    fundirViajero(viajero);
     grupo.position.y = 0.043;
     g.add(grupo);
     const f = Math.random() * 6.28, vel = 0.4 + Math.random() * 0.25;
     return t => {
       const fase = t * vel + f;
-      grupo.position.x = Math.sin(fase) * 0.19;
+      grupo.position.x = tramo.centro + Math.sin(fase) * tramo.alcance;
       // Mira hacia donde camina y gira al llegar a cada punta.
       const avance = Math.cos(fase);
       const giro = Math.max(-1, Math.min(1, avance * 6));

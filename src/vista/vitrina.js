@@ -3,7 +3,8 @@
 
 import * as THREE from 'three';
 import { CIVS } from '../juego/consts.js';
-import { crearEdificio, crearCamino } from './piezas.js';
+import { crearConstruccion } from './construcciones.js';
+import { crearCaminoNuevo } from './caminos.js';
 
 const LADO = 220;
 let r = null, escena = null, cam = null, pivote = null;
@@ -43,9 +44,9 @@ function preparar(civ, color = null) {
     return { obj, alto: esfera.center.y, dist: (esfera.radius / Math.sin((cam.fov * Math.PI) / 360)) * 0.84 };
   };
   piezas = {
-    camino: encuadrar(crearCamino(civ, color, true)),
-    aldea: encuadrar(crearEdificio(civ, 1, color)),
-    ciudad: encuadrar(crearEdificio(civ, 2, color)),
+    camino: encuadrar(crearCaminoNuevo(civ, color, true)),
+    aldea: encuadrar(crearConstruccion(civ, 1, color)),
+    ciudad: encuadrar(crearConstruccion(civ, 2, color)),
     carta: encuadrar(carta()),
   };
 }

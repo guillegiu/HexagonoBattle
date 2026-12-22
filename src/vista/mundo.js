@@ -74,7 +74,7 @@ export class Mundo {
     this.ctl.dampingFactor = 0.14;
     this.ctl.maxPolarAngle = 1.25;
     this.ctl.minPolarAngle = 0.12;
-    this.ctl.minDistance = 4;
+    this.ctl.minDistance = 1.5;
     this.ctl.maxDistance = 22;
     this.ctl.autoRotateSpeed = 0.6;
     // Manejo de mapa: arrastrar mueve el tablero sobre el suelo, el botón derecho lo gira
@@ -507,13 +507,13 @@ export class Mundo {
       const z = -1.7 + i * 1.55;
       const color = CIVS[civ].color;
       cartel(CIVS[civ].nombre, -7.1, z, 0.55, 1.4);
-      poner(crearEdificio(civ, 1, color), -5, z).scale.setScalar(1.5);
-      poner(crearEdificio(civ, 2, color), -3.2, z).scale.setScalar(1.5);
-      poner(crearCamino(civ, color, true), -1.4, z).scale.setScalar(1.5);
+      poner(crearConstruccion(civ, 1, color), -5, z).scale.setScalar(1.5);
+      poner(crearConstruccion(civ, 2, color), -3.2, z).scale.setScalar(1.5);
+      poner(crearCaminoNuevo(civ, color, true), -1.4, z).scale.setScalar(1.5);
       const angulos = [Math.PI, -Math.PI / 3, Math.PI / 3];
-      poner(crearUnion(civ, color, angulos), 0.9, z);
+      poner(crearUnionNueva(civ, color, angulos), 0.9, z);
       for (const a of angulos) {
-        const m = poner(crearCamino(civ, color), 0.9 + Math.cos(a) * 0.5, z + Math.sin(a) * 0.5);
+        const m = poner(crearCaminoNuevo(civ, color), 0.9 + Math.cos(a) * 0.5, z + Math.sin(a) * 0.5);
         m.rotation.y = -a;
       }
     });
@@ -601,13 +601,13 @@ export class Mundo {
     this.tablero.add(m);
   }
 
-  // Caminos rediseñados. Con un imperio, camino y cruce al lado de los que usa hoy el juego; con 'todos', los ocho nuevos.
+  // Caminos rediseñados. Con un imperio, camino y cruce al lado de los que se usaban antes; con 'todos', los ocho actuales.
   galeriaCaminos(cual) {
     const { poner, cartel } = this.mesaMuestra();
     if (cual !== 'todos') {
       const color = CIVS[cual].color, angulos = [Math.PI, -Math.PI / 3, Math.PI / 3];
       this.mesaVerde(11, 6.6);
-      [['actual', 'actual', crearCamino, crearUnion, -2.75], ['nuevo', 'nuevo', crearCaminoNuevo, crearUnionNueva, 2.75]].forEach(([id, n, camino, union, x]) => {
+      [['anterior', 'anterior', crearCamino, crearUnion, -2.75], ['actual', 'actual', crearCaminoNuevo, crearUnionNueva, 2.75]].forEach(([id, n, camino, union, x]) => {
         poner(camino(cual, color, true), x, -1.95).scale.setScalar(4.6);
         cartel('Camino ' + n, x, -0.85, ALTO + 0.12, 1.7);
         this.muestra.push({ id: 'camino-' + id, x, z: -1.95, r: 1.3 });
@@ -640,8 +640,8 @@ export class Mundo {
     if (cual !== 'todos') {
       const color = CIVS[cual].color;
       this.mesaVerde(9.6, 3.6);
-      [['pueblo-actual', 'Pueblo actual', crearEdificio(cual, 1, color), -3.5], ['pueblo', 'Pueblo nuevo', crearConstruccion(cual, 1, color), -1.4],
-        ['ciudad-actual', 'Ciudad actual', crearEdificio(cual, 2, color), 0.9], ['ciudad', 'Ciudad nueva', crearConstruccion(cual, 2, color), 3.4]].forEach(([id, nombre, obj, x]) => {
+      [['pueblo-anterior', 'Pueblo anterior', crearEdificio(cual, 1, color), -3.5], ['pueblo', 'Pueblo actual', crearConstruccion(cual, 1, color), -1.4],
+        ['ciudad-anterior', 'Ciudad anterior', crearEdificio(cual, 2, color), 0.9], ['ciudad', 'Ciudad actual', crearConstruccion(cual, 2, color), 3.4]].forEach(([id, nombre, obj, x]) => {
         poner(obj, x, -0.15).scale.setScalar(3);
         cartel(nombre, x, 1.3, ALTO + 0.12, 1.7);
         this.muestra.push({ id, x, z: -0.15, r: 1.05 });
@@ -792,6 +792,13 @@ export class Mundo {
     });
   }
 
+  // Saca una pieza del tablero junto con su movimiento. Los materiales se comparten, así que quedan.
+  sacarPieza(obj) {
+    this.piezas.remove(obj);
+    if (obj.userData.animar) this.vivos = this.vivos.filter(f => f !== obj.userData.animar);
+    obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  }
+
   sincronizar(e, animado = true) {
     this.estado = e;
     this.vestirPuertos(e);
@@ -799,8 +806,8 @@ export class Mundo {
       if (a.dueno === null || this.caminos.has(a.id)) continue;
       const va = e.vertices[a.a], vb = e.vertices[a.b];
       const civ = e.jugadores[a.dueno].civ;
-      const m = crearCamino(civ, colorDe(e.jugadores[a.dueno]));
-      if (m.userData.animar) this.vivos.push(m.userData.animar);
+      const m = crearCaminoNuevo(civ, colorDe(e.jugadores[a.dueno]));
+      this.vivos.push(m.userData.animar);
       m.userData.dueno = a.dueno;
       m.position.set((va.x + vb.x) / 2, ALTO, (va.z + vb.z) / 2);
       m.rotation.y = -Math.atan2(vb.z - va.z, vb.x - va.x);
@@ -808,16 +815,20 @@ export class Mundo {
       this.caminos.set(a.id, m);
       if (animado) this.caer(m, 1, 2.6);
     }
+    // Donde hay un pueblo o una ciudad, el camino termina en su borde.
+    const nivel = id => (e.vertices[id].edificio ? e.vertices[id].edificio.nivel : 0);
+    for (const [id, m] of this.caminos) m.userData.recortar(nivel(e.aristas[id].a), nivel(e.aristas[id].b));
     for (const v of e.vertices) {
       const ed = v.edificio;
       const clave = ed ? ed.dueno + ':' + ed.nivel : null;
       const previo = this.edificios.get(v.id);
       if ((previo ? previo.clave : null) !== clave) {
-        if (previo) this.piezas.remove(previo.obj);
+        if (previo) this.sacarPieza(previo.obj);
         if (!ed) this.edificios.delete(v.id);
         else {
           const civ = e.jugadores[ed.dueno].civ;
-          const obj = crearEdificio(civ, ed.nivel, colorDe(e.jugadores[ed.dueno]));
+          const obj = crearConstruccion(civ, ed.nivel, colorDe(e.jugadores[ed.dueno]));
+          this.vivos.push(obj.userData.animar);
           obj.userData.dueno = ed.dueno;
           obj.position.set(v.x, ALTO, v.z);
           obj.scale.setScalar(1.15);
@@ -910,7 +921,7 @@ export class Mundo {
     }
     const previo = this.uniones.get(v.id);
     if ((previo ? previo.clave : null) === clave) return;
-    if (previo) { this.piezas.remove(previo.obj); this.uniones.delete(v.id); }
+    if (previo) { this.sacarPieza(previo.obj); this.uniones.delete(v.id); }
     if (!clave) return;
     const civ = e.jugadores[dueno].civ;
     const angulos = propios.map(aid => {
@@ -918,7 +929,7 @@ export class Mundo {
       const w = e.vertices[a.a === v.id ? a.b : a.a];
       return Math.atan2(w.z - v.z, w.x - v.x);
     });
-    const obj = crearUnion(civ, colorDe(e.jugadores[dueno]), angulos);
+    const obj = crearUnionNueva(civ, colorDe(e.jugadores[dueno]), angulos);
     obj.userData.dueno = dueno;
     obj.position.set(v.x, ALTO, v.z);
     this.piezas.add(obj);
