@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imágenes en revisión</title>
+<style>
+  * { box-sizing: border-box; }
+  body { background: #17191e; color: #e9e9ec; font: 15px/1.4 system-ui, sans-serif; margin: 0; }
+  header { position: sticky; top: 0; z-index: 5; background: #1f2229; border-bottom: 1px solid #333843; padding: 12px 24px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0 auto 0 0; }
+  header .cuenta b { font-size: 16px; }
+  .ok { color: #6fd08c; } .no { color: #f08a7c; } .falta { color: #c9cbd3; }
+  header button, header select { background: #2b2f39; color: inherit; border: 1px solid #434957; border-radius: 6px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  #guardado { font-size: 13px; color: #9aa0ad; min-width: 150px; text-align: right; }
+  main { padding: 8px 24px 60px; }
+  h2 { margin: 26px 0 12px; font-size: 17px; }
+  .grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+  .tarjeta { background: #22252d; border: 2px solid #2f333d; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .tarjeta.aprobada { border-color: #3f9a5c; } .tarjeta.rechazada { border-color: #c2594b; }
+  .tarjeta .foto { background: #111; cursor: zoom-in; height: 240px; display: flex; align-items: center; justify-content: center; }
+  .tarjeta img { max-width: 100%; max-height: 240px; display: block; }
+  .pie { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .nombre { font-weight: 600; }
+  .nombre small { font-weight: 400; color: #9aa0ad; margin-left: 6px; }
+  .botones { display: flex; gap: 8px; }
+  .botones button { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #434957; background: #2b2f39; color: inherit; font: inherit; cursor: pointer; }
+  .botones button.si.activo { background: #2f7d49; border-color: #3f9a5c; color: #fff; }
+  .botones button.nono.activo { background: #a8463a; border-color: #c2594b; color: #fff; }
+  textarea { width: 100%; min-height: 54px; resize: vertical; background: #17191e; color: inherit; border: 1px solid #3a3f4b; border-radius: 6px; padding: 7px 9px; font: inherit; }
+  #visor { position: fixed; inset: 0; z-index: 20; background: rgba(8, 9, 12, .96); display: none; grid-template-columns: 1fr 340px; }
+  #visor.abierto { display: grid; }
+  #visor .lienzo { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 16px; cursor: zoom-out; }
+  #visor .lienzo img { max-width: 100%; max-height: calc(100vh - 32px); object-fit: contain; }
+  #visor aside { background: #1f2229; border-left: 1px solid #333843; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  #visor aside h3 { margin: 0; font-size: 17px; }
+  #visor textarea { min-height: 140px; }
+  #visor .nav { display: flex; gap: 8px; margin-top: auto; }
+  #visor .nav button { flex: 1; padding: 8px; border-radius: 6px; border: 1px solid #434957; background: #2b2f39; color: inherit; font: inherit; cursor: pointer; }
+  #visor small { color: #9aa0ad; }
+  @media (max-width: 800px) { #visor { grid-template-columns: 1fr; grid-template-rows: 1fr auto; } #visor aside { border-left: 0; border-top: 1px solid #333843; } }
+</style>
+<header>
+  <h1>Imágenes en revisión</h1>
+  <span class="cuenta"><b class="ok" id="nOk">0</b> aprobadas · <b class="no" id="nNo">0</b> rechazadas · <b class="falta" id="nFalta">0</b> sin revisar</span>
+  <select id="filtro">
+    <option value="">Ver todas</option>
+    <option value="falta">Sin revisar</option>
+    <option value="aprobada">Aprobadas</option>
+    <option value="rechazada">Rechazadas</option>
+  </select>
+  <button id="copiar" hidden>Copiar revisión</button>
+  <span id="guardado"></span>
+</header>
+<main id="lista"></main>
+<div id="visor">
+  <div class="lienzo"><img alt=""></div>
+  <aside>
+    <h3></h3>
+    <small></small>
+    <div class="botones"><button class="si">Aprobar</button><button class="nono">Rechazar</button></div>
+    <textarea placeholder="Comentario: qué cambiar, qué te gusta..."></textarea>
+    <small>Flechas para pasar, A aprueba, R rechaza, Esc cierra.</small>
+    <div class="nav"><button data-m="-1">Anterior</button><button data-m="1">Siguiente</button><button data-m="0">Cerrar</button></div>
+  </aside>
+</div>
+<script>
+const IMAGENES = /*DATOS*/[];
+const CLAVE = 'imperios-revision';
+let estado = {};
+let conServidor = false;
+let abierta = -1;
+const $ = s => document.querySelector(s);
+const de = n => (estado[n] ||= { estado: '', comentario: '' });
+
+async function cargar() {
+  try {
+    const r = await fetch('estado', { cache: 'no-store' });
+    if (!r.ok) throw 0;
+    estado = await r.json();
+    conServidor = true;
+  } catch {
+    estado = JSON.parse(localStorage.getItem(CLAVE) || '{}');
+    $('#copiar').hidden = false;
+  }
+  pintar();
+}
+
+let espera = 0;
+function guardar() {
+  clearTimeout(espera);
+  $('#guardado').textContent = 'Guardando...';
+  espera = setTimeout(async () => {
+    try {
+      if (conServidor) {
+        const r = await fetch('estado', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(estado) });
+        if (!r.ok) throw 0;
+      } else localStorage.setItem(CLAVE, JSON.stringify(estado));
+      $('#guardado').textContent = 'Guardado ' + new Date().toLocaleTimeString();
+    } catch { $('#guardado').textContent = 'NO se pudo guardar'; }
+  }, 400);
+}
+
+function marcar(n, valor) {
+  const e = de(n);
+  e.estado = e.estado === valor ? '' : valor;
+  guardar(); pintar();
+}
+
+function pintar() {
+  const filtro = $('#filtro').value;
+  const pasa = im => !filtro || (filtro === 'falta' ? !de(im.nombre).estado : de(im.nombre).estado === filtro);
+  const grupos = {};
+  for (const im of IMAGENES) if (pasa(im)) (grupos[im.imperio] ||= []).push(im);
+  $('#lista').innerHTML = Object.entries(grupos).map(([imperio, ims]) => `<h2>${imperio}</h2><div class="grilla">` + ims.map(im => {
+    const e = de(im.nombre);
+    return `<div class="tarjeta ${e.estado}" data-n="${im.nombre}">
+      <div class="foto"><img src="${im.archivo}" loading="lazy" alt="${im.nombre}"></div>
+      <div class="pie"><div class="nombre">${im.titulo}<small>${im.nombre}</small></div>
+      <div class="botones"><button class="si ${e.estado === 'aprobada' ? 'activo' : ''}">Aprobar</button><button class="nono ${e.estado === 'rechazada' ? 'activo' : ''}">Rechazar</button></div>
+      <textarea placeholder="Comentario">${e.comentario.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</textarea></div></div>`;
+  }).join('') + '</div>').join('') || '<p>No hay imágenes con ese filtro.</p>';
+  const cuenta = v => IMAGENES.filter(im => de(im.nombre).estado === v).length;
+  $('#nOk').textContent = cuenta('aprobada'); $('#nNo').textContent = cuenta('rechazada'); $('#nFalta').textContent = cuenta('');
+  if (abierta >= 0) pintarVisor();
+}
+
+function pintarVisor() {
+  const im = IMAGENES[abierta], e = de(im.nombre), v = $('#visor');
+  v.querySelector('img').src = im.archivo;
+  v.querySelector('h3').textContent = `${im.titulo} · ${im.imperio}`;
+  v.querySelector('small').textContent = `${im.nombre} (${abierta + 1} de ${IMAGENES.length})`;
+  v.querySelector('.si').classList.toggle('activo', e.estado === 'aprobada');
+  v.querySelector('.nono').classList.toggle('activo', e.estado === 'rechazada');
+  const t = v.querySelector('textarea');
+  if (document.activeElement !== t) t.value = e.comentario;
+}
+function abrir(i) { abierta = (i + IMAGENES.length) % IMAGENES.length; $('#visor').classList.add('abierto'); pintarVisor(); }
+function cerrar() { abierta = -1; $('#visor').classList.remove('abierto'); }
+
+$('#lista').addEventListener('click', ev => {
+  const t = ev.target.closest('.tarjeta'); if (!t) return;
+  const n = t.dataset.n;
+  if (ev.target.closest('.foto')) abrir(IMAGENES.findIndex(im => im.nombre === n));
+  else if (ev.target.matches('.si')) marcar(n, 'aprobada');
+  else if (ev.target.matches('.nono')) marcar(n, 'rechazada');
+});
+$('#lista').addEventListener('input', ev => {
+  if (!ev.target.matches('textarea')) return;
+  de(ev.target.closest('.tarjeta').dataset.n).comentario = ev.target.value; guardar();
+});
+$('#filtro').addEventListener('change', pintar);
+$('#visor .lienzo').addEventListener('click', cerrar);
+$('#visor .si').addEventListener('click', () => marcar(IMAGENES[abierta].nombre, 'aprobada'));
+$('#visor .nono').addEventListener('click', () => marcar(IMAGENES[abierta].nombre, 'rechazada'));
+$('#visor textarea').addEventListener('input', ev => { de(IMAGENES[abierta].nombre).comentario = ev.target.value; guardar(); });
+$('#visor textarea').addEventListener('blur', pintar);
+$('#visor .nav').addEventListener('click', ev => { const m = ev.target.dataset.m; if (m === '0') cerrar(); else if (m) abrir(abierta + Number(m)); });
+document.addEventListener('keydown', ev => {
+  if (abierta < 0) return;
+  if (ev.key === 'Escape') return cerrar();
+  if (ev.target.matches('textarea')) return;
+  if (ev.key === 'ArrowRight') abrir(abierta + 1);
+  else if (ev.key === 'ArrowLeft') abrir(abierta - 1);
+  else if (ev.key.toLowerCase() === 'a') marcar(IMAGENES[abierta].nombre, 'aprobada');
+  else if (ev.key.toLowerCase() === 'r') marcar(IMAGENES[abierta].nombre, 'rechazada');
+});
+$('#copiar').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(JSON.stringify(estado, null, 1));
+  $('#guardado').textContent = 'Revisión copiada: pegala en el chat';
+});
+cargar();
+</script>
+</html>

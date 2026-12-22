@@ -3,3 +3,6 @@ dist/
 .env
 .env.*
 *.log
+# Imágenes generadas en revisión y sus originales: solo lo aprobado va a public/
+revision/
+pendientes/
