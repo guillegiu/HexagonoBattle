@@ -48,7 +48,7 @@ let nPedido = 0;
 const pendientes = new Map();
 
 const ui = crearUI({
-  empezar, nueva, assets, probarDados, inspeccionar, salas,
+  empezar, nueva, assets, muestra, probarDados, inspeccionar, salas,
   tirar: () => pedir({ t: 'tirar' }),
   sorteo: () => pedir({ t: 'sorteo' }),
   modo: cambiarModo,
@@ -72,6 +72,7 @@ const ui = crearUI({
   refrescar: () => { if (!e) return; if (rol === 'invitado') pintar(); else refrescar(); },
 });
 mundo.alInspeccionar = inspeccionar;
+mundo.alMuestra = id => ui.muestraElegida(id);
 fondo();
 // Número de versión, chico, abajo a la izquierda.
 document.body.insertAdjacentHTML('beforeend', `<div id="version" title="Versión">v${__VERSION__}</div>`);
@@ -95,9 +96,18 @@ function assets(abrir) {
   mundo.galeria();
 }
 
-function probarDados() {
+// Cambia lo que se ve en 3D dentro de Assets.
+function muestra(que, v) {
+  if (que === 'piezas') mundo.galeria();
+  else if (que === 'zona') mundo.verMuestra(v);
+  else if (que === 'hex') mundo.galeriaHex(v);
+  else if (que === 'dados') mundo.galeriaDados();
+  else if (que === 'pieza') mundo.verPieza(v);
+}
+
+function probarDados(tema) {
   sonido.dados();
-  mundo.tirarDados([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)]);
+  mundo.tirarDados([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)], tema);
 }
 
 function reiniciar() {

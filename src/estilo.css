@@ -1307,3 +1307,33 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 [data-tema] .jug.yo::before { top: 2px; }
 [data-tema] .jug.yo::after { bottom: 2px; transform: scaleY(-1); }
 #panel:has(.contip.antes) .pista { margin-bottom: 34px; }
+
+/* Assets: pestañas arriba y un panel abajo que se minimiza. */
+#capa.libre { grid-template-rows: auto minmax(0, 1fr); }
+.abarra { justify-self: start; margin-left: 12px; max-width: calc(100vw - 340px); flex-wrap: wrap; }
+.apags, .achips { display: flex; flex-wrap: wrap; gap: 6px; }
+.apags button, .achips button, .acab button { padding: 6px 11px; font-size: 13.5px; min-height: 0; }
+.apags button.on, .achips button.on { background: #f6d98a; color: #2c241a; border-color: #f6d98a; }
+.achips small { opacity: 0.7; font-size: 11px; }
+.apanel { align-self: end; display: flex; flex-direction: column; box-sizing: border-box; width: max-content; max-width: min(1040px, calc(100vw - 24px)); max-height: 100%; margin-bottom: 0; padding: 10px 14px; background: rgba(28, 24, 18, 0.93); border: 1px solid #6b5a3c; border-bottom: 0; border-radius: 12px 12px 0 0; }
+.apanel.alto { width: min(1040px, calc(100vw - 24px)); max-height: calc(100% - 12px); }
+.apanel.alto.min { width: max-content; }
+.apanel.min { padding: 6px 12px; }
+.acab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: none; }
+.acab h3 { margin: 0; font: 600 17px Georgia, serif; color: #f6d98a; }
+.acab .aminimo { margin-left: auto; }
+.apanel .rollo { min-height: 0; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.anota { margin: 0; font-size: 13.5px; color: #e9dfc8; min-height: 19px; }
+.anota b { color: #f6d98a; }
+.asectit { width: 100%; display: flex; gap: 8px; align-items: center; justify-content: flex-start; padding: 6px 10px; font: 600 15px Georgia, serif; text-align: left; }
+.asectit i { font-style: normal; color: #f6d98a; }
+.asec .mano { justify-content: flex-start; margin: 0; padding: 12px 8px 8px; gap: 10px; }
+.asec .bono { width: 104px; }
+/* El arte en grande va fijo a un costado: dentro del panel con rollo se cortaría. */
+.asec .contip .tip { position: fixed; left: auto; right: 16px; top: auto; bottom: 16px; transform: none; width: 280px; z-index: 50; pointer-events: none; }
+.opciones.una { inset: 74px 0 0; overflow: auto; }
+.opciones.una .panelfalso { max-width: 100%; box-sizing: border-box; overflow-x: auto; }
+@media (max-width: 760px) {
+  .abarra { max-width: calc(100vw - 24px); justify-self: center; margin-left: 0; margin-top: 60px; }
+  .opciones.una { inset: 228px 0 0; }
+}

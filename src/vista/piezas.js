@@ -799,7 +799,7 @@ export function crearBloqueo() {
 }
 
 // Puntos repartidos dentro de la casilla, sin pisar la ficha del número ni las zonas a evitar.
-function lugares(n, rnd, { rmax = 0.7, sep = 0.15, libre = 0.34, evitar = [] } = {}) {
+export function lugares(n, rnd, { rmax = 0.7, sep = 0.15, libre = 0.34, evitar = [] } = {}) {
   const pts = [];
   for (let i = 0; i < n * 40 && pts.length < n; i++) {
     const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * rmax;

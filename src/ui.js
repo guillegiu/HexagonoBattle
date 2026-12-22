@@ -8,6 +8,8 @@ import { fuente, sinImagen } from './laminas.js';
 import { vitrina } from './vista/vitrina.js';
 import { desbloqueado, civBloqueada } from './admin.js';
 import { aplicarTema } from './tema.js';
+import { FUTUROS } from './vista/futuros.js';
+import { TEMAS_DADO } from './vista/dadostema.js';
 
 const CANDADO = `<svg class="candado" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
@@ -41,6 +43,8 @@ const arteRes = r => ICONOS[r] + foto(`/recursos/${r}.jpeg`);
 // Cada carta de evolución tiene una ilustración por civilización.
 const LAMINA = { explorador: 'caballero', monumento: 'monumento', carreteras: 'carreteras', invento: 'invento', monopolio: 'monopolio' };
 const lamina = (tipo, civ) => (LAMINA[tipo] && civ ? `/cartas/${LAMINA[tipo]}-${civ}.jpeg` : null);
+const BONOS_ASSETS = { ruta: 'Mayor Ruta Comercial', ejercito: 'Mayor Ejército', puerto: 'Mayor Puerto' };
+const SECCIONES_CARTAS = ['materiales', ...Object.keys(CARTAS), ...Object.keys(BONOS_ASSETS)];
 const arteCarta = (tipo, civ) => DIBUJO_CARTA[tipo] + (lamina(tipo, civ) ? foto(lamina(tipo, civ)) : '');
 // Icono chico de un material (costos, puertos, comercio): el PNG de public/iconos, o el dibujo si falta.
 const mini = r => `<i class="mi" title="${RES_INFO[r].nombre}">${ICONOS[r]}${foto(`/iconos/${r}.png`, 'ico')}</i>`;
@@ -117,7 +121,20 @@ export function crearUI(h) {
   let comercio = null, ayuda = false, elegirRecurso = null, aviso = '';
   let manoPrevia = {}, ultimoTiro = -1;
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
-  let victimaSel = null, saqueo = null, avisoRobo = 0, enAssets = false, assetsOp = false, assetsVar = 'a', repisaMin = true;
+  // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', sel: null };
+  const verFuturos = () => { as.sel = null; h.muestra(as.tipo, as.mat); };
+  function elegirMuestra(id) {
+    if (!enAssets || as.pag !== 'futuros') return;
+    const repite = as.sel === id;
+    as.sel = id;
+    sonido.clic();
+    if (as.tipo === 'dados') h.probarDados(id);
+    else if (repite) verFuturos();
+    else h.muestra('pieza', id);
+    pintarCapa();
+  }
+  let victimaSel = null, saqueo = null, avisoRobo = 0, enAssets = false, assetsVar = 'a', repisaMin = true;
   let firmaRepisa = '', repisaVista = '|0|0', ofertaMin = false, cancionDe = null;
   let confirmar = null, turnoLogro = 0;
   // Modales del juego: información (tuerca), construir y la ficha de un logro. El panel de abajo se puede minimizar.
@@ -264,8 +281,24 @@ export function crearUI(h) {
     else if (a === 'repisa') { repisaMin = !repisaMin; repisaVista = firmaRepisa; sonido.clic(); pintarPanel(); }
     else if (a === 'ofertamin' || a === 'ofertaver') { ofertaMin = a === 'ofertamin'; sonido.clic(); pintarPanel(); pintarCapa(); }
     else if (a === 'assetsvar') { assetsVar = v; sonido.clic(); pintarCapa(); }
-    else if (a === 'assetsop') { assetsOp = !assetsOp; sonido.clic(); pintarCapa(); }
-    else if (a === 'assets') { enAssets = v === 'si'; assetsOp = false; sonido.clic(); h.assets(enAssets); pintarCapa(); }
+    else if (a === 'assetspag') {
+      sonido.clic();
+      if (as.pag !== v) {
+        const habia = as.pag;
+        as.pag = v; as.min = false;
+        if (v === 'futuros') verFuturos();
+        else if (habia === 'futuros') { as.zona = 'todo'; h.muestra('piezas'); }
+      }
+      pintarCapa();
+    }
+    else if (a === 'assetsmin') { as.min = !as.min; sonido.clic(); pintarCapa(); }
+    else if (a === 'assetssec') { if (!as.cerradas.delete(v)) as.cerradas.add(v); sonido.clic(); pintarCapa(); }
+    else if (a === 'assetstodas') { as.cerradas = new Set(v === 'cerrar' ? SECCIONES_CARTAS : []); sonido.clic(); pintarCapa(); }
+    else if (a === 'assetszona') { as.zona = v; sonido.clic(); h.muestra('zona', v); pintarCapa(); }
+    else if (a === 'futtipo') { as.tipo = v; sonido.clic(); verFuturos(); pintarCapa(); }
+    else if (a === 'futmat') { as.mat = v; sonido.clic(); verFuturos(); pintarCapa(); }
+    else if (a === 'futver') elegirMuestra(v);
+    else if (a === 'assets') { enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
     else if (a === 'probardados') h.probarDados();
     else if (a === 'info') { if (!e || enInicio) return; info = v; salirConf = false; pintarCapa(); }
     else if (a === 'salirpartida') { salirConf = v === 'si'; pintarCapa(); }
@@ -991,14 +1024,18 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    // El Caballero se muestra una vez por civilización, con su ilustración.
-    const desarrollo = Object.entries(CARTAS).flatMap(([tipo, c]) => (LAMINA[tipo] ? Object.keys(CIVS) : [null]).map(civ =>
-      `<div class="contip"><div class="naipe des jugable">${arteCarta(tipo, civ)}<small>${c.nombre}</small><em>${civ ? CIVS[civ].nombre : c.n + ' en el mazo'}</em></div>
-      <div class="tip">${civ ? foto(lamina(tipo, civ), 'lamina') : ''}<b>${c.nombre}</b>${c.texto}</div></div>`)).join('');
-    // Una carta de bono por civilización, para revisar las diez láminas.
-    const bonos = [['Mayor Ruta Comercial', DIBUJO_CARTA.carreteras, 'ruta'], ['Mayor Ejército', DIBUJO_CARTA.explorador, 'ejercito'], ['Mayor Puerto', DIBUJO_CARTA.monopolio, 'puerto']].map(([n, d, clave]) =>
-      Object.entries(CIVS).map(([civ, c]) => `<div class="bono tomado" style="--c:${c.color}">${d}${foto(`/bonos/${clave}-${civ}.jpeg`, 'lam')}<b>${n}</b><span>${c.nombre}</span><small>+2 puntos</small></div>`).join('')).join('<span class="sep"></span>');
-    if (assetsOp) {
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros']];
+    const barra = `<div class="barra abarra">
+        <b>Assets</b>
+        <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
+        <button class="principal" data-a="assets" data-v="no"><b>Volver</b></button>
+      </div>`;
+    const panel = (titulo, cuerpo, { extra = '', clase = '' } = {}) => `<div class="apanel ${clase} ${as.min ? 'min' : ''}">
+        <div class="acab"><h3>${titulo}</h3>${as.min ? '' : extra}<button class="aminimo" data-a="assetsmin">${as.min ? 'Mostrar' : 'Minimizar'}</button></div>
+        ${as.min ? '' : `<div class="rollo">${cuerpo}</div>`}
+      </div>`;
+    const chips = (accion, lista, on) => `<div class="achips">${lista.map(([k, n]) => `<button class="${on === k ? 'on' : ''}" data-a="${accion}" data-v="${k}">${n}</button>`).join('')}</div>`;
+    if (as.pag === 'mano') {
       // Tres maneras de ubicar monumentos, caballeros y logros, armadas con las piezas reales para comparar.
       const civ = 'egipto';
       const jugables = `<div class="naipe des jugable">${arteCarta('explorador', civ)}<small>Caballero</small><em>tocá para jugarla</em></div>
@@ -1007,11 +1044,7 @@ export function crearUI(h) {
       const monu = `<div class="trofeo monu" title="Monumento: +1 punto">${arteCarta('monumento', civ)}<span>Monumento<b>+1 ${PV}</b></span></div>`;
       const cab = `<div class="trofeo cabs" title="Caballeros jugados"><div>${`<i class="cartita">${arteCarta('explorador', civ)}</i>`.repeat(3)}</div><span>Caballeros jugados<b>3</b></span></div>`;
       const sep = '<span class="sep"></span>';
-      return `<div class="barra">
-          <b>Opciones para la mano</b><span>Las tres con las piezas reales. Decime cuál te gusta.</span>
-          <button data-a="assetsop"><b>Ver piezas</b></button>
-          <button class="principal" data-a="assets" data-v="no"><b>Volver</b></button>
-        </div>
+      return `${barra}
         <div class="opciones una">
           <div class="abc">${[['a', 'A'], ['b', 'B'], ['c', 'C']].map(([k, n]) => `<button class="${assetsVar === k ? 'on' : ''}" data-a="assetsvar" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
           ${assetsVar === 'a' ? `<section><h3>A. Repisa de trofeos sobre el panel</h3>
@@ -1029,15 +1062,35 @@ export function crearUI(h) {
               <span class="totalpv">${PV}<b>+4</b></span></div></div></section>` : ''}
         </div>`;
     }
-    return `<div class="barra">
-        <b>Assets</b><span>Arrastrá para mover, botón derecho para girar, rueda para acercar.</span>
-        <button data-a="assetsop"><b>Opciones de mano</b></button>
-        <button data-a="probardados"><b>Tirar dados</b></button>
-        <button class="principal" data-a="assets" data-v="no"><b>Volver</b></button>
-      </div>
-      <div class="muestra">
-        <div class="mano">${recursos}<span class="sep"></span><div class="naipe tapada quieta" style="opacity:1"><span></span></div><span class="sep"></span>${desarrollo}<span class="sep"></span>${bonos}</div>
-      </div>`;
+    if (as.pag === 'cartas') {
+      const carta = (tipo, civ) => `<div class="contip"><div class="naipe des jugable">${arteCarta(tipo, civ)}<small>${civ ? CIVS[civ].nombre : CARTAS[tipo].nombre}</small></div>
+        <div class="tip">${civ && lamina(tipo, civ) ? foto(lamina(tipo, civ), 'lamina') : ''}<b>${CARTAS[tipo].nombre}${civ ? ` · ${CIVS[civ].nombre}` : ''}</b>${CARTAS[tipo].texto}</div></div>`;
+      const bono = clave => Object.entries(CIVS).map(([civ, c]) => `<div class="contip"><div class="bono tomado" style="--c:${c.color}">${foto(`/bonos/${clave}-${civ}.jpeg`, 'lam')}<span>${c.nombre}</span></div>
+        <div class="tip">${foto(`/bonos/${clave}-${civ}.jpeg`, 'lamina')}<b>${BONOS_ASSETS[clave]} · ${c.nombre}</b>+2 puntos</div></div>`).join('');
+      const cuerpos = {
+        materiales: ['Materiales y dorso', `${recursos}<div class="naipe tapada quieta" style="opacity:1"><span></span></div>`],
+        ...Object.fromEntries(Object.keys(CARTAS).map(t => [t, [CARTAS[t].nombre, (LAMINA[t] ? Object.keys(CIVS) : [null]).map(civ => carta(t, civ)).join('')]])),
+        ...Object.fromEntries(Object.keys(BONOS_ASSETS).map(k => [k, [BONOS_ASSETS[k], bono(k)]])),
+      };
+      const cuerpo = SECCIONES_CARTAS.map(k => {
+        const abierta = !as.cerradas.has(k);
+        return `<section class="asec"><button class="asectit" data-a="assetssec" data-v="${k}" aria-expanded="${abierta}"><i>${abierta ? '&#9662;' : '&#9656;'}</i>${cuerpos[k][0]}</button>${abierta ? `<div class="mano">${cuerpos[k][1]}</div>` : ''}</section>`;
+      }).join('');
+      const todas = as.cerradas.size < SECCIONES_CARTAS.length ? ['cerrar', 'Plegar todo'] : ['abrir', 'Desplegar todo'];
+      return barra + panel('Cartas y logros', cuerpo, { clase: 'alto', extra: `<button data-a="assetstodas" data-v="${todas[0]}">${todas[1]}</button>` });
+    }
+    if (as.pag === 'futuros') {
+      const esHex = as.tipo === 'hex';
+      const lista = !esHex ? TEMAS_DADO : as.mat === 'todos' ? Object.values(FUTUROS).flat() : FUTUROS[as.mat];
+      const sel = lista.find(x => x.id === as.sel);
+      const filtro = esHex ? chips('futmat', [...Object.keys(FUTUROS).map(t => [t, `${TERRENOS[t].nombre} <small>${RES_INFO[TERRENOS[t].res].nombre}</small>`]), ['todos', 'Todos']], as.mat) : '';
+      const cuerpo = `${filtro}
+        ${esHex && as.mat === 'todos' ? '' : chips('futver', lista.map(x => [x.id, x.nombre]), as.sel)}
+        <p class="anota">${sel ? `<b>${sel.nombre}.</b> ${sel.nota}` : esHex ? 'Tocá una casilla para acercarte y otra vez para volver. A la izquierda está la que usa hoy el juego.' : 'Tocá un dado para tirarlo.'}</p>`;
+      return barra + panel('Agregados futuros', cuerpo, { extra: chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados']], as.tipo) });
+    }
+    return barra + panel('Piezas del juego', `${chips('assetszona', [['todo', 'Ver todo'], ['terrenos', 'Terrenos'], ['imperios', 'Imperios'], ['puertos', 'Puertos']], as.zona)}
+      <p class="anota">Arrastrá para mover, botón derecho para girar, rueda para acercar.</p>`, { extra: '<button data-a="probardados">Tirar dados</button>' });
   }
 
   function reglasHtml() {
@@ -1306,7 +1359,10 @@ export function crearUI(h) {
     let html = '';
     if (enInicio && enAssets) {
       $('capa').dataset.obra = '';
+      const rollo = $('capa').querySelector('.apanel .rollo'), alto = rollo ? rollo.scrollTop : 0;
       $('capa').innerHTML = htmlAssets();
+      const nuevo = $('capa').querySelector('.apanel .rollo');
+      if (nuevo) nuevo.scrollTop = alto;
       $('capa').className = 'visible libre';
       raiz.classList.add('en-inicio');
       return;
@@ -1343,6 +1399,7 @@ export function crearUI(h) {
   }
 
   return {
+    muestraElegida: elegirMuestra,
     inicio() { enInicio = true; pintarCapa(); },
     // Datos del servidor de salas: lista de salas abiertas o la sala en la que se está.
     sala(datos) {

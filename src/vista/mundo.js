@@ -5,6 +5,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TERRENOS, CIVS, colorDe } from '../juego/consts.js';
 import { crearEdificio, crearCamino, crearUnion, crearBloqueo, crearPuerto, crearAdornos, FICHA_Z } from './piezas.js';
 import { Dados } from './dados3d.js';
+import { FUTUROS, crearFuturo } from './futuros.js';
+import { TEMAS_DADO, crearDado } from './dadostema.js';
 
 const ALTO = 0.2;
 const RESALTE_DURA = 6;
@@ -83,7 +85,7 @@ export class Mundo {
     // El centro de la vista no se aleja del tablero.
     this.ctl.addEventListener('change', () => {
       const t = this.ctl.target;
-      const d = Math.hypot(t.x, t.z), M = 7.5;
+      const d = Math.hypot(t.x, t.z), M = this.muestra ? 17 : 7.5;
       if (d <= M) return;
       const dx = t.x * (M / d - 1), dz = t.z * (M / d - 1);
       t.x += dx; t.z += dz;
@@ -149,13 +151,14 @@ export class Mundo {
       if (movido > (ev.pointerType === 'mouse' ? 6 : 14)) return;
       const m = this.bajoPuntero(ev);
       if (m && this.alElegir) { this.alElegir(m.userData.clase, m.userData.id); return; }
+      if (this.muestra) { const id = this.muestraEn(ev); if (id && this.alMuestra) this.alMuestra(id); return; }
       if (this.alInspeccionar) this.alInspeccionar(this.queHay(ev));
     });
     dom.addEventListener('pointermove', ev => {
-      const m = this.bajoPuntero(ev);
+      const m = this.bajoPuntero(ev) || (this.muestra && !ev.buttons && this.muestraEn(ev));
       dom.style.cursor = m ? 'pointer' : 'grab';
       dom.dataset.toca = m ? '1' : '';
-      this.sobre = m;
+      this.sobre = this.muestra ? null : m;
     });
 
     window.addEventListener('resize', () => this.ajustar());
@@ -178,14 +181,14 @@ export class Mundo {
     this.dados.cam.updateProjectionMatrix();
     // En pantallas angostas (un celular parado) la cámara se aleja para que entre el tablero a lo ancho.
     const lejos = this.lejania();
-    this.ctl.maxDistance = 22 * (1 + lejos * 0.55);
-    this.escena.fog.near = 22 + lejos * 9;
-    this.escena.fog.far = 48 + lejos * 12;
+    this.ctl.maxDistance = this.muestra ? 55 : 22 * (1 + lejos * 0.55);
+    this.escena.fog.near = this.muestra ? 50 : 22 + lejos * 9;
+    this.escena.fog.far = this.muestra ? 95 : 48 + lejos * 12;
     // Forma de la pantalla: parada, acostada y baja (un celular de costado) o normal. Si cambia, la vista se vuelve a centrar.
     const forma = lejos > 0.5 ? 'parada' : h < 520 ? 'baja' : 'normal';
     const antes = this.forma;
     this.forma = forma;
-    if (antes !== undefined && antes !== forma) this.camaraInicial();
+    if (this.muestra) { if (this.marcoMuestra) this.encuadrar(...this.marcoMuestra, true); } else if (antes !== undefined && antes !== forma) this.camaraInicial();
   }
 
   // Cuánto hay que alejar la vista según la forma de la pantalla: 0 en una ancha, 1 en un celular parado.
@@ -247,8 +250,8 @@ export class Mundo {
     this.animaciones.push({ t: 0, dur, fn });
   }
 
-  tirarDados(vals) {
-    return this.dados.lanzar(vals);
+  tirarDados(vals, tema) {
+    return this.dados.lanzar(vals, tema);
   }
 
   cuadro() {
@@ -290,7 +293,12 @@ export class Mundo {
       grupo.remove(hijo);
       hijo.traverse(o => {
         if (o.geometry) o.geometry.dispose();
-        if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+        for (const mat of [o.material].flat()) {
+          if (!mat) continue;
+          if (mat.map) mat.map.dispose();
+          if (mat.emissiveMap) mat.emissiveMap.dispose();
+          mat.dispose();
+        }
       });
     }
   }
@@ -310,6 +318,7 @@ export class Mundo {
   }
 
   construir(e) {
+    if (this.muestra) { this.muestra = null; this.marcoMuestra = null; this.ajustar(); this.camaraInicial(); }
     this.soltar();
     this.quitarTurno();
     this.vaciar(this.tablero);
@@ -413,7 +422,7 @@ export class Mundo {
   }
 
   // Muestrario para revisar todas las piezas: terrenos, edificios y caminos de cada civilización, puertos y bandidos.
-  galeria() {
+  mesaMuestra() {
     this.soltar();
     this.quitarTurno();
     this.vaciar(this.tablero);
@@ -430,6 +439,8 @@ export class Mundo {
     this.alElegir = null;
     this.estado = null;
     this.barbaros = null;
+    this.muestra = [];
+    this.ajustar();
     const poner = (obj, x, z, y = ALTO) => {
       obj.position.set(x, y, z);
       if (obj.userData.animar) this.vivos.push(obj.userData.animar);
@@ -454,19 +465,24 @@ export class Mundo {
       s.renderOrder = 6;
       this.tablero.add(s);
     };
-    const hexBase = (terreno, x, z) => {
+    const hex = (color, x, z, adornos) => {
       const g = new THREE.Group();
       const base = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.2, ALTO * 0.5, 6), new THREE.MeshStandardMaterial({ color: 0xe6d6a4, roughness: 1 }));
       base.position.y = ALTO * 0.25;
-      const tapa = new THREE.Mesh(new THREE.CylinderGeometry(0.965, 0.965, ALTO, 6), new THREE.MeshStandardMaterial({ color: TERRENOS[terreno].color, roughness: 0.95, flatShading: true }));
+      const tapa = new THREE.Mesh(new THREE.CylinderGeometry(0.965, 0.965, ALTO, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.95, flatShading: true }));
       tapa.position.y = ALTO / 2;
       tapa.receiveShadow = true;
       g.add(base, tapa);
       g.position.set(x, 0, z);
       this.tablero.add(g);
-      const adornos = crearAdornos(terreno, Math.random);
       poner(adornos, x, z);
     };
+    return { poner, cartel, hex };
+  }
+
+  galeria() {
+    const { poner, cartel, hex } = this.mesaMuestra();
+    const hexBase = (terreno, x, z) => hex(TERRENOS[terreno].color, x, z, crearAdornos(terreno, Math.random));
 
     // Terrenos, y uno más cercado por los bandidos.
     Object.keys(TERRENOS).forEach((t, i) => {
@@ -511,8 +527,94 @@ export class Mundo {
     });
     cartel('Puertos', 5.6, -2.9, 1.4);
 
-    this.cam.position.set(0, 11.5, 12.5);
-    this.ctl.target.set(0, 0, 0);
+    this.verMuestra('todo', true);
+  }
+
+  // Partes del muestrario a las que se puede saltar: x y z de cada extremo.
+  verMuestra(parte, ya = false) {
+    const n = Object.keys(CIVS).length;
+    const zonas = { todo: [-8.8, 8.8, -6.2, 13.4], terrenos: [-8.8, 8.2, -6.2, -3.8], imperios: [-8.2, 2.6, -3, -1 + (n - 1) * 1.55], puertos: [1.8, 9, -3, 14.5] };
+    this.encuadrar(...(zonas[parte] || zonas.todo), ya);
+  }
+
+  // Agregados futuros: casillas de prueba de un material, con la actual a la izquierda para comparar.
+  galeriaHex(terreno) {
+    const { cartel, hex } = this.mesaMuestra();
+    // Un material solo va en dos filas, para verlo más grande; todos juntos, uno por fila.
+    const una = (t, fila, filas, porFila) => {
+      const lista = [null, ...FUTUROS[t]];
+      lista.forEach((v, i) => {
+        const f = fila + Math.floor(i / porFila), enFila = Math.min(porFila, lista.length - Math.floor(i / porFila) * porFila);
+        const x = ((i % porFila) - (enFila - 1) / 2) * 2.7, z = (f - (filas - 1) / 2) * 3.3;
+        hex(v ? v.color : TERRENOS[t].color, x, z, v ? crearFuturo(v) : crearAdornos(t, Math.random));
+        // La ficha del número va siempre, para ver cómo convive con cada adorno.
+        const cara = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 28), new THREE.MeshStandardMaterial({ color: 0xf6ecd2 }));
+        cara.position.set(x, ALTO + 0.02, z + FICHA_Z);
+        const num = new THREE.Mesh(new THREE.CircleGeometry(0.25, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texturaNumero([8, 5, 9, 4, 10, 6][i]) }));
+        num.position.set(x, ALTO + 0.042, z + FICHA_Z);
+        this.tablero.add(cara, num);
+        cartel(v ? v.nombre : TERRENOS[t].nombre + ' actual', x, z + 1.42, 0.12, 2);
+        this.muestra.push({ id: v ? v.id : 'actual', x, z, r: 1 });
+      });
+      return Math.min(porFila, lista.length);
+    };
+    const ts = terreno === 'todos' ? Object.keys(FUTUROS) : [terreno];
+    const solo = ts.length === 1, filas = solo ? 2 : ts.length;
+    const col = Math.max(...ts.map((t, i) => una(t, i, filas, solo ? 3 : 9)));
+    this.encuadrar(-col * 1.35, col * 1.35, -filas * 1.65 + 0.2, filas * 1.65 + 0.3, true);
+  }
+
+  galeriaDados() {
+    const { poner, cartel } = this.mesaMuestra();
+    const col = 5, filas = Math.ceil(TEMAS_DADO.length / col);
+    const tabla = new THREE.Mesh(new THREE.BoxGeometry(col * 2.3 + 0.5, ALTO, filas * 3 + 0.2), new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.9 }));
+    tabla.position.y = ALTO / 2;
+    tabla.receiveShadow = true;
+    this.tablero.add(tabla);
+    TEMAS_DADO.forEach((t, i) => {
+      const fila = Math.floor(i / col), enFila = Math.min(col, TEMAS_DADO.length - fila * col);
+      const x = ((i % col) - (enFila - 1) / 2) * 2.3, z = (fila - (filas - 1) / 2) * 3 - 0.25;
+      const d = crearDado(t.id);
+      d.scale.setScalar(1.15);
+      d.userData.animar = s => d.rotation.set(s * 0.42 + i, s * 0.6 + i * 2, 0);
+      poner(d, x, z, ALTO + 1.05);
+      cartel(t.nombre, x, z + 1.25, ALTO + 0.12, 1.7);
+      this.muestra.push({ id: t.id, x, z, r: 1.05 });
+    });
+    this.encuadrar(-col * 1.2, col * 1.2, -filas * 1.5, filas * 1.5, true);
+  }
+
+  // Acerca la vista a una pieza del muestrario.
+  verPieza(id) {
+    const p = (this.muestra || []).find(q => q.id === id);
+    if (p) this.encuadrar(p.x - 1, p.x + 1, p.z - 0.4, p.z + 0.4);
+  }
+
+  muestraEn(ev) {
+    if (!this.muestra || !this.muestra.length) return null;
+    this.apuntar(ev);
+    const p = this.rayo.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.5), new THREE.Vector3());
+    const m = p && this.muestra.find(q => Math.hypot(q.x - p.x, q.z - p.z) < q.r);
+    return m ? m.id : null;
+  }
+
+  // Mueve la cámara para que entre un rectángulo del suelo, dejando aire abajo para el panel.
+  encuadrar(x0, x1, z0, z1, ya = false) {
+    this.marcoMuestra = [x0, x1, z0, z1];
+    const alto = Math.tan((this.cam.fov * Math.PI) / 360), ancho = alto * this.cam.aspect;
+    const w = (x1 - x0) / 2, h = (z1 - z0) / 2;
+    const dist = Math.min(52, Math.max(w / ancho + h * 0.5, (h * 0.6 + 1) / (alto * 0.66), 4.5));
+    const hasta = new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2 + dist * 0.09);
+    const camHasta = hasta.clone().add(new THREE.Vector3(0, 0.77, 0.64).multiplyScalar(dist));
+    const de = this.ctl.target.clone(), camDe = this.cam.position.clone();
+    const turno = (this.turnoFoco = (this.turnoFoco || 0) + 1);
+    const ir = k => {
+      if (turno !== this.turnoFoco) return;
+      const s = k * k * (3 - 2 * k);
+      this.ctl.target.lerpVectors(de, hasta, s);
+      this.cam.position.lerpVectors(camDe, camHasta, s);
+    };
+    if (ya) ir(1); else this.animar(0.6, ir);
   }
 
   moverConTeclas(dt) {

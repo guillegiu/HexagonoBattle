@@ -2,6 +2,7 @@
 // Se dibujan en una escena aparte, encima de la principal.
 
 import * as THREE from 'three';
+import { crearDado } from './dadostema.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const PUNTOS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -64,6 +65,7 @@ export class Dados {
       this.escena.add(m);
       return m;
     });
+    this.pares = { clasico: this.dados };
     this.activo = false;
     this.t = 0;
     this.tiros = [];
@@ -71,8 +73,17 @@ export class Dados {
   }
 
   // Devuelve una promesa que se cumple cuando los dados ya se mostraron y se retiran.
-  lanzar(vals) {
+  lanzar(vals, tema = 'clasico') {
     if (this.listo) this.listo();
+    for (const v of this.dados) v.visible = false;
+    if (!this.pares[tema]) {
+      this.pares[tema] = [0, 1].map(() => {
+        const g = crearDado(tema);
+        this.escena.add(g);
+        return g;
+      });
+    }
+    this.dados = this.pares[tema];
     this.t = 0;
     this.activo = true;
     this.tiros = vals.map((n, i) => {
