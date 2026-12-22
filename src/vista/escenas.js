@@ -482,10 +482,11 @@ export function dibujarEscena(t) {
   r.render(actual.escena, cam);
   lienzo.getContext('2d').drawImage(r.domElement, 0, 0, lienzo.width, lienzo.height);
 }
+const ESCULPIDAS = { muertos: () => import('./muertos3d.js'), egipto: () => import('./egipto3d.js'), roma: () => import('./roma3d.js'), china: () => import('./china3d.js'), india: () => import('./india3d.js'), maya: () => import('./maya3d.js'), orcos: () => import('./orcos3d.js'), elfos: () => import('./elfos3d.js') };
 // Anima la escena del imperio en ese <canvas>. Se detiene y libera todo cuando el lienzo sale de la página.
 export function ponerEscena(canvas, civ, ancho = 960) {
-  // Los no-muertos ya tienen la versión esculpida; se carga aparte para no pesar en el juego.
-  if (civ === 'muertos') { import('./muertos3d.js').then(m => { if (canvas.isConnected) m.ponerMuertos(canvas, ancho); }); return; }
+  // Las versiones esculpidas se cargan aparte, solo cuando se abren, para no pesar en el juego.
+  if (ESCULPIDAS[civ]) { Promise.all([import('./motor3d.js'), ESCULPIDAS[civ]()]).then(([m, e]) => { if (canvas.isConnected) m.poner3D(canvas, civ, e.crear, ancho); }); return; }
   if (!r) {
     r = new THREE.WebGLRenderer({ antialias: true });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;

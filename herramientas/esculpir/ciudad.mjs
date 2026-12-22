@@ -1,13 +1,13 @@
 // La capital de los no-muertos: ciudadela, puerta, capilla, casas, acueducto, baranda, árboles, tumbas y tropa.
 import { esfera, elip, caps, caja, cilY, prisma, toro, plano, contorno, cadena, sMin, union, talla, corte, cascara, infla, espejo, gajos, fila, cerca, mueve, norm, rugoso, ruido, paso, mezcla, azar, TAU } from './sdf.mjs';
 const { sin, cos, abs, max, min, PI, sqrt, floor } = Math;
-const len2 = (a, b) => sqrt(a * a + b * b);
+export const len2 = (a, b) => sqrt(a * a + b * b);
 // Arco ojival: hueco de ancho 2w, recto hasta h y en punta arriba. base en y0.
-const ojiva = (w, h, y0, k = 2) => (x, y) => { x = abs(x); const R = w * k, top = len2(x + R - w, max(0, y - y0 - h)) - R; return max(y - y0 > h ? top : x - w, y0 - y); };
-const abertura = (w, h, y0, z0, z1, cx = 0) => { const o = ojiva(w, h, y0); return (x, y, z) => max(o(x - cx, y), z0 - z, z - z1); };
-const marco = (w, h, y0, z, g, s, cx = 0) => { const o = ojiva(w, h, y0); return (x, y, zz) => max(abs(o(x - cx, y)) - g, abs(zz - z) - s, y0 - y); };
+export const ojiva = (w, h, y0, k = 2) => (x, y) => { x = abs(x); const R = w * k, top = len2(x + R - w, max(0, y - y0 - h)) - R; return max(y - y0 > h ? top : x - w, y0 - y); };
+export const abertura = (w, h, y0, z0, z1, cx = 0) => { const o = ojiva(w, h, y0); return (x, y, z) => max(o(x - cx, y), z0 - z, z - z1); };
+export const marco = (w, h, y0, z, g, s, cx = 0) => { const o = ojiva(w, h, y0); return (x, y, zz) => max(abs(o(x - cx, y)) - g, abs(zz - z) - s, y0 - y); };
 const aguja = (cx, cz, y0, y1, r, alto) => union(prisma(4, cx, cz, y0, y1, r, r, PI / 4 * 0), prisma(4, cx, cz, y1 - 0.02, y1 + r * 0.45, r * 1.35, r * 1.1), prisma(4, cx, cz, y1 + r * 0.4, y1 + alto, r * 0.95, r * 0.05), ...[0.3, 0.55, 0.78].map(t => { const y = y1 + alto * t, q = r * (1 - t) * 1.25; return (x, yy, z) => max(abs(yy - y) - r * 0.09, abs(x - cx) - q, abs(z - cz) - q); }));
-const garra = (p, r) => cadena(p.map(([x, y, z], i) => [x, y, z, r * (1 - i / (p.length - 1)) ** 0.8 + 0.012]), 0.03);
+export const garra = (p, r) => cadena(p.map(([x, y, z], i) => [x, y, z, r * (1 - i / (p.length - 1)) ** 0.8 + 0.012]), 0.03);
 
 // ---------- Ciudadela (alto ~11)
 const OCT = TAU / 8;
@@ -49,7 +49,7 @@ export function ciudadela() {
 export const vitralesCiudadela = () => union(gajos(union(abertura(0.29, 0.98, 1.17, 1.68, 1.705), abertura(0.12, 1.25, 3.95, 0.93, 0.955), abertura(0.1, 0.85, 5.75, 0.81, 0.835), abertura(0.22, 0.2, -0.28, 3.07, 3.1, 0.42)), 8), abertura(0.36, 0.85, 0.75, 2.12, 2.15));
 
 // ---------- Techo a dos aguas; el largo va en z
-const aguas = (cx, y0, cz, w, alto, l, e) => { const n = 1 / sqrt(1 + (alto / w) ** 2); return (x, y, z) => { const t = (y - y0 - alto + abs(x - cx) * alto / w) * n, tejas = 0.012 * abs(sin((y - y0) * 26)); return max(t - tejas, -t - e, abs(z - cz) - l, y0 - 0.12 - y); }; };
+export const aguas = (cx, y0, cz, w, alto, l, e) => { const n = 1 / sqrt(1 + (alto / w) ** 2); return (x, y, z) => { const t = (y - y0 - alto + abs(x - cx) * alto / w) * n, tejas = 0.012 * abs(sin((y - y0) * 26)); return max(t - tejas, -t - e, abs(z - cz) - l, y0 - 0.12 - y); }; };
 export function capilla() { // 2 x 3.4, alto 3.6; frente +z
   let f = union(caja(0, 0.8, 0, 0.92, 0.85, 1.6, 0.02), (x, y, z) => max((y - 2.75 + abs(x) * 1.18) * 0.65, abs(z) - 1.6, 1.4 - y));
   f = talla(f, union(espejo((x, y, z) => { const q = max(-1, min(1, Math.round(z / 0.95))); return abertura(0.17, 0.62, 0.45, 0.86, 2)(z - q * 0.95, y, x); }), abertura(0.27, 0.55, 0, 1.52, 3), (x, y, z) => max(len2(x, y - 1.75) - 0.28, 1.53 - z)));
@@ -77,7 +77,7 @@ export function puerta() { // ancho ~5, alto ~3.4
 export function muralla() { // tramo de 3 con verja
   const s = 0.25; return rugoso(union(caja(0, -0.05, 0, 1.52, 0.55, 0.12, 0.01), caja(0, 0.52, 0, 1.54, 0.045, 0.17, 0.01), (x, y, z) => { const i = max(-5.5, min(5.5, floor(x / s) + 0.5)); return union2(caps([0, 0.5, 0], [0, 1.0, 0], 0.02), caps([0, 0.98, 0], [0, 1.16, 0], 0.038, 0.004))(x - i * s, y, z); }, caja(0, 0.86, 0, 1.5, 0.014, 0.014), aguja(-1.5, 0, -0.6, 0.75, 0.1, 0.5)), 3, 0.006, 2);
 }
-const union2 = (a, b) => (x, y, z) => min(a(x, y, z), b(x, y, z));
+export const union2 = (a, b) => (x, y, z) => min(a(x, y, z), b(x, y, z));
 export function acueducto() { // módulo de 3, alto 5
   let f = union(caja(0, 0, 0, 0.42, 4.2, 0.38, 0.02), caja(0, 3.0, 0, 0.5, 0.08, 0.46, 0.01), caja(0, 4.55, 0, 1.5, 0.75, 0.33, 0.0));
   f = talla(f, (x, y, z) => { const q = 1.5 - abs(x); return ojiva(1.04, 0.05, 3.1, 1.35)(q, y); });

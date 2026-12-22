@@ -1142,7 +1142,7 @@ export function crearUI(h) {
     }
     if (as.pag === 'escenas') {
       return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}
-        <p class="anota">${as.escena === 'muertos' ? '<b>Versión nueva.</b> Modelos esculpidos, materiales con relieve y luz de entorno, a partir de la ilustración.' : 'Versión anterior, a la espera de que apruebes el nivel de la de No-muertos.'}</p>
+        <p class="anota"><b>Versión nueva.</b> Modelos esculpidos, materiales con relieve y luz de entorno, a partir de la ilustración.</p>
         <div class="escenaprueba"><canvas data-escena="${as.escena}"></canvas><figure>${foto(`/facciones/${as.escena}.jpeg`, 'lam')}<figcaption>Ilustración original</figcaption></figure></div>`, { clase: 'alto' });
     }
     if (as.pag === 'mano') {

@@ -1,0 +1,51 @@
+// Escena de presentación de los orcos. Sigue la ilustración /facciones/orcos.jpeg.
+import * as THREE from 'three';
+import { cargarModelo } from './horneado.js';
+import { mundo, figura, curva, distancia, suave, bulto, malla, grupo, fuego, azar, piso, borde } from './motor3d.js';
+import { H, CAB, DOS, metal, filo, tela, piedra, pelo, cuero, cabeza, madera, TERRAZA, pendon, lanza, pendones } from './kit3d.js';
+
+const calavera = (x, W, L) => { x.fillStyle = x.strokeStyle = '#ecd9b4'; const cx = W / 2, cy = L * 0.42, s = W / 380; x.save(); x.translate(cx, cy); x.scale(s, s);
+  x.beginPath(); x.moveTo(-62, -40); x.quadraticCurveTo(0, -78, 62, -40); x.lineTo(50, 20); x.lineTo(28, 100); x.lineTo(0, 118); x.lineTo(-28, 100); x.lineTo(-50, 20); x.fill();
+  for (const d of [-1, 1]) { x.beginPath(); x.moveTo(d * 52, -46); x.quadraticCurveTo(d * 128, -46, d * 118, -140); x.quadraticCurveTo(d * 164, -30, d * 58, -8); x.fill(); x.beginPath(); x.moveTo(d * 70, 30); x.lineTo(d * 130, 60); x.lineTo(d * 60, 74); x.fill(); }
+  x.beginPath(); x.moveTo(-16, -96); x.lineTo(0, -150); x.lineTo(16, -96); x.fill(); x.fillStyle = '#8e2a12'; for (const d of [-1, 1]) { x.beginPath(); x.moveTo(d * 14, -4); x.lineTo(d * 44, -22); x.lineTo(d * 36, 12); x.fill(); x.beginPath(); x.ellipse(d * 9, 78, 5, 12, 0, 0, 7); x.fill(); } x.restore(); x.fillStyle = '#ecd9b4'; for (let i = 0; i < 5; i++) { x.beginPath(); x.moveTo(cx - 44 + i * 20, L * 0.74); x.lineTo(cx - 28 + i * 20, L * 0.74); x.lineTo(cx - 36 + i * 20, L * 0.81); x.fill(); } };
+export async function crear(r) {
+  const G = await cargarModelo('/modelos/orcos.bin'), C0 = [10, -33], RX = 19.5, RZ = 17.5, el = (x, z) => Math.hypot((x - C0[0]) / RX, (z - C0[1]) / RZ), via = curva([[8.6, -31], [9.4, -24], [11, -19], [12.4, -15], [14.6, -10]]), dV = distancia(via);
+  const W = mundo(r, {
+    cielo: { bajo: 0xffe3bc, alto: 0xb9a7a4, nube: 0xf2b078, sombra: 0xa8705a, brillo: 0xffd9a0, foco: 5, fuerza: 0.75, cant: 0.9, sol: [0.75, 0.13, -1] }, niebla: [0xe9bd84, 0.0088], env: { tierra: 0x6a5030, contra: 0xffb060 }, sol: { color: 0xffc488, f: 4.2, pos: [20, 22, -4] }, clave: { color: 0xffdcb0, f: 3.2 }, contra: { color: 0xffa04a, f: 2.6 },
+    suelo: [0x7d7c30, 0xa68d3e, 0xb68a58, 0, 0.6], montes: [[-150, 13, 0xb9946e, 1.4], [-190, 22, 0xd0a47c, 3.0]],
+    altura: (x, z) => { const q = 1 - suave(0.95, 1.25, el(x, z)); return -5 + (Math.sin(x * 0.22 + z * 0.15) * 0.3 + Math.sin(x * 0.11 - z * 0.2) * 0.5 + bulto(x, z, -14, -62, 16, 5) + bulto(x, z, 44, -74, 20, 5) + bulto(x, z, 14, -90, 30, 3)) * (1 - q); },
+    camino: (x, z) => Math.max(1 - suave(1.2, 2.2, dV(x, z)), 0.85 * (1 - suave(3.5, 9.5, Math.hypot(x - 9, z + 33)))), semilla: 31,
+  });
+  const { k, lejos, cerca, pon, inst, en, aqui } = W, verde = 0x64823c, hierro = metal(0x565a62, DOS), oro = metal(0xc9923a, DOS), hueso = tela(0xe6d8b8, { relieve: 0.4 }), pielP = pelo(0x6b4a30, { escala: 1, ...DOS }), rojo = tela(0x742416), cu = cuero(0x8f6448), piel = H('piel', { tinte: verde }), negro = pelo(0x15110f);
+  const m = {
+    cara: cabeza(verde, [0.3, 0, 0]), cejas: negro, colmillos: tela(0xeadfc0, { escala: CAB }), pelo: negro, barba: negro, trenzas: negro, aros: metal(0xc9923a, { escala: CAB }), piel, brazos: piel, peto: hierro, petoOro: oro, correa: cu, correa2: cu, medallon: oro, cuelloP: pielP, hombrera: hierro, hombreraOro: oro, puas: metal(0xa9adb2), dientes: hueso,
+    cinturon: cu, tachas: metal(0xb0b4b8), calavera: oro, calaveraO: oro, pielCinto: pielP, placas: hierro, placasOro: oro, pano: rojo, tiras: cu, faldon: rojo, piernas: cuero(0x6a4a38), grebas: hierro, pielBota: pielP, botas: cuero(0x4a3a30), brazal: hierro, brazalOro: oro, hoja: filo(0xc0c6cc), guarda: metal(0x8f8a80), mango: cuero(0x7a2c20), escudo: H('corteza', { color: 0xd09868 }), escudoH: metal(0x7a7e84),
+  };
+  const asta = madera(), POS = { iris: '#c43a10', alto: 1.665, cz: 0.055, cs: 0.25, hombro: [0.335, 1.45, 0] }, h = figura(k, G, m, cerca, { ...POS, giro: 0.14, mira: 0.3 });
+  const mg = { ...m, correa: cu, brazal: cuero(0x7a5238), calavera: hueso, piernas: piel, botas: cuero(0x5a4032), faldon: tela(0x6e2a1a) }, G2 = { ...G }, guerrero = (x, y, z, giro, fase, omite = []) => { const s = figura(k, G2, mg, cerca, { ...POS, pref: 'g', x, y, z, giro, fase, omite }); return grupo(s.h, -0.2, 0, 0.33); };
+  const pu = metal(0xb8bcc0, { sinDatos: true }); pendon(k, guerrero(-1.15, -0.3, -2.0, 0.4, 1), { asta, punta: pu, alto: 2.75, w: 0.36, l: 1.12, color: 0xa53c18, dibujo: calavera, remate: [G.astado, hueso], semilla: 4 });
+  lanza(guerrero(-2.3, -0.2, -3.4, 0.42, 2, ['cuelloP']), asta, pu, 2.4); lanza(guerrero(-2.9, -0.2, -4.7, 0.45, 3), asta, pu, 2.4); pendon(k, guerrero(-1.75, -0.2, -5.2, 0.4, 5), { asta, punta: pu, alto: 2.9, w: 0.27, l: 0.8, color: 0x9a3416, dibujo: calavera, semilla: 9 }); lanza(guerrero(1.02, -0.6, -2.5, 0.2, 4, ['cuelloP']), asta, pu, 2.4);
+  const cue = tela(0xdcc49a), mad = H('corteza', { color: 0xc07a48 }); for (const [x, y, z, s] of [[-1.42, -0.02, -0.35, 1.05], [-2.45, -0.02, -1.7, 1.25]]) { const t = grupo(cerca, x, y, z); t.scale.setScalar(s); malla(t, G.tambor, mad); malla(t, G.tamborC, cue); malla(t, G.cuerdas, cue); }
+  const tab = H('corteza', { color: 0xc88f60 }), pie = piedra(0x9c9484, { grano: 6 }); piso(cerca, G.tablas, tab, TERRAZA); borde(cerca, TERRAZA, G.murete0, pie, 1.64, G.bloque, pie, 0.24, [0.2, -0.7, -0.95]);
+
+  // El campamento
+  const tronco = H('corteza', { color: 0xc48a5e }), hu = tela(0xe2d2ae), fe = metal(0x6a6c70), lona = tela(0xd8c49c), lonaR = tela(0x9c4422), T = [9.4, -36.5], S = 1.28;
+  pon(G.torre, tronco, ...T, 0.2, S); pon(G.torreF, fe, ...T, 0.2, S); pon(G.torreB, hu, ...T, 0.2, S); const ty = W.altura(...T); fuego(k, lejos, T[0], ty + 6.5 * S, T[1], 3.4, 0.9); fuego(k, lejos, T[0] - 0.6, ty + 6.4 * S, T[1] + 0.3, 2.3, 0); fuego(k, lejos, T[0] + 0.7, ty + 6.4 * S, T[1] + 0.2, 2.4, 0);
+  pon(G.salon, H('teja', { tinte: 0x8a5a34, tinte2: 0x6e472c, aj: [4, 0, 1, 0] }), 20.4, -38, -0.75, 1.5); pon(G.salonB, hu, 20.4, -38, -0.75, 1.5);
+  const Y = [[2.6, -34.5, 0.4, 1.35], [17.4, -27.6, -0.6, 1.35], [4.2, -41.5, 0.2, 1.1], [14.6, -45, 0, 1.1], [21.4, -31.6, -0.5, 1.15], [-1.5, -40, 0.6, 1.1], [25, -41, -0.6, 1]], yu = Y.map(([x, z, g, s]) => [x, W.altura(x, z), z, g, s]); inst([[G.yurta, lona], [G.yurtaF, H('corteza', { color: 0xb8603a })]], yu);
+  const lib = (x, z) => el(x, z) < 0.86 && dV(x, z) > 1.8 && Math.hypot(x - T[0], z - T[1]) > 4.4 && Math.hypot(x - 20.4, z + 38) > 5 && Y.every(q => Math.hypot(x - q[0], z - q[1]) > 2.9); const ca = en(34, -8, 28, -49, -18, lib, 0.9, 1.4); inst([G.carpa, lona], ca.filter((_, i) => i % 2)); inst([G.carpa, lonaR], ca.filter((_, i) => !(i % 2))); inst([G.toldo, lonaR], aqui([5.0, -27.0, 0.6, 1.1], [15.0, -23.0, -0.5, 1.1], [5.2, -22.6, 0.3, 1], [15.4, -33.4, -0.3, 1.1]));
+  const pa = [], n = 50; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = C0[0] + Math.cos(a) * RX, z = C0[1] + Math.sin(a) * RZ; if (dV(x, z) < 2.4) continue; const g = -Math.atan2(Math.cos(a) * RZ, -Math.sin(a) * RX); pa.push([x, W.altura(x, z), z, g, 1.13]); } inst([G.palis, tronco], pa);
+  inst([G.atalaya, tronco], [0.2, 1.05, 1.9, 2.6, 3.6, 4.3, 5.0, 5.8].filter(a => a > 2.4 || a < 0.5).map(a => { const x = C0[0] + Math.cos(a) * RX * 0.93, z = C0[1] - Math.abs(Math.sin(a)) * RZ * 0.93; return [x, W.altura(x, z), z, a, 1.2]; }));
+  for (const [x, z, s] of [[7.4, -26.6, 0.9], [12.6, -31.0, 0.75], [4.6, -30.4, 0.7], [16.8, -36.6, 0.7], [18.6, -23.2, 0.8]]) { const y = W.altura(x, z); pon(G.hoguera, tronco, x, z, x, s * 1.2); fuego(k, lejos, x, y + 0.15, z, s, 0.7); }
+  const meseta = piedra(0xb98a5e, { grano: 0.4, ladrillo: 0 }); pon(G.mesa0, meseta, -13, -76, 0.3, 1.7, 1); pon(G.mesa1, meseta, 42, -84, 1.2, 2.1, 1); pon(G.mesa1, meseta, 14, -108, 0.2, 1.7, 0);
+  const seco = H('hojas', { tinte: 0x4a5420, tinte2: 0x8a8a3a, aj: [1, 0, 0, 0] }), fuera = (x, z) => el(x, z) > 1.15 && dV(x, z) > 2.5; inst([[G.copa, seco], [G.tronco, H('corteza')]], en(46, -34, 60, -96, -46, fuera, 0.7, 1.3)); inst([G.arbusto, seco], en(110, -26, 50, -90, -12, fuera, 0.5, 1.3)); inst([G.roca, piedra(0xa58a68, { grano: 1.6 })], en(50, -24, 46, -80, -12, fuera, 0.5, 1.8));
+  const mini = H('mini', { tinte: 0x6d8f3e, tinte2: 0x6e3320, tinte3: 0x3c342c, aj: [1, 1.02, 0, 0] }), min2 = H('mini', { tinte: 0x4a4644, tinte2: 0x5a3a28, tinte3: 0x6d8f3e, aj: [1, 1.02, 0, 0] }), pi = [G.miniPierna, H('mini', { aj: [1, 0, 0, 1], tinte2: 0x587a34 })];
+  W.marcha(via, [[G.mini, min2]], pi, { filas: 15, col: 4, sep: 0.55, desde: 0.18 }); W.formacion([[G.mini, min2]], pi, [...W.bloque(13.0, -28.4, 8, 5, -0.4, 0.62, 0.6, 0.65), ...W.bloque(5.4, -32.2, 6, 4, 0.5, 0.62, 0.62, 0.7)]);
+  const a = azar(8), gente = en(110, -6, 27, -47, -17, (x, z) => el(x, z) < 0.9 && Math.hypot(x - T[0], z - T[1]) > 3.4 && Y.every(q => Math.hypot(x - q[0], z - q[1]) > 2.1), 0.56, 0.7).map(q => { q[3] = a() * 6.28; return q; }); W.formacion([[G.mini, mini]], pi, gente);
+  pendones(k, W, [[10.4, -17.0, 3.2], [15.0, -16.6, 3.2], [6.6, -31.6, 3], [12.8, -33, 3], [2.6, -28.6, 3]], asta, { color: 0xa53c18, dibujo: calavera });
+  // Humo que sube de las hogueras grandes
+  for (const [x, z, y0, s] of [[T[0], T[1], 8, 1], [20, -46, -4, 0.6]]) for (let i = 0; i < 7; i++) { const o = new THREE.Sprite(new THREE.SpriteMaterial({ map: k.humo ??= humo(), color: 0x4a3c34, transparent: true, opacity: 0.4, depthWrite: false })); lejos.add(o); k.vivos.push(t => { const u = (t * 0.05 + i / 7) % 1; o.position.set(x + u * 5 * s + Math.sin(u * 6 + i) * 0.5, y0 - 0.5 + u * 9 * s, z - 1); o.scale.setScalar((1.4 + u * 5) * s); o.material.opacity = 0.42 * Math.sin(Math.min(1, u * 1.1) * Math.PI); o.material.rotation = i + u; }); }
+  W.bruma(-6, -1.5, -66, 40, 0xffd9a0, 0.4); W.bruma(32, -1, -72, 44, 0xffd9a0, 0.4, -0.4);
+  return W;
+}
+function humo() { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), a = azar(12); for (let i = 0; i < 26; i++) { const px = 64 + (a() - 0.5) * 56, py = 64 + (a() - 0.5) * 56, R = 14 + a() * 20, g = x.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, 'rgba(255,255,255,.28)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); } return new THREE.CanvasTexture(c); }

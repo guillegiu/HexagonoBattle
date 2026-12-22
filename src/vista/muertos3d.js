@@ -1,24 +1,9 @@
 // Escena de presentación de los no-muertos, con modelos esculpidos. Sigue la ilustración /facciones/muertos.jpeg.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { cargarModelo, matHorneado, GLSL_RUIDO } from './horneado.js';
+import { azar, suave, bulto, texturaHalo, pano, malla, grupo, pivote } from './motor3d.js';
 
-const azar = semilla => { let s = semilla; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; };
 const VERDE = 0x2bf08a;
-let halo = null;
-function texturaHalo() {
-  if (halo) return halo;
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (const [a, b] of [[0, 1], [0.12, 0.55], [0.3, 0.2], [0.6, 0.05], [1, 0]]) g.addColorStop(a, `rgba(255,255,255,${b})`);
-  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  return (halo = new THREE.CanvasTexture(c));
-}
-
 // Entorno para los reflejos: cielo pálido, tierra oscura, un ventanal cálido y el resplandor verde de la torre.
 export function entorno(r) {
   const e = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 16), c = [], p = g.attributes.position, q = new THREE.Color();
@@ -31,24 +16,6 @@ export function entorno(r) {
   return t;
 }
 
-// Paño que ondea, con el borde hecho jirones. forma(u, v, t) => [x, y, z]
-function pano(k, padre, { nx = 44, ny = 36, forma, color, semilla = 1, roto = 0.16, agujeros = 5, dibujo, tex = [4, 5], cada = 1 }) {
-  const g = new THREE.PlaneGeometry(1, 1, nx, ny), p = g.attributes.position, uv = g.attributes.uv, des = new THREE.BufferAttribute(new Float32Array(p.count * 2).fill(0.5), 2), W = 512, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'), r = azar(semilla * 97 + 5);
-  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); if (dibujo) dibujo(x, W, H, r);
-  // Jirones: triángulos y tajos que se comen el borde de abajo.
-  x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.moveTo(0, H);
-  let px = 0; while (px < W) { const a = 10 + r() * 34, h = H * roto * (0.15 + r() * r() * 1.5); x.lineTo(px + a * 0.35, H - h * 0.55); x.lineTo(px + a * 0.5, H - h); x.lineTo(px + a * 0.62, H - h * 0.4); px += a; x.lineTo(px, H - r() * 8); } x.lineTo(W, H); x.fill();
-  for (let i = 0; i < agujeros; i++) { const ax = W * (0.12 + r() * 0.76), ay = H * (0.55 + r() * 0.33), s = 5 + r() * 13; x.beginPath(); for (let j = 0; j < 8; j++) { const a = j * 0.785, l = s * (0.45 + r() * 0.8); x.lineTo(ax + Math.cos(a) * l * 0.7, ay + Math.sin(a) * l * 1.4); } x.fill(); }
-  for (const s of [0, 1]) { x.beginPath(); x.moveTo(s * W, 0); for (let y = 0; y <= H; y += 16) x.lineTo(s * W + (s ? -1 : 1) * r() * 9 * (0.3 + y / H), y); x.lineTo(s * W, H); x.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const m = matHorneado('tela', { tinte: color, map: t, alphaTest: 0.5, side: THREE.DoubleSide, sinDatos: 'uv', escala: tex[0] / 4 });
-  g.setAttribute('desgaste', des);
-  const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; padre.add(o);
-  k.vivos.push(tt => { for (let i = 0; i < p.count; i++) { const [a, b, d, s = 0.85] = forma(uv.getX(i) * 2 - 1, 1 - uv.getY(i), tt); p.setXYZ(i, a, b, d); des.setX(i, s); } des.needsUpdate = true; p.needsUpdate = true; g.computeVertexNormals(); });
-  return o;
-}
-
 export function materiales() {
   return {
     hueso: matHorneado('hueso'), hueso2: matHorneado('hueso', { escala: 0.235 }),
@@ -57,11 +24,6 @@ export function materiales() {
     ojo: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 3.4, 1.6) }),
   };
 }
-const malla = (g, geo, mat) => { const o = new THREE.Mesh(geo, mat); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
-const grupo = (padre, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); padre.add(g); return g; };
-// Grupo que gira alrededor de un punto, con las piezas en coordenadas del cuerpo.
-const pivote = (padre, [x, y, z]) => { const a = grupo(padre, x, y, z), b = grupo(a, -x, -y, -z); a.dentro = b; return a; };
-
 function cabeza(k, G, m, padre, { casco = true, brillo = 1, fase = 0 } = {}) {
   const c = grupo(padre, 0, 1.69, 0.015); c.scale.setScalar(0.235);
   malla(c, G.craneo, m.hueso2); malla(c, G.dientesA, m.hueso2);
@@ -140,8 +102,6 @@ function guardia(k, G, m, padre, x, y, z, giro, { casco = true, bandera = false,
 }
 
 // ---------- La ciudad
-const suave = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const bulto = (x, z, cx, cz, r, h) => h * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (r * r));
 const CAMINO = new THREE.CatmullRomCurve3([[5.75, -36], [6.0, -31], [6.3, -26], [6.7, -22], [8.3, -18], [10.6, -14.5], [14, -10]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
 const PUNTOS = CAMINO.getSpacedPoints(60);
 const alCamino = (x, z) => { let d = 1e9; for (const p of PUNTOS) d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2); return Math.sqrt(d); };
@@ -252,7 +212,7 @@ function terraza(G, m, esc) {
   V.slice(1, 4).forEach(([x, z], i) => ped(x, z, [0.2, -0.78, -1.0][i]));
 }
 
-export async function crearMuertos(r) {
+export async function crear(r) {
   const [H, T, C] = await Promise.all(['heroe', 'tropa', 'ciudad'].map(n => cargarModelo(`/modelos/muertos-${n}.bin`)));
   const k = { vivos: [] }, m = materiales(), P = (tinte, o) => matHorneado('piedra', { tinte, ...o });
   Object.assign(m, {
@@ -278,57 +238,4 @@ export async function crearMuertos(r) {
   const cam = new THREE.PerspectiveCamera(28, 16 / 9, 0.1, 700);
   return { k, lejos, cerca, cam, env, sol,
     mover(t) { for (const f of k.vivos) f(t); const a = t * 0.13; cam.position.set(0.72 + Math.sin(a) * 0.16, 1.56 + Math.sin(a * 0.7 + 1) * 0.045, 4.25 + Math.cos(a * 0.8) * 0.06); cam.lookAt(0.78 + Math.sin(a) * 0.05, 1.31, 0); } };
-}
-
-// ---------- Puesta en pantalla
-const ACABADO = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 u; void main(){ vec3 c = texture2D(tDiffuse,u).rgb; float l = dot(c,vec3(.3,.59,.11)); c = mix(vec3(l),c,1.16); c = mix(c, c*c*(3.-2.*c), .16); c += vec3(.012,.0,-.012)*smoothstep(.4,1.,l) + vec3(-.008,.004,.012)*(1.-smoothstep(0.,.4,l)); vec2 q = u-.5; c *= 1.-dot(q,q)*.45; gl_FragColor = vec4(c,1.); }' };
-let activa = null;
-function liberar(a) {
-  a.fin = true; cancelAnimationFrame(a.id); if (activa === a) activa = null;
-  if (!a.r) return;
-  if (a.e) for (const s of [a.e.lejos, a.e.cerca]) s.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map && o.material.map !== halo) o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh || (o.shadow && o.shadow.map)) o.dispose(); });
-  if (a.e) a.e.env.dispose();
-  if (a.comp) { for (const p of a.comp.passes) p.dispose && p.dispose(); a.comp.dispose(); }
-  if (halo) halo.dispose();
-  a.r.dispose(); a.r.forceContextLoss();
-}
-export function dibujarMuertos(t) {
-  const a = activa; a.e.mover(t); a.comp.render();
-  a.lienzo.getContext('2d').drawImage(a.r.domElement, 0, 0, a.lienzo.width, a.lienzo.height);
-}
-function medir(a, px) { a.px = px; const alto = Math.round(px * 9 / 16); a.r.setSize(px, alto, false); a.comp.setSize(px, alto); a.lienzo.width = px; a.lienzo.height = alto; }
-// Anima la escena en ese <canvas>, a 30 cuadros por segundo. Si el equipo no llega, baja la resolución. Libera todo cuando el lienzo sale de la página.
-export async function ponerMuertos(canvas, ancho = 960) {
-  const px = Math.round(Math.min(1440, ancho * Math.min(1.5, window.devicePixelRatio || 1)));
-  if (activa) { activa.lienzo = canvas; canvas.width = activa.px || px; canvas.height = Math.round(canvas.width * 9 / 16); return; }
-  const a = activa = { lienzo: canvas, fin: false, id: 0 };
-  canvas.width = px; canvas.height = Math.round(px * 9 / 16);
-  const x = canvas.getContext('2d'); x.fillStyle = '#e9dfc8'; x.font = `${Math.round(px / 45)}px system-ui`; x.textAlign = 'center'; x.fillText('Cargando la escena...', px / 2, px * 0.28);
-  try {
-    const r = a.r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
-    a.e = await crearMuertos(r);
-    const { lejos, cerca, cam } = a.e;
-    a.comp = new EffectComposer(r, new THREE.WebGLRenderTarget(16, 9, { type: THREE.HalfFloatType, samples: 4 }));
-    const p = new RenderPass(cerca, cam); p.clear = false;
-    a.comp.addPass(new RenderPass(lejos, cam)); a.comp.addPass(p); a.comp.addPass(new UnrealBloomPass(new THREE.Vector2(16, 9), 0.32, 0.5, 1.45)); a.comp.addPass(new OutputPass()); a.comp.addPass(new ShaderPass(ACABADO));
-    a.e.mover(0); await Promise.all([r.compileAsync(lejos, cam), r.compileAsync(cerca, cam)]);
-    if (!a.lienzo.isConnected) return liberar(a);
-    medir(a, px);
-  } catch (err) {
-    console.error(err); const l = a.lienzo; liberar(a);
-    if (l.isConnected) { const y = l.getContext('2d'); y.clearRect(0, 0, l.width, l.height); y.fillText('No se pudo cargar la escena en este equipo.', l.width / 2, l.height / 2); }
-    return;
-  }
-  const t0 = performance.now(); let ultimo = 0, lentos = 0;
-  const paso = ahora => {
-    if (a.fin) return;
-    if (!a.lienzo.isConnected) return liberar(a);
-    a.id = requestAnimationFrame(paso);
-    const d = ahora - ultimo; if (d < 31) return;
-    if (ultimo && document.visibilityState === 'visible') { lentos = d > 55 && d < 1000 ? lentos + 1 : Math.max(0, lentos - 1); if (lentos > 20 && a.px > 560) { medir(a, Math.round(a.px * 0.75)); lentos = 0; } }
-    ultimo = ahora; dibujarMuertos((ahora - t0) / 1000);
-  };
-  a.id = requestAnimationFrame(paso);
 }

@@ -61,7 +61,7 @@ export function remaches() {
   for (const y of [-0.05, -0.2]) for (const s of [-1, 1]) for (const t of [0.92, 1.6]) { const k = 1 - (0.2 - y) * 0.1; fs.push(esfera(s * sin(t) * (a * k + 0.02), y, cz + cos(t) * (c * k + 0.02), 0.018)); }
   return union(...fs);
 }
-const cuerno = (p, d, l, r, curva = [0, 0, 0], n = 5) => { d = norm(d); const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([0, 1, 2].map(k => p[k] + d[k] * l * t + curva[k] * t * t).concat(r * (1 - t) ** 0.85 + 0.0008)); } return cadena(pts); };
+export const cuerno = (p, d, l, r, curva = [0, 0, 0], n = 5) => { d = norm(d); const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push([0, 1, 2].map(k => p[k] + d[k] * l * t + curva[k] * t * t).concat(r * (1 - t) ** 0.85 + 0.0008)); } return cadena(pts); };
 export function pinchosCasco() {
   const fs = [cuerno([0, 0.63, -0.07], [0, 1, 0], 0.24, 0.05), cuerno([0, 0.585, 0.17], [0, 0.85, 0.6], 0.17, 0.04), cuerno([0, 0.585, -0.32], [0, 0.85, -0.6], 0.17, 0.04)];
   for (const s of [-1, 1]) fs.push(cuerno([s * 0.27, 0.5, 0.1], [s * 0.8, 0.8, 0.25], 0.17, 0.038), cuerno([s * 0.3, 0.47, -0.25], [s * 0.8, 0.8, -0.3], 0.16, 0.036), cuerno([s * 0.41, 0.225, 0.1], [s, 0.3, 0.2], 0.15, 0.034));
@@ -114,7 +114,7 @@ export function pierna() {
 }
 
 // ---------- Armadura
-const placaCurva = (c, r, e, n, o) => { const d0 = elip(...c, ...r), pl = plano(...n, 0); return (x, y, z) => { const d = d0(x, y, z), q = o - pl(x - c[0], y - c[1], z - c[2]); return min(max(abs(d) - e, q), max(abs(d) - e - 0.0045, abs(q + 0.011) - 0.009)); }; };
+export const placaCurva = (c, r, e, n, o) => { const d0 = elip(...c, ...r), pl = plano(...n, 0); return (x, y, z) => { const d = d0(x, y, z), q = o - pl(x - c[0], y - c[1], z - c[2]); return min(max(abs(d) - e, q), max(abs(d) - e - 0.0045, abs(q + 0.011) - 0.009)); }; };
 export function hombrera() { // lado +x
   const golpe = f => (x, y, z) => { const d = f(x, y, z); return abs(d) > 0.03 ? d : d + ruido(x * 22, y * 22, z * 22) * 0.0022; };
   return golpe(union(
