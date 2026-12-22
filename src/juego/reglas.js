@@ -157,7 +157,7 @@ export function construir(e, pid, tipo, id) {
   }
   actualizarGranRuta(e);
   actualizarPuerto(e);
-  verificarFin(e);
+  verificarFin(e, { tipo, id });
   return true;
 }
 
@@ -431,7 +431,7 @@ export function comprarCarta(e, pid) {
   const tipo = e.mazo.pop();
   p.cartas.push({ tipo, turno: e.turno });
   anotar(e, pid, `${p.nombre} compra una carta de evolución.`);
-  verificarFin(e);
+  verificarFin(e, { carta: tipo });
   return tipo;
 }
 
@@ -488,7 +488,7 @@ export function jugarCarta(e, pid, tipo, opcion = null) {
     anotar(e, pid, `${p.nombre} juega Carreteras: ${CAMINOS_CARRETERAS} caminos sin costo.`);
   }
   e.ultimaCarta = aviso;
-  verificarFin(e);
+  verificarFin(e, { carta: tipo });
   return true;
 }
 
@@ -584,10 +584,15 @@ export function puntos(e, pid, ocultos = true) {
   return s;
 }
 
-function verificarFin(e) {
+// causa: la jugada que se acaba de hacer. Queda en e.final para mostrar la victoria en todas las pantallas.
+function verificarFin(e, causa) {
+  const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto ?? null };
+  const nuevo = Object.keys(duenos).find(k => duenos[k] === e.actual && (e.duenosAntes || {})[k] !== e.actual);
+  e.duenosAntes = duenos;
   if (e.fase !== 'fin' && puntos(e, e.actual) >= puntosMeta(e)) {
     e.fase = 'fin';
     e.ganador = e.actual;
+    e.final = { tipo: null, id: null, carta: null, ...causa, logro: causa.logro || nuevo || null };
     anotar(e, e.actual, `${e.jugadores[e.actual].nombre} alcanza ${puntosMeta(e)} puntos y gana la partida.`);
   }
 }
@@ -600,6 +605,7 @@ export function terminarTurno(e) {
   e.cartaJugada = false;
   e.caminosGratis = 0;
   e.oferta = null;
-  verificarFin(e);
+  // Quien empieza el turno pudo heredar la ruta porque a otro se la cortaron.
+  verificarFin(e, { logro: e.granRuta === e.actual ? 'ruta' : null });
   return true;
 }

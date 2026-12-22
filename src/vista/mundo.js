@@ -11,6 +11,7 @@ import { crearConstruccion } from './construcciones.js';
 import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
 import { skinDe } from './skins.js';
+import { Victoria, texturaLuz } from './victoria.js';
 
 const ALTO = 0.2;
 const RESALTE_DURA = 6;
@@ -141,6 +142,7 @@ export class Mundo {
     this.barbaros = null;
     this.barbarosEn = null;
     this.dados = new Dados();
+    this.victoria = new Victoria(this);
 
     this.rayo = new THREE.Raycaster();
     this.puntero = new THREE.Vector2();
@@ -323,6 +325,7 @@ export class Mundo {
 
   // skins: hexágonos y bandidos elegidos por quien mira; sin ellos, todo original.
   construir(e, skins = null) {
+    this.victoria.cortar();
     if (this.muestra) { this.muestra = null; this.marcoMuestra = null; this.ajustar(); this.camaraInicial(); }
     this.soltar();
     this.quitarTurno();
@@ -527,11 +530,6 @@ export class Mundo {
       const g = crearPuerto(tipo, 1.6);
       poner(g, 3.6 + (i % 2) * 3.4, -1.9 + Math.floor(i / 2) * 2.6, 0);
     });
-    // Puertos ya ocupados, uno por imperio.
-    Object.keys(CIVS).forEach((civ, i) => {
-      const g = crearPuerto(null, 1.2, { civ, color: CIVS[civ].color });
-      poner(g, 3.6 + (i % 2) * 3.4, 5.9 + Math.floor(i / 2) * 2.3, 0);
-    });
     cartel('Puertos', 5.6, -2.9, 1.4);
 
     this.verMuestra('todo', true);
@@ -540,7 +538,7 @@ export class Mundo {
   // Partes del muestrario a las que se puede saltar: x y z de cada extremo.
   verMuestra(parte, ya = false) {
     const n = Object.keys(CIVS).length;
-    const zonas = { todo: [-8.8, 8.8, -6.2, 13.4], terrenos: [-8.8, 8.2, -6.2, -3.8], imperios: [-8.2, 2.6, -3, -1 + (n - 1) * 1.55], puertos: [1.8, 9, -3, 14.5] };
+    const zonas = { todo: [-8.8, 8.8, -6.2, 13.4], terrenos: [-8.8, 8.2, -6.2, -3.8], imperios: [-8.2, 2.6, -3, -1 + (n - 1) * 1.55], puertos: [1.8, 9, -3, 5] };
     this.encuadrar(...(zonas[parte] || zonas.todo), ya);
   }
 
@@ -717,6 +715,19 @@ export class Mundo {
     this.encuadrar(-col * 1.35, col * 1.35, -filas * 1.9, filas * 1.75, true);
   }
 
+  // Puertos por imperio, pendientes: en la partida todos los puertos son el de madera, tengan o no dueño.
+  galeriaPuertos() {
+    const { poner, cartel } = this.mesaMuestra();
+    const lista = [null, ...Object.keys(CIVS)], col = 3, filas = Math.ceil(lista.length / col);
+    lista.forEach((civ, i) => {
+      const x = ((i % col) - (col - 1) / 2) * 3.6, z = (Math.floor(i / col) - (filas - 1) / 2) * 2.7;
+      poner(crearPuerto(null, 1.2, civ ? { civ, color: CIVS[civ].color } : null), x - 0.5, z, 0);
+      cartel(civ ? CIVS[civ].nombre : 'Puerto actual', x, z + 1.1, 0.12, 1.6);
+      this.muestra.push({ id: civ || 'actual', x, z, r: 1.2 });
+    });
+    this.encuadrar(-col * 1.8, col * 1.8, -filas * 1.4, filas * 1.4, true);
+  }
+
   // Acerca la vista a una pieza del muestrario.
   verPieza(id) {
     const p = (this.muestra || []).find(q => q.id === id);
@@ -752,7 +763,7 @@ export class Mundo {
 
   moverConTeclas(dt) {
     const k = this.teclas;
-    if (!k.size || this.ctl.autoRotate) return;
+    if (!k.size || this.ctl.autoRotate || this.cine) return;
     const t = this.ctl.target, c = this.cam.position;
     const has = (...cs) => cs.some(x => k.has(x));
     const ade = (has('KeyW', 'ArrowUp') ? 1 : 0) - (has('KeyS', 'ArrowDown') ? 1 : 0);
@@ -835,9 +846,9 @@ export class Mundo {
     obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
 
-  sincronizar(e, animado = true) {
+  // final: la jugada que terminó la partida ({ tipo, id }). Esa pieza no cae: queda en reserva para la secuencia de victoria.
+  sincronizar(e, animado = true, final = null) {
     this.estado = e;
-    this.vestirPuertos(e);
     for (const a of e.aristas) {
       if (a.dueno === null || this.caminos.has(a.id)) continue;
       const va = e.vertices[a.a], vb = e.vertices[a.b];
@@ -849,7 +860,8 @@ export class Mundo {
       m.rotation.y = -Math.atan2(vb.z - va.z, vb.x - va.x);
       this.piezas.add(m);
       this.caminos.set(a.id, m);
-      if (animado) this.caer(m, 1, 2.6);
+      if (final && final.tipo === 'camino' && final.id === a.id) this.reserva = { obj: m, previo: null, escala: 1 };
+      else if (animado) this.caer(m, 1, 2.6);
     }
     // Donde hay un pueblo o una ciudad, el camino termina en su borde.
     const nivel = id => (e.vertices[id].edificio ? e.vertices[id].edificio.nivel : 0);
@@ -859,7 +871,8 @@ export class Mundo {
       const clave = ed ? ed.dueno + ':' + ed.nivel : null;
       const previo = this.edificios.get(v.id);
       if ((previo ? previo.clave : null) !== clave) {
-        if (previo) this.sacarPieza(previo.obj);
+        const ultima = final && ed && (final.tipo === 'aldea' || final.tipo === 'ciudad') && final.id === v.id;
+        if (previo && !ultima) this.sacarPieza(previo.obj);
         if (!ed) this.edificios.delete(v.id);
         else {
           const civ = e.jugadores[ed.dueno].civ;
@@ -870,13 +883,34 @@ export class Mundo {
           obj.scale.setScalar(1.15);
           this.piezas.add(obj);
           this.edificios.set(v.id, { clave, obj });
-          if (animado) this.caer(obj, 1.15, ed.nivel === 2 ? 4.2 : 3.4);
+          // El pueblo que se vuelve ciudad sigue a la vista hasta que la ciudad le cae encima.
+          if (ultima) this.reserva = { obj, previo: previo ? previo.obj : null, escala: 1.15 };
+          else if (animado) this.caer(obj, 1.15, ed.nivel === 2 ? 4.2 : 3.4);
         }
       }
       this.empalmar(e, v, animado);
     }
     if (this.barbarosEn !== e.barbaros) this.ponerBloqueo(e, animado);
     this.auraTurno(e);
+  }
+
+  // Apoya la pieza que estaba en reserva para la victoria.
+  soltarReserva() {
+    const r = this.reserva;
+    if (!r) return;
+    this.reserva = null;
+    if (r.previo) this.sacarPieza(r.previo);
+    r.obj.visible = true;
+    r.obj.position.y = ALTO;
+    r.obj.scale.setScalar(r.escala);
+  }
+
+  // Dónde mira la cámara en la victoria: la última pieza o, si fue una carta o un logro, la mejor construcción de quien ganó.
+  focoFinal(e) {
+    const f = e.final;
+    if (f.tipo === 'camino') { const a = e.aristas[f.id], p = e.vertices[a.a], q = e.vertices[a.b]; return { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2 }; }
+    if (f.tipo) return e.vertices[f.id];
+    return e.vertices.filter(v => v.edificio && v.edificio.dueno === e.ganador).sort((p, q) => q.edificio.nivel - p.edificio.nivel)[0] || { x: 0, z: 0 };
   }
 
   texturaAura() {
@@ -902,19 +936,38 @@ export class Mundo {
   }
 
   // Mientras dura el turno de un jugador, sus pueblos, ciudades y caminos laten con un aura de su color.
+  // Las ciudades llevan más: halo doble, ondas que se abren y una luz que sube. Fuera de turno les queda un halo suave.
   auraTurno(e) {
-    const pid = e.fase === 'sorteo' || e.fase === 'fin' || e.ganador !== null ? null : e.actual;
+    const pid = e.fase === 'sorteo' ? null : e.fase === 'fin' ? e.ganador : e.actual;
     const suyos = [];
     if (pid !== null && pid !== undefined) {
       for (const [id, u] of this.edificios) if (u.obj.userData.dueno === pid) suyos.push({ k: 'e' + id + u.clave, obj: u.obj, ancho: u.clave.endsWith(':2') ? 1.75 : 1.45, fondo: u.clave.endsWith(':2') ? 1.75 : 1.45, giro: 0 });
       for (const [id, m] of this.caminos) if (m.userData.dueno === pid) suyos.push({ k: 'c' + id, obj: m, ancho: 1.2, fondo: 0.56, giro: m.rotation.y });
     }
-    const clave = pid + '|' + suyos.map(s => s.k).join(',');
+    const ciudades = [...this.edificios].filter(([, u]) => u.clave.endsWith(':2'));
+    const clave = pid + '|' + suyos.map(s => s.k).join(',') + '|' + ciudades.map(([id]) => id).join(',');
     if (this.turno && this.turno.clave === clave) return;
     const previo = this.turno;
     this.quitarTurno();
-    if (!suyos.length) return;
-    const color = new THREE.Color(colorDe(e.jugadores[pid]));
+    if (!suyos.length && !ciudades.length) return;
+    const sumar = (papel, tono, geo, donde, extra = {}, fase = 0) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: tono, transparent: true, opacity: 0, depthWrite: false, ...extra }));
+      m.position.set(donde.x, ALTO + 0.02, donde.z);
+      m.renderOrder = 2;
+      m.userData = { papel, fase };
+      this.auras.add(m);
+      return m;
+    };
+    const piso = t => new THREE.PlaneGeometry(t, t).rotateX(-Math.PI / 2);
+    for (const [, u] of ciudades) {
+      const de = u.obj.userData.dueno, tono = new THREE.Color(colorDe(e.jugadores[de])), donde = u.obj.position;
+      if (de !== pid) { sumar('calma', tono, piso(1.6), donde, { map: this.texturaAura() }); continue; }
+      sumar('halo', tono, piso(2.5), donde, { map: this.texturaAura() });
+      for (const f of [0, 0.5]) sumar('onda', tono, new THREE.RingGeometry(0.88, 1, 40).rotateX(-Math.PI / 2), donde, { side: THREE.DoubleSide }, f).position.y = ALTO + 0.05;
+      const luz = sumar('luz', tono, new THREE.CylinderGeometry(0.6, 0.46, 1.1, 28, 1, true), donde, { map: texturaLuz(), side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      luz.position.y = ALTO + 0.55;
+    }
+    const color = suyos.length ? new THREE.Color(colorDe(e.jugadores[pid])) : null;
     for (const s of suyos) {
       const mat = new THREE.MeshBasicMaterial({ map: this.texturaAura(), color, transparent: true, opacity: 0, depthWrite: false });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(s.ancho, s.fondo).rotateX(-Math.PI / 2), mat);
@@ -936,7 +989,14 @@ export class Mundo {
     const lat = Math.sin(r.t * 4.2), tiembla = Math.sin(r.t * 23) * 0.04;
     const brillo = sube * (0.5 + lat * 0.22 + tiembla);
     const s = 1 + lat * 0.07 + tiembla * 0.5;
-    for (const m of this.auras.children) { m.material.opacity = brillo; m.scale.set(s, 1, s); }
+    for (const m of this.auras.children) {
+      const { papel, fase } = m.userData;
+      if (papel === 'calma') m.material.opacity = 0.34 + Math.sin(r.t * 1.6) * 0.07;
+      else if (papel === 'halo') { m.material.opacity = brillo * 0.75; m.scale.set(2 - s, 1, 2 - s); }
+      else if (papel === 'onda') { const u = (r.t * 0.55 + fase) % 1, k = 0.4 + u * 0.95; m.scale.set(k, 1, k); m.material.opacity = sube * 0.85 * (1 - u); }
+      else if (papel === 'luz') { m.material.opacity = sube * (0.42 + lat * 0.16); m.scale.set(s, 1 + lat * 0.12, s); }
+      else { m.material.opacity = brillo; m.scale.set(s, 1, s); }
+    }
   }
 
   // Une los caminos de un mismo jugador que se tocan en una esquina sin edificio.
@@ -1103,30 +1163,6 @@ export class Mundo {
     const c = this.estado && this.estado.casillas[id];
     if (!c) return null;
     return this.fotoDe(c.x, c.z, 2.5, 2.05, 0.35);
-  }
-
-  // Un puerto ocupado toma el aspecto del imperio de su dueño: muelle, barco y estandarte. Si queda libre, vuelve al de madera.
-  vestirPuertos(e) {
-    if (!this.puertos || !e.puertos) return;
-    for (const p of e.puertos) {
-      const viejo = this.puertos[p.id];
-      if (!viejo) continue;
-      const vid = [p.a, p.b].find(v => e.vertices[v].edificio);
-      const j = vid === undefined ? null : e.jugadores[e.vertices[vid].edificio.dueno];
-      const clave = j ? j.civ + colorDe(j) : '';
-      if ((viejo.userData.tema || '') === clave) continue;
-      const g = crearPuerto(p.tipo, this.alcanceMar(e, p), j ? { civ: j.civ, color: colorDe(j) } : null);
-      g.userData.puerto = p.id;
-      g.userData.tema = clave;
-      g.position.copy(viejo.position);
-      g.rotation.copy(viejo.rotation);
-      this.vivos = this.vivos.filter(f => f !== viejo.userData.animar);
-      this.tablero.remove(viejo);
-      viejo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } });
-      this.tablero.add(g);
-      this.vivos.push(g.userData.animar);
-      this.puertos[p.id] = g;
-    }
   }
 
   // Foto de un puerto, mirado desde el mar hacia la costa.

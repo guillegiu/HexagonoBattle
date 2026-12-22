@@ -14,6 +14,7 @@ import { CONSTRUCCIONES } from './vista/construcciones.js';
 import { CAMINOS } from './vista/caminos.js';
 import { BLOQUEOS } from './vista/bloqueos.js';
 import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
+import { TRAMOS } from './vista/victoria.js';
 
 const CANDADO = `<svg class="candado" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
@@ -92,7 +93,7 @@ const ceroSel = () => Object.fromEntries(RES.map(r => [r, 0]));
 
 export function crearUI(h) {
   const raiz = document.getElementById('ui');
-  raiz.innerHTML = '<div id="jugadores"></div><div id="lateral"></div><div id="panel"></div><div id="tirada"></div><div id="robo"></div><div id="avisos"></div><div id="vuelos"></div><div id="logro"></div><div id="turno"></div><div id="sorteo"></div><div id="capa"></div><button id="tuerca" data-a="info" data-v="reg" title="Registro, logros, cartas, mapa, reglas y terminar la partida">' + TUERCA + '</button>';
+  raiz.innerHTML = '<div id="jugadores"></div><div id="lateral"></div><div id="panel"></div><div id="tirada"></div><div id="robo"></div><div id="avisos"></div><div id="vuelos"></div><div id="logro"></div><div id="turno"></div><div id="sorteo"></div><div id="capa"></div><div id="victoria"></div><button id="tuerca" data-a="info" data-v="reg" title="Registro, logros, cartas, mapa, reglas y terminar la partida">' + TUERCA + '</button>';
   const $ = id => document.getElementById(id);
   // Pantalla chica (celular): los jugadores van en una tira arriba y no en una columna a la izquierda.
   const chica = matchMedia('(max-width: 760px), (max-height: 520px)');
@@ -1143,7 +1144,7 @@ export function crearUI(h) {
       return barra + panel('Cartas y logros', cuerpo, { clase: 'alto', extra: `<button data-a="assetstodas" data-v="${todas[0]}">${todas[1]}</button>` });
     }
     if (as.pag === 'futuros') {
-      const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones'], ['cam', 'Caminos'], ['via', 'Caminantes'], ['bloq', 'Bandidos']], as.tipo);
+      const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones'], ['cam', 'Caminos'], ['via', 'Caminantes'], ['bloq', 'Bandidos'], ['pue', 'Puertos']], as.tipo);
       if (as.tipo === 'via') {
         return barra + panel('Agregados futuros', `${chips('futciv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.civ)}
           <p class="anota">${as.civ === 'todos' ? 'Los que pasan por los caminos de cada imperio. Tocá uno para verlos en su camino.' : 'En la partida se van turnando: al llegar a una punta, cada tanto uno se va y aparece otro.'}</p>`, { extra: tipos });
@@ -1158,6 +1159,10 @@ export function crearUI(h) {
         const b = BLOQUEOS.find(x => x.id === as.sel);
         return barra + panel('Agregados futuros', `${chips('futver', BLOQUEOS.map(x => [x.id, x.nombre]), as.sel)}
           <p class="anota">${b ? `<b>${b.nombre}.</b> ${b.nota}` : 'Tocá una casilla para acercarte y otra vez para volver. La primera es la que usa hoy el juego.'}</p>`, { extra: tipos });
+      }
+      if (as.tipo === 'pue') {
+        return barra + panel('Agregados futuros', `${chips('futver', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.sel)}
+          <p class="anota">Pendientes: puertos con el estilo de cada imperio. En la partida todos usan el puerto de madera, aunque tengan dueño. Tocá uno para acercarte y otra vez para volver.</p>`, { extra: tipos });
       }
       const esHex = as.tipo === 'hex';
       const lista = !esHex ? TEMAS_DADO : as.mat === 'todos' ? Object.values(FUTUROS).flat() : FUTUROS[as.mat];
@@ -1366,6 +1371,14 @@ export function crearUI(h) {
   }
   window.addEventListener('resize', ajustarFinal);
 
+  // Con qué jugada se ganó: título y lámina (null si fue una pieza, que se ve caer en el mapa).
+  function jugadaFinal() {
+    const f = e.final || {}, civ = e.jugadores[e.ganador].civ;
+    if (f.logro) return { titulo: BONOS[f.logro].nombre, lamina: foto(`/bonos/${f.logro}-${civ}.jpeg`, 'lam'), pieza: !!f.tipo };
+    if (f.carta === 'monumento') return { titulo: 'Monumento', lamina: arteCarta('monumento', civ), pieza: false };
+    return { titulo: { aldea: 'Último pueblo', ciudad: 'Última ciudad', camino: 'Último camino' }[f.tipo] || `${metaJ()} puntos`, lamina: '', pieza: !!f.tipo };
+  }
+
   function htmlFin() {
     const g = e.jugadores[e.ganador];
     const gane = g.id === YO;
@@ -1389,7 +1402,7 @@ export function crearUI(h) {
         <div class="rayos"></div>
         <div class="estampa">${foto(`/facciones/${g.civ}.jpeg`, 'faccion')}${cara(g.civ, 'cara enorme')}</div>
         <h1>${gane ? 'Ganaste' : 'Ganó ' + g.nombre}</h1>
-        <p class="sub">${CIVS[g.civ].nombre} llega a <b>${puntos(e, g.id)} puntos</b>. ${gane ? 'Tu imperio domina la isla.' : 'Tu imperio quedó a la sombra esta vez.'}</p>
+        <p class="sub">${CIVS[g.civ].nombre} llega a <b>${puntos(e, g.id)} puntos</b>. Jugada final: <b>${jugadaFinal().titulo}</b>. ${gane ? 'Tu imperio domina la isla.' : 'Tu imperio quedó a la sombra esta vez.'}</p>
         <div class="chips grandes">${dato(GL.aldea, cuenta(e, g.id, 1), 'Pueblos')}${dato(GL.ciudad, cuenta(e, g.id, 2), 'Ciudades')}${dato(GL.ruta, rutaMasLarga(e, g.id), 'Cadena de caminos más larga')}${dato(GL.espada, g.exploradores, 'Caballeros jugados')}${dato(GL.carta, mon, 'Monumentos')}</div>
         <button class="principal" data-a="nueva"><b>Nueva partida</b></button>
       </div>
@@ -1448,7 +1461,7 @@ export function crearUI(h) {
     }
     if (enInicio) html = htmlInicio();
     else if (!e) html = '';
-    else if (e.fase === 'fin') html = htmlFin();
+    else if (e.fase === 'fin') html = ctx && ctx.cine ? '' : htmlFin();
     else if (saqueo && !saqueo.espera) html = htmlSaqueo();
     else if (ctx && ctx.descartar && descarte) html = htmlDescarte();
     else if (ctx && ctx.elegirVictima) html = htmlVictima();
@@ -1765,6 +1778,24 @@ export function crearUI(h) {
       };
       mostrar();
     },
+    // Secuencia de victoria: franjas de cine, lámina que cae y cartel. Con null se cierra.
+    // Devuelve una promesa que se cumple si, ya pasado el golpe, alguien toca para seguir.
+    victoria(estado) {
+      const el = $('victoria');
+      raiz.classList.toggle('cine', !!estado);
+      if (!estado) { el.className = ''; el.innerHTML = ''; return null; }
+      e = estado;
+      const g = e.jugadores[e.ganador], j = jugadaFinal(), gane = g.id === YO;
+      el.style.setProperty('--c', colorDe(g));
+      el.innerHTML = `<i class="franja"></i><i class="franja abajo"></i><div class="vineta"></div>
+        ${j.lamina ? `<div class="cae${j.pieza ? ' alGolpe' : ''}" style="--t:${TRAMOS.cae}s;--d:${TRAMOS.acerca}s">${j.lamina}</div>` : ''}
+        <div class="destello"></div>
+        <div class="cartelfin">${cara(g.civ, 'cara')}<small>${j.titulo}</small><h1>${gane ? '¡Victoria!' : `¡Ganó ${g.nombre}!`}</h1><p>${CIVS[g.civ].nombre} llega a ${puntos(e, g.id)} puntos</p></div>
+        <span class="seguir">Tocá para seguir</span>`;
+      el.className = 'visible';
+      return new Promise(ok => { el.onclick = () => { if (el.classList.contains('golpe')) ok(); }; });
+    },
+    victoriaGolpe() { $('victoria').classList.add('golpe'); },
     // Cartel de la tirada: quién tira y cuánto sumó. Los dados los dibuja la escena 3D.
     dados(vals, titulo, color, ms = 2150) {
       const cont = $('tirada');

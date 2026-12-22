@@ -11,6 +11,7 @@ import * as R from './juego/reglas.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta } from './juego/bot.js';
 import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
+import { TRAMOS } from './vista/victoria.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
 import { CIVS, TERRENOS, colorDe } from './juego/consts.js';
 
@@ -33,6 +34,8 @@ let finSonado = false;
 let roboVisto = 0;
 let descarteVisto = 0, cartaVista = 0;
 let pausaRobo = false;
+// Mientras dura la secuencia de victoria no se muestra la tarjeta final.
+let cine = false;
 let vistoRuta = null, vistoEjercito = null, vistoPuerto = null, cambioVisto = 0, cosechaVista = 0;
 // Reloj de turno: solo corre en salas con más de una persona. Lo lleva el anfitrión.
 const T_TURNO = 90000, T_PREP = 60000, T_CORTO = 20000;
@@ -104,6 +107,7 @@ function muestra(que, v) {
   else if (que === 'hex') mundo.galeriaHex(v);
   else if (que === 'dados') mundo.galeriaDados();
   else if (que === 'bloq') mundo.galeriaBloqueos();
+  else if (que === 'pue') mundo.galeriaPuertos();
   else if (que === 'cam') mundo.galeriaCaminos(v);
   else if (que === 'via') mundo.galeriaCaminantes(v);
   else if (que === 'cons') mundo.galeriaConstrucciones(v);
@@ -123,6 +127,9 @@ function reiniciar() {
   ocupado = false;
   alDescartar = null;
   finSonado = false;
+  cine = false;
+  mundo.victoria.cortar();
+  ui.victoria(null);
   roboVisto = 0;
   descarteVisto = 0; cartaVista = 0;
   pausaRobo = false;
@@ -276,6 +283,8 @@ function alIrse(asiento) {
 const difundir = msg => { if (rol === 'anfitrion' && red) red.enviar(msg); };
 // Suena acá y en los demás navegadores de la sala.
 function son(n) {
+  // La pieza que gana la partida cae en cámara lenta: su golpe suena en la secuencia de victoria.
+  if (e && e.fase === 'fin' && ['camino', 'pueblo', 'ciudad'].includes(n)) return;
   sonido[n]();
   difundir({ t: 'ev', ev: 'son', n });
 }
@@ -426,7 +435,7 @@ function contexto() {
   const puede = { tirar: mio && e.fase === 'tirar', comercio: principal, terminar: principal, carta: principal && R.puedeComprarCarta(e, YO) };
   for (const t of TIPOS) puede[t] = principal && R.puedeConstruir(e, YO, t);
   return {
-    yo: YO, puede, modo, tiro, pista: pista(),
+    yo: YO, cine, puede, modo, tiro, pista: pista(),
     reloj: rol === 'invitado' ? finLocal : reloj.fin,
     jugables: principal || puede.tirar ? R.cartasJugables(e, YO) : [],
     elegirVictima: mio && e.fase === 'robar' ? e.victimas : null,
@@ -465,7 +474,9 @@ function marcar() {
 
 // Dibuja el estado en este navegador.
 function pintar() {
-  mundo.sincronizar(e);
+  const gana = e.fase === 'fin' && !finSonado;
+  if (gana) { finSonado = true; cine = true; }
+  mundo.sincronizar(e, true, gana ? e.final : null);
   marcar();
   ui.pintar(e, contexto());
   // Si alguien acaba de saquearte, se muestra qué carta se llevó.
@@ -520,10 +531,31 @@ function pintar() {
     vistoPuerto = e.granPuerto ?? null;
     if (vistoPuerto !== null && e.fase !== 'fin') { sonido.logro(); ui.logro('puerto', e.jugadores[vistoPuerto], antes !== null ? e.jugadores[antes] : null); }
   }
-  if (e.fase === 'fin' && !finSonado) {
-    finSonado = true;
-    sonido.victoria(e.jugadores[e.ganador].civ);
-  }
+  if (gana) festejar();
+}
+
+// Final en todas las pantallas: la cámara va a la jugada que dio la victoria, cae en cámara lenta y estalla el festejo.
+async function festejar() {
+  const id = partida, g = e.jugadores[e.ganador], foco = mundo.focoFinal(e);
+  let golpeo = false;
+  const golpe = () => {
+    if (golpeo || id !== partida) return;
+    golpeo = true;
+    sonido.golpeFinal();
+    sonido.victoria(g.civ);
+    ui.victoriaGolpe();
+  };
+  sonido.suspenso(TRAMOS.acerca + TRAMOS.cae);
+  const saltar = ui.victoria(e);
+  // Si la pestaña está oculta la escena no avanza: el tope hace que igual se llegue a la tarjeta final.
+  const total = (TRAMOS.acerca + TRAMOS.cae + TRAMOS.festejo) * 1000;
+  await Promise.race([mundo.victoria.lanzar({ x: foco.x, z: foco.z, color: colorDe(g), alImpacto: golpe, alFuego: () => sonido.fuego() }), saltar, espera(total * 1.7)]);
+  if (id !== partida || !e) return;
+  golpe();
+  mundo.victoria.cortar();
+  cine = false;
+  ui.victoria(null);
+  pintar();
 }
 
 // Dibuja y, si hay invitados, les manda el estado.

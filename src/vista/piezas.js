@@ -843,6 +843,7 @@ export function crearBloqueo() {
   senal.add(barra);
   senal.position.y = 1.15;
   g.add(senal);
+  g.userData.senal = senal;
 
   g.userData.animar = t => {
     senal.rotation.y = t * 1.3;

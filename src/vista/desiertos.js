@@ -28,48 +28,74 @@ function palmera(g, x, z, h, giro) {
   return c;
 }
 
-function agujeroNegro(g, rnd) {
-  // El suelo cae en espiral hacia el centro.
-  [0x3a2d58, 0x2c2148, 0x1e1636, 0x120c24, 0x07040f].forEach((c, i) => cil(g, 0.76 - i * 0.14, 0.78 - i * 0.14, 0.008 + i * 0.004, 32, M(c), 0, 0, 0));
-  const espiral = grupo(g, 0, 0.03, 0), hilos = [luz(0xb06aff, 0.9), luz(0xff8a3a, 0.9)];
-  for (let b = 0; b < 6; b++) for (let i = 0; i < 9; i++) {
-    const u = i / 9, w = (i + 1) / 9, p = q => { const a = b * (TAU / 6) + q * 2.6, r = 0.74 - q * 0.62; return [Math.cos(a) * r, 0, Math.sin(a) * r]; };
-    palo(espiral, p(u), p(w), 0.004 + u * 0.007, 0.005 + u * 0.007, hilos[b % 2]);
+// Pared del remolino: brazos en espiral que se oscurecen hasta el negro del fondo. v = 0 es el fondo y v = 1 el borde.
+function texturaRemolino() {
+  const L = 512, c = document.createElement('canvas');
+  c.width = c.height = L;
+  const x = c.getContext('2d');
+  const f = x.createLinearGradient(0, L, 0, 0);
+  for (const [k, col] of [[0, '#000000'], [0.3, '#050308'], [0.55, '#150d22'], [0.8, '#3a2844'], [0.93, '#7d6350'], [1, '#c9ad74']]) f.addColorStop(k, col);
+  x.fillStyle = f;
+  x.fillRect(0, 0, L, L);
+  x.lineCap = 'round';
+  for (let b = 0; b < 26; b++) {
+    const claro = b % 3 === 0, u0 = (b / 26) * L;
+    for (let i = 0; i < 40; i++) {
+      const k = i / 40, y = k * L, a = (claro ? 0.75 : 0.6) * (1 - k) ** 1.2;
+      x.strokeStyle = claro ? `rgba(${190 - k * 60}, ${150 - k * 90}, ${150 + k * 90}, ${a})` : `rgba(6, 2, 12, ${a})`;
+      x.lineWidth = (claro ? 4 : 13) * (1 - k * 0.6);
+      const p = q => ((u0 + q * q * L * 0.55 + q * L * 0.25) % L + L) % L, x0 = p(k), x1 = p(k + 1 / 40);
+      if (Math.abs(x1 - x0) < L / 2) { x.beginPath(); x.moveTo(x0, y); x.lineTo(x1, y + L / 40); x.stroke(); }
+    }
   }
-  const h = grupo(g, 0, 0.36, 0);
-  bola(h, 0.17, new THREE.MeshBasicMaterial({ color: 0x000000 }), 0, 0, 0, 3);
-  // Luz que se curva por encima y disco de materia que gira.
-  const halo = grupo(h);
-  halo.rotation.x = -0.75;
-  for (const [r, t, c] of [[0.185, 0.009, 0xfff2c8], [0.203, 0.007, 0xffa040]]) poner(halo, new THREE.TorusGeometry(r, t, 8, 44), new THREE.MeshBasicMaterial({ color: c })).castShadow = false;
-  const plano = grupo(h);
-  plano.rotation.set(0.24, 0, 0.16);
-  [[0.21, 0.27, 0xfff0c0, 0.95], [0.27, 0.35, 0xffae48, 0.8], [0.35, 0.43, 0xe8562a, 0.55], [0.43, 0.5, 0x8a3ae0, 0.35]].forEach(([a, b, c, o]) => aro(plano, a, b, vidrio(c, o)));
-  const vueltas = [0, 1, 2].map(k => {
-    const q = grupo(plano), m = luz([0xfff2c0, 0xffa040, 0xc07aff][k], 1);
-    for (let i = 0; i < 16; i++) { const a = rnd() * TAU, r = 0.23 + k * 0.09 + rnd() * 0.08; bola(q, 0.005 + rnd() * 0.006, m, Math.cos(a) * r, (rnd() - 0.5) * 0.02, Math.sin(a) * r, 0); }
-    return q;
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+// Un tornado oscuro hundido en el piso: el borde de arena se levanta y todo gira hacia el fondo negro.
+function agujeroNegro(g, rnd) {
+  const arena = M(0xd9c08a), roca = M(0x8d7350);
+  const perfil = u => 0.006 + 0.125 * Math.pow(u, 1.7);
+  const R = 0.61;
+  torno(g, [[0.8, 0], [0.74, 0.03], [0.68, 0.095], [0.635, 0.132], [R, 0.131]], arena, 40);
+  const pts = Array.from({ length: 15 }, (_, i) => { const u = 1 - i / 14; return [Math.max(0.0005, R * u), perfil(u)]; });
+  const pared = grupo(g);
+  const geo = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 48);
+  // v sigue el radio: así los brazos se aprietan al llegar al centro.
+  const uv = geo.attributes.uv, po = geo.attributes.position;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, Math.hypot(po.getX(i), po.getZ(i)) / R);
+  const mp = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: texturaRemolino() }));
+  pared.add(mp);
+  const fondo = cil(g, 0.13, 0.13, 0.004, 28, new THREE.MeshBasicMaterial({ color: 0x000000 }), 0, 0.014, 0); fondo.castShadow = false;
+  // Jirones oscuros que corren por encima del embudo, más rápido cuanto más adentro.
+  const jirones = [0.52, 0.4, 0.28].map((r, i) => {
+    const q = grupo(g, 0, perfil(r / R) + 0.022, 0), m = new THREE.MeshBasicMaterial({ color: [0x1a1024, 0x3a2452, 0x0a0610][i], transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
+    for (let k = 0; k < 3; k++) { const a = new THREE.Mesh(new THREE.RingGeometry(r * 0.93, r, 22, 1, k * 2.09, 1.25).rotateX(-Math.PI / 2), m); q.add(a); }
+    return { q, v: 1.4 + i * 1.1 };
   });
-  // Pedazos de desierto que se despegan del borde y rocas que se traga.
-  const trozos = Array.from({ length: 9 }, (_, i) => {
-    const a = (i / 9) * TAU + 0.2, t = grupo(g, Math.cos(a) * 0.7, 0.07, Math.sin(a) * 0.7, rnd() * 3), s = 0.05 + rnd() * 0.035;
-    cil(t, s, s * 0.8, 0.02, 6, M(0xe3cf95), 0, 0, 0);
-    const p = cono(t, s * 0.8, 0.06, 6, M(0x9a7a50), 0, -0.06, 0); p.rotation.x = Math.PI;
-    if (i % 3 === 0) { cil(t, 0.012, 0.013, 0.07, 6, M(0x4f8a4a), 0, 0.02, 0); caja(t, 0.028, 0.009, 0.009, M(0x4f8a4a), 0.012, 0.05, 0); }
-    return { t, f: rnd() * 6 };
-  });
-  const rocas = Array.from({ length: 11 }, (_, i) => ({ m: bola(g, 0.017 + rnd() * 0.017, M([0x8d7a9a, 0xb09468, 0x6a5a80][i % 3]), 0, 0, 0, 0), u: i / 11, a: rnd() * TAU }));
+  // Grietas que llegan desde las puntas y pedazos de borde ya sueltos.
+  for (let i = 0; i < 12; i++) { const a = i * 0.5236 + rnd() * 0.25, r = 0.84 + rnd() * 0.05, b = a + (rnd() - 0.5) * 0.12; palo(g, [Math.cos(a) * 0.72, 0.045, Math.sin(a) * 0.72], [Math.cos(b) * r, 0.003, Math.sin(b) * r], 0.013, 0.002, M(0x2a1c30)); }
+  for (let i = 0; i < 11; i++) { const a = rnd() * TAU, p = bola(g, 0.022 + rnd() * 0.024, roca, Math.cos(a) * 0.7, 0.075, Math.sin(a) * 0.7, 0); p.rotation.set(rnd() * 3, rnd() * 3, 0); }
+  // Lo que se traga: rocas, un cactus, un cráneo, un carro roto y polvo.
+  const cosas = [];
+  const cae = (armar, vel, e = 1) => { const q = grupo(g); armar(q); cosas.push({ q, vel, e, u: rnd(), a: rnd() * TAU }); };
+  for (let i = 0; i < 9; i++) cae(q => bola(q, 0.02 + rnd() * 0.02, i % 2 ? roca : M(0x5a4668), 0, 0, 0, 0), 0.13 + rnd() * 0.05);
+  cae(q => { const v = M(0x4f8a4a); cil(q, 0.018, 0.02, 0.12, 7, v, 0, -0.06, 0); for (const k of [-1, 1]) { palo(q, [0, 0, 0], [k * 0.04, 0.005, 0], 0.01, 0.01, v); palo(q, [k * 0.04, 0.005, 0], [k * 0.042, 0.045, 0], 0.01, 0.007, v); } }, 0.1);
+  cae(q => { const h = M(0xefe6cf); bola(q, 0.038, h, 0, 0, 0, 1); caja(q, 0.036, 0.022, 0.032, h, 0, -0.034, 0.012); for (const k of [-0.014, 0.014]) bola(q, 0.01, M(0x140c10), k, 0.002, 0.031, 0); }, 0.095);
+  cae(q => { const m = M(0x7a5434); caja(q, 0.12, 0.01, 0.065, m, 0, 0, 0); for (const k of [-0.035, 0.035]) { caja(q, 0.12, 0.028, 0.007, m, 0, 0.004, k); poner(q, new THREE.TorusGeometry(0.03, 0.006, 5, 12), M(0x4a3020), 0.03, 0, k * 1.25); } }, 0.085);
+  const polvo = Array.from({ length: 26 }, (_, i) => ({ q: bola(g, 0.007 + rnd() * 0.007, i % 3 ? arena : M(0x9a6ad0, { emissive: 0x7a3ad0, emissiveIntensity: 0.7 }), 0, 0, 0, 0), vel: 0.2 + rnd() * 0.14, e: 1, u: rnd(), a: rnd() * TAU, polvo: true }));
   g.userData.animar = t => {
-    espiral.rotation.y = t * 0.5;
-    vueltas.forEach((q, i) => { q.rotation.y = -t * (2.6 - i * 0.7); });
-    h.position.y = 0.36 + Math.sin(t * 1.1) * 0.02;
-    halo.scale.setScalar(1 + Math.sin(t * 3) * 0.025);
-    for (const { t: o, f } of trozos) { o.position.y = 0.09 + Math.sin(t * 0.9 + f) * 0.03; o.rotation.z = Math.sin(t * 0.7 + f) * 0.14; }
-    for (const r of rocas) {
-      const u = (t * 0.09 + r.u) % 1, a = r.a - u * u * 13, d = 0.72 * (1 - u) + 0.12;
-      r.m.position.set(Math.cos(a) * d, 0.08 + u * u * 0.28, Math.sin(a) * d);
-      r.m.rotation.set(t * 2 + r.a, t * 1.6, 0);
-      r.m.scale.setScalar(Math.max(0.001, Math.min(1, u * 8, (1 - u) * 4)));
+    pared.rotation.y = t * 1.5;
+    for (const { q, v } of jirones) q.rotation.y = t * v;
+    for (const c of [...cosas, ...polvo]) {
+      // Gira cada vez más rápido y más cerca, hasta desaparecer en el fondo.
+      const u = (t * c.vel + c.u) % 1, r = 0.66 * Math.pow(1 - u, 0.8), a = c.a - t * 0.5 - u * u * 11;
+      c.q.position.set(Math.cos(a) * r, perfil(Math.min(1, r / R)) + (c.polvo ? 0.03 + 0.07 * (1 - u) : 0.035), Math.sin(a) * r);
+      c.q.rotation.set(t * 1.7 + c.a, -a, t * 1.1);
+      c.q.scale.setScalar(Math.max(0.001, c.e * Math.min(1, u * 10) * Math.min(1, (1 - u) * 1.8)));
     }
   };
 }
@@ -116,32 +142,45 @@ function arenasMovedizas(g, rnd) {
   };
 }
 
-function granLago(g, rnd) {
-  const pasto = M(0x8fc45e), mad = M(0x8a6038);
-  // Orilla irregular y tres tonos de agua.
-  const borde = (r, y, m, k) => { const f = new THREE.Shape(); for (let i = 0; i <= 40; i++) { const a = (i / 40) * TAU, q = r * (1 + Math.sin(a * 3 + 0.6) * 0.05 + Math.sin(a * 5) * 0.03); f[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } const o = poner(g, new THREE.ExtrudeGeometry(f, { depth: k, bevelEnabled: false }).rotateX(-Math.PI / 2), m, 0, y, 0); o.castShadow = false; return o; };
-  borde(0.76, 0, pasto, 0.012); borde(0.7, 0, M(0xecd9a0), 0.018);
-  borde(0.64, 0, M(0x58bcd8, { roughness: 0.2 }), 0.022); borde(0.5, 0, M(0x3a9cc8, { roughness: 0.2 }), 0.0245); borde(0.32, 0, M(0x2a7fb4, { roughness: 0.2 }), 0.027);
-  const ondas = Array.from({ length: 5 }, (_, i) => ({ m: aro(g, 0.9, 1, vidrio(0xffffff, 0.35), 0.031), x: Math.cos(i * 2.2) * 0.34, z: Math.sin(i * 2.2) * 0.3, f: i / 5 }));
-  // Isla con palmeras.
-  const isla = grupo(g, -0.12, 0.02, -0.14); const s = bola(isla, 0.15, M(0xecd9a0), 0, 0, 0, 2); s.scale.y = 0.24; const p2 = bola(isla, 0.1, pasto, -0.01, 0.02, 0, 2); p2.scale.y = 0.26;
-  const copas = [palmera(isla, -0.03, 0, 0.24, 0.4), palmera(isla, 0.035, 0.015, 0.18, 2.6)];
-  // Muelle con cabaña.
-  const mu = grupo(g, 0.5, 0, 0.2, 0.35); for (let i = 0; i < 6; i++) caja(mu, 0.036, 0.008, 0.075, mad, -0.04 - i * 0.042, 0.05, 0); for (const x of [-0.05, -0.25]) for (const z of [-0.032, 0.032]) cil(mu, 0.007, 0.007, 0.075, 5, M(0x5a3c24), x, 0, z);
-  caja(mu, 0.12, 0.085, 0.11, M(0xc89a62), 0.06, 0.015, 0); tejado(mu, 0.16, 0.15, 0.065, M(0xb8482e), 0.06, 0.1, 0); caja(mu, 0.006, 0.055, 0.034, M(0x4a3020), -0.002, 0.02, 0);
-  // Velero, nenúfares, juncos, peces que saltan y patos.
-  const barco = grupo(g); const casco = cil(barco, 0.045, 0.028, 0.026, 8, M(0xa8442e), 0, 0, 0); casco.scale.x = 1.9; const cu = cil(barco, 0.04, 0.04, 0.005, 8, mad, 0, 0.025, 0); cu.scale.x = 1.8; cil(barco, 0.004, 0.005, 0.17, 5, mad, 0, 0.02, 0);
-  const vela = new THREE.Shape(); vela.moveTo(0, 0); vela.lineTo(0, 0.13); vela.lineTo(-0.075, 0); poner(barco, new THREE.ShapeGeometry(vela), M(0xfdf8ea, { side: THREE.DoubleSide }), -0.006, 0.05, 0); const foque = new THREE.Shape(); foque.moveTo(0, 0); foque.lineTo(0, 0.11); foque.lineTo(0.055, 0); poner(barco, new THREE.ShapeGeometry(foque), M(0xe8564a, { side: THREE.DoubleSide }), 0.007, 0.05, 0);
-  for (const [x, z] of [[-0.42, 0.2], [-0.36, 0.28], [-0.47, 0.11], [0.3, -0.36], [0.38, -0.3]]) { cil(g, 0.032, 0.032, 0.004, 10, M(0x4f9a4a), x, 0.024, z); if (rnd() < 0.7) { cono(g, 0.014, 0.018, 6, M(0xf4a0c4), x, 0.028, z); } }
-  for (let i = 0; i < 26; i++) { const a = [2.4, 4.2, 5.4][i % 3] + (rnd() - 0.5) * 0.5, r = 0.66 + rnd() * 0.05, h = 0.07 + rnd() * 0.06, x = Math.cos(a) * r, z = Math.sin(a) * r; palo(g, [x, 0, z], [x + 0.01, h, z], 0.004, 0.003, M(0x5a9a3e)); cil(g, 0.007, 0.007, 0.025, 5, M(0x7a4e2c), x + 0.01, h, z); }
-  const peces = [0, 1].map(i => { const q = grupo(g); const c = bola(q, 0.018, M(i ? 0xff9a3a : 0xc8d8e4), 0, 0, 0, 1); c.scale.set(1.7, 0.9, 0.6); palo(q, [-0.025, 0, 0], [-0.048, 0, 0], 0.002, 0.015, M(i ? 0xe87820 : 0xa8bccc)); return q; });
-  const patos = [0, 1, 2].map(i => { const q = grupo(g), b = M(i ? 0xf6d850 : 0xfafafa), k = i ? 0.65 : 1; const c = bola(q, 0.024 * k, b, 0, 0.012 * k, 0, 1); c.scale.set(1.4, 0.8, 1); bola(q, 0.014 * k, b, 0.027 * k, 0.036 * k, 0, 1); cono(q, 0.006 * k, 0.016 * k, 5, M(0xf08a2a), 0.044 * k, 0.028 * k, 0).rotation.z = -Math.PI / 2; return q; });
+function oasis(g, rnd) {
+  const arena = M(0xe6d096), clara = M(0xf0dfae), pasto = M(0x7fb84e), tela = [M(0xc8443a), M(0xf4e8cc)];
+  for (const [x, z, r, a] of [[-0.6, -0.36, 0.2, 0.7], [0.62, -0.32, 0.19, 2.2], [0.02, -0.72, 0.2, 0.1], [0.62, 0.38, 0.14, 1], [-0.1, 0.72, 0.15, 0]]) { const d = bola(g, r, rnd() < 0.5 ? arena : clara, x, 0, z, 2); d.scale.set(1.3, 0.36, 0.75); d.rotation.y = a; }
+  // Charca chica con orilla verde: alrededor sigue el desierto.
+  const charco = (r, y, m, k) => { const f = new THREE.Shape(); for (let i = 0; i <= 36; i++) { const a = (i / 36) * TAU, q = r * (1 + Math.sin(a * 2 + 0.8) * 0.11 + Math.sin(a * 3) * 0.05); f[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q * 1.15, Math.sin(a) * q * 0.85); } const o = poner(g, new THREE.ExtrudeGeometry(f, { depth: k, bevelEnabled: false }).rotateX(-Math.PI / 2), m, 0.02, y, 0.02); o.castShadow = false; return o; };
+  charco(0.46, 0, pasto, 0.01); charco(0.36, 0, clara, 0.015); charco(0.32, 0, M(0x5cc4cc, { roughness: 0.15 }), 0.019); charco(0.21, 0, M(0x35a0b8, { roughness: 0.15 }), 0.022);
+  for (let i = 0; i < 13; i++) { const a = i * 0.483 + rnd() * 0.2, p = bola(g, 0.017 + rnd() * 0.017, M(0xb9a27a), 0.02 + Math.cos(a) * 0.43, 0.008, 0.02 + Math.sin(a) * 0.32, 0); p.scale.y = 0.7; }
+  const copas = [[-0.38, -0.16, 0.34, 0.2], [-0.29, -0.29, 0.25, 1.1], [0.36, -0.24, 0.36, 2.7], [0.47, -0.1, 0.24, 3.3], [-0.47, 0.03, 0.22, 5.8], [0.08, -0.4, 0.29, 1.5]].map(([x, z, h, a]) => palmera(g, x, z, h, a));
+  for (let i = 0; i < 30; i++) { const a = rnd() * TAU, r = 1 + rnd() * 0.18, x = 0.02 + Math.cos(a) * 0.45 * r, z = 0.02 + Math.sin(a) * 0.34 * r, h = 0.03 + rnd() * 0.05; for (const k of [-1, 0, 1]) palo(g, [x, 0, z], [x + k * 0.013, h, z + k * 0.004], 0.0045, 0.001, M(rnd() < 0.5 ? 0x5a9a3e : 0x76b04a)); if (i % 5 === 0) bola(g, 0.011, M([0xf06a8a, 0xffd84a][(i / 5) % 2]), x, h + 0.008, z, 0); }
+  // Carpa a rayas con alfombra, almohadones y fogata.
+  const c = grupo(g, -0.4, 0, 0.36, 0.55);
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU, s = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.155, 0.13, 3, 1, false, a, TAU / 10), tela[i % 2]); s.position.y = 0.145; s.castShadow = true; c.add(s); if (i !== 2 && i !== 3) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.085, 3, 1, false, a, TAU / 10), tela[(i + 1) % 2]); w.position.y = 0.042; w.castShadow = true; c.add(w); } }
+  cil(c, 0.004, 0.004, 0.08, 5, M(0x7a5434), 0, 0.2, 0); const gallardete = grupo(c, 0, 0.265, 0); caja(gallardete, 0.055, 0.026, 0.004, tela[0], 0.028, 0, 0);
+  caja(g, 0.16, 0.005, 0.1, M(0xa8343c), -0.25, 0.012, 0.44).rotation.y = 0.5; caja(g, 0.13, 0.006, 0.07, M(0xf0c04a), -0.25, 0.012, 0.44).rotation.y = 0.5;
+  for (const [x, z, k] of [[-0.29, 0.47, 0x3a78b8], [-0.2, 0.44, 0xe8883a]]) { const a = bola(g, 0.024, M(k), x, 0.026, z, 1); a.scale.y = 0.55; }
+  const fg = grupo(g, -0.1, 0, 0.5); for (let i = 0; i < 4; i++) palo(fg, [Math.cos(i * 1.57) * 0.03, 0.004, Math.sin(i * 1.57) * 0.03], [0, 0.022, 0], 0.006, 0.005, M(0x5a3820)); const llama = grupo(fg, 0, 0.015, 0); cono(llama, 0.018, 0.05, 6, luz(0xff8a2a, 1), 0, 0, 0); cono(llama, 0.01, 0.032, 6, luz(0xffe06a, 1.2), 0, 0, 0.006);
+  // Camellos: uno toma agua y el otro mira.
+  const camello = (x, z, giro, e) => {
+    const q = grupo(g, x, 0, z, giro), s = grupo(q), p = M(0xc8955a), o = M(0xa87442); s.scale.setScalar(e);
+    const cu = bola(s, 0.05, p, 0, 0.115, 0, 1); cu.scale.set(1.45, 0.8, 0.8); for (const k of [-0.028, 0.032]) { const j = bola(s, 0.026, o, k, 0.158, 0, 1); j.scale.y = 1.2; }
+    caja(s, 0.03, 0.006, 0.085, M(0xc8443a), 0.002, 0.148, 0); for (const k of [-1, 1]) caja(s, 0.05, 0.035, 0.005, M(0xc8443a), 0.002, 0.108, k * 0.043);
+    for (const a of [-0.045, 0.045]) for (const b of [-0.022, 0.022]) { palo(s, [a, 0.1, b], [a, 0, b], 0.0095, 0.007, p); }
+    const cue = grupo(s, 0.062, 0.12, 0); palo(cue, [0, 0, 0], [0.038, 0.012, 0], 0.017, 0.013, p); palo(cue, [0.038, 0.012, 0], [0.058, 0.075, 0], 0.013, 0.011, p); const h = bola(cue, 0.02, p, 0.072, 0.082, 0, 1); h.scale.x = 1.5; bola(cue, 0.011, o, 0.098, 0.074, 0, 0); for (const b of [-0.012, 0.012]) cono(cue, 0.005, 0.014, 4, o, 0.056, 0.095, b);
+    palo(s, [-0.07, 0.12, 0], [-0.088, 0.075, 0], 0.005, 0.003, o);
+    return cue;
+  };
+  const bebe = camello(0.42, 0.2, Math.PI - 0.35, 1.15), mira = camello(0.33, 0.44, 2.3, 1);
+  // Cántaros, brillos del agua y pajaritos que dan vueltas.
+  for (const [x, z, k] of [[-0.2, 0.33, 1], [-0.155, 0.35, 0.75]]) { const q = grupo(g, x, 0.008, z); q.scale.setScalar(k); torno(q, [[0.0005, 0], [0.016, 0], [0.026, 0.024], [0.012, 0.046], [0.017, 0.056]], M(0xb8623a), 12); }
+  const ondas = Array.from({ length: 4 }, (_, i) => ({ m: aro(g, 0.9, 1, vidrio(0xffffff, 0.4), 0.027), x: i ? 0.02 + Math.cos(i * 2.3) * 0.14 : 0.27, z: i ? 0.02 + Math.sin(i * 2.3) * 0.1 : 0.12, f: i / 4 }));
+  const aves = Array.from({ length: 4 }, (_, i) => { const q = grupo(g), b = M(0xfafafa), alas = [1, -1].map(k => { const w = grupo(q); caja(w, 0.013, 0.003, 0.034, b, 0, 0, k * 0.017); return w; }); const cu = bola(q, 0.009, b, 0, 0, 0, 0); cu.scale.x = 1.8; return { q, alas, i }; });
   g.userData.animar = t => {
-    for (const o of ondas) { const u = (t * 0.22 + o.f) % 1; o.m.position.set(o.x, 0.031, o.z); o.m.scale.setScalar(0.02 + u * 0.13); o.m.material.opacity = 0.4 * (1 - u); }
-    copas.forEach((c, i) => { c.rotation.z = Math.sin(t * 1.4 + i) * 0.08; });
-    const a = -t * 0.28; barco.position.set(Math.cos(a) * 0.4, 0.024 + Math.sin(t * 2) * 0.004, Math.sin(a) * 0.36 - 0.02); barco.rotation.set(Math.sin(t * 1.7) * 0.07, -a + Math.PI / 2, 0);
-    peces.forEach((q, i) => { const u = ((t + i * 2.3) % 4.6) / 0.95, x = i ? 0.14 : -0.2, z = i ? 0.3 : 0.32; const v = Math.min(1, u); q.position.set(x + (v - 0.5) * 0.17, 0.02 + Math.sin(v * Math.PI) * 0.12, z); q.rotation.z = (0.5 - v) * 2.2; q.scale.setScalar(u < 1 ? 1 : 0.001); });
-    patos.forEach((q, i) => { const b = t * 0.22 + 2.6 - i * 0.24; q.position.set(Math.cos(b) * 0.52, 0.024 + Math.sin(t * 2.4 + i) * 0.003, Math.sin(b) * 0.46); q.rotation.y = -b - Math.PI / 2; });
+    copas.forEach((p, i) => { p.rotation.z = Math.sin(t * 1.3 + i * 1.1) * 0.08; p.rotation.x = Math.sin(t * 0.9 + i) * 0.04; });
+    for (const o of ondas) { const u = (t * 0.28 + o.f) % 1; o.m.position.set(o.x, 0.027, o.z); o.m.scale.setScalar(0.015 + u * 0.09); o.m.material.opacity = 0.45 * (1 - u); }
+    bebe.rotation.z = -1.25 + Math.max(0, Math.sin(t * 0.6)) * 0.9 + Math.sin(t * 3) * 0.03;
+    mira.rotation.y = Math.sin(t * 0.7) * 0.5; mira.rotation.z = Math.sin(t * 1.1) * 0.08;
+    llama.scale.set(1 + Math.sin(t * 13) * 0.12, 1 + Math.sin(t * 17) * 0.25, 1 + Math.cos(t * 11) * 0.12);
+    gallardete.rotation.y = Math.sin(t * 2.4) * 0.5;
+    for (const { q, alas, i } of aves) { const a = t * 0.6 + i * 0.3, r = 0.42 + (i % 2) * 0.07; q.position.set(Math.cos(a) * r, 0.52 + Math.sin(t + i) * 0.03, Math.sin(a) * r); q.rotation.y = -a - Math.PI / 2; alas[0].rotation.x = Math.sin(t * 11 + i) * 0.7; alas[1].rotation.x = -Math.sin(t * 11 + i) * 0.7; }
   };
 }
 
@@ -213,9 +252,9 @@ function gusanoArena(g, rnd) {
 }
 
 export const DESIERTOS = [
-  { id: 'agujero', nombre: 'Agujero negro', nota: 'Curva la luz, gira su disco de fuego y se va tragando rocas y pedazos de desierto.', color: 0x4a3a6a, crear: agujeroNegro },
+  { id: 'agujero', nombre: 'Agujero negro', nota: 'Un remolino oscuro hundido en el piso, que succiona rocas, cactus y todo lo que se acerca.', color: 0xd9c08a, crear: agujeroNegro },
   { id: 'movedizas', nombre: 'Arenas movedizas', nota: 'Un remolino de arena que hunde una carreta, un cofre y a alguien que pide ayuda.', color: 0xdcc17e, crear: arenasMovedizas },
-  { id: 'lago', nombre: 'Gran lago', nota: 'Isla con palmeras, velero, muelle, patos y peces que saltan.', color: 0x9acb68, crear: granLago },
+  { id: 'oasis', nombre: 'Oasis', nota: 'Una charca entre las dunas, con palmeras, camellos que toman agua y una carpa a rayas.', color: 0xe8d49a, crear: oasis },
   { id: 'ovni', nombre: 'Plato volador', nota: 'Una nave estrellada en su cráter y tres marcianos pidiendo rescate.', color: 0xd8bc80, crear: platoVolador },
   { id: 'gusano', nombre: 'Gusano gigante', nota: 'Sale de un pozo, arquea sobre las dunas y se mete por el otro.', color: 0xe3cb8c, crear: gusanoArena },
 ];

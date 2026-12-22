@@ -282,6 +282,19 @@ export const sonido = {
   ver: con(() => { tono(1245, 0, 0.09, { vol: 0.08 }); tono(1661, 0.05, 0.14, { vol: 0.07 }); }),
   material,
   puerto,
+  // Suspenso de la jugada final: un grave que sube y latidos cada vez más seguidos, hasta el golpe.
+  suspenso: con(seg => {
+    bajarMusica(seg + 1);
+    tono(48, 0, seg, { tipo: 'sawtooth', vol: 0.09, hasta: 190 });
+    tono(96, seg * 0.4, seg * 0.6, { tipo: 'triangle', vol: 0.12, hasta: 400 });
+    for (let t = 0.2, paso = 0.85; t < seg - 0.15; t += paso, paso = Math.max(0.2, paso * 0.84)) { tono(70, t, 0.16, { vol: 0.42, hasta: 40 }); tono(62, t + 0.13, 0.14, { vol: 0.26, hasta: 38 }); }
+  }),
+  golpeFinal: con(() => {
+    archivo('impacto', 1);
+    tono(95, 0, 1.3, { vol: 0.6, hasta: 26 });
+    golpe(0, 0.9, { vol: 0.5, f: 1800, q: 0.5, filtro: 'lowpass', hasta: 90 });
+  }),
+  fuego: con(() => { golpe(0, 0.35, { vol: 0.13, f: 500 + Math.random() * 500, q: 0.8, hasta: 160 }); for (let i = 0; i < 4; i++) golpe(0.12 + Math.random() * 0.4, 0.04, { vol: 0.05, f: 3500, q: 2 }); }),
   // Final de partida: suena la música de victoria de la civilización que ganó (public/sonidos/victoria-<civ>.mp3).
   // Si el archivo falta, queda la fanfarria hecha por código.
   victoria(civ) {

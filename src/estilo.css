@@ -1356,3 +1356,34 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .skinsjug img { display: block; width: 100%; aspect-ratio: 264 / 190; border-radius: 6px; background: linear-gradient(#3f86a8, #2a5d7c); }
 .skinsjug figcaption { font-size: 11px; line-height: 1.2; margin-top: 2px; }
 .skinsjug small { display: block; opacity: 0.65; }
+
+/* Secuencia de victoria: se esconde la interfaz y queda la escena con franjas de cine. */
+#ui.cine > *:not(#victoria) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.4s; }
+#victoria { position: absolute; inset: 0; z-index: 90; display: none; overflow: hidden; }
+#victoria.visible { display: block; }
+#victoria .franja { position: absolute; left: 0; right: 0; top: 0; height: 9vh; background: #0b0805; animation: bajaFranja 0.9s ease-out both; }
+#victoria .franja.abajo { top: auto; bottom: 0; animation-name: subeFranja; }
+#victoria .vineta { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, transparent 22%, rgba(8, 5, 2, 0.78) 78%); animation: aparece 1.4s both; transition: opacity 0.5s; }
+#victoria.golpe .vineta { opacity: 0.45; }
+#victoria .cae { position: absolute; left: 50%; top: 45%; width: min(300px, 56vw); margin-left: calc(min(300px, 56vw) / -2); aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; border: 3px solid #f6d98a; box-shadow: 0 0 60px 12px var(--c); animation: caeLenta var(--t) cubic-bezier(0.55, 0, 0.9, 0.6) var(--d) both; }
+#victoria .cae > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#victoria .cae img { position: relative; display: block; width: 100%; height: 100%; object-fit: cover; }
+#victoria .cae.alGolpe { animation: none; opacity: 0; }
+#victoria.golpe .cae, #victoria.golpe .cae.alGolpe { animation: seAsienta 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+#victoria .destello { position: absolute; inset: 0; background: radial-gradient(circle, #fff, #fff3c4 45%, var(--c)); opacity: 0; }
+#victoria.golpe .destello { animation: destello 0.75s ease-out both; }
+#victoria .cartelfin { position: absolute; left: 0; right: 0; bottom: 9vh; padding: 40px 12px 3vh; background: linear-gradient(transparent, rgba(8, 5, 2, 0.72) 45%); text-align: center; visibility: hidden; }
+#victoria.golpe .cartelfin { visibility: visible; animation: selloFin 0.65s cubic-bezier(0.2, 1.5, 0.4, 1) 0.15s both; }
+#victoria .cartelfin .cara { width: 76px; height: 76px; }
+#victoria .cartelfin small { display: block; margin-top: 6px; font: 600 16px Georgia, serif; letter-spacing: 4px; text-transform: uppercase; color: #f6d98a; text-shadow: 0 2px 6px #000; }
+#victoria .cartelfin h1 { margin: 2px 0; font: bold clamp(38px, 8vw, 92px) Georgia, serif; line-height: 1.05; color: #fff3c4; text-shadow: 0 3px 0 #6b4a12, 0 0 34px var(--c), 0 0 70px var(--c); }
+#victoria .cartelfin p { margin: 0; font-size: 18px; text-shadow: 0 2px 6px #000; }
+#victoria .seguir { position: absolute; right: 22px; bottom: 3vh; opacity: 0; font-size: 13px; }
+#victoria.golpe .seguir { animation: aparece 0.6s 1.4s both; }
+@keyframes bajaFranja { from { transform: translateY(-100%); } }
+@keyframes subeFranja { from { transform: translateY(100%); } }
+@keyframes aparece { from { opacity: 0; } }
+@keyframes caeLenta { from { transform: translateY(-95vh) rotate(-16deg) scale(1.35); } to { transform: translateY(-50%) rotate(0deg) scale(1); } }
+@keyframes seAsienta { 0% { opacity: 1; transform: translateY(-50%) scale(1.45); } 100% { opacity: 1; transform: translateY(calc(-50% - 17vh)) scale(0.92); } }
+@keyframes destello { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes selloFin { from { opacity: 0; transform: scale(2.6); } }
