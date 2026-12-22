@@ -15,6 +15,7 @@ import { TEMAS_DADO } from './vista/dadostema.js';
 import { CONSTRUCCIONES } from './vista/construcciones.js';
 import { CAMINOS } from './vista/caminos.js';
 import { BLOQUEOS } from './vista/bloqueos.js';
+import { LISTA_MUDANZAS } from './vista/mudanzas.js';
 import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { notaConquista } from './vista/conquista.js';
@@ -130,10 +131,12 @@ export function crearUI(h) {
   let manoPrevia = {}, ultimoTiro = -1;
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos' };
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio' };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
   function elegirMuestra(id) {
+    // En "Mover bandidos", tocar una casilla los manda ahí.
+    if (enAssets && as.pag === 'mudanza') { h.muestra('mudar', Number(id.replace('casilla-', ''))); return; }
     if (!enAssets || as.pag !== 'futuros') return;
     const repite = as.sel === id;
     as.sel = id;
@@ -397,7 +400,8 @@ export function crearUI(h) {
         as.pag = v; as.min = false;
         if (v === 'futuros') verFuturos();
         else if (v === 'conquista') { as.conq = null; h.muestra('conquista', 'egipto'); }
-        else if (habia === 'futuros' || habia === 'conquista') { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (v === 'mudanza') h.muestra('mudanza', as.mud);
+        else if (['futuros', 'conquista', 'mudanza'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
@@ -412,6 +416,8 @@ export function crearUI(h) {
     else if (a === 'marcociv') { as.marco = v; sonido.clic(); pintarCapa(); }
     else if (a === 'conqciv') { as.conq = v; pintarCapa(); h.muestra('conquistar', v); }
     else if (a === 'conqver') { sonido.clic(); h.muestra(v === 'si' ? 'conquistar' : 'conquista', as.conq); }
+    else if (a === 'mudtipo') { as.mud = v; sonido.clic(); pintarCapa(); h.muestra('mudanza', v); }
+    else if (a === 'mudver') { sonido.clic(); h.muestra('mudar'); }
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
     else if (a === 'assets') { enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
     else if (a === 'probardados') h.probarDados();
@@ -1175,7 +1181,7 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista']];
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover bandidos']];
     const barra = `<div class="barra abarra">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
@@ -1199,6 +1205,12 @@ export function crearUI(h) {
       return barra + panel('Conquista del mapa', `${chips('conqciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.conq)}
         <p class="anota">${as.conq ? `<b>${CIVS[as.conq].nombre}.</b> ${notaConquista(as.conq)}` : 'Prueba de concepto: al ganar, la isla entera se transforma en la del imperio ganador. Elegí uno para verlo.'}</p>
         ${as.conq ? `<div class="achips"><button data-a="conqver" data-v="si">Ver de nuevo</button><button data-a="conqver" data-v="no">Ver la isla antes</button></div>` : ''}`);
+    }
+    if (as.pag === 'mudanza') {
+      const d = LISTA_MUDANZAS.find(x => x.id === as.mud);
+      return barra + panel('Mover bandidos', `${chips('mudtipo', LISTA_MUDANZAS.map(x => [x.id, x.nombre]), as.mud)}
+        <p class="anota"><b>${d.nombre}.</b> ${d.nota} Tocá cualquier casilla para mandarlos ahí.</p>
+        <div class="achips"><button data-a="mudver"><b>Moverlos otra vez</b></button></div>`);
     }
     if (as.pag === 'escenas') {
       return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}

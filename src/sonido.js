@@ -294,6 +294,46 @@ export const sonido = {
     tono(95, 0, 1.3, { vol: 0.6, hasta: 26 });
     golpe(0, 0.9, { vol: 0.5, f: 1800, q: 0.5, filtro: 'lowpass', hasta: 90 });
   }),
+  // Mudanza de los bandidos: cada tipo suena distinto al salir, viajar y llegar.
+  mudanza: con((id, fase) => {
+    const r = Math.random, sale = fase === 'sale', viaja = fase === 'viaja';
+    const pasos = (n, sep, f, vol) => { for (let i = 0; i < n; i++) golpe(i * sep + r() * 0.03, 0.06, { vol, f: f + r() * 120, q: 1.2, filtro: 'lowpass' }); };
+    const llegada = () => golpe(0, 0.35, { vol: 0.4, f: 260, q: 0.8, filtro: 'lowpass', hasta: 60 });
+    if (id === 'incendio') {
+      if (sale) for (let i = 0; i < 9; i++) golpe(i * 0.13, 0.22, { vol: 0.09, f: 5200, q: 0.6, filtro: 'highpass', hasta: 2400 });
+      else if (viaja) golpe(0, 0.8, { vol: 0.16, f: 500, q: 1.5, hasta: 2600 });
+      else { golpe(0, 0.9, { vol: 0.42, f: 900, q: 0.6, filtro: 'lowpass', hasta: 130 }); for (let i = 0; i < 14; i++) golpe(0.1 + r() * 1.3, 0.04, { vol: 0.09, f: 3000 + r() * 1500, q: 2 }); }
+    } else if (id === 'goblins') {
+      if (sale) for (let i = 0; i < 4; i++) tono(620 + r() * 260, i * 0.14, 0.11, { tipo: 'square', vol: 0.035, hasta: 900 + r() * 300 });
+      else if (viaja) { pasos(16, 0.12, 320, 0.2); for (let i = 0; i < 10; i++) tono(2300 + r() * 1200, 0.15 + i * 0.17, 0.14, { tipo: 'triangle', vol: 0.05 }); }
+      else { llegada(); pasos(5, 0.09, 700, 0.2); }
+    } else if (id === 'dragon') {
+      if (sale) tono(95, 0, 0.9, { tipo: 'sawtooth', vol: 0.13, hasta: 50 });
+      else if (viaja) for (let i = 0; i < 4; i++) golpe(i * 0.42, 0.32, { vol: 0.3, f: 420, q: 0.8, filtro: 'lowpass', hasta: 120 });
+      else { llegada(); golpe(0.25, 1, { vol: 0.35, f: 1400, q: 0.6, filtro: 'lowpass', hasta: 160 }); }
+    } else if (id === 'toxica') {
+      if (viaja) golpe(0, 2, { vol: 0.1, f: 700, q: 1.4, hasta: 300 });
+      for (let i = 0; i < (viaja ? 14 : 8); i++) tono(180 + r() * 160, i * 0.13, 0.1, { vol: 0.09, hasta: 420 + r() * 300 });
+    } else if (id === 'aranas') {
+      if (sale) golpe(0.35, 0.5, { vol: 0.15, f: 1500, q: 4, hasta: 5200 });
+      else for (let i = 0; i < (viaja ? 34 : 14); i++) golpe(i * 0.055 + r() * 0.02, 0.02, { vol: 0.09, f: 3800 + r() * 1600, q: 3 });
+    } else if (id === 'lobos') {
+      if (sale) { tono(330, 0, 0.3, { vol: 0.13, hasta: 560 }); tono(560, 0.28, 0.75, { vol: 0.13, hasta: 400 }); }
+      else if (viaja) pasos(24, 0.075, 260, 0.22);
+      else { llegada(); tono(120, 0.1, 0.4, { tipo: 'sawtooth', vol: 0.06, hasta: 80 }); }
+    } else if (id === 'tormenta') {
+      if (!sale && !viaja) golpe(0, 0.12, { vol: 0.45, f: 3500, q: 0.5, filtro: 'highpass' });
+      golpe(0, viaja ? 2 : 1.3, { vol: viaja ? 0.2 : 0.4, f: 240, q: 0.7, filtro: 'lowpass', hasta: 50 });
+    } else if (id === 'selva') {
+      if (viaja) golpe(0, 1.4, { vol: 0.3, f: 160, q: 1, filtro: 'lowpass', hasta: 90 });
+      else { if (!sale) llegada(); for (let i = 0; i < 12; i++) golpe(i * 0.08, 0.05, { vol: 0.12, f: 900 + r() * 900, q: 2.5 }); }
+    } else if (id === 'helada') {
+      if (viaja) golpe(0, 1.8, { vol: 0.11, f: 3000, q: 1, hasta: 1500 });
+      else if (sale) for (let i = 0; i < 9; i++) tono(1500 + i * 190, i * 0.09, 0.2, { tipo: 'triangle', vol: 0.05 });
+      else { llegada(); golpe(0.15, 0.8, { vol: 0.25, f: 2200, q: 0.5, hasta: 500 }); }
+    } else if (viaja) pasos(12, 0.13, 300, 0.24);
+    else { pasos(9, 0.07, 800, 0.2); if (!sale) llegada(); }
+  }),
   // Una loseta que cae al dar la vuelta, en la conquista de la isla.
   loseta: con(() => golpe(0, 0.13, { vol: 0.2, f: 240 + Math.random() * 160, q: 0.8, filtro: 'lowpass', hasta: 90 })),
   fuego: con(() => { golpe(0, 0.35, { vol: 0.13, f: 500 + Math.random() * 500, q: 0.8, hasta: 160 }); for (let i = 0; i < 4; i++) golpe(0.12 + Math.random() * 0.4, 0.04, { vol: 0.05, f: 3500, q: 2 }); }),

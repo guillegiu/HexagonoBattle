@@ -2,6 +2,7 @@
 // Lo que se mueve deja su función en userData.animar(t, dt).
 
 import * as THREE from 'three';
+import { conMando } from './mando.js';
 import { RES_INFO } from '../juego/consts.js';
 import { M, poner, caja, cil, cono, cupula, tejado, EDIFICIOS as EDIFICIOS_BASE } from './modelos.js';
 import { EDIFICIOS_FANTASIA, VIAS_FANTASIA, SUELOS, PIELES_FANTASIA, GENTE, MONTURAS } from './fantasia.js';
@@ -805,6 +806,7 @@ export function crearBloqueo() {
     new THREE.MeshBasicMaterial({ color: 0x140c08, transparent: true, opacity: 0.42, depthWrite: false }),
   );
   sombra.position.y = 0.008;
+  sombra.userData.parte = 'manto';
   g.add(sombra);
 
   const palo = M(0x3d2b1d), punta = M(0x2a1d13);
@@ -825,15 +827,23 @@ export function crearBloqueo() {
     rail.rotation.y = -Math.atan2(bz - az, bx - ax);
   }
 
+  for (const o of g.children) if (o !== sombra) { o.userData.parte = 'cerco'; o.userData.hunde = true; }
+
+  // Cada bandido va en su grupo, para poder moverlo; el último lleva el estandarte.
   const capa = M(0x2b2230), piel = M(0xc9a27a);
+  let q;
   for (const [x, z, s] of [[-0.11, FICHA_Z + 0.03, 1], [0.1, FICHA_Z + 0.05, 0.9], [0, FICHA_Z - 0.1, 1.1]]) {
-    cono(g, 0.06 * s, 0.17 * s, 7, capa, x, 0, z);
-    poner(g, new THREE.SphereGeometry(0.032 * s, 8, 6), piel, x, 0.17 * s, z);
-    cono(g, 0.036 * s, 0.05 * s, 7, capa, x, 0.175 * s, z);
-    cil(g, 0.005, 0.005, 0.26 * s, 4, punta, x + 0.055 * s, 0, z);
+    q = new THREE.Group();
+    q.position.set(x, 0, z);
+    q.userData.parte = 'bandido';
+    g.add(q);
+    cono(q, 0.06 * s, 0.17 * s, 7, capa, 0, 0, 0);
+    poner(q, new THREE.SphereGeometry(0.032 * s, 8, 6), piel, 0, 0.17 * s, 0);
+    cono(q, 0.036 * s, 0.05 * s, 7, capa, 0, 0.175 * s, 0);
+    cil(q, 0.005, 0.005, 0.26 * s, 4, punta, 0.055 * s, 0, 0);
   }
-  cil(g, 0.009, 0.009, 0.62, 5, punta, 0, 0, FICHA_Z);
-  const estandarte = caja(g, 0.17, 0.12, 0.008, M(0xb81f1f), 0.09, 0.48, FICHA_Z);
+  cil(q, 0.009, 0.009, 0.62, 5, punta, 0, 0, 0.1);
+  const estandarte = caja(q, 0.17, 0.12, 0.008, M(0xb81f1f), 0.09, 0.48, 0.1);
 
   const senal = new THREE.Group();
   const rojo = new THREE.MeshStandardMaterial({ color: 0xe02a20, emissive: 0x7a0f0a, roughness: 0.5 });
@@ -844,12 +854,13 @@ export function crearBloqueo() {
   senal.position.y = 1.15;
   g.add(senal);
   g.userData.senal = senal;
+  senal.userData.parte = 'senal';
 
-  g.userData.animar = t => {
+  conMando(g, t => {
     senal.rotation.y = t * 1.3;
     senal.position.y = 1.15 + Math.sin(t * 2.2) * 0.05;
     estandarte.rotation.y = Math.sin(t * 3) * 0.25;
-  };
+  });
   return g;
 }
 

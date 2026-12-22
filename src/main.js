@@ -23,6 +23,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 const mundo = new Mundo(document.getElementById('escena'));
 // Cuando el cerco de los bandidos cambia de casilla, suenan los bandidos en todos los navegadores.
 mundo.alBandidos = () => sonido.material('ladron');
+mundo.alMudar = (id, fase) => sonido.mudanza(id, fase);
 let e = null;
 let YO = 0;
 let modo = null;
@@ -110,6 +111,8 @@ function muestra(que, v) {
   else if (que === 'hex') mundo.galeriaHex(v);
   else if (que === 'dados') mundo.galeriaDados();
   else if (que === 'bloq') mundo.galeriaBloqueos();
+  else if (que === 'mudanza') mundo.galeriaMudanza(v);
+  else if (que === 'mudar') mundo.mudarA(v);
   else if (que === 'pue') mundo.galeriaPuertos();
   else if (que === 'cam') mundo.galeriaCaminos(v);
   else if (que === 'via') mundo.galeriaCaminantes(v);

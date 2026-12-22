@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { M, poner, caja, cil, cono } from './modelos.js';
 import { FICHA_Z, lugares } from './piezas.js';
+import { conMando } from './mando.js';
 import { mat, luz, oro, en, talud, bola, torno, barra, suelto, secoArbol, fundir } from './construcciones.js';
 
 const TAU = Math.PI * 2;
@@ -27,15 +28,20 @@ function lados(n, fn, r = 0.86) {
 // Tiñe el suelo de la casilla.
 function manto(g, color, opacidad) {
   const s = suelto(g);
+  s.userData.parte = 'manto';
   sinSombra(poner(s, new THREE.CylinderGeometry(0.955, 0.955, 0.012, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: opacidad, depthWrite: false }), 0, 0.008, 0));
 }
 // Muchas copias de una forma en una sola llamada de dibujo. mover(o, i, t) acomoda cada copia.
 function copias(k, g, geo, m, n, mover) {
   const s = suelto(g), im = new THREE.InstancedMesh(geo, m, n), o = new THREE.Object3D();
+  // Con nombre (k.parte) o según el lugar, el mando puede achicar cada copia por separado.
+  const parte = k.parte, conNivel = g === k.raiz;
+  s.userData.copias = true;
+  if (parte) s.userData.parte = parte;
   im.frustumCulled = false;
   s.add(im);
   const paso = t => {
-    for (let i = 0; i < n; i++) { o.rotation.set(0, 0, 0); mover(o, i, t); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
+    for (let i = 0; i < n; i++) { o.rotation.set(0, 0, 0); mover(o, i, t); if (k.nivel && conNivel) o.scale.multiplyScalar(k.nivel(parte, o.position.x, o.position.z)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
     im.instanceMatrix.needsUpdate = true;
   };
   paso(0);
@@ -72,6 +78,7 @@ function figura(g, x, z, rot, s, armar, y = 0) {
 // Símbolo flotante: aro y barra rojos de prohibido, con la figura de cada amenaza adelante.
 function senal(k, g, fondo, dibujar, alto = 1.2) {
   const s = suelto(g, 0, alto, 0), rojo = luz(0xe02a20, 0.5);
+  s.userData.parte = 'senal';
   poner(s, new THREE.TorusGeometry(0.235, 0.03, 8, 32), rojo);
   poner(s, new THREE.CylinderGeometry(0.225, 0.225, 0.014, 28).rotateX(Math.PI / 2), M(fondo), 0, 0, -0.018);
   const b = poner(s, new THREE.BoxGeometry(0.44, 0.04, 0.016), rojo, 0, 0, -0.004);
@@ -119,6 +126,7 @@ function goblin(k, g, x, z, rot, s, i) {
       return h;
     });
   });
+  q.userData.parte = 'goblin';
   k.vivos.push(t => {
     const f = t * 5.5 + i * 1.9;
     q.position.y = Math.max(0, Math.sin(f)) * 0.045;
@@ -181,8 +189,10 @@ function dragon(k, g) {
   const piel = M(0xb52a1e), osc = M(0x6e1512), panza = M(0xf0b85a), tela = mat(0xe0632a, { side: THREE.DoubleSide });
   const cz = -0.16;
   // Montaña de oro donde duerme y cola que rodea la casilla.
-  for (let i = 0; i < 70; i++) { const a = i * 2.4, r = 0.055 * Math.sqrt(i) * 0.85; const c = cil(g, 0.02, 0.02, 0.007, 8, oro(), Math.cos(a) * r, Math.max(0, 0.075 - r * 0.16) + (i % 3) * 0.004, cz + Math.sin(a) * r * 0.75); c.rotation.set((i % 5) * 0.15 - 0.3, 0, (i % 4) * 0.15 - 0.2); }
-  for (const [x, z, c] of [[0.3, -0.02, 0x3ad0ff], [-0.3, 0.0, 0x4aff9a], [0.12, 0.13, 0xff4a8a]]) poner(g, new THREE.OctahedronGeometry(0.024), luz(c, 0.5), x, 0.05, z);
+  const pila = suelto(g);
+  pila.userData.parte = 'oro';
+  for (let i = 0; i < 70; i++) { const a = i * 2.4, r = 0.055 * Math.sqrt(i) * 0.85; const c = cil(pila, 0.02, 0.02, 0.007, 8, oro(), Math.cos(a) * r, Math.max(0, 0.075 - r * 0.16) + (i % 3) * 0.004, cz + Math.sin(a) * r * 0.75); c.rotation.set((i % 5) * 0.15 - 0.3, 0, (i % 4) * 0.15 - 0.2); }
+  for (const [x, z, c] of [[0.3, -0.02, 0x3ad0ff], [-0.3, 0.0, 0x4aff9a], [0.12, 0.13, 0xff4a8a]]) poner(pila, new THREE.OctahedronGeometry(0.024), luz(c, 0.5), x, 0.05, z);
   const cola = []; for (let i = 0; i <= 13; i++) { const u = i / 13, a = -1.5 - u * 2.25, r = 0.26 + u * 0.36; cola.push([Math.cos(a) * r, 0.085 - u * 0.055 + (u > 0.85 ? (u - 0.85) * 0.5 : 0), cz + 0.03 + Math.sin(a) * r * 0.86 + u * 0.12]); }
   for (let i = 0; i < 13; i++) { const u = i / 13, r = 0.074 * (1 - u) + 0.013; barra(g, cola[i], cola[i + 1], r, r * 0.92, piel, 8); bola(g, r, piel, ...cola[i]); if (i < 12) cono(g, r * 0.4, r * 0.9 + 0.012, 4, osc, cola[i][0], cola[i][1] + r * 0.8, cola[i][2]); }
   cono(g, 0.04, 0.075, 4, osc, cola[13][0], cola[13][1] - 0.02, cola[13][2]);
@@ -197,10 +207,12 @@ function dragon(k, g) {
     const v = [], pts = [...dedos, [0, 0, 0.1], [0, 0, 0]]; for (let i = 0; i < pts.length - 1; i++) { const m = [0, 1, 2].map(j => (pts[i][j] + pts[i + 1][j]) / 2 * 0.9 + codo[j] * 0.1); v.push(...codo, ...pts[i], ...m, ...codo, ...m, ...pts[i + 1]); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.computeVertexNormals(); geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((v.length / 3) * 2), 2)); poner(a, geo, tela);
     fundir(a);
+    a.userData.parte = 'ala'; a.userData.lado = s;
     return { a, s };
   });
   // Cuello y cabeza, que cada tanto escupe fuego sobre el número.
-  const cu = suelto(g, 0, 0.22, cz + 0.12), tramos = [[0, 0, 0], [0, 0.09, 0.035], [0, 0.18, 0.04], [0, 0.26, 0.065], [0, 0.31, 0.12]];
+  const cu = suelto(g, 0, 0.22, cz + 0.12); cu.userData.parte = 'cuello';
+  const tramos = [[0, 0, 0], [0, 0.09, 0.035], [0, 0.18, 0.04], [0, 0.26, 0.065], [0, 0.31, 0.12]];
   for (let i = 0; i < 4; i++) { const r = 0.07 - i * 0.011; barra(cu, tramos[i], tramos[i + 1], r, r - 0.011, piel, 8); bola(cu, r, piel, ...tramos[i]); cono(cu, 0.014, 0.045, 4, osc, 0, tramos[i][1] + 0.03, tramos[i][2] - r).rotation.x = -0.6; caja(cu, 0.04, 0.05, 0.012, panza, 0, tramos[i][1] + 0.01, tramos[i][2] + r * 0.82); }
   const cab = en(cu, 0, 0.14, 0, 1.25, 0.325); cab.rotation.x = 0.35; cabezaDragon(cab, piel, osc);
   fundir(cu);
@@ -243,14 +255,19 @@ function nubeToxica(k, g) {
   lados(6, (x, z, rot, n) => { for (const q of [-1, 0, 1]) barra(g, [x, 0, z], [x + q * 0.022 + (rnd() - 0.5) * 0.02, 0.06 + rnd() * 0.05, z + (rnd() - 0.5) * 0.04], 0.007, 0.001, n % 2 ? M(0x4a4a22) : M(0x6a7020), 4); });
   // La nube: un manto espeso que se retuerce, y en el medio una cara de calavera que se forma con el gas.
   const verdes = [0x5f9a1e, 0x86c42c, 0xb4e84a], bultos = Array.from({ length: 48 }, (_, n) => { const a = n * 2.4, q = Math.sqrt(n / 48) * 0.62; return [Math.cos(a) * q * 1.08, 0.6 + (rnd() - 0.5) * 0.17, -0.28 + Math.sin(a) * q * 0.62, 0.11 + rnd() * 0.075]; });
+  k.parte = 'nube';
   verdes.forEach((c, m) => { const l = bultos.filter((_, n) => n % 3 === m); copias(k, g, new THREE.IcosahedronGeometry(1, 2), mat(c, { transparent: true, opacity: 0.6, depthWrite: false, emissive: c, emissiveIntensity: 0.22 }), l.length, (o, n, t) => { const [x, y, z, q] = l[n], f = n * 1.9 + m; o.position.set(x + Math.sin(t * 0.7 + f) * 0.045, y + Math.sin(t * 0.9 + f * 1.3) * 0.03, z + Math.cos(t * 0.6 + f) * 0.04); o.scale.setScalar(q * (1 + Math.sin(t * 1.2 + f) * 0.13)); }); });
+  k.parte = null;
   const cara = suelto(g, 0, 0.62, 0.15), gas = mat(0xd2f47a, { emissive: 0x8ac42a, emissiveIntensity: 0.35 }), hueco = M(0x18220a), ojo = luz(0xeaff7a, 1.2);
+  cara.userData.parte = 'nube';
   bola(cara, 0.17, gas, 0, 0.03, -0.02); for (const q of [-1, 1]) { bola(cara, 0.085, gas, q * 0.1, -0.045, 0.02); const h = bola(cara, 0.048, hueco, q * 0.066, 0.022, 0.122); h.scale.y = 1.2; bola(cara, 0.017, ojo, q * 0.062, 0.018, 0.163); }
   cono(cara, 0.02, 0.045, 3, hueco, 0, -0.062, 0.142);
   const boca2 = suelto(cara, 0, -0.1, 0.02); bola(boca2, 0.085, gas, 0, -0.025, 0); for (let n = -2; n <= 2; n++) caja(boca2, 0.008, 0.045, 0.012, hueco, n * 0.027, -0.03, 0.08 - Math.abs(n) * 0.006); fundir(boca2);
   k.vivos.push(t => { cara.position.y = 0.62 + Math.sin(t * 1.1) * 0.025; cara.rotation.set(-0.35 + Math.sin(t * 0.8) * 0.06, Math.sin(t * 0.55) * 0.35, Math.sin(t * 0.9) * 0.07); boca2.position.y = -0.1 - Math.max(0, Math.sin(t * 1.6)) * 0.035; });
   // Gotas de ácido que caen, vapor que brota de los charcos y bruma a ras del piso.
+  k.parte = 'nube';
   copias(k, g, new THREE.SphereGeometry(1, 6, 5), acido, 22, (o, n, t) => { const a = n * 2.4, q = 0.6 * Math.sqrt(n / 22), u = (t * 0.6 + n * 0.618) % 1; o.position.set(Math.cos(a) * q, 0.52 * (1 - u * u) + 0.01, -0.28 + Math.sin(a) * q * 0.6); o.scale.set(0.008, 0.02, 0.008); });
+  k.parte = null;
   for (const [x, z] of charcos.slice(0, 5)) sube(k, g, 5, { color: 0xa8e83a, tam: 0.05, alto: 0.34, r: 0.08, opacidad: 0.26, vel: 0.24, crece: true, cx: x, cz: z });
   sube(k, g, 12, { color: 0x8fc832, tam: 0.12, alto: 0.12, r: 0.66, opacidad: 0.14, vel: 0.12, crece: true });
   senal(k, g, 0x1e2a0c, s => { const q = en(s, 0, 0.03, 0, 2.1, 0.03); for (const a of [-1, 1]) { barra(q, [-0.068, a * 0.034 - 0.045, -0.004], [0.068, -a * 0.034 - 0.045, -0.004], 0.009, 0.009, HUESO(), 6); for (const b of [-1, 1]) bola(q, 0.013, HUESO(), b * 0.07, -a * b * 0.034 - 0.045, -0.004); } calavera(q, 0.005, 0x9dff2a); }, 1.32);
@@ -276,8 +293,9 @@ function aranas(k, g) {
   for (let i = 0; i < N; i++) { const p = punta(i); barra(g, [p[0], 0, p[2]], [p[0] * 0.98, p[1] + 0.02, p[2] * 0.98], 0.014, 0.008, M(0x3a2c30)); for (let j = 0; j < 4; j++) barra(g, en3(i, j / 4), en3(i, (j + 1) / 4), 0.0035, 0.0035, hilo, 3); const frente = i >= 1 && i <= 3; for (const u of frente ? [0.2, 0.96] : [0.2, 0.4, 0.6, 0.8, 0.96]) barra(g, en3(i, u), en3(i + 1, u), 0.0028, 0.0028, hilo, 3); }
   // Reina, crías y presas envueltas.
   const reina = figura(g, 0, -0.14, 0, 1.75, q => arana(q, 0x3a2342, 0xff4ab0), 0.36);
+  reina.userData.parte = 'reina';
   k.vivos.push(t => { reina.position.y = 0.36 + Math.sin(t * 1.6) * 0.02; reina.rotation.set(0.12, Math.sin(t * 0.6) * 0.5, Math.sin(t * 2.3) * 0.05); });
-  [[-0.38, 0.52, 0.6], [0.39, 0.53, -0.7], [-0.56, 0.05, 0.9], [0.56, 0.0, -0.9], [0.0, 0.79, 0]].forEach(([x, z, r], i) => { const q = figura(g, x, z, r, i === 4 ? 0.5 : 0.8, h => arana(h, [0x2c2430, 0x4a3324][i % 2], 0xffb03a)); k.vivos.push(t => { const f = Math.sin(t * 1.4 + i * 2); q.position.x = x + Math.sin(r) * f * 0.05; q.position.z = z + Math.cos(r) * f * 0.05; q.position.y = Math.abs(Math.sin(t * 13 + i)) * 0.006; q.rotation.y = r + Math.sin(t * 13 + i) * 0.05; }); });
+  [[-0.38, 0.52, 0.6], [0.39, 0.53, -0.7], [-0.56, 0.05, 0.9], [0.56, 0.0, -0.9], [0.0, 0.79, 0]].forEach(([x, z, r], i) => { const q = figura(g, x, z, r, i === 4 ? 0.5 : 0.8, h => arana(h, [0x2c2430, 0x4a3324][i % 2], 0xffb03a)); q.userData.parte = 'cria'; k.vivos.push(t => { const f = Math.sin(t * 1.4 + i * 2); q.position.x = x + Math.sin(r) * f * 0.05; q.position.z = z + Math.cos(r) * f * 0.05; q.position.y = Math.abs(Math.sin(t * 13 + i)) * 0.006; q.rotation.y = r + Math.sin(t * 13 + i) * 0.05; }); });
   for (const [x, z, h] of [[-0.42, -0.36, 0.14], [0.44, -0.3, 0.17], [0.1, -0.58, 0.13]]) { torno(g, [[0.012, 0], [0.045, h * 0.25], [0.05, h * 0.55], [0.028, h * 0.85], [0.004, h]], M(0xe4e0ea), x, 0.02, z, 9); for (let i = 1; i < 5; i++) { const a = poner(g, new THREE.TorusGeometry(0.047 - Math.abs(i - 2.4) * 0.007, 0.004, 4, 10), hilo, x, 0.02 + (h * i) / 5.4, z); a.rotation.set(Math.PI / 2 + 0.3 * (i % 2 ? 1 : -1), 0, 0); } }
   senal(k, g, 0x241a2c, s => { for (let i = 0; i < 8; i++) { const a = i * 0.785; barra(s, [0, 0, 0], [Math.cos(a) * 0.21, Math.sin(a) * 0.21, 0], 0.0025, 0.0025, hilo, 3); for (const r of [0.1, 0.17]) barra(s, [Math.cos(a) * r, Math.sin(a) * r, 0], [Math.cos(a + 0.785) * r, Math.sin(a + 0.785) * r, 0], 0.0025, 0.0025, hilo, 3); } const q = en(s, 0, 0.0, 0, 1.15, 0.01); q.rotation.x = Math.PI / 2; arana(q, 0x5a3568, 0xff4ab0); });
 }
@@ -298,10 +316,10 @@ function lobos(k, g) {
     partes.patas = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([a, b]) => { const p = suelto(q, a * 0.028, 0.1, b * 0.075); barra(p, [0, 0, 0], [0, -0.092, 0], 0.0165, 0.01, M(pelo), 6); caja(p, 0.022, 0.012, 0.034, M(claro), 0, -0.1, 0.006); fundir(p); return p; });
   };
   // Tres rondan el número, dos vigilan y el jefe aúlla sobre una roca.
-  for (let i = 0; i < 3; i++) { const p = {}, q = figura(g, 0, 0, 0, 0.95, armar([0x5a6070, 0x474c5a, 0x6e6a68][i], 0xb4bac4, p)); k.vivos.push(t => { const a = t * 0.55 + (i * TAU) / 3; q.position.set(Math.cos(a) * 0.4, Math.abs(Math.sin(t * 6 + i)) * 0.006, FICHA_Z - 0.06 + Math.sin(a) * 0.35); q.rotation.y = -a; p.patas.forEach((x, j) => { x.rotation.x = Math.sin(t * 6 + i + (j === 0 || j === 3 ? 0 : Math.PI)) * 0.5; }); p.cola.rotation.x = -2.1 + Math.sin(t * 4 + i) * 0.1; p.cab.rotation.set(0.15, -0.5 + Math.sin(t * 1.3 + i) * 0.2, 0); }); }
+  for (let i = 0; i < 3; i++) { const p = {}, q = figura(g, 0, 0, 0, 0.95, armar([0x5a6070, 0x474c5a, 0x6e6a68][i], 0xb4bac4, p)); q.userData.parte = 'lobo'; q.userData.partes = p; k.vivos.push(t => { const a = t * 0.55 + (i * TAU) / 3; q.position.set(Math.cos(a) * 0.4, Math.abs(Math.sin(t * 6 + i)) * 0.006, FICHA_Z - 0.06 + Math.sin(a) * 0.35); q.rotation.y = -a; p.patas.forEach((x, j) => { x.rotation.x = Math.sin(t * 6 + i + (j === 0 || j === 3 ? 0 : Math.PI)) * 0.5; }); p.cola.rotation.x = -2.1 + Math.sin(t * 4 + i) * 0.1; p.cab.rotation.set(0.15, -0.5 + Math.sin(t * 1.3 + i) * 0.2, 0); }); }
   const r = en(g, 0, -0.4); talud(r, 0.42, 0.32, 0.2, 0.18, 0.2, M(0x5b606a)); talud(r, 0.2, 0.2, 0.09, 0.1, 0.13, M(0x6a707b), -0.16, 0, 0.06);
-  const pj = {}, jefe = figura(g, 0, -0.42, 0.25, 1.4, armar(0x23262f, 0x5a6070, pj), 0.2); k.vivos.push(t => { const u = Math.max(0, Math.min(1, Math.sin(t * 0.8) * 3)); pj.cab.rotation.x = -u * 0.95 + (1 - u) * 0.15; pj.cab.position.y = 0.2 + u * 0.02; pj.cola.rotation.x = -1.9 + Math.sin(t * 3) * 0.2; jefe.scale.y = 1.4 + Math.sin(t * 2.4) * 0.02; });
-  for (const [x, z, a] of [[-0.55, -0.12, 0.7], [0.55, -0.15, -0.7]]) { const p = {}; figura(g, x, z, a, 0.95, armar(0x5a6070, 0xb4bac4, p)); k.vivos.push(t => { p.cola.rotation.x = -2 + Math.sin(t * 5 + x) * 0.15; p.cab.rotation.set(0.3, Math.sin(t * 0.9 + x * 5) * 0.4, 0); }); }
+  const pj = {}, jefe = figura(g, 0, -0.42, 0.25, 1.4, armar(0x23262f, 0x5a6070, pj), 0.2); jefe.userData.parte = 'jefe'; jefe.userData.partes = pj; k.vivos.push(t => { const u = Math.max(0, Math.min(1, Math.sin(t * 0.8) * 3)); pj.cab.rotation.x = -u * 0.95 + (1 - u) * 0.15; pj.cab.position.y = 0.2 + u * 0.02; pj.cola.rotation.x = -1.9 + Math.sin(t * 3) * 0.2; jefe.scale.y = 1.4 + Math.sin(t * 2.4) * 0.02; });
+  for (const [x, z, a] of [[-0.55, -0.12, 0.7], [0.55, -0.15, -0.7]]) { const p = {}, q = figura(g, x, z, a, 0.95, armar(0x5a6070, 0xb4bac4, p)); q.userData.parte = 'lobo'; q.userData.partes = p; k.vivos.push(t => { p.cola.rotation.x = -2 + Math.sin(t * 5 + x) * 0.15; p.cab.rotation.set(0.3, Math.sin(t * 0.9 + x * 5) * 0.4, 0); }); }
   for (const [x, z] of [[-0.3, -0.62], [0.4, -0.58], [0.6, 0.12]]) { cil(g, 0.012, 0.016, 0.06, 6, M(0x4a3626), x, 0, z); for (let j = 0; j < 3; j++) cono(g, 0.075 - j * 0.018, 0.11, 7, M(0x24483a), x, 0.05 + j * 0.065, z); }
   senal(k, g, 0x141c33, s => { poner(s, new THREE.CylinderGeometry(0.15, 0.15, 0.006, 22).rotateX(Math.PI / 2), luz(0xf4efc8, 0.35), 0.03, 0.03, 0.0); const q = en(s, 0, 0.035, 0, 2.1, -0.02); cabezaLobo(q, 0x4a5060, 0xc4cad4); });
 }
@@ -315,14 +333,17 @@ function rayo(q, s, m) {
 function tormenta(k, g) {
   manto(g, 0x0a1222, 0.55);
   const nube = [M(0x4a5162), M(0x39404f), M(0x5d6577)], n = suelto(g, 0, 0.74, -0.22);
+  n.userData.parte = 'nube';
   [[0, 0, 0, 0.2], [0.24, -0.02, 0.03, 0.16], [-0.25, -0.01, 0.02, 0.17], [0.44, -0.04, 0, 0.11], [-0.45, -0.04, 0.02, 0.11], [0.12, 0.09, -0.04, 0.15], [-0.13, 0.1, -0.02, 0.15], [0.1, -0.03, 0.15, 0.14], [-0.14, -0.03, 0.15, 0.13], [0.3, 0, -0.17, 0.14], [-0.28, 0, -0.18, 0.14], [0, 0, -0.2, 0.16]].forEach(([x, y, z, r], i) => bola(n, r, nube[i % 3], x, y, z, 0.72)); fundir(n);
   k.vivos.push(t => { n.position.x = Math.sin(t * 0.5) * 0.05; n.scale.setScalar(1 + Math.sin(t * 1.3) * 0.02); });
+  k.parte = 'nube';
   copias(k, g, new THREE.CylinderGeometry(0.0022, 0.0022, 0.085, 3), brasaMat(0xaedcff, 0.7), 90, (o, i, t) => { const a = i * 2.4, r = 0.72 * Math.sqrt(i / 90), u = (t * 1.9 + i * 0.618) % 1; o.position.set(Math.cos(a) * r + u * 0.05, 0.68 * (1 - u) + 0.04, Math.sin(a) * r * 0.8 - 0.1); o.rotation.z = 0.08; });
+  k.parte = null;
   // Rayos que se turnan, con su fogonazo en el suelo.
-  [[-0.32, -0.12], [0.36, -0.2], [0.05, 0.02], [-0.1, -0.5]].forEach(([x, z], i) => { const r = suelto(g, x, 0.33, z); rayo(r, 0.62, brasaMat(0xfff3a0, 1)); const h = suelto(g, x, 0.02, z); sinSombra(poner(h, new THREE.CircleGeometry(0.17, 18).rotateX(-Math.PI / 2), brasaMat(0xfff0a0, 0.5))); k.vivos.push(t => { const u = (t * 0.8 + i * 0.25) % 1, on = u < 0.1 || (u > 0.14 && u < 0.2); r.visible = h.visible = on; r.scale.x = i % 2 ? -1 : 1; }); });
+  [[-0.32, -0.12], [0.36, -0.2], [0.05, 0.02], [-0.1, -0.5]].forEach(([x, z], i) => { const r = suelto(g, x, 0.33, z); rayo(r, 0.62, brasaMat(0xfff3a0, 1)); const h = suelto(g, x, 0.02, z); sinSombra(poner(h, new THREE.CircleGeometry(0.17, 18).rotateX(-Math.PI / 2), brasaMat(0xfff0a0, 0.5))); r.userData.parte = h.userData.parte = 'rayo'; k.vivos.push(t => { const u = (t * 0.8 + i * 0.25) % 1, on = u < 0.1 || (u > 0.14 && u < 0.2); r.visible = h.visible = on; r.scale.x = i % 2 ? -1 : 1; }); });
   for (const [x, z, r] of [[-0.42, 0.32, 0.1], [0.45, 0.25, 0.12], [0.2, -0.05, 0.09], [-0.5, -0.25, 0.1]]) cil(g, r, r, 0.014, 14, mat(0x4f7fa8, { roughness: 0.1, metalness: 0.2 }), x, 0, z).scale.z = 0.7;
   // Remolinos en los bordes, como barrera.
-  lados(1, (x, z, rot, i) => { const s = suelto(g, x * 0.96, 0, z * 0.96), m = mat(0xa8b8cc, { transparent: true, opacity: 0.6, side: THREE.DoubleSide }); for (let j = 0; j < 5; j++) { const a = poner(s, new THREE.TorusGeometry(0.022 + j * 0.018, 0.0085, 4, 14, 5.2).rotateX(Math.PI / 2), m, Math.sin(j) * 0.01, 0.025 + j * 0.05, 0); a.rotation.y = j; a.receiveShadow = false; } fundir(s); k.vivos.push(t => { s.rotation.y = -t * 5 + i; s.position.x = x * 0.96 + Math.sin(t * 0.9 + i) * 0.06 * Math.cos(rot); s.position.z = z * 0.96 - Math.sin(t * 0.9 + i) * 0.06 * Math.sin(rot); }); });
+  lados(1, (x, z, rot, i) => { const s = suelto(g, x * 0.96, 0, z * 0.96), m = mat(0xa8b8cc, { transparent: true, opacity: 0.6, side: THREE.DoubleSide }); for (let j = 0; j < 5; j++) { const a = poner(s, new THREE.TorusGeometry(0.022 + j * 0.018, 0.0085, 4, 14, 5.2).rotateX(Math.PI / 2), m, Math.sin(j) * 0.01, 0.025 + j * 0.05, 0); a.rotation.y = j; a.receiveShadow = false; } fundir(s); s.userData.parte = 'remolino'; k.vivos.push(t => { s.rotation.y = -t * 5 + i; s.position.x = x * 0.96 + Math.sin(t * 0.9 + i) * 0.06 * Math.cos(rot); s.position.z = z * 0.96 - Math.sin(t * 0.9 + i) * 0.06 * Math.sin(rot); }); });
   senal(k, g, 0x1c2638, s => { for (const [x, y, r] of [[-0.08, 0.085, 0.065], [0.0, 0.11, 0.08], [0.085, 0.085, 0.062]]) bola(s, r, nube[2], x, y, 0.02, 0.8); const q = en(s, 0, 0.075, 0, 1, -0.045); rayo(q, 0.26, luz(0xffd83a, 0.9)); }, 1.32);
 }
 
@@ -425,9 +446,11 @@ function hielos(k, g) {
   const { rnd } = k;
   // Agua helada que inundó la casilla, con espuma alrededor del témpano.
   const fondo = suelto(g);
+  fondo.userData.parte = 'manto';
   sinSombra(poner(fondo, new THREE.CylinderGeometry(0.955, 0.955, 0.014, 6), M(0x1a6a94, { roughness: 0.15 }), 0, 0.009, 0));
   // El témpano: un macizo con tres picos que se mece despacio.
   const gran = suelto(g, 0, 0, -0.2);
+  gran.userData.parte = 'tempano';
   tempano(gran, 0, 0, 0.42, 0.86, rnd, { n: 11, dx: -0.05, dz: -0.05 });
   tempano(gran, 0.33, 0.02, 0.25, 0.52, rnd, { n: 8, dx: 0.05 });
   tempano(gran, -0.35, 0.03, 0.26, 0.6, rnd, { n: 8, dx: -0.03, dz: -0.04 });
@@ -443,7 +466,7 @@ function hielos(k, g) {
   const placa = mat(0xe4f6ff, { roughness: 0.2, flatShading: true });
   [[-0.46, 0.34, 0.12], [0.47, 0.33, 0.13], [-0.6, 0.1, 0.09], [0.62, 0.1, 0.085], [-0.3, 0.6, 0.075], [0.31, 0.6, 0.08]].forEach(([x, z, r], i) => {
     const q = suelto(g, x, 0.02, z); const c = cil(q, r * 0.92, r, 0.026, 5 + (i % 3), placa, 0, 0, 0); c.scale.z = 0.8;
-    if (i < 2) pinguino(q, i);
+    if (i < 2) { pinguino(q, i); q.userData.parte = 'pinguino'; }
     k.vivos.push(t => { q.position.y = 0.02 + Math.sin(t * 1.2 + i * 1.9) * 0.008; q.rotation.set(Math.sin(t * 1.1 + i) * 0.05, i + Math.sin(t * 0.3 + i) * 0.3, Math.cos(t + i) * 0.05); });
   });
   function pinguino(q, i) {
@@ -493,10 +516,10 @@ export function crearBloqueoNuevo(v) {
   const g = new THREE.Group();
   let s = 7;
   for (const c of v.id) s = (s * 31 + c.charCodeAt(0)) >>> 0;
-  const k = { vivos: [], rnd: () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; } };
+  const k = { raiz: g, vivos: [], rnd: () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; } };
   v.crear(k, g);
   fundir(g);
-  g.userData.animar = t => { for (const f of k.vivos) f(t); };
+  conMando(g, t => { for (const f of k.vivos) f(t); }, k);
   g.userData.animar(0);
   return g;
 }

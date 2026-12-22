@@ -10,6 +10,7 @@ import { TEMAS_DADO, crearDado } from './dadostema.js';
 import { crearConstruccion } from './construcciones.js';
 import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
+import { mudar } from './mudanzas.js';
 import { skinDe } from './skins.js';
 import { crearCartel, crearMarcoMaterial } from './materiales.js';
 import { Victoria, texturaLuz } from './victoria.js';
@@ -758,6 +759,37 @@ export class Mundo {
       this.muestra.push({ id: v ? v.id : 'actual', x, z, r: 1 });
     });
     this.encuadrar(-col * 1.35, col * 1.35, -filas * 1.9, filas * 1.75, true);
+  }
+
+  // Mudanzas de los bandidos: una isla chica donde el cerco elegido viaja de una casilla a otra.
+  galeriaMudanza(id) {
+    const { poner, hex } = this.mesaMuestra();
+    const suelos = ['campos', 'bosque', 'pradera', 'montana', 'pradera', 'barrial', 'campos', 'bosque', 'pradera', 'bosque'], nums = [9, 4, 10, 8, 5, 6, 3, 11, 9, 5];
+    const W = Math.sqrt(3), casillas = [];
+    [[3, -1.5], [4, 0], [3, 1.5]].forEach(([n, z]) => { for (let i = 0; i < n; i++) casillas.push({ x: (i - (n - 1) / 2) * W, z }); });
+    casillas.forEach((c, i) => {
+      hex(TERRENOS[suelos[i]].color, c.x, c.z, crearAdornos(suelos[i], Math.random));
+      const ficha = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 28), new THREE.MeshStandardMaterial({ color: 0xf6ecd2 }));
+      ficha.position.set(c.x, ALTO + 0.02, c.z + FICHA_Z);
+      const cara = new THREE.Mesh(new THREE.CircleGeometry(0.25, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texturaNumero(nums[i]) }));
+      cara.position.set(c.x, ALTO + 0.042, c.z + FICHA_Z);
+      this.tablero.add(ficha, cara);
+      this.muestra.push({ id: 'casilla-' + i, x: c.x, z: c.z, r: 0.85 });
+    });
+    const v = BLOQUEOS.find(b => b.id === id), b = v ? crearBloqueoNuevo(v) : crearBloqueo();
+    poner(b, casillas[3].x, casillas[3].z);
+    this.mudanza = { id, b, casillas, en: 3, ocupada: false };
+    this.encuadrar(-3.9, 3.9, -4.3, 2.3, true);
+    this.animar(0.6, k => { if (k >= 1) this.mudarA(6); });
+  }
+  // Sin casilla, cruza la isla de punta a punta. Mientras está en viaje no atiende otro pedido.
+  mudarA(i) {
+    const d = this.mudanza;
+    if (!this.muestra || !d || d.ocupada || d.b.parent !== this.tablero) return;
+    const a = i === undefined ? (d.en === 6 ? 3 : 6) : i;
+    if (a === d.en || !d.casillas[a]) return;
+    d.ocupada = true;
+    mudar(this, d.b, d.id, d.casillas[d.en], d.casillas[a], { suena: this.alMudar, alTerminar: () => { d.en = a; d.ocupada = false; } });
   }
 
   // Puertos por imperio, pendientes: en la partida todos los puertos son el de madera, tengan o no dueño.
