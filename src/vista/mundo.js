@@ -154,6 +154,7 @@ export class Mundo {
     dom.addEventListener('pointermove', ev => {
       const m = this.bajoPuntero(ev);
       dom.style.cursor = m ? 'pointer' : 'grab';
+      dom.dataset.toca = m ? '1' : '';
       this.sobre = m;
     });
 

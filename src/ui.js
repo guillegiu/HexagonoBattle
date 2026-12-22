@@ -6,7 +6,10 @@ import { REPARTO, SECUENCIA } from './juego/tablero.js';
 import { sonido } from './sonido.js';
 import { fuente, sinImagen } from './laminas.js';
 import { vitrina } from './vista/vitrina.js';
+import { desbloqueado, civBloqueada } from './admin.js';
+import { aplicarTema } from './tema.js';
 
+const CANDADO = `<svg class="candado" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
 const FOCO = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>`;
 const PLANO = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 4.5-8 4.5-8-4.5z"/><path d="M4 13l8 4.5 8-4.5" opacity="0.55"/></svg>`;
@@ -232,6 +235,8 @@ export function crearUI(h) {
     const a = b.dataset.a, v = b.dataset.v;
     if (a !== 'carta') aviso = '';
     if (['civ', 'rivales', 'info', 'ayuda', 'cerrar', 'comercio', 'desc', 'construir', 'minimizar', 'bono', 'salirpartida'].includes(a)) sonido.clic();
+    if ((a === 'civ' || a === 'civsala') && civBloqueada(v)) return;
+    if (a === 'assets' && v === 'si' && !desbloqueado()) return;
     if (a === 'civ') { if ($('minombre')) leerNombre(); civElegida = v; sonido.muestra(v); pintarCapa(); }
     else if (a === 'rivales') { rivales = Number(v); pintarCapa(); }
     else if (a === 'opmeta' || a === 'opseg' || a === 'oplogro') cambiarOpcion(a, v);
@@ -245,12 +250,12 @@ export function crearUI(h) {
       try { localStorage.setItem('imperios-color', v); } catch { /* sin almacenamiento */ }
       if (menu === 'salas' && lobby.sala) h.salas('color', { color: v }); else pintarCapa();
     }
-    else if (a === 'empezar') { sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; manoPrevia = {}; detalle = null; descarte = null; asistente = null; h.empezar(civElegida, rivales, opciones, miColor()); }
+    else if (a === 'empezar') { sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; manoPrevia = {}; detalle = null; descarte = null; asistente = null; h.empezar(civElegida, rivales, { ...opciones, fantasia: desbloqueado() }, miColor()); }
     else if (a === 'menu') {
       menu = v; avisoSala = ''; sonido.clic();
       if (v === 'salas') h.salas('abrir');
       pintarCapa();
-    } else if (a === 'crearsala') { avisoSala = ''; h.salas('crear', { jugador: leerNombre(), sala: '', civ: civElegida, color: miColor(), op: opciones }); }
+    } else if (a === 'crearsala') { avisoSala = ''; h.salas('crear', { jugador: leerNombre(), sala: '', civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() } }); }
     else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor() }); }
     else if (a === 'salirsala') { h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
     else if (a === 'civsala') { sonido.muestra(v); h.salas('civ', { civ: v }); }
@@ -495,7 +500,7 @@ export function crearUI(h) {
       const sel = detalle && detalle.clase === 'jugador' && detalle.id === p.id;
       const piezas = [['camino', 'Caminos', caminosDe(e, p.id)], ['aldea', 'Pueblos', cuenta(e, p.id, 1)], ['ciudad', 'Ciudades', cuenta(e, p.id, 2)]]
         .map(([t, n, usadas]) => `<span class="${usadas >= LIMITES[t] ? 'agotado' : ''}" title="${n} que le quedan por construir: ${LIMITES[t] - usadas} de ${LIMITES[t]}">${GL[t]}<b>${LIMITES[t] - usadas}</b></span>`).join('');
-      return `<div class="jug${activo ? ' activo' : ''}${sel ? ' sel' : ''}" data-a="verjug" data-v="${p.id}" style="--c:${civ.color}" title="Tocá para ver sus piezas en el mapa y sus cartas.">
+      return `<div class="jug${activo ? ' activo' : ''}${sel ? ' sel' : ''}${p.id === YO ? ' yo' : ''}" data-a="verjug" data-v="${p.id}" style="--c:${civ.color}" title="Tocá para ver sus piezas en el mapa y sus cartas.">
         ${cara(p.civ)}
         <div class="nom"><b>${nombreDe(p)}</b><span>${civ.nombre}${p.esBot ? ' · bot' : ''}</span></div>
         <div class="pts" title="Puntos de victoria${p.id !== YO && !fin ? ' a la vista' : ''}: se gana con ${metaJ()}${secretos(p) ? `. Tenés ${secretos(p)} en secreto por tus monumentos: los rivales no los ven.` : ''}">${PV}<b>${puntos(e, p.id, fin)}</b>${secretos(p) ? `<i class="secreto">+${secretos(p)}</i>` : ''}</div>
@@ -721,7 +726,21 @@ export function crearUI(h) {
     </div>`;
   }
 
+  // Monumentos y caballeros jugados de la repisa: su carta en grande, igual que un logro.
+  function cartaFicha(tipo) {
+    const yo = e.jugadores[YO], mon = tipo === 'monumento';
+    const n = mon ? yo.cartas.filter(c => c.tipo === 'monumento').length : yo.exploradores;
+    const detalle = mon
+      ? `Tenés ${n} ${n === 1 ? 'monumento' : 'monumentos'}: ${n === 1 ? 'vale' : 'valen'} 1 punto cada uno. Son secretos: los rivales no los ven hasta el final.`
+      : `Jugaste ${n} ${n === 1 ? 'caballero' : 'caballeros'}. Con ${EJERCITO_MIN} o más, y más que nadie, tenés el Mayor Ejército.`;
+    return `<div class="logroficha grande tomado vertical" style="--c:${colorDe(yo)}">
+      <div class="lamina">${foto(lamina(tipo, yo.civ), 'lam')}${mon ? `<em>+${n} ${PV}</em>` : n > 1 ? `<em>×${n}</em>` : ''}<strong>${mon ? 'Monumento' : 'Caballeros jugados'}</strong></div>
+      <div><p>${CARTAS[tipo].texto}</p><p class="tenue">${detalle}</p></div>
+    </div>`;
+  }
+
   function htmlBono() {
+    if (bonoModal === 'monumento' || bonoModal === 'explorador') return `<div class="caja bonocaja vertical"><button class="cerrarx" data-a="cerrar" title="Cerrar"><b>Cerrar</b> ×</button>${cartaFicha(bonoModal)}</div>`;
     return `<div class="caja bonocaja"><button class="cerrarx" data-a="cerrar" title="Cerrar"><b>Cerrar</b> ×</button>${bonoFicha(bonoModal, true)}</div>`;
   }
 
@@ -759,8 +778,9 @@ export function crearUI(h) {
     return RES.map(r => {
       const n = yo.res[r];
       const sube = animar && manoPrevia[r] !== undefined && n > manoPrevia[r];
-      return `<div class="naipe${n ? '' : ' vacio'}${n > 1 ? ' pila' : ''}${sube ? ' sube' : ''}" style="--c:${RES_INFO[r].color}">
-        <span class="cant">${n}</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`;
+      return `<div class="contip res"><div class="naipe${n ? '' : ' vacio'}${n > 1 ? ' pila' : ''}${sube ? ' sube' : ''}" style="--c:${RES_INFO[r].color}">
+        <span class="cant">${n}</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>
+        <div class="tip">${foto(`/recursos/${r}.jpeg`, 'lamina')}<b>${RES_INFO[r].nombre}</b>${n ? `Tenés ${n} en la mano.` : 'No tenés ninguno.'}</div></div>`;
     }).join('');
   }
 
@@ -775,7 +795,8 @@ export function crearUI(h) {
     return Object.entries(grupos).filter(([tipo]) => tipo !== 'monumento').map(([tipo, g]) => {
       const jugable = ctx.jugables.includes(tipo);
       const nota = tipo === 'monumento' ? '+1 punto' : g.nuevas === g.n ? 'recién comprada' : jugable ? 'tocá para jugarla' : '';
-      return `<div class="contip"><button class="naipe des${jugable ? ' jugable' : ''}" data-a="jugar" data-v="${tipo}" ${jugable ? '' : 'disabled'}>
+      const antes = jugable && ctx.puede.tirar;
+      return `<div class="contip${antes ? ' antes' : ''}">${antes ? '<span class="antesde">Podés usarlo antes de tirar</span>' : ''}<button class="naipe des${jugable ? ' jugable' : ''}" data-a="jugar" data-v="${tipo}" ${jugable ? '' : 'disabled'}>
         ${g.n > 1 ? `<u class="veces">×${g.n}</u>` : ''}${arteCarta(tipo, yo.civ)}<small>${CARTAS[tipo].nombre}</small><em>${nota}</em></button>
         <div class="tip">${lamina(tipo, yo.civ) ? foto(lamina(tipo, yo.civ), 'lamina') : ''}<b>${CARTAS[tipo].nombre}</b>${CARTAS[tipo].texto}<i>${estadoCarta(tipo, g)}</i></div></div>`;
     }).join('');
@@ -797,9 +818,9 @@ export function crearUI(h) {
     // Las repetidas no se ponen una al lado de la otra: una sola carta con x2, x3 arriba.
     const veces = n => (n > 1 ? `<u class="veces">×${n}</u>` : '');
     const monus = nMonu
-      ? `<div class="trofeo monu" data-a="nada" title="${nMonu > 1 ? nMonu + ' monumentos: valen' : 'Monumento: vale'} 1 punto cada uno. Son secretos: los rivales no los ven hasta el final.">${arteCarta('monumento', yo.civ)}${veces(nMonu)}<span>Monumento<b>+${nMonu} ${PV}</b></span></div>` : '';
+      ? `<button class="trofeo monu" data-a="bono" data-v="monumento" title="${nMonu > 1 ? nMonu + ' monumentos: valen' : 'Monumento: vale'} 1 punto cada uno. Son secretos: los rivales no los ven hasta el final.">${arteCarta('monumento', yo.civ)}${veces(nMonu)}<span>Monumento<b>+${nMonu} ${PV}</b></span></button>` : '';
     const cabs = yo.exploradores
-      ? `<div class="trofeo monu" data-a="nada" title="Caballeros que ya jugaste: ${yo.exploradores}. Con ${EJERCITO_MIN} o más, y más que nadie, tenés el Mayor Ejército.">${arteCarta('explorador', yo.civ)}${veces(yo.exploradores)}<span>Caballeros jugados</span></div>` : '';
+      ? `<button class="trofeo monu" data-a="bono" data-v="explorador" title="Caballeros que ya jugaste: ${yo.exploradores}. Con ${EJERCITO_MIN} o más, y más que nadie, tenés el Mayor Ejército.">${arteCarta('explorador', yo.civ)}${veces(yo.exploradores)}<span>Caballeros jugados</span></button>` : '';
     const nRepisa = bonosActivos().filter(k => duenoBono(k) === YO).length + (nMonu ? 1 : 0) + (yo.exploradores ? 1 : 0);
     // La solapa arranca cerrada. Si hay algo nuevo adentro, llama la atención hasta que se abre.
     firmaRepisa = `${bonosActivos().filter(k => duenoBono(k) === YO).join()}|${nMonu}|${yo.exploradores}`;
@@ -876,8 +897,8 @@ export function crearUI(h) {
     const muestras = Object.entries(COLORES).map(([k, c]) => `<button class="muestra${k === color ? ' on' : ''}" data-a="micolor" data-v="${k}" style="--c:${c.color}"
       title="${c.nombre}${coloresTomados.includes(k) ? ': ya lo eligió otro jugador' : ''}" ${coloresTomados.includes(k) ? 'disabled' : ''}></button>`).join('');
     const fichas = Object.entries(CIVS).map(([id, c]) => `
-      <button class="imp${id === elegida ? ' on' : ''}" data-a="${accion}" data-v="${id}" style="--c:${c.color}" ${tomadas.includes(id) ? 'disabled title="Ya la eligió otro jugador"' : ''}>
-        ${cara(id, 'cara chica')}<b>${c.nombre}</b>
+      <button class="imp${id === elegida ? ' on' : ''}${civBloqueada(id) ? ' bloqueada' : ''}" data-a="${accion}" data-v="${id}" style="--c:${c.color}" ${civBloqueada(id) ? 'disabled title="Bloqueado"' : tomadas.includes(id) ? 'disabled title="Ya la eligió otro jugador"' : ''}>
+        ${cara(id, 'cara chica')}<b>${c.nombre}</b>${civBloqueada(id) ? CANDADO : ''}
       </button>`).join('');
     const c = CIVS[elegida];
     const obras = TIPOS.map(([t, n]) => `<figure><canvas data-pieza="${t}"></canvas><figcaption>${n}<span class="costo">${costoHtml(elegida, t)}</span></figcaption></figure>`).join('');
@@ -898,7 +919,7 @@ export function crearUI(h) {
     const pestanas = `<div class="pestanas">
         <button class="${menu === 'bots' ? 'on' : ''}" data-a="menu" data-v="bots"><b>Contra bots</b></button>
         <button class="${menu === 'salas' ? 'on' : ''}" data-a="menu" data-v="salas"><b>Salas</b></button>
-        <button class="chico" data-a="assets" data-v="si" title="Muestrario de piezas, terrenos, puertos y cartas"><b>Assets</b></button>
+        <button class="chico${desbloqueado() ? '' : ' bloqueada'}" data-a="assets" data-v="si" ${desbloqueado() ? 'title="Muestrario de piezas, terrenos, puertos y cartas"' : 'disabled title="Bloqueado"'}><b>Assets</b>${desbloqueado() ? '' : CANDADO}</button>
       </div>`;
     const cabeza = `<h1>Imperios del Hexágono</h1>
       <p class="sub">Fundá pueblos, abrí caminos, tomá puertos y levantá ciudades antes que tus rivales.</p>${pestanas}`;
@@ -1281,6 +1302,7 @@ export function crearUI(h) {
   }
 
   function pintarCapa() {
+    aplicarTema(e && !enInicio ? e.jugadores[YO].civ : civElegida);
     let html = '';
     if (enInicio && enAssets) {
       $('capa').dataset.obra = '';

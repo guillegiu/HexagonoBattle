@@ -58,6 +58,12 @@ const servidor = http.createServer((req, res) => {
     };
     if (st && st.isFile()) { enviar(st); return; }
     fs.stat(destino, (err2, st2) => {
+      // Una dirección sin extensión que no es un archivo (como /admin) la resuelve la propia página.
+      if ((err2 || !st2.isFile()) && !path.extname(destino) && destino !== path.join(RAIZ, 'index.html')) {
+        destino = path.join(RAIZ, 'index.html');
+        fs.stat(destino, (err3, st3) => { if (err3 || !st3.isFile()) res.writeHead(404).end(); else enviar(st3); });
+        return;
+      }
       if (err2 || !st2.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('No encontrado'); return; }
       enviar(st2);
     });

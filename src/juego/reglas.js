@@ -6,6 +6,7 @@ import {
   CAMINOS_CARRETERAS, RECURSOS_INVENTO, costoDe,
 } from './consts.js';
 import { generarTablero, mezclar } from './tablero.js';
+import { CIVS_RESERVADAS } from './consts.js';
 
 export const ceroRes = () => Object.fromEntries(RES.map(r => [r, 0]));
 export const totalRes = p => RES.reduce((s, r) => s + p.res[r], 0);
@@ -18,7 +19,8 @@ export function crearPartida({ civ, bots = 3, rng = Math.random, todosBots = fal
   const t = generarTablero(rng);
   const gente = humanos || [{ civ, nombre: 'Vos' }];
   const usadas = gente.map(h => h.civ);
-  const otras = mezclar(Object.keys(CIVS).filter(c => !usadas.includes(c)), rng).slice(0, bots);
+  const fantasia = !!(opciones && opciones.fantasia);
+  const otras = mezclar(Object.keys(CIVS).filter(c => !usadas.includes(c) && (fantasia || !CIVS_RESERVADAS.includes(c))), rng).slice(0, bots);
   // Colores: cada humano lleva el que eligió (si no está repetido); al resto le toca el de su imperio o el primero libre.
   const pedidos = gente.map(h => (COLORES[h.color] ? h.color : null));
   const colores = [];
@@ -268,8 +270,15 @@ export function moverBarbaros(e, pid, cid) {
     vistos.add(p.id);
   }
   e.victimas = [...vistos];
-  e.fase = e.victimas.length ? 'robar' : 'principal';
+  e.fase = e.victimas.length ? 'robar' : trasBandidos(e);
   return true;
+}
+
+// Fase que sigue a los bandidos: los dados si el Caballero se jugó antes de tirar; si no, el turno normal.
+function trasBandidos(e) {
+  const f = e.sinTirar ? 'tirar' : 'principal';
+  e.sinTirar = false;
+  return f;
 }
 
 function quitarAlAzar(e, p) {
@@ -286,7 +295,7 @@ export function robar(e, pid, victima) {
   const r = quitarAlAzar(e, v);
   e.jugadores[pid].res[r]++;
   e.victimas = [];
-  e.fase = 'principal';
+  e.fase = trasBandidos(e);
   e.ultimoRobo = { n: (e.ultimoRobo ? e.ultimoRobo.n : 0) + 1, ladron: pid, victima, recurso: r };
   anotar(e, pid, `Los bandidos saquean a ${v.nombre} para ${e.jugadores[pid].nombre}.`);
   return r;
@@ -428,9 +437,11 @@ export function comprarCarta(e, pid) {
 
 // Cartas que el jugador puede jugar ahora: una por turno y nunca la recién comprada.
 export function cartasJugables(e, pid) {
-  if (e.fase !== 'principal' || e.actual !== pid || e.cartaJugada) return [];
+  if ((e.fase !== 'principal' && e.fase !== 'tirar') || e.actual !== pid || e.cartaJugada) return [];
   const p = e.jugadores[pid];
   const tipos = new Set(p.cartas.filter(c => c.turno < e.turno && c.tipo !== 'monumento').map(c => c.tipo));
+  // Antes de tirar los dados solo se puede jugar el Caballero.
+  if (e.fase === 'tirar') return tipos.has('explorador') ? ['explorador'] : [];
   if (tipos.has('carreteras') && !(caminosDe(e, pid) < LIMITES.camino && sitiosCamino(e, pid).length)) tipos.delete('carreteras');
   return [...tipos];
 }
@@ -447,6 +458,8 @@ export function jugarCarta(e, pid, tipo, opcion = null) {
   p.usadas[tipo] = (p.usadas[tipo] || 0) + 1;
   e.cartaJugada = true;
   if (tipo === 'explorador') {
+    // Jugado antes de tirar: al terminar con los bandidos se vuelve a los dados.
+    e.sinTirar = e.fase === 'tirar';
     e.fase = 'barbaros';
     p.exploradores++;
     anotar(e, pid, `${p.nombre} juega un Caballero: se mueven los bandidos.`);

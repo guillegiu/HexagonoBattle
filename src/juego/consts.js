@@ -31,6 +31,9 @@ export const CIVS = {
   elfos: { nombre: 'Elfos', color: '#4fc3e8' },
 };
 
+// Imperios reservados: no se pueden elegir (ni les tocan a los bots) hasta habilitarlos.
+export const CIVS_RESERVADAS = ['orcos', 'muertos', 'elfos'];
+
 // Mazo de cartas de evolución (25 en total): n es cuántas hay de cada una.
 export const CARTAS = {
   explorador: { nombre: 'Caballero', n: 14, texto: 'Mové a los bandidos a otra casilla y saqueá a un rival.' },

@@ -1202,7 +1202,6 @@ html, body { height: 100dvh; }
 /* ---- Repisa de logros abierta: una bandeja con fondo, no tarjetas sueltas. Tocar el fondo la cierra. */
 #panel .trofeos.abierta { padding: 10px 12px; border-radius: 12px; background: rgba(28, 22, 14, 0.94); border: 1px solid #8a7446; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); cursor: pointer; align-items: stretch; }
 #panel .trofeos.abierta::before { content: 'Tus logros'; position: absolute; left: 12px; top: -11px; padding: 1px 9px; border-radius: 9px; background: #6a5320; border: 1px solid #f6d98a; color: #fff3c4; font: bold 11px Georgia, serif; letter-spacing: 0.4px; }
-#panel .trofeos.abierta .trofeo.monu { cursor: default; }
 #panel .trofeos.abierta .repisaboton { align-self: stretch; height: auto; background: rgba(0, 0, 0, 0.3); }
 
 /* ---- Tus puntos, grandes, al lado de tu mano. */
@@ -1259,3 +1258,52 @@ button[data-a="banco"] .barco { width: 26px; height: 20px; flex: none; display: 
 button.principal.vale .barco { display: block; }
 @keyframes bancoVale { 50% { transform: scale(1.07); box-shadow: 0 0 30px 9px rgba(90, 220, 130, 0.95); } }
 .bancook { color: #9af0b0; }
+
+/* ---- Número de versión: un detalle, abajo a la izquierda. */
+#version { position: fixed; left: 8px; bottom: 5px; z-index: 3; pointer-events: none; font: 300 10px system-ui, sans-serif; letter-spacing: 0.6px; color: rgba(255, 255, 255, 0.5); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+
+/* ---- Contenido bloqueado: imperios reservados y Assets. */
+.imp.bloqueada, button.chico.bloqueada { opacity: 0.5; cursor: not-allowed; }
+.imp.bloqueada .cara { filter: grayscale(1) brightness(0.7); }
+.candado { width: 15px; height: 15px; flex: none; margin-left: auto; opacity: 0.9; }
+button.chico .candado { margin-left: 5px; vertical-align: -2px; }
+
+/* ---- /admin: un campo y nada más. */
+#admin { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: #14100a; }
+#admin input { width: min(260px, 70vw); padding: 10px 14px; border-radius: 10px; border: 1px solid #6b5a3c; background: #2c241a; color: #f1ece0; font: 16px system-ui, sans-serif; text-align: center; outline: none; }
+#admin input:focus { border-color: #f6d98a; }
+#admin input.mal { animation: sacude 0.4s; border-color: #e0483a; }
+
+/* ---- Carta de la repisa abierta (monumento, caballeros): lámina vertical. */
+.bonocaja.vertical { width: min(470px, calc(100vw - 24px)); }
+.logroficha.grande.vertical .lam { aspect-ratio: 900 / 1240; max-height: min(68vh, 620px); object-position: 50% 20%; }
+
+/* ---- Caballero que se puede jugar antes de tirar los dados: bien a la vista. */
+.contip.antes { z-index: 4; }
+.contip.antes .naipe.des.jugable { border-color: #fff27a; animation: caballeroListo 1s ease-in-out infinite; }
+@keyframes caballeroListo { 0%, 100% { transform: translateY(-6px) scale(1.08); box-shadow: 0 0 0 2px #fff27a, 0 0 14px 3px rgba(255, 226, 110, 0.8); } 50% { transform: translateY(-13px) scale(1.16); box-shadow: 0 0 0 3px #fff27a, 0 0 30px 10px rgba(255, 226, 110, 1); } }
+.antesde { position: absolute; left: 50%; bottom: calc(100% + 16px); transform: translateX(-50%); white-space: nowrap; padding: 2px 9px; border-radius: 9px; background: #fff27a; color: #2c241a; font: bold 11px Georgia, serif; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); pointer-events: none; animation: late 1s ease-in-out infinite; }
+.contip.antes:hover .antesde { display: none; }
+
+/* ---- Materiales de la mano: al pasar por encima, su arte en grande. */
+.contip.res .tip { width: 210px; text-align: center; }
+.contip.res .tip .lamina { aspect-ratio: 1; object-fit: cover; }
+.contip.res:hover .naipe { transform: translateY(-6px); }
+
+/* ---- Tema del imperio del jugador: cursor, panel y recuadro propio. */
+[data-tema] body { cursor: var(--cursor), auto; }
+[data-tema] button:not(:disabled), [data-tema] .jug, [data-tema] [data-a]:not(:disabled):not([data-a="nada"]) { cursor: var(--cursor-mano), pointer; }
+[data-tema] #escena canvas { cursor: var(--cursor), grab !important; }
+[data-tema] #escena canvas[data-toca="1"] { cursor: var(--cursor-mano), pointer !important; }
+[data-tema] #panel { border: 2px solid var(--tinta); padding: 22px 16px 20px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 0 0 3px color-mix(in srgb, var(--tinta) 28%, transparent), 0 6px 18px rgba(0, 0, 0, 0.5);
+  background-image: var(--emblema), var(--emblema), var(--emblema), var(--emblema); background-repeat: no-repeat; background-size: 20px 20px;
+  background-position: 6px 3px, calc(100% - 6px) 3px, 6px calc(100% - 2px), calc(100% - 6px) calc(100% - 2px); }
+[data-tema] #panel::before, [data-tema] #panel::after { content: ''; position: absolute; left: 34px; right: 34px; height: 12px; background: var(--guarda) repeat-x center / 40px 12px; opacity: 0.8; pointer-events: none; }
+[data-tema] #panel::before { top: 5px; }
+[data-tema] #panel::after { bottom: 4px; transform: scaleY(-1); }
+[data-tema] #panel.min { padding: 18px 16px 16px; }
+[data-tema] .jug.yo { border: 2px solid var(--tinta); padding-top: 15px; padding-bottom: 14px; }
+[data-tema] .jug.yo::before, [data-tema] .jug.yo::after { content: ''; position: absolute; left: 8px; right: 8px; height: 9px; background: var(--guarda) repeat-x center / 30px 9px; opacity: 0.75; pointer-events: none; }
+[data-tema] .jug.yo::before { top: 2px; }
+[data-tema] .jug.yo::after { bottom: 2px; transform: scaleY(-1); }
+#panel:has(.contip.antes) .pista { margin-bottom: 34px; }

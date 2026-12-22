@@ -10,6 +10,7 @@ import { conectar } from './red.js';
 import * as R from './juego/reglas.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta } from './juego/bot.js';
 import { mezclar } from './juego/tablero.js';
+import { enAdmin, pantallaAdmin } from './admin.js';
 import { CIVS, TERRENOS, colorDe } from './juego/consts.js';
 
 const TIPOS = ['camino', 'aldea', 'ciudad'];
@@ -72,6 +73,9 @@ const ui = crearUI({
 });
 mundo.alInspeccionar = inspeccionar;
 fondo();
+// Número de versión, chico, abajo a la izquierda.
+document.body.insertAdjacentHTML('beforeend', `<div id="version" title="Versión">v${__VERSION__}</div>`);
+if (enAdmin()) pantallaAdmin();
 if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, reloj, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
 
 // Tablero de muestra que gira detrás de la pantalla de inicio.
@@ -388,7 +392,7 @@ function pista() {
   if (e.fase === 'preparacion') {
     return e.prep.paso === 'aldea' ? 'Elegí una esquina para fundar tu pueblo.' : 'Elegí hacia dónde sale el camino de ese pueblo.';
   }
-  if (e.fase === 'tirar') return 'Tu turno: tirá los dados.';
+  if (e.fase === 'tirar') return R.cartasJugables(e, YO).length ? 'Tu turno: tirá los dados, o jugá antes tu Caballero.' : 'Tu turno: tirá los dados.';
   if (e.fase === 'barbaros') return 'Elegí qué casilla cercan los bandidos.';
   if (e.fase === 'robar') return 'Elegí a quién saquear.';
   if (modo) return `Elegí dónde va: ${NOMBRE[modo]}. Tocá de nuevo el botón para cancelar.`;
@@ -403,7 +407,7 @@ function contexto() {
   return {
     yo: YO, puede, modo, tiro, pista: pista(),
     reloj: rol === 'invitado' ? finLocal : reloj.fin,
-    jugables: principal ? R.cartasJugables(e, YO) : [],
+    jugables: principal || puede.tirar ? R.cartasJugables(e, YO) : [],
     elegirVictima: mio && e.fase === 'robar' ? e.victimas : null,
     descartar: !ocupado && e.fase === 'descartar' ? e.descartes[YO] || 0 : 0,
   };
