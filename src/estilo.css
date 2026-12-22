@@ -1356,6 +1356,12 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 
 /* Skins propios: resumen en el menú, selector con fotos y muestra en la ficha del jugador. */
 .skinsbar { margin-top: 8px; }
+.tilde { display: flex; align-items: center; gap: 10px; text-align: left; }
+.tilde > i { flex: none; width: 20px; height: 20px; border-radius: 5px; border: 2px solid #a8915c; background: rgba(0, 0, 0, 0.35); font: bold 15px/20px sans-serif; text-align: center; color: #2a1c08; }
+.tilde.on > i { background: #f6d98a; border-color: #f6d98a; }
+.tilde.on > i::before { content: '\2713'; }
+.tilde b, .tilde small { display: block; line-height: 1.25; }
+.tilde small { opacity: 0.75; font-weight: normal; }
 .skinsmini { display: flex; flex-wrap: wrap; gap: 4px; }
 .skinsmini img { display: block; width: 46px; height: 33px; object-fit: cover; border-radius: 5px; background: #2f5f7a; }
 .caja.skinscaja { width: min(860px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }

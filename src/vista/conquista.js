@@ -1,7 +1,7 @@
 // Conquista: al ganar, la isla entera pasa a ser del imperio ganador. Desde la última construcción sale una ola:
 // cada loseta salta, se da vuelta y cae con el terreno del ganador; lo de los rivales se hunde y en su lugar se
 // levanta lo suyo; los bandidos se van, y cambian el mar, la luz y lo que flota en el aire.
-// Prueba de concepto: por ahora se usa solo desde Assets.
+// Se ve en Assets y en las salas donde el anfitrión la activa al superponer su aspecto como admin.
 
 import * as THREE from 'three';
 import { CIVS, colorDe } from '../juego/consts.js';
@@ -249,6 +249,9 @@ export class Conquista {
     const paso = (cuando, hacer) => yo.pasos.push({ cuando, hacer });
     // El aura marcaba lo de cada uno: ahora todo es de uno solo.
     m.auras.visible = false;
+    // La vista simple prende y apaga adornos y carteles viejos: acá ya no cuentan.
+    m.adornos = [];
+    m.carteles = [];
     yo.losetas.forEach(({ c, dar }, n) => {
       const g = m.casillas.get(c.id), eje = new THREE.Vector3(c.z - z, 0, x - c.x);
       if (eje.lengthSq() < 0.01) eje.set(1, 0, 0);

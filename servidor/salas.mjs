@@ -35,7 +35,7 @@ function avisarLista() {
 
 function avisarSala(s) {
   const sala = {
-    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op,
+    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone,
     jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color })),
   };
   for (const m of s.miembros) enviar(m, { t: 'sala', sala, tu: m.asiento, direcciones: direcciones() });
@@ -77,7 +77,7 @@ function recibir(ws, m) {
       ws.jugador = texto(m.jugador, 16) || 'Anfitrión';
       ws.skins = skinsDe(m.skins);
       ws.civ = CIVS.includes(m.civ) ? m.civ : CIVS[0];
-      const sala = { codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: 2, enJuego: false, op: opcionesDe(m.op) };
+      const sala = { codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: 2, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true };
       ws.color = colorLibre(sala, ws, m.color);
       salas.set(codigo, sala);
       ws.sala = sala;
@@ -127,6 +127,12 @@ function recibir(ws, m) {
     case 'opciones':
       if (!soyAnfitrion || s.enJuego) return;
       s.op = opcionesDe(m.op);
+      avisarSala(s);
+      break;
+    // El anfitrión superpone su aspecto (hexágonos, bandidos y dados) para todos. Acá solo se avisa: lo aplica él al crear la partida.
+    case 'impone':
+      if (!soyAnfitrion || s.enJuego) return;
+      s.impone = m.si === true;
       avisarSala(s);
       break;
     case 'iniciar':

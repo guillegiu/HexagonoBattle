@@ -241,9 +241,14 @@ export function crearUI(h) {
   let skinsBots = [null, null, null], skinDuenio = 'yo';
   try { const g = JSON.parse(localStorage.getItem('imperios-skins-bots') || '[]'); skinsBots = skinsBots.map((_, i) => skinsDe(g[i])); } catch { /* sin almacenamiento */ }
   const misSkinsBots = () => (desbloqueado() ? skinsBots : null);
+  // Superponer como admin: en una sala propia, los skins del anfitrión valen para todos y se puede sumar la conquista al ganar.
+  let impone = { si: false, conquista: false };
+  try { const g = JSON.parse(localStorage.getItem('imperios-impone') || '{}'); impone = { si: g.si === true, conquista: g.conquista === true }; } catch { /* sin almacenamiento */ }
+  const soyAnfitrion = () => menu === 'salas' && !!lobby.sala && lobby.sala.anfitrion === lobby.tu;
+  const imponiendo = () => desbloqueado() && impone.si && soyAnfitrion();
   const editando = () => (skinDuenio === 'yo' ? skins : skinsBots[skinDuenio]);
   // Cuántos bots puede vestir quien mira: en una sala, solo el anfitrión.
-  const botsVestibles = () => (menu !== 'salas' ? rivales : lobby.sala && lobby.sala.anfitrion === lobby.tu ? lobby.sala.bots : 0);
+  const botsVestibles = () => (menu !== 'salas' ? rivales : soyAnfitrion() && !impone.si ? lobby.sala.bots : 0);
   const skinsAlAzar = () => {
     const s = { hex: {} };
     for (const g of GRUPOS) { const id = g.lista[Math.floor(Math.random() * g.lista.length)].id; if (TERRENOS[g.id]) s.hex[g.id] = id; else s[g.id] = id; }
@@ -268,7 +273,14 @@ export function crearUI(h) {
   }
   const fotoSkin = (que, v) => `<img data-skin="${que}:${v ? v.id : 'original'}" alt="">`;
   function htmlSkins() {
+    if (menu === 'salas' && lobby.sala && lobby.sala.impone && !soyAnfitrion()) return '<div class="ajustes resumen skinsbar"><span class="dato"><small>Aspecto del mapa y los dados</small><b>El que eligió el anfitrión, igual para todos</b></span></div>';
     if (!desbloqueado()) return '';
+    const para = imponiendo();
+    const tilde = (que, si, titulo, nota) => `<button class="tilde${si ? ' on' : ''}" role="checkbox" aria-checked="${si}" data-a="impone" data-v="${que}"><i></i><span><b>${titulo}</b><small>${nota}</small></span></button>`;
+    const barraImpone = soyAnfitrion() ? `<div class="ajustes resumen skinsbar">
+      ${tilde('si', para, 'Superponer como admin', 'Todos ven tus hexágonos, bandidos y dados')}
+      ${para ? tilde('conquista', impone.conquista, 'Conquista al ganar', 'La isla se vuelve la del imperio ganador') : ''}
+    </div>` : '';
     const n = botsVestibles();
     if (skinDuenio !== 'yo' && skinDuenio >= n) skinDuenio = 'yo';
     const puestos = elegidos(skins), vestidos = skinsBots.slice(0, n).filter(Boolean).length;
@@ -277,8 +289,8 @@ export function crearUI(h) {
       <span class="linea"><button data-a="skinbots" data-v="azar"><b>Al azar</b></button>${vestidos ? '<button data-a="skinbots" data-v="original"><b>Original</b></button>' : ''}
       <button data-a="skindueno" data-v="0"><b>Personalizar</b></button></span>
     </div>` : '';
-    const barra = `<div class="ajustes resumen skinsbar">
-      <span class="dato"><small>Tus skins</small><b>${puestos.length ? `${puestos.length} de ${GRUPOS.length}` : 'Todo original'}</b></span>
+    const barra = `${barraImpone}<div class="ajustes resumen skinsbar">
+      <span class="dato"><small>${para ? 'Aspecto para todos' : 'Tus skins'}</small><b>${puestos.length ? `${puestos.length} de ${GRUPOS.length}` : 'Todo original'}</b></span>
       <span class="skinsmini">${puestos.map(x => `<i title="${x.grupo}: ${x.v.nombre}">${fotoSkin(x.que, x.v)}</i>`).join('')}</span>
       <button data-a="skindueno" data-v="yo"><b>Personalizar</b></button>
     </div>${barraBots}`;
@@ -286,9 +298,9 @@ export function crearUI(h) {
     if (!g) return barra;
     const suyos = editando(), bot = skinDuenio !== 'yo';
     const puesto = skinDe(suyos, g.id);
-    const nota = bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
+    const nota = para ? 'Lo ven todos los jugadores de la sala, y reemplaza lo que haya elegido cada uno.' : bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
     return `${barra}<div class="velo" data-a="skintab" data-v="cerrar"><div class="caja asistente ajustes skinscaja" data-a="nada">
-      <h2>Personalizar</h2>
+      <h2>${para ? 'Aspecto para todos' : 'Personalizar'}</h2>
       ${n ? `<div class="skinstabs duenios">${['yo', ...Array(n).keys()].map(d => `<button class="${d === skinDuenio ? 'on' : ''}" data-a="skindueno" data-v="${d}"><b>${d === 'yo' ? 'Vos' : `Bot ${d + 1}`}</b>${(d === 'yo' ? skins : skinsBots[d]) ? '<i></i>' : ''}</button>`).join('')}</div>` : ''}
       <div class="skinstabs">${GRUPOS.map(x => `<button class="${x === g ? 'on' : ''}" data-a="skintab" data-v="${x.id}">${x.nombre}${skinDe(suyos, x.id) ? '<i></i>' : ''}</button>`).join('')}</div>
       <div class="skinslista">${[null, ...g.lista].map(v => `<button class="skin${v === puesto ? ' on' : ''}" data-a="skin" data-v="${g.id}:${v ? v.id : ''}" title="${v ? v.nota : 'El de siempre.'}">${fotoSkin(g.id, v)}<b>${v ? v.nombre : 'Original'}</b></button>`).join('')}</div>
@@ -343,6 +355,13 @@ export function crearUI(h) {
     else if (a === 'gestos') { gestosAbierto = !gestosAbierto; sonido.clic(); pintarPanel(); }
     else if (a === 'gesto') { const [t, r] = v.split(':'); gestosAbierto = false; sonido.clic(); h.gesto(t, r); pintarPanel(); }
     else if (a === 'asistente') { sonido.clic(); asistente = v === 'cerrar' ? null : Number(v); pintarCapa(); }
+    else if (a === 'impone') {
+      sonido.clic();
+      impone = { ...impone, [v]: !impone[v] };
+      try { localStorage.setItem('imperios-impone', JSON.stringify(impone)); } catch { /* sin almacenamiento */ }
+      if (v === 'si') h.salas('impone', { si: impone.si });
+      pintarCapa();
+    }
     else if (a === 'skintab') { sonido.clic(); skinTab = v === 'cerrar' ? null : v; pintarCapa(); }
     else if (a === 'skindueno') { sonido.clic(); skinDuenio = v === 'yo' ? v : Number(v); skinTab = skinTab || GRUPOS[0].id; pintarCapa(); }
     else if (a === 'skinbots') { sonido.clic(); guardarSkinsBots(skinsBots.map(() => (v === 'azar' ? skinsAlAzar() : null))); }
@@ -362,7 +381,7 @@ export function crearUI(h) {
       menu = v; avisoSala = ''; sonido.clic();
       if (v === 'salas') h.salas('abrir');
       pintarCapa();
-    } else if (a === 'crearsala') { avisoSala = ''; h.salas('crear', { jugador: leerNombre(), sala: '', civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins() }); }
+    } else if (a === 'crearsala') { avisoSala = ''; h.salas('crear', { jugador: leerNombre(), sala: '', civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: desbloqueado() && impone.si }); }
     else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor(), skins: misSkins() }); }
     else if (a === 'salirsala') { h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
     else if (a === 'civsala') { sonido.muestra(v); h.salas('civ', { civ: v }); }
@@ -1645,6 +1664,8 @@ export function crearUI(h) {
     },
     // Los skins elegidos para los bots (null sin /admin).
     skinsBots: misSkinsBots,
+    // Lo que el anfitrión superpone para todos, o null. Se pide al empezar, cuando ya se salió del menú de la sala.
+    imponer: () => (desbloqueado() && impone.si ? { skins, conquista: impone.conquista } : null),
     pintar(estado, contexto) {
       e = estado; ctx = contexto; YO = contexto.yo;
       if (!e.jugadores[YO] || enInicio) { pintarCapa(); return; }

@@ -235,7 +235,7 @@ function salas(que, dato) {
     return;
   }
   if (!red) return;
-  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins });
+  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins, impone: dato.impone });
   else if (que === 'unirse') red.enviar({ t: 'unirse', codigo: dato.codigo, jugador: dato.jugador, civ: dato.civ, color: dato.color, skins: dato.skins });
   else red.enviar({ t: que, ...dato });
 }
@@ -272,6 +272,12 @@ function iniciarSala(m) {
   if (sala && sala.anfitrion === miAsiento) {
     rol = 'anfitrion';
     e = R.crearPartida({ humanos: m.humanos, bots: m.bots, opciones: m.op, skinsBots: ui.skinsBots() });
+    // Superponer como admin: todos llevan los mismos skins, así cada uno ve igual el tablero, los bandidos y los dados.
+    const impone = ui.imponer();
+    if (impone) {
+      for (const p of e.jugadores) p.skins = impone.skins;
+      e.conquista = impone.conquista;
+    }
     armarMapa();
     arrancar();
   } else {
@@ -600,13 +606,16 @@ async function festejar() {
     ui.victoriaGolpe();
   };
   sonido.suspenso(TRAMOS.acerca + TRAMOS.cae);
-  const saltar = ui.victoria(e);
+  const saltar = ui.victoria(e), conquista = e.conquista ? g.civ : null;
   // Si la pestaña está oculta la escena no avanza: el tope hace que igual se llegue a la tarjeta final.
-  const total = (TRAMOS.acerca + TRAMOS.cae + TRAMOS.festejo) * 1000;
-  await Promise.race([mundo.victoria.lanzar({ x: foco.x, z: foco.z, color: colorDe(g), alImpacto: golpe, alFuego: () => sonido.fuego() }), saltar, espera(total * 1.7)]);
+  const total = (TRAMOS.acerca + TRAMOS.cae + (conquista ? TRAMOS.conquista : TRAMOS.festejo)) * 1000;
+  const como = await Promise.race([mundo.victoria.lanzar({
+    x: foco.x, z: foco.z, color: colorDe(g), conquista, alImpacto: golpe, alFuego: () => sonido.fuego(), alLoseta: () => sonido.loseta(),
+  }), saltar.then(() => 'salto'), espera(total * 1.7)]);
   if (id !== partida || !e) return;
   golpe();
   mundo.victoria.cortar();
+  if (conquista && como === 'salto') mundo.camaraInicial();
   cine = false;
   ui.victoria(null);
   pintar();
