@@ -1086,7 +1086,7 @@ export function crearUI(h) {
       const filtro = esHex ? chips('futmat', [...Object.keys(FUTUROS).map(t => [t, `${TERRENOS[t].nombre} <small>${RES_INFO[TERRENOS[t].res].nombre}</small>`]), ['todos', 'Todos']], as.mat) : '';
       const cuerpo = `${filtro}
         ${esHex && as.mat === 'todos' ? '' : chips('futver', lista.map(x => [x.id, x.nombre]), as.sel)}
-        <p class="anota">${sel ? `<b>${sel.nombre}.</b> ${sel.nota}` : esHex ? 'Tocá una casilla para acercarte y otra vez para volver. A la izquierda está la que usa hoy el juego.' : 'Tocá un dado para tirarlo.'}</p>`;
+        <p class="anota">${sel ? `<b>${sel.nombre}.</b> ${sel.nota}` : esHex ? 'Tocá una casilla para acercarte y otra vez para volver. A la izquierda está la que usa hoy el juego.' : 'Tocá un dado para tirarlo. En esta muestra siempre sale un 1, para ver despertar la figura.'}</p>`;
       return barra + panel('Agregados futuros', cuerpo, { extra: chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados']], as.tipo) });
     }
     return barra + panel('Piezas del juego', `${chips('assetszona', [['todo', 'Ver todo'], ['terrenos', 'Terrenos'], ['imperios', 'Imperios'], ['puertos', 'Puertos']], as.zona)}

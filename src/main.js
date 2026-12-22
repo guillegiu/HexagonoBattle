@@ -107,7 +107,9 @@ function muestra(que, v) {
 
 function probarDados(tema) {
   sonido.dados();
-  mundo.tirarDados([1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)], tema);
+  // En la muestra de un tema siempre sale un 1, que es la cara con figura.
+  const al = () => 1 + Math.floor(Math.random() * 6);
+  mundo.tirarDados(tema ? [1, al()] : [al(), al()], tema);
 }
 
 function reiniciar() {

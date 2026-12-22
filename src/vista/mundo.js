@@ -567,21 +567,27 @@ export class Mundo {
   galeriaDados() {
     const { poner, cartel } = this.mesaMuestra();
     const col = 5, filas = Math.ceil(TEMAS_DADO.length / col);
-    const tabla = new THREE.Mesh(new THREE.BoxGeometry(col * 2.3 + 0.5, ALTO, filas * 3 + 0.2), new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.9 }));
+    const tabla = new THREE.Mesh(new THREE.BoxGeometry(col * 2.3 + 0.5, ALTO, filas * 3.5 + 0.4), new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.9 }));
     tabla.position.y = ALTO / 2;
     tabla.receiveShadow = true;
     this.tablero.add(tabla);
     TEMAS_DADO.forEach((t, i) => {
       const fila = Math.floor(i / col), enFila = Math.min(col, TEMAS_DADO.length - fila * col);
-      const x = ((i % col) - (enFila - 1) / 2) * 2.3, z = (fila - (filas - 1) / 2) * 3 - 0.25;
+      const x = ((i % col) - (enFila - 1) / 2) * 2.3, z = (fila - (filas - 1) / 2) * 3.5 - 0.2;
       const d = crearDado(t.id);
       d.scale.setScalar(1.15);
-      d.userData.animar = s => d.rotation.set(s * 0.42 + i, s * 0.6 + i * 2, 0);
+      // Gira mostrando la figura del 1 y, cada tanto, pega un salto con una vuelta entera.
+      d.userData.animar = s => {
+        const u = Math.min(1, ((s + i * 0.55) % 7) / 1.1), k = u * u * (3 - 2 * u), salto = Math.sin(u * Math.PI);
+        d.rotation.set(0.5 + Math.sin(s * 0.9 + i) * 0.22 + k * Math.PI * 2, s * 0.55 + i * 2, 0);
+        d.position.y = ALTO + 1.05 + salto * 0.75 + Math.sin(s * 1.6 + i) * 0.05;
+        if (d.userData.vida) d.userData.vida(s + i * 3, salto);
+      };
       poner(d, x, z, ALTO + 1.05);
       cartel(t.nombre, x, z + 1.25, ALTO + 0.12, 1.7);
       this.muestra.push({ id: t.id, x, z, r: 1.05 });
     });
-    this.encuadrar(-col * 1.2, col * 1.2, -filas * 1.5, filas * 1.5, true);
+    this.encuadrar(-col * 1.2, col * 1.2, -filas * 2.05, filas * 1.75, true);
   }
 
   // Acerca la vista a una pieza del muestrario.

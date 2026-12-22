@@ -2,7 +2,8 @@
 // Se dibujan en una escena aparte, encima de la principal.
 
 import * as THREE from 'three';
-import { crearDado } from './dadostema.js';
+import { crearDado, TEMAS_DADO } from './dadostema.js';
+import { Estela } from './dadofiguras.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const PUNTOS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -15,6 +16,8 @@ const NORMAL = {
 };
 const ARRIBA = new THREE.Vector3(0, 1, 0);
 const RODAR = 1.15, QUIETO = 1.95, FIN = 2.15;
+// Los temáticos ruedan más y se quedan un rato, para que se luzca el efecto.
+const TIEMPOS = { rodar: 1.7, quieto: 3.5, fin: 3.8 };
 
 function texturaCara(n) {
   const c = document.createElement('canvas');
@@ -65,6 +68,12 @@ export class Dados {
       this.escena.add(m);
       return m;
     });
+    // Solo con dados temáticos: oscurece el fondo y deja una estela propia de cada tema.
+    this.velo = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0a0710, transparent: true, opacity: 0, depthWrite: false }));
+    this.velo.position.y = -0.02;
+    this.velo.visible = false;
+    this.escena.add(this.velo);
+    this.estela = new Estela(this.escena);
     this.pares = { clasico: this.dados };
     this.activo = false;
     this.t = 0;
@@ -84,12 +93,16 @@ export class Dados {
       });
     }
     this.dados = this.pares[tema];
+    this.tema = tema === 'clasico' ? null : TEMAS_DADO.find(x => x.id === tema);
+    this.velo.visible = !!this.tema;
+    this.estela.preparar(this.tema && this.tema.fx);
     this.t = 0;
     this.activo = true;
     this.tiros = vals.map((n, i) => {
       const lado = i ? 1 : -1;
       const giro = new THREE.Quaternion().setFromAxisAngle(ARRIBA, (Math.random() - 0.5) * 1.1);
       return {
+        n, golpes: 0,
         desde: new THREE.Vector3(lado * (4.6 + Math.random()), 0, -2.2 + Math.random() * 1.6),
         hasta: new THREE.Vector3(lado * (0.72 + Math.random() * 0.12), 0, 0.3 + (Math.random() - 0.5) * 0.5),
         final: giro.multiply(new THREE.Quaternion().setFromUnitVectors(NORMAL[n], ARRIBA)),
@@ -106,25 +119,64 @@ export class Dados {
   cuadro(dt) {
     if (!this.activo) return;
     this.t += dt;
+    const { rodar, quieto, fin } = this.tema ? TIEMPOS : { rodar: RODAR, quieto: QUIETO, fin: FIN };
+    const rebotes = this.tema ? 4 : 3;
     const q = new THREE.Quaternion();
     this.tiros.forEach((tiro, i) => {
       const d = this.dados[i];
-      const k = Math.min(1, Math.max(0, (this.t - tiro.demora) / RODAR));
+      const k = Math.min(1, Math.max(0, (this.t - tiro.demora) / rodar));
       const avance = 1 - Math.pow(1 - k, 3);
       const resto = (1 - k) * (1 - k);
       d.position.lerpVectors(tiro.desde, tiro.hasta, avance);
-      d.position.y = 0.5 + 3.4 * resto * Math.abs(Math.cos(k * Math.PI * 3));
+      d.position.y = 0.5 + 3.4 * resto * Math.abs(Math.cos(k * Math.PI * rebotes));
       q.setFromAxisAngle(tiro.eje, tiro.vueltas * resto);
       d.quaternion.copy(q).multiply(tiro.final);
-      const sale = this.t > QUIETO ? Math.max(0.001, 1 - (this.t - QUIETO) / (FIN - QUIETO)) : 1;
+      const sale = this.t > quieto ? Math.max(0.001, 1 - (this.t - quieto) / (fin - quieto)) : 1;
       d.scale.setScalar(sale);
+      if (this.tema) this.lucir(d, tiro, k, sale, rebotes);
     });
-    if (this.t >= FIN) {
+    if (this.tema) {
+      this.velo.material.opacity = 0.62 * Math.min(1, this.t * 4, Math.max(0, (fin - this.t) * 4));
+      this.estela.mover(dt);
+    }
+    if (this.t >= fin) {
       this.activo = false;
       for (const d of this.dados) d.visible = false;
+      this.velo.visible = false;
+      this.estela.apagar();
       const ok = this.listo;
       this.listo = null;
       if (ok) ok();
     }
+  }
+
+  // Lo que hace un dado temático: estela al rodar, estallido en cada pique y, si salió el 1, la figura despierta.
+  lucir(d, tiro, k, sale, rebotes) {
+    if (k > 0 && k < 1) this.estela.soltar(d.position, 1, 0.5);
+    const golpes = Math.floor(k * rebotes + 0.5);
+    if (golpes > tiro.golpes) {
+      tiro.golpes = golpes;
+      this.estela.soltar(d.position, 9, 1.6);
+    }
+    const quieto = this.t - tiro.demora - TIEMPOS.rodar;
+    if (k >= 1 && !tiro.freno) {
+      tiro.freno = true;
+      this.estela.anillo(d.position, tiro.n === 1);
+      this.estela.soltar(d.position, tiro.n === 1 ? 45 : 14, tiro.n === 1 ? 3 : 2);
+    }
+    let despierta = 0;
+    if (quieto > 0) {
+      d.scale.setScalar(sale * (1 + 0.16 * Math.exp(-quieto * 5) * Math.cos(quieto * 16)));
+      if (tiro.n === 1) {
+        despierta = Math.min(1, quieto / 0.45) * sale;
+        // Se despega del piso, se inclina hacia quien mira y tiembla.
+        d.position.y += despierta * (0.55 + Math.sin(quieto * 4) * 0.08);
+        d.scale.multiplyScalar(1 + despierta * 0.22);
+        d.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.28 * despierta, Math.sin(quieto * 3) * 0.12 * despierta, 0)));
+        this.estela.resplandor(d.position, despierta, quieto);
+        if (Math.random() < 0.5) this.estela.soltar(d.position, 1, 1.2);
+      }
+    }
+    d.userData.vida(this.t, despierta);
   }
 }

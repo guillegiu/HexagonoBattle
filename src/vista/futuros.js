@@ -411,7 +411,7 @@ const gallina = (rnd, color = uno([0xffffff, 0xb5622e, 0xf0e2c0, 0x3a2c28], rnd)
   return { g, cabeza, vel: 0.1 * (0.8 + rnd() * 0.5), pica: true };
 };
 
-// Gallinero con su rampa, cerco, nidos y gallinas sueltas. Sirve para el trigal y para la pradera.
+// Gallinero con su rampa, cerco, nidos y gallinas sueltas. Lo usa la pradera.
 function corral(g, rnd, n) {
   const gal = [-0.34, -0.36, 0.27];
   const c = grupo(g, gal[0], gal[1], 0.45);
@@ -428,19 +428,48 @@ function corral(g, rnd, n) {
   return { gal, aves };
 }
 
-function parcelas(g, rnd, n, evitar, colores = [0xe9c949, 0xd9b43a, 0xf0d560, 0xcfa935]) {
-  const sitios = lugares(n, rnd, { sep: 0.28, rmax: 0.64, evitar });
-  const filas = sitios.flatMap(([x, z]) => {
-    const p = grupo(g, x, z, Math.floor(rnd() * 2) * (Math.PI / 2) + 0.3);
-    return [-2, -1, 0, 1, 2].map(i => { const f = grupo(p, i * 0.045, 0); caja(f, 0.03, 0.1 + rnd() * 0.03, 0.2, M(uno(colores, rnd))); return { f, k: x * 4 + z * 3 + i * 0.5 }; });
+// Maizal: hileras de plantas altas con choclos, silo y un carro cargado.
+function maizal(g, rnd) {
+  const silo = [-0.4, -0.38, 0.21], carro = [0.4, -0.06, 0.2], plantas = [];
+  const verde = [0x4f9a3a, 0x5fae42, 0x3f8432], choclo = M(0xf8cc2e), chala = M(0x9ccb5a), flor = M(0xe0c078);
+  for (let fila = 0; fila < 8; fila++) for (let i = 0; i < 11; i++) {
+    const x = -0.7 + i * 0.14 + (rnd() - 0.5) * 0.03, z = -0.68 + fila * 0.185 + (rnd() - 0.5) * 0.02;
+    if (Math.hypot(x, z) > 0.76 || Math.hypot(x, z - FICHA_Z) < 0.36 || [silo, carro].some(([a, b, r]) => Math.hypot(x - a, z - b) < r)) continue;
+    const a = grupo(g, x, z, rnd() * TAU), h = 0.25 + rnd() * 0.07, v = M(uno(verde, rnd));
+    cil(a, 0.006, 0.01, h, 5, v);
+    for (let k = 0; k < 4; k++) {
+      const an = k * 2.4, y = h * (0.2 + k * 0.18), c = Math.cos(an), s = Math.sin(an);
+      palo(a, [0, y, 0], [c * 0.05, y + 0.045, s * 0.05], 0.007, 0.007, v);
+      palo(a, [c * 0.05, y + 0.045, s * 0.05], [c * 0.092, y + 0.012, s * 0.092], 0.007, 0.001, v);
+    }
+    for (const s of i % 2 ? [1] : [1, -1]) {
+      const m = grupo(a, s * 0.018, 0, 0, h * (s > 0 ? 0.5 : 0.62));
+      m.rotation.z = -s * 0.42;
+      cil(m, 0.011, 0.016, 0.06, 7, choclo); cono(m, 0.011, 0.014, 7, choclo, 0, 0.06, 0); cil(m, 0.018, 0.012, 0.026, 6, chala, 0, -0.005, 0);
+    }
+    for (let k = -1; k < 2; k++) palo(a, [0, h, 0], [k * 0.018, h + 0.045, 0.006 * k], 0.003, 0.002, flor);
+    plantas.push({ a, f: x * 4 + z * 3 });
+  }
+  const s = grupo(g, silo[0], silo[1]), chapa = M(0xc8d0d6, { metalness: 0.4, roughness: 0.4 });
+  cil(s, 0.105, 0.105, 0.36, 14, chapa); for (let i = 1; i < 5; i++) cil(s, 0.109, 0.109, 0.008, 14, M(0x98a2aa), 0, i * 0.07, 0);
+  cono(s, 0.12, 0.09, 14, M(0xb83a2c), 0, 0.36, 0); caja(s, 0.05, 0.08, 0.01, M(0x5a3a26), 0, 0, 0.105);
+  const c = grupo(g, carro[0], carro[1], -0.5), mad = M(0x8a5a34);
+  caja(c, 0.19, 0.012, 0.11, mad, 0, 0.045, 0);
+  for (const z of [-0.055, 0.055]) { caja(c, 0.19, 0.04, 0.01, mad, 0, 0.055, z); const r = cil(c, 0.038, 0.038, 0.012, 12, M(0x4a3020), 0.02, 0, z * 1.25); r.rotation.x = Math.PI / 2; r.position.y = 0.038; }
+  for (const x of [-0.09, 0.09]) caja(c, 0.01, 0.04, 0.11, mad, x, 0.055, 0);
+  palo(c, [-0.09, 0.05, 0], [-0.18, 0.012, 0], 0.007, 0.006, mad);
+  for (let i = 0; i < 16; i++) { const m = cil(c, 0.011, 0.014, 0.05, 6, choclo, (rnd() - 0.5) * 0.13, 0, (rnd() - 0.5) * 0.06); m.position.y = 0.075 + rnd() * 0.035; m.rotation.set(1.4, 0, rnd() * 3); }
+  for (const [x, z] of lugares(7, rnd, { sep: 0.12, rmax: 0.74, evitar: [silo] })) { const m = cil(g, 0.009, 0.012, 0.045, 6, choclo, x, 0, z); m.position.y = 0.012; m.rotation.set(Math.PI / 2, 0, rnd() * 3); }
+  // Un cuervo que da vueltas buscando dónde bajar.
+  const cv = new THREE.Group(), n = M(0x1c1a24);
+  bola(cv, 0.022, n, 0, 0, 0, 1).scale.x = 1.6; bola(cv, 0.014, n, 0.038, 0.01, 0, 1); cono(cv, 0.005, 0.02, 4, M(0xf0a030), 0.06, 0, 0).rotation.z = -1.57;
+  const alas = [-1, 1].map(l => { const a = new THREE.Group(); caja(a, 0.03, 0.005, 0.07, n, 0, 0, l * 0.04); cv.add(a); return { a, l }; });
+  g.add(cv);
+  vida(g, mecer(plantas, 1.8), t => {
+    const a = t * 0.8;
+    cv.position.set(Math.cos(a) * 0.48, 0.56 + Math.sin(t * 0.9) * 0.07, Math.sin(a) * 0.38 - 0.08); cv.rotation.y = -a - Math.PI / 2;
+    for (const { a: ala, l } of alas) ala.rotation.x = -l * Math.sin(t * 11) * 0.6;
   });
-  return { sitios, mueve: t => { for (const { f, k } of filas) f.rotation.z = Math.sin(t * 2.2 + k) * 0.13; } };
-}
-
-function trigoGallinas(g, rnd) {
-  const { gal, aves } = corral(g, rnd, 6);
-  const { sitios, mueve } = parcelas(g, rnd, 4, [gal, [0.05, 0, 0.16]]);
-  vida(g, mueve, pasear(g, aves, rnd, [gal, ...sitios.map(([x, z]) => [x, z, 0.16])], 0.68));
 }
 
 function girasoles(g, rnd) {
@@ -662,13 +691,13 @@ export const FUTUROS = {
     { id: 'pantano', nombre: 'Pantano', nota: 'Barro, juncos, nenúfares y una rana.', color: 0x7a6a42, crear: pantano },
   ],
   campos: [
-    { id: 'gallinas', nombre: 'Trigal con gallinas', nota: 'Gallinero, nidos con huevos, gallinas y pollitos sueltos.', color: 0xcdb552, crear: trigoGallinas },
+    { id: 'maiz', nombre: 'Maizal', nota: 'Hileras altas con choclos, silo, carro cargado y un cuervo.', color: 0x9a8a48, crear: maizal },
     { id: 'girasoles', nombre: 'Girasoles', nota: 'Flores que siguen al sol, colmena y abejas.', color: 0x9ab04a, crear: girasoles },
     { id: 'calabazar', nombre: 'Calabazar de Halloween', nota: 'Espantapájaros, calabazas con cara y cuervos.', color: 0x8a6a3a, crear: calabazar },
     { id: 'arrozal', nombre: 'Arrozal en terrazas', nota: 'Terrazas con agua, brotes y campesinos.', color: 0x86b050, crear: arrozal },
   ],
   pradera: [
-    { id: 'corral', nombre: 'Corral de gallinas', nota: 'La versión verde del gallinero, sin trigo.', color: 0x86c25a, crear: praderaGallinas },
+    { id: 'corral', nombre: 'Corral de gallinas', nota: 'Gallinero, nidos con huevos, gallinas y pollitos sueltos.', color: 0x86c25a, crear: praderaGallinas },
     { id: 'chanchos', nombre: 'Chanchos en el barro', nota: 'Chiquero, charco, chanchos y lechones.', color: 0x9ab85a, crear: chanchos },
     { id: 'unicornios', nombre: 'Pradera de unicornios', nota: 'Arcoíris, hongos de colores y destellos.', color: 0xa8e0a0, crear: unicornios },
     { id: 'zombis', nombre: 'Ovejas zombi', nota: 'Costillas al aire, ojos rojos, cripta y manos que asoman.', color: 0x5f6f52, crear: ovejasZombi },
