@@ -138,11 +138,11 @@ function reiniciar() {
   pendientes.clear();
 }
 
-function empezar(civ, bots, opciones = null, color = null, skins = null) {
+function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBots = null) {
   reiniciar();
   rol = 'solo';
   YO = 0;
-  e = R.crearPartida({ humanos: [{ civ, nombre: 'Vos', color, skins }], bots, opciones });
+  e = R.crearPartida({ humanos: [{ civ, nombre: 'Vos', color, skins }], bots, opciones, skinsBots });
   mundo.girarSolo(false);
   armarMapa();
   arrancar();
@@ -217,7 +217,7 @@ function iniciarSala(m) {
   ui.enJuego();
   if (sala && sala.anfitrion === miAsiento) {
     rol = 'anfitrion';
-    e = R.crearPartida({ humanos: m.humanos, bots: m.bots, opciones: m.op });
+    e = R.crearPartida({ humanos: m.humanos, bots: m.bots, opciones: m.op, skinsBots: ui.skinsBots() });
     armarMapa();
     arrancar();
   } else {

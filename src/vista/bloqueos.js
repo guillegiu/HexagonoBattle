@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { M, poner, caja, cil, cono } from './modelos.js';
 import { FICHA_Z, lugares } from './piezas.js';
-import { mat, luz, oro, en, talud, bola, torno, barra, suelto, secoArbol, lapida, fundir } from './construcciones.js';
+import { mat, luz, oro, en, talud, bola, torno, barra, suelto, secoArbol, fundir } from './construcciones.js';
 
 const TAU = Math.PI * 2;
 const NEGRO = () => M(0x17120f);
@@ -213,34 +213,47 @@ function dragon(k, g) {
   senal(k, g, 0x2a120a, s => { const q = en(s, 0, 0.035, 0, 1.75, -0.005); q.rotation.x = 0.25; cabezaDragon(q, M(0xd23a28), osc); });
 }
 
-// ---------- Esqueletos
+// ---------- Nube tóxica
 
 function calavera(q, y = 0, ojos = 0x6dffa8) {
   bola(q, 0.05, HUESO(), 0, y, 0, 0.95); caja(q, 0.052, 0.03, 0.04, HUESO(), 0, y - 0.06, 0.018);
   for (const s of [-1, 1]) { bola(q, 0.0165, NEGRO(), s * 0.02, y + 0.002, 0.038); bola(q, 0.0075, luz(ojos, 1), s * 0.02, y + 0.002, 0.051); }
   cono(q, 0.007, 0.014, 3, NEGRO(), 0, y - 0.024, 0.047); for (let i = -1; i <= 1; i++) caja(q, 0.003, 0.02, 0.003, NEGRO(), i * 0.013, y - 0.058, 0.038);
 }
-function esqueleto(k, g, x, z, rot, s, i) {
-  let brazo;
-  const q = figura(g, x, z, rot, s, q => {
-    for (const a of [-1, 1]) { barra(q, [a * 0.022, 0, 0.004], [a * 0.02, 0.075, 0], 0.0075, 0.0065, HUESO()); caja(q, 0.02, 0.008, 0.036, HUESO(), a * 0.022, 0, 0.01); }
-    caja(q, 0.055, 0.016, 0.026, HUESO(), 0, 0.072, 0); barra(q, [0, 0.08, 0], [0, 0.17, 0], 0.007, 0.007, HUESO()); for (let j = 0; j < 3; j++) { const r = poner(q, new THREE.TorusGeometry(0.031 - j * 0.004, 0.0048, 4, 10), HUESO(), 0, 0.15 - j * 0.02, 0.006); r.rotation.x = Math.PI / 2; r.scale.y = 0.7; }
-    calavera(q, 0.222); if (i % 2) { torno(q, [[0.056, 0], [0.05, 0.026], [0.024, 0.046], [0.0005, 0.05]], M(0x6d6a72), 0, 0.236, 0, 9); for (const a of [-1, 1]) barra(q, [a * 0.045, 0.255, 0], [a * 0.085, 0.29, 0], 0.01, 0.001, HUESO()); }
-    barra(q, [-0.036, 0.16, 0], [-0.06, 0.105, 0.03], 0.006, 0.005, HUESO()); const e = cil(q, 0.045, 0.045, 0.01, 10, M(0x5a4632), -0.062, 0, 0); e.rotation.x = Math.PI / 2; e.position.set(-0.062, 0.105, 0.045); bola(q, 0.013, M(0x8a8890), -0.062, 0.105, 0.052);
-    brazo = suelto(q, 0.036, 0.16, 0); barra(brazo, [0, 0, 0], [0.026, -0.03, 0.036], 0.006, 0.005, HUESO()); caja(brazo, 0.03, 0.007, 0.012, M(0x4a3a2a), 0.026, -0.02, 0.036); talud(brazo, 0.015, 0.005, 0.004, 0.003, 0.115, M(0xa9b4b0), 0.026, -0.016, 0.036); fundir(brazo);
+function nubeToxica(k, g) {
+  const { rnd } = k, acido = luz(0x9dff2a, 0.75), oscuro = M(0x26301a);
+  manto(g, 0x1c2608, 0.62);
+  // Charcos de ácido que burbujean, con el borde quemado.
+  const charcos = [[-0.42, 0.22, 0.17], [0.44, 0.2, 0.15], [0.02, -0.12, 0.2], [-0.3, -0.46, 0.15], [0.36, -0.42, 0.16], [-0.34, 0.6, 0.1], [0.35, 0.6, 0.1]];
+  for (const [x, z, q] of charcos) for (const [e, m, y] of [[1.22, oscuro, 0], [1, acido, 0.004], [0.62, luz(0xd8ff6a, 0.9), 0.007]]) { const c = cil(g, q * e, q * e, 0.012, 11, m, x, y, z); c.scale.z = 0.78; c.rotation.y = x * 9; }
+  copias(k, g, new THREE.SphereGeometry(1, 8, 6), luz(0xc8ff5a, 0.8), 28, (o, n, t) => {
+    const [x, z, q] = charcos[n % charcos.length], u = (t * (0.45 + (n % 4) * 0.12) + n * 0.618) % 1, a = n * 2.4;
+    o.position.set(x + Math.cos(a) * q * 0.65, 0.012 + u * 0.03, z + Math.sin(a) * q * 0.5); o.scale.setScalar(u > 0.93 ? 0.0001 : 0.008 + u * 0.024);
   });
-  // Cada tanto se hunden en la tierra y vuelven a salir.
-  k.vivos.push(t => { const u = Math.min(1, Math.max(0, Math.sin(t * 0.55 + i * 1.4) * 4 + 3.2)); q.position.y = -0.3 * s * (1 - u); q.rotation.y = rot + Math.sin(t * 1.1 + i) * 0.25; q.rotation.z = Math.sin(t * 6 + i) * 0.04; brazo.rotation.x = -0.3 + Math.sin(t * 3.4 + i * 2) * 0.6; });
-}
-function esqueletos(k, g) {
-  manto(g, 0x0c1410, 0.5);
-  // Cerco de costillas gigantes.
-  lados(3, (x, z, rot, i) => { const q = en(g, x, z, rot), h = 0.2 + (i % 3 === 1 ? 0.06 : 0); barra(q, [0, 0, 0], [0, h * 0.55, 0.035], 0.02, 0.016, HUESO(), 6); barra(q, [0, h * 0.55, 0.035], [0, h, -0.02], 0.016, 0.009, HUESO(), 6); barra(q, [0, h, -0.02], [0, h * 1.2, -0.08], 0.009, 0.001, HUESO(), 6); });
-  [[-0.31, 0.55, 0.35], [0.32, 0.56, -0.35], [-0.12, 0.13, 0.05], [0.19, 0.12, -0.1], [-0.52, 0.0, 0.7], [0.53, -0.12, -0.6]].forEach(([x, z, r], i) => { cil(g, 0.075, 0.09, 0.014, 9, M(0x3b2f26), x, 0, z); esqueleto(k, g, x, z, r, 1.12, i); });
-  for (const [x, z, r] of [[-0.35, -0.35, 0.3], [0.05, -0.42, 0], [0.38, -0.42, -0.3], [-0.2, -0.6, 0.1]]) lapida(g, x, z, r, 2.1, x > 0);
-  secoArbol(g, -0.55, -0.32, 0.4, 1); secoArbol(g, 0.62, 0.18, 0.3, 3);
-  sube(k, g, 18, { color: 0x6dffa8, tam: 0.02, alto: 0.6, vel: 0.22, opacidad: 0.85 }); sube(k, g, 12, { color: 0x4aa878, tam: 0.13, alto: 0.12, opacidad: 0.16, vel: 0.12, crece: true });
-  senal(k, g, 0x14241c, s => { const q = en(s, 0, 0.02, 0, 2.35, 0.03); calavera(q); });
+  // Barriles que pierden, con la marca de veneno.
+  for (const [x, z, giro, caido] of [[-0.56, -0.02, 0.5, 1], [0.58, -0.06, -0.6, 0], [0.5, 0.42, -0.5, 1], [-0.52, 0.42, 0.4, 0], [0.1, -0.6, 0.2, 0]]) {
+    const b = en(g, x, z, giro); if (caido) { b.rotation.set(Math.PI / 2, 0, giro); b.position.y = 0.062; b.position.z -= 0.07; }
+    cil(b, 0.062, 0.062, 0.15, 12, M(0xe0b422), 0, 0, 0); for (const y of [0, 0.066, 0.138]) cil(b, 0.066, 0.066, 0.013, 12, M(0x3a3a34), 0, y, 0);
+    cil(b, 0.05, 0.05, 0.006, 12, acido, 0, 0.149, 0);
+    const c = en(b, 0, 0.1, 0.058, 0.42, 0); c.position.set(0, 0.112, 0.058); c.scale.setScalar(0.42); calavera(c, 0, 0x9dff2a);
+    if (!caido) for (const [a, l] of [[0.5, 0.11], [1.5, 0.07], [-0.4, 0.09]]) barra(b, [Math.sin(a) * 0.064, 0.15, Math.cos(a) * 0.064], [Math.sin(a) * 0.066, 0.15 - l, Math.cos(a) * 0.066], 0.008, 0.012, acido, 5);
+  }
+  // Lo que quedó de la casilla: árboles secos y pasto quemado.
+  secoArbol(g, -0.2, -0.62, 0.34, 1); secoArbol(g, 0.62, -0.26, 0.28, 3); secoArbol(g, -0.66, 0.2, 0.24, 2);
+  lados(6, (x, z, rot, n) => { for (const q of [-1, 0, 1]) barra(g, [x, 0, z], [x + q * 0.022 + (rnd() - 0.5) * 0.02, 0.06 + rnd() * 0.05, z + (rnd() - 0.5) * 0.04], 0.007, 0.001, n % 2 ? M(0x4a4a22) : M(0x6a7020), 4); });
+  // La nube: un manto espeso que se retuerce, y en el medio una cara de calavera que se forma con el gas.
+  const verdes = [0x5f9a1e, 0x86c42c, 0xb4e84a], bultos = Array.from({ length: 48 }, (_, n) => { const a = n * 2.4, q = Math.sqrt(n / 48) * 0.62; return [Math.cos(a) * q * 1.08, 0.6 + (rnd() - 0.5) * 0.17, -0.28 + Math.sin(a) * q * 0.62, 0.11 + rnd() * 0.075]; });
+  verdes.forEach((c, m) => { const l = bultos.filter((_, n) => n % 3 === m); copias(k, g, new THREE.IcosahedronGeometry(1, 2), mat(c, { transparent: true, opacity: 0.6, depthWrite: false, emissive: c, emissiveIntensity: 0.22 }), l.length, (o, n, t) => { const [x, y, z, q] = l[n], f = n * 1.9 + m; o.position.set(x + Math.sin(t * 0.7 + f) * 0.045, y + Math.sin(t * 0.9 + f * 1.3) * 0.03, z + Math.cos(t * 0.6 + f) * 0.04); o.scale.setScalar(q * (1 + Math.sin(t * 1.2 + f) * 0.13)); }); });
+  const cara = suelto(g, 0, 0.62, 0.15), gas = mat(0xd2f47a, { emissive: 0x8ac42a, emissiveIntensity: 0.35 }), hueco = M(0x18220a), ojo = luz(0xeaff7a, 1.2);
+  bola(cara, 0.17, gas, 0, 0.03, -0.02); for (const q of [-1, 1]) { bola(cara, 0.085, gas, q * 0.1, -0.045, 0.02); const h = bola(cara, 0.048, hueco, q * 0.066, 0.022, 0.122); h.scale.y = 1.2; bola(cara, 0.017, ojo, q * 0.062, 0.018, 0.163); }
+  cono(cara, 0.02, 0.045, 3, hueco, 0, -0.062, 0.142);
+  const boca2 = suelto(cara, 0, -0.1, 0.02); bola(boca2, 0.085, gas, 0, -0.025, 0); for (let n = -2; n <= 2; n++) caja(boca2, 0.008, 0.045, 0.012, hueco, n * 0.027, -0.03, 0.08 - Math.abs(n) * 0.006); fundir(boca2);
+  k.vivos.push(t => { cara.position.y = 0.62 + Math.sin(t * 1.1) * 0.025; cara.rotation.set(-0.35 + Math.sin(t * 0.8) * 0.06, Math.sin(t * 0.55) * 0.35, Math.sin(t * 0.9) * 0.07); boca2.position.y = -0.1 - Math.max(0, Math.sin(t * 1.6)) * 0.035; });
+  // Gotas de ácido que caen, vapor que brota de los charcos y bruma a ras del piso.
+  copias(k, g, new THREE.SphereGeometry(1, 6, 5), acido, 22, (o, n, t) => { const a = n * 2.4, q = 0.6 * Math.sqrt(n / 22), u = (t * 0.6 + n * 0.618) % 1; o.position.set(Math.cos(a) * q, 0.52 * (1 - u * u) + 0.01, -0.28 + Math.sin(a) * q * 0.6); o.scale.set(0.008, 0.02, 0.008); });
+  for (const [x, z] of charcos.slice(0, 5)) sube(k, g, 5, { color: 0xa8e83a, tam: 0.05, alto: 0.34, r: 0.08, opacidad: 0.26, vel: 0.24, crece: true, cx: x, cz: z });
+  sube(k, g, 12, { color: 0x8fc832, tam: 0.12, alto: 0.12, r: 0.66, opacidad: 0.14, vel: 0.12, crece: true });
+  senal(k, g, 0x1e2a0c, s => { const q = en(s, 0, 0.03, 0, 2.1, 0.03); for (const a of [-1, 1]) { barra(q, [-0.068, a * 0.034 - 0.045, -0.004], [0.068, -a * 0.034 - 0.045, -0.004], 0.009, 0.009, HUESO(), 6); for (const b of [-1, 1]) bola(q, 0.013, HUESO(), b * 0.07, -a * b * 0.034 - 0.045, -0.004); } calavera(q, 0.005, 0x9dff2a); }, 1.32);
 }
 
 // ---------- Arañas
@@ -319,8 +332,65 @@ function boca(q, color) {
   // Dos mandíbulas que se abren desde el fondo.
   return [1, -1].map(s => { const m = suelto(q); const c = poner(m, new THREE.SphereGeometry(0.075, 12, 6, 0, TAU, 0, Math.PI / 2), mat(color, { side: THREE.DoubleSide }), 0, 0, 0.075); c.scale.set(0.9, 0.62 * s, 1); const d = poner(m, new THREE.CircleGeometry(0.066, 14).rotateX(-Math.PI / 2 * s), M(0xe0407a), 0, s * 0.004, 0.075); d.scale.x = 0.9; for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI, x = Math.cos(a) * 0.064, z = 0.075 + Math.sin(a) * 0.071; barra(m, [x, 0, z], [x * 1.08, -s * 0.034, z + 0.008 * Math.sin(a)], 0.0055, 0.0008, M(0xf6f0d0), 4); } fundir(m); return m; });
 }
+// Enredaderas: guías que trepan por los bordes, cruzan en arco y se arrastran por toda la casilla sin tapar el número.
+function enredaderas(k, g) {
+  const verdes = [M(0x3f7a2c), M(0x2c5a22), M(0x568f34), M(0x4a5a26)], { rnd } = k, hojas = [], puas = [];
+  const dentro = (x, z) => Math.max(...[0, 1, 2].map(i => { const a = Math.PI / 3 * i; return Math.abs(Math.cos(a) * x + Math.sin(a) * z); })) < 0.78;
+  const libre = (x, z, q = 0.35) => Math.hypot(x, z - FICHA_Z) > q;
+  const guia = (pts, grosor, i, cada = 0.05) => {
+    const c = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), largo = c.getLength();
+    poner(g, new THREE.TubeGeometry(c, Math.max(8, Math.round(largo / 0.035)), grosor, 5), verdes[i % verdes.length], 0, 0, 0);
+    for (let d = cada; d < largo; d += cada) { const p = c.getPointAt(d / largo); (rnd() < 0.72 ? hojas : puas).push({ p, a: rnd() * TAU, b: (rnd() - 0.5) * 1.4, e: 0.75 + rnd() * 0.7, f: rnd() * TAU }); }
+  };
+  // Bordes: cinco guías trenzadas por lado, cada una a otra altura.
+  for (let l = 0; l < 6; l++) {
+    const m = (Math.PI / 180) * (60 + 60 * l), cx = Math.cos(m), cz = Math.sin(m);
+    for (let v = 0; v < 5; v++) {
+      const f = rnd() * TAU, pts = [];
+      for (let j = 0; j <= 9; j++) { const u = -0.31 + (j / 9) * 0.62, d = 0.755 + Math.sin(j * 1.5 + f) * 0.035; pts.push([cx * d - cz * u, 0.02 + Math.abs(Math.sin(j * 0.95 + f)) * (0.1 + v * 0.045), cz * d + cx * u]); }
+      guia(pts, 0.011 + (v % 3) * 0.005, l + v);
+    }
+  }
+  // Rastreras: entran desde los bordes serpenteando y esquivan la ficha.
+  for (let i = 0; i < 26; i++) {
+    const m = (i / 26) * TAU + rnd() * 0.2;
+    let x = Math.cos(m) * 0.74, z = Math.sin(m) * 0.74, a = m + Math.PI + (rnd() - 0.5);
+    const pts = [[x, 0.02, z]], vira = rnd() < 0.5 ? 1 : -1;
+    for (let j = 0; j < 9; j++) {
+      a += Math.sin(j * 1.3 + i) * 0.55 + vira * 0.12;
+      let ok = false;
+      for (let q = 0; q < 12 && !ok; q++) { const nx = x + Math.cos(a) * 0.11, nz = z + Math.sin(a) * 0.11; if (dentro(nx, nz) && libre(nx, nz)) { x = nx; z = nz; ok = true; } else a += 0.5 * vira; }
+      if (!ok) break;
+      pts.push([x, 0.014 + (j % 2) * 0.03 + rnd() * 0.025, z]);
+    }
+    if (pts.length > 3) guia(pts, 0.008 + rnd() * 0.008, i);
+  }
+  // Arcos: lianas gruesas que cruzan de lado a lado por detrás del número, con guías que cuelgan.
+  for (const [ax, az, bx, bz, h] of [[-0.7, 0.02, 0.05, -0.72, 0.4], [0.7, 0.05, -0.12, -0.7, 0.46], [-0.6, -0.4, 0.62, -0.36, 0.56], [-0.72, 0.2, -0.3, -0.62, 0.33], [0.72, 0.22, 0.32, -0.6, 0.35], [-0.4, 0.6, -0.72, -0.05, 0.27], [0.42, 0.6, 0.72, -0.08, 0.29]]) {
+    const n = 9, en1 = j => { const u = j / n; return [ax + (bx - ax) * u + Math.sin(u * 9 + h * 20) * 0.03, 0.01 + Math.sin(u * Math.PI) * h, az + (bz - az) * u + Math.cos(u * 8) * 0.03]; };
+    const eje = Array.from({ length: n + 1 }, (_, j) => en1(j));
+    guia(eje, 0.021, 1, 0.045);
+    // Otra más fina que se enrosca alrededor.
+    guia(Array.from({ length: 28 }, (_, j) => { const p = en1((j / 27) * n), w = j * 1.15; return [p[0] + Math.cos(w) * 0.03, Math.max(0.01, p[1] + Math.sin(w) * 0.03), p[2] + Math.cos(w) * 0.012]; }), 0.0085, 2, 0.07);
+    for (const j of [3, 5, 6]) { const p = en1(j), l = p[1] * (0.45 + rnd() * 0.35); guia([p, [p[0] + 0.02, p[1] - l * 0.4, p[2]], [p[0] - 0.015, p[1] - l * 0.75, p[2] + 0.015], [p[0] + 0.02, p[1] - l, p[2]]], 0.006, j, 0.04); }
+  }
+  // Hojas en forma de corazón, que tiemblan, y espinas.
+  const f = new THREE.Shape(); f.moveTo(0, 0); f.bezierCurveTo(0.6, -0.25, 0.85, 0.4, 0, 1.15); f.bezierCurveTo(-0.85, 0.4, -0.6, -0.25, 0, 0);
+  const hoja = new THREE.ShapeGeometry(f, 4).rotateX(-Math.PI / 2);
+  const tonos = [0x5fa83c, 0x78bb45, 0x3f8a34];
+  tonos.forEach((c, n) => { const l = hojas.filter((_, i) => i % 3 === n); copias(k, g, hoja, mat(c, { side: THREE.DoubleSide }), l.length, (o, i, t) => { const h = l[i]; o.position.copy(h.p); o.rotation.set(0.35 + Math.sin(t * 1.8 + h.f) * 0.14, h.a, h.b, 'YXZ'); o.scale.setScalar(0.042 * h.e); }); });
+  copias(k, g, new THREE.ConeGeometry(0.008, 0.045, 4).translate(0, 0.022, 0), M(0xd8c890), puas.length, (o, i) => { const h = puas[i]; o.position.copy(h.p); o.rotation.set(h.b, h.a, h.b); });
+  // Zarcillos enroscados que se estiran buscando algo que atrapar.
+  [[-0.62, 0.14], [0.63, 0.12], [-0.2, -0.55], [0.24, -0.52], [-0.55, -0.12], [0.56, -0.1], [-0.36, 0.56], [0.36, 0.56]].forEach(([x, z], i) => {
+    const q = suelto(g, x, 0, z), pts = [];
+    for (let j = 0; j <= 22; j++) { const u = j / 22, w = Math.max(0, u - 0.45) * 17, d = 0.055 * Math.max(0, u - 0.4) * (1.9 - u); pts.push(new THREE.Vector3(Math.sin(u * 3) * 0.05 + Math.cos(w) * d, u * 0.36, Math.sin(w) * d)); }
+    poner(q, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0095, 5), verdes[i % 3], 0, 0, 0);
+    k.vivos.push(t => { q.rotation.set(Math.sin(t * 1.3 + i) * 0.22, Math.sin(t * 0.8 + i) * 0.7, Math.cos(t * 1.1 + i * 2) * 0.22); q.scale.y = 1 + Math.sin(t * 1.7 + i) * 0.12; });
+  });
+}
 function selva(k, g) {
-  manto(g, 0x0c1c08, 0.4);
+  manto(g, 0x0c1c08, 0.5);
+  enredaderas(k, g);
   const tallo = M(0x3f7a2c), osc = M(0x2c5a22), espina = M(0xd8c890);
   // Zarzas con espinas en cada lado.
   for (let i = 0; i < 6; i++) { const m = (Math.PI / 180) * (60 + 60 * i), q = en(g, Math.cos(m) * 0.75, Math.sin(m) * 0.75, Math.PI / 2 - m); for (let v = 0; v < 3; v++) { let p = null; for (let j = 0; j <= 10; j++) { const u = j / 10, c = [-0.27 + u * 0.54, 0.05 + Math.abs(Math.sin(u * Math.PI * 2 + v * 1.1)) * (0.13 - v * 0.02), Math.sin(u * 9 + v * 2) * 0.03]; if (p) { barra(q, p, c, 0.0155, 0.0155, v % 2 ? osc : tallo, 6); if (j % 2) barra(q, c, [c[0] + 0.012, c[1] + 0.045, c[2] + (v - 1) * 0.03], 0.0075, 0.0008, espina, 4); else { const h = bola(q, 0.026, M(0x5fa83c), c[0], c[1] + 0.012, c[2] + 0.018, 0.25); h.scale.x = 1.3; } } p = c; } } }
@@ -336,32 +406,87 @@ function selva(k, g) {
 
 // ---------- Helada
 
-function hielos(k, g) {
-  manto(g, 0xe6f4ff, 0.72);
-  const h1 = mat(0xa8e0ff, { roughness: 0.08, transparent: true, opacity: 0.88, emissive: 0x2a88cc, emissiveIntensity: 0.25 }), nieve = M(0xf6fbff), pelo = M(0xf2f6fa), cara = M(0x6aa8d8);
-  const pua = (x, z, h, r, ix, iz) => barra(g, [x, 0, z], [x + ix, h, z + iz], r, 0.001, h1, 6);
-  lados(4, (x, z, rot, i) => { const h = 0.17 + ((i * 5) % 4) * 0.045, c = Math.sin(rot), d = Math.cos(rot); pua(x, z, h, 0.04, c * 0.05, d * 0.05); pua(x + d * 0.045, z - c * 0.045, h * 0.6, 0.026, d * 0.05, -c * 0.05); });
-  lugares(9, k.rnd, { rmax: 0.66, sep: 0.2, libre: 0.36, evitar: [[0, -0.15, 0.3]] }).forEach(([x, z], i) => { if (i % 2) bola(g, 0.07, nieve, x, 0.0, z, 0.55); else { pua(x, z, 0.2, 0.034, 0.02, 0); pua(x + 0.03, z + 0.01, 0.12, 0.024, 0.045, 0.02); pua(x - 0.03, z, 0.13, 0.024, -0.04, 0.01); } });
-  // Yeti.
-  const caraYeti = (q, y, z) => { bola(q, 0.085, pelo, 0, y, z, 0.95); const f = bola(q, 0.062, cara, 0, y - 0.006, z + 0.034, 0.85); f.scale.z = 0.85; for (const s of [-1, 1]) { bola(q, 0.013, M(0xffffff), s * 0.024, y + 0.012, z + 0.081); bola(q, 0.0065, NEGRO(), s * 0.023, y + 0.011, z + 0.092); caja(q, 0.036, 0.011, 0.014, pelo, s * 0.026, y + 0.024, z + 0.079).rotation.z = s * 0.35; barra(q, [s * 0.055, y + 0.055, z], [s * 0.105, y + 0.105, z - 0.005], 0.017, 0.001, M(0x8a94a8), 6); cono(q, 0.0055, 0.02, 4, M(0xffffff), s * 0.017, y - 0.04, z + 0.083); } caja(q, 0.055, 0.013, 0.012, M(0x20304a), 0, y - 0.045, z + 0.075); };
-  let br; const y = figura(g, 0, -0.13, 0, 1.35, q => { for (const s of [-1, 1]) { cil(q, 0.045, 0.052, 0.08, 8, pelo, s * 0.05, 0, 0); caja(q, 0.075, 0.024, 0.1, cara, s * 0.052, 0, 0.022); } bola(q, 0.115, pelo, 0, 0.165, 0, 1.05); const p = bola(q, 0.075, M(0xd4e6f4), 0, 0.155, 0.056, 1.1); p.scale.z = 0.9; caraYeti(q, 0.31, 0.02); br = [-1, 1].map(s => { const b = suelto(q, s * 0.1, 0.225, 0); barra(b, [0, 0, 0], [s * 0.065, 0.11, 0.02], 0.043, 0.036, pelo, 8); bola(b, 0.045, cara, s * 0.072, 0.135, 0.024); fundir(b); return b; }); });
-  k.vivos.push(t => { const u = Math.sin(t * 1.5); y.rotation.y = Math.sin(t * 0.7) * 0.4; y.position.y = Math.abs(Math.sin(t * 3)) * 0.02; br.forEach((b, i) => { b.rotation.z = (i ? -1 : 1) * (0.35 + u * 0.35); b.rotation.x = Math.sin(t * 6 + i * Math.PI) * 0.18; }); });
-  copias(k, g, new THREE.OctahedronGeometry(1), brasaMat(0xffffff, 0.95), 60, (o, i, t) => { const a = i * 2.4 + t * 0.4, r = 0.78 * Math.sqrt(i / 60), u = (t * 0.28 + i * 0.618) % 1; o.position.set(Math.cos(a) * r, 0.85 * (1 - u), Math.sin(a) * r); o.rotation.set(t + i, t * 1.3, 0); o.scale.setScalar(0.0095 * Math.min(1, (1 - u) * 6)); });
-  senal(k, g, 0x1c4a78, s => { const q = en(s, 0, 0.015, 0, 1.55, 0); caraYeti(q, 0, 0); });
+// Bloque de hielo tallado: anillos irregulares que se angostan hasta una cresta corrida, azul abajo y blanco arriba.
+function tempano(padre, x, z, r, h, rnd, { n = 9, dx = 0, dz = 0, y = 0 } = {}) {
+  const capas = [[-0.06, 1.06], [0.07, 1], [0.16, 0.9], [0.4, 0.74], [0.64, 0.5], [0.85, 0.27], [1, 0.07]], pos = [], col = [], ruido = Array.from({ length: n }, () => 0.8 + rnd() * 0.34);
+  const hondo = new THREE.Color(0x1f86b8), medio = new THREE.Color(0x8fd8f2), blanco = new THREE.Color(0xe6f7ff);
+  const v = capas.map(([u, e]) => Array.from({ length: n }, (_, i) => { const a = (i / n) * TAU + u * 0.35, q = r * e * ruido[i] * (0.93 + rnd() * 0.14); return [Math.cos(a) * q + dx * u, (u + (u > 0.1 && u < 1 ? (rnd() - 0.5) * 0.09 : 0)) * h, Math.sin(a) * q + dz * u, u]; }));
+  const cumbre = [dx, h * 1.04, dz, 1.05];
+  const tri = (...p) => { const tono = 0.94 + rnd() * 0.1; for (const q of p) { pos.push(q[0], q[1], q[2]); const c = q[3] < 0.3 ? hondo.clone().lerp(medio, Math.max(0, q[3]) / 0.3) : medio.clone().lerp(blanco, Math.min(1, (q[3] - 0.3) / 0.35)); col.push(c.r * tono, c.g * tono, c.b * tono); } };
+  for (let c = 0; c < v.length - 1; c++) for (let i = 0; i < n; i++) { const m = (i + 1) % n; tri(v[c][i], v[c + 1][i], v[c][m]); tri(v[c][m], v[c + 1][i], v[c + 1][m]); }
+  for (let i = 0; i < n; i++) tri(v[v.length - 1][i], cumbre, v[v.length - 1][(i + 1) % n]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  return poner(padre, geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.22, emissive: 0x2a8cc8, emissiveIntensity: 0.3 }), x, y, z);
 }
-
-// ---------- Lista
-
+function hielos(k, g) {
+  const { rnd } = k;
+  // Agua helada que inundó la casilla, con espuma alrededor del témpano.
+  const fondo = suelto(g);
+  sinSombra(poner(fondo, new THREE.CylinderGeometry(0.955, 0.955, 0.014, 6), M(0x1a6a94, { roughness: 0.15 }), 0, 0.009, 0));
+  // El témpano: un macizo con tres picos que se mece despacio.
+  const gran = suelto(g, 0, 0, -0.2);
+  tempano(gran, 0, 0, 0.42, 0.86, rnd, { n: 11, dx: -0.05, dz: -0.05 });
+  tempano(gran, 0.33, 0.02, 0.25, 0.52, rnd, { n: 8, dx: 0.05 });
+  tempano(gran, -0.35, 0.03, 0.26, 0.6, rnd, { n: 8, dx: -0.03, dz: -0.04 });
+  tempano(gran, 0.12, -0.32, 0.23, 0.4, rnd, { n: 8 });
+  const espuma = suelto(g, 0, 0.02, -0.2), me = brasaMat(0xe8fbff, 0.5);
+  const orilla = [0, 1].map(() => { const o = sinSombra(poner(suelto(espuma), new THREE.RingGeometry(0.94, 1, 40).rotateX(-Math.PI / 2), me.clone(), 0, 0, 0)); return o; });
+  k.vivos.push(t => {
+    gran.position.y = Math.sin(t * 0.9) * 0.012; gran.rotation.set(Math.sin(t * 0.7) * 0.018, 0, Math.cos(t * 0.6) * 0.022);
+    orilla.forEach((o, i) => { const u = (t * 0.22 + i * 0.5) % 1, e = 0.5 + u * 0.2; o.scale.set(e * 1.2, 1, e); o.material.opacity = 0.55 * (1 - u); });
+  });
+  // Bloques sueltos que cierran los seis lados y placas de hielo quebradas.
+  lados(3, (x, z, rot, i) => { const q = suelto(g, x * 0.93, 0, z * 0.93); tempano(q, 0, 0, 0.075 + rnd() * 0.03, Math.hypot(x, z - FICHA_Z) < 0.42 ? 0.05 : 0.15 + ((i * 5) % 4) * 0.045, rnd, { n: 6, dx: (rnd() - 0.5) * 0.05 }); k.vivos.push(t => { q.position.y = Math.sin(t * 1.3 + i) * 0.012; q.rotation.z = Math.sin(t + i * 2) * 0.05; }); });
+  const placa = mat(0xe4f6ff, { roughness: 0.2, flatShading: true });
+  [[-0.46, 0.34, 0.12], [0.47, 0.33, 0.13], [-0.6, 0.1, 0.09], [0.62, 0.1, 0.085], [-0.3, 0.6, 0.075], [0.31, 0.6, 0.08]].forEach(([x, z, r], i) => {
+    const q = suelto(g, x, 0.02, z); const c = cil(q, r * 0.92, r, 0.026, 5 + (i % 3), placa, 0, 0, 0); c.scale.z = 0.8;
+    if (i < 2) pinguino(q, i);
+    k.vivos.push(t => { q.position.y = 0.02 + Math.sin(t * 1.2 + i * 1.9) * 0.008; q.rotation.set(Math.sin(t * 1.1 + i) * 0.05, i + Math.sin(t * 0.3 + i) * 0.3, Math.cos(t + i) * 0.05); });
+  });
+  function pinguino(q, i) {
+    const p = suelto(q, 0, 0.026, 0), n = NEGRO(), b = M(0xffffff), o = M(0xf09a2a); p.rotation.y = i ? -1.6 : 0.3; p.scale.setScalar(1.15);
+    const cu = bola(p, 0.036, n, 0, 0.05, 0); cu.scale.y = 1.35; const pa = bola(p, 0.029, b, 0, 0.046, 0.013); pa.scale.y = 1.35; bola(p, 0.024, n, 0, 0.108, 0.003);
+    for (const s of [-1, 1]) { bola(p, 0.009, b, s * 0.009, 0.112, 0.02); bola(p, 0.004, n, s * 0.009, 0.113, 0.029); caja(p, 0.018, 0.007, 0.028, o, s * 0.014, 0, 0.012); }
+    barra(p, [0, 0.104, 0.024], [0, 0.101, 0.046], 0.006, 0.001, o, 4);
+    fundir(p);
+    const alas = [-1, 1].map(s => { const a = suelto(p, s * 0.033, 0.075, 0); caja(a, 0.007, 0.05, 0.024, n, s * 0.004, -0.045, 0); return a; });
+    k.vivos.push(t => { p.rotation.z = Math.sin(t * 5 + i) * 0.1; alas.forEach((a, m) => { a.rotation.z = (m ? 1 : -1) * (0.35 + Math.abs(Math.sin(t * 5 + i)) * 0.5); }); });
+  }
+  // Cada tanto se desprende un pedazo, cae al agua y salpica.
+  const trozo = suelto(g), onda = sinSombra(poner(g, new THREE.RingGeometry(0.82, 1, 28).rotateX(-Math.PI / 2), brasaMat(0xffffff, 0.8), 0.4, 0.024, 0.18));
+  suelto(g).add(onda);
+  tempano(trozo, 0, -0.03, 0.055, 0.1, rnd, { n: 6 });
+  k.vivos.push(t => {
+    const u = (t % 5.5) / 5.5, c = Math.min(1, u / 0.14);
+    trozo.position.set(0.3 + c * 0.1, u < 0.14 ? 0.5 * (1 - c * c) : -0.02 + Math.sin(t * 5) * 0.02 * (1 - u), -0.02 + c * 0.2); trozo.rotation.set(c * 2.5, 0, c * 1.4); trozo.scale.setScalar(u > 0.85 ? Math.max(0.001, (1 - u) / 0.15) : 1);
+    const w = Math.max(0, Math.min(1, (u - 0.14) / 0.2)); onda.scale.set(0.03 + w * 0.17, 1, 0.03 + w * 0.17); onda.material.opacity = w > 0 && w < 1 ? 0.85 * (1 - w) : 0;
+  });
+  // Nieve fina, bruma fría y destellos sobre las caras del hielo.
+  copias(k, g, new THREE.OctahedronGeometry(1), brasaMat(0xffffff, 0.95), 45, (o, i, t) => { const a = i * 2.4 + t * 0.4, r = 0.78 * Math.sqrt(i / 45), u = (t * 0.2 + i * 0.618) % 1; o.position.set(Math.cos(a) * r, 1 * (1 - u), Math.sin(a) * r); o.rotation.set(t + i, t * 1.3, 0); o.scale.setScalar(0.0085 * Math.min(1, (1 - u) * 6)); });
+  sube(k, g, 9, { color: 0xe6f6ff, tam: 0.1, alto: 0.14, r: 0.6, y: 0.03, opacidad: 0.16, vel: 0.12, crece: true, cz: -0.15 });
+  // Símbolo: el témpano con su parte hundida bajo la línea del agua.
+  senal(k, g, 0x12466e, s => {
+    const q = suelto(s, 0, -0.02, 0.02); q.scale.setScalar(0.92);
+    tempano(q, 0, 0, 0.115, 0.17, rnd, { n: 7, dx: -0.02 });
+    const h = tempano(q, 0, 0, 0.13, 0.13, rnd, { n: 7, dx: 0.02 }); h.rotation.x = Math.PI;
+    h.material.color.set(0x5ab4e0);
+    caja(q, 0.36, 0.012, 0.03, luz(0x8ae6ff, 0.6), 0, -0.004, 0.09);
+    return t => { q.rotation.z = Math.sin(t * 1.4) * 0.06; };
+  }, 1.36);
+}
 export const BLOQUEOS = [
   { id: 'goblins', nombre: 'Goblins', nota: 'Seis goblins saltando con dagas, antorchas y el botín. El símbolo es una cara de goblin.', crear: goblins },
   { id: 'incendio', nombre: 'Incendio', nota: 'La casilla entera prendida fuego, con grietas al rojo, brasas y humo. El símbolo es una llama.', crear: incendio },
   { id: 'dragon', nombre: 'Dragón', nota: 'Un dragón sobre su montaña de oro, que cada tanto escupe fuego sobre el número.', crear: dragon },
-  { id: 'esqueletos', nombre: 'Esqueletos', nota: 'Guerreros que salen de la tierra y se vuelven a hundir, tumbas y costillas gigantes.', crear: esqueletos },
+  { id: 'toxica', nombre: 'Nube tóxica', nota: 'Gas venenoso con cara de calavera, gotas de ácido, charcos que burbujean y barriles que pierden.', crear: nubeToxica },
   { id: 'aranas', nombre: 'Arañas', nota: 'Una reina colgada de su tela, crías y presas envueltas.', crear: aranas },
   { id: 'lobos', nombre: 'Lobos', nota: 'La manada ronda el número mientras el jefe aúlla desde la roca.', crear: lobos },
   { id: 'tormenta', nombre: 'Tormenta', nota: 'Nubarrón con lluvia, rayos que caen de a uno y remolinos en los bordes.', crear: tormenta },
-  { id: 'selva', nombre: 'Plantas carnívoras', nota: 'Zarzas con espinas y bocas que muerden.', crear: selva },
-  { id: 'helada', nombre: 'Helada y yeti', nota: 'Todo congelado, púas de hielo, nieve y un yeti enojado.', crear: hielos },
+  { id: 'selva', nombre: 'Plantas carnívoras', nota: 'Enredaderas que trepan, cruzan en arco y cubren toda la casilla, con bocas que muerden.', crear: selva },
+  { id: 'helada', nombre: 'Témpano de hielo', nota: 'Un témpano enorme que flota en agua helada, pierde pedazos y tiene pingüinos alrededor.', crear: hielos },
 ];
 
 export function crearBloqueoNuevo(v) {

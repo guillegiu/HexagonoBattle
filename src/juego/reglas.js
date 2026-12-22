@@ -15,7 +15,7 @@ const NOMBRE = { aldea: 'un pueblo', ciudad: 'una ciudad' };
 const minus = r => RES_INFO[r].nombre.toLowerCase();
 
 // humanos = [{ civ, nombre }] para una sala con varias personas; sin eso juega una sola (civ) contra bots.
-export function crearPartida({ civ, bots = 3, rng = Math.random, todosBots = false, humanos = null, opciones = null }) {
+export function crearPartida({ civ, bots = 3, rng = Math.random, todosBots = false, humanos = null, opciones = null, skinsBots = null }) {
   const t = generarTablero(rng);
   const gente = humanos || [{ civ, nombre: 'Vos' }];
   const usadas = gente.map(h => h.civ);
@@ -29,7 +29,7 @@ export function crearPartida({ civ, bots = 3, rng = Math.random, todosBots = fal
       .find(k => k && !colores.includes(k) && (k === pedidos[i] || !pedidos.slice(i + 1).includes(k))));
   });
   const jugadores = [...usadas, ...otras].map((c, i) => ({
-    id: i, civ: c, color: colores[i], skins: i < gente.length ? skinsDe(gente[i].skins) : null,
+    id: i, civ: c, color: colores[i], skins: skinsDe(i < gente.length ? gente[i].skins : (skinsBots || [])[i - gente.length]),
     nombre: i < gente.length && !todosBots ? gente[i].nombre : CIVS[c].nombre,
     esBot: todosBots || i >= gente.length,
     res: ceroRes(),

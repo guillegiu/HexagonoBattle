@@ -1387,3 +1387,5 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 @keyframes seAsienta { 0% { opacity: 1; transform: translateY(-50%) scale(1.45); } 100% { opacity: 1; transform: translateY(calc(-50% - 17vh)) scale(0.92); } }
 @keyframes destello { 0% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes selloFin { from { opacity: 0; transform: scale(2.6); } }
+.skinstabs.duenios { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid rgba(246, 217, 138, 0.3); }
+.skinsbar > .linea { margin: 0 0 0 auto; }

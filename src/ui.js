@@ -233,33 +233,61 @@ export function crearUI(h) {
   let skins = null, skinTab = null;
   try { skins = skinsDe(JSON.parse(localStorage.getItem('imperios-skins') || 'null')); } catch { /* sin almacenamiento */ }
   const misSkins = () => (desbloqueado() ? skins : null);
+  // Skins de los bots, también con /admin: uno por bot, en el orden en que aparecen. En una sala valen los del anfitrión.
+  // skinDuenio: de quién se están eligiendo: 'yo' o el número de bot (0 a 2).
+  let skinsBots = [null, null, null], skinDuenio = 'yo';
+  try { const g = JSON.parse(localStorage.getItem('imperios-skins-bots') || '[]'); skinsBots = skinsBots.map((_, i) => skinsDe(g[i])); } catch { /* sin almacenamiento */ }
+  const misSkinsBots = () => (desbloqueado() ? skinsBots : null);
+  const editando = () => (skinDuenio === 'yo' ? skins : skinsBots[skinDuenio]);
+  // Cuántos bots puede vestir quien mira: en una sala, solo el anfitrión.
+  const botsVestibles = () => (menu !== 'salas' ? rivales : lobby.sala && lobby.sala.anfitrion === lobby.tu ? lobby.sala.bots : 0);
+  const skinsAlAzar = () => {
+    const s = { hex: {} };
+    for (const g of GRUPOS) { const id = g.lista[Math.floor(Math.random() * g.lista.length)].id; if (TERRENOS[g.id]) s.hex[g.id] = id; else s[g.id] = id; }
+    return s;
+  };
+  function guardarSkinsBots(lista) {
+    skinsBots = lista.map(skinsDe);
+    try { localStorage.setItem('imperios-skins-bots', JSON.stringify(skinsBots)); } catch { /* sin almacenamiento */ }
+    pintarCapa();
+  }
   function guardarSkins(s) {
+    if (skinDuenio !== 'yo') { guardarSkinsBots(skinsBots.map((x, i) => (i === skinDuenio ? s : x))); return; }
     skins = skinsDe(s);
     try { localStorage.setItem('imperios-skins', JSON.stringify(skins)); } catch { /* sin almacenamiento */ }
     if (menu === 'salas' && lobby.sala) h.salas('skins', { skins });
     pintarCapa();
   }
   function elegirSkin(que, id) {
-    const s = { ...(skins || {}), hex: { ...((skins || {}).hex || {}) } };
+    const de = editando() || {}, s = { ...de, hex: { ...(de.hex || {}) } };
     if (TERRENOS[que]) s.hex[que] = id; else s[que] = id;
     return s;
   }
   const fotoSkin = (que, v) => `<img data-skin="${que}:${v ? v.id : 'original'}" alt="">`;
   function htmlSkins() {
     if (!desbloqueado()) return '';
-    const puestos = elegidos(skins);
+    const n = botsVestibles();
+    if (skinDuenio !== 'yo' && skinDuenio >= n) skinDuenio = 'yo';
+    const puestos = elegidos(skins), vestidos = skinsBots.slice(0, n).filter(Boolean).length;
+    const barraBots = n ? `<div class="ajustes resumen skinsbar">
+      <span class="dato"><small>Skins de los bots</small><b>${vestidos ? `${vestidos} de ${n} con skins` : 'Todo original'}</b></span>
+      <span class="linea"><button data-a="skinbots" data-v="azar"><b>Al azar</b></button>${vestidos ? '<button data-a="skinbots" data-v="original"><b>Original</b></button>' : ''}
+      <button data-a="skindueno" data-v="0"><b>Personalizar</b></button></span>
+    </div>` : '';
     const barra = `<div class="ajustes resumen skinsbar">
       <span class="dato"><small>Tus skins</small><b>${puestos.length ? `${puestos.length} de ${GRUPOS.length}` : 'Todo original'}</b></span>
       <span class="skinsmini">${puestos.map(x => `<i title="${x.grupo}: ${x.v.nombre}">${fotoSkin(x.que, x.v)}</i>`).join('')}</span>
-      <button data-a="skintab" data-v="${GRUPOS[0].id}"><b>Personalizar</b></button>
-    </div>`;
+      <button data-a="skindueno" data-v="yo"><b>Personalizar</b></button>
+    </div>${barraBots}`;
     const g = GRUPOS.find(x => x.id === skinTab);
     if (!g) return barra;
-    const puesto = skinDe(skins, g.id);
-    const nota = g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
+    const suyos = editando(), bot = skinDuenio !== 'yo';
+    const puesto = skinDe(suyos, g.id);
+    const nota = bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
     return `${barra}<div class="velo" data-a="skintab" data-v="cerrar"><div class="caja asistente ajustes skinscaja" data-a="nada">
       <h2>Personalizar</h2>
-      <div class="skinstabs">${GRUPOS.map(x => `<button class="${x === g ? 'on' : ''}" data-a="skintab" data-v="${x.id}">${x.nombre}${skinDe(skins, x.id) ? '<i></i>' : ''}</button>`).join('')}</div>
+      ${n ? `<div class="skinstabs duenios">${['yo', ...Array(n).keys()].map(d => `<button class="${d === skinDuenio ? 'on' : ''}" data-a="skindueno" data-v="${d}"><b>${d === 'yo' ? 'Vos' : `Bot ${d + 1}`}</b>${(d === 'yo' ? skins : skinsBots[d]) ? '<i></i>' : ''}</button>`).join('')}</div>` : ''}
+      <div class="skinstabs">${GRUPOS.map(x => `<button class="${x === g ? 'on' : ''}" data-a="skintab" data-v="${x.id}">${x.nombre}${skinDe(suyos, x.id) ? '<i></i>' : ''}</button>`).join('')}</div>
       <div class="skinslista">${[null, ...g.lista].map(v => `<button class="skin${v === puesto ? ' on' : ''}" data-a="skin" data-v="${g.id}:${v ? v.id : ''}" title="${v ? v.nota : 'El de siempre.'}">${fotoSkin(g.id, v)}<b>${v ? v.nombre : 'Original'}</b></button>`).join('')}</div>
       <p class="tenue">${nota}</p>
       <div class="linea fin"><span><button data-a="skintodo" data-v="azar"><b>Al azar</b></button> <button data-a="skintodo" data-v="original"><b>Todo original</b></button></span>
@@ -313,12 +341,12 @@ export function crearUI(h) {
     else if (a === 'gesto') { const [t, r] = v.split(':'); gestosAbierto = false; sonido.clic(); h.gesto(t, r); pintarPanel(); }
     else if (a === 'asistente') { sonido.clic(); asistente = v === 'cerrar' ? null : Number(v); pintarCapa(); }
     else if (a === 'skintab') { sonido.clic(); skinTab = v === 'cerrar' ? null : v; pintarCapa(); }
+    else if (a === 'skindueno') { sonido.clic(); skinDuenio = v === 'yo' ? v : Number(v); skinTab = skinTab || GRUPOS[0].id; pintarCapa(); }
+    else if (a === 'skinbots') { sonido.clic(); guardarSkinsBots(skinsBots.map(() => (v === 'azar' ? skinsAlAzar() : null))); }
     else if (a === 'skin') { sonido.clic(); const [que, id] = v.split(':'); guardarSkins(elegirSkin(que, id || null)); }
     else if (a === 'skintodo') {
       sonido.clic();
-      const s = { hex: {} };
-      if (v === 'azar') for (const g of GRUPOS) { const id = g.lista[Math.floor(Math.random() * g.lista.length)].id; if (TERRENOS[g.id]) s.hex[g.id] = id; else s[g.id] = id; }
-      guardarSkins(s);
+      guardarSkins(v === 'azar' ? skinsAlAzar() : null);
     }
     else if (a === 'micolor') {
       sonido.clic();
@@ -326,7 +354,7 @@ export function crearUI(h) {
       try { localStorage.setItem('imperios-color', v); } catch { /* sin almacenamiento */ }
       if (menu === 'salas' && lobby.sala) h.salas('color', { color: v }); else pintarCapa();
     }
-    else if (a === 'empezar') { sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; manoPrevia = {}; detalle = null; descarte = null; asistente = null; skinTab = null; h.empezar(civElegida, rivales, { ...opciones, fantasia: desbloqueado() }, miColor(), misSkins()); }
+    else if (a === 'empezar') { sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; manoPrevia = {}; detalle = null; descarte = null; asistente = null; skinTab = null; h.empezar(civElegida, rivales, { ...opciones, fantasia: desbloqueado() }, miColor(), misSkins(), misSkinsBots()); }
     else if (a === 'menu') {
       menu = v; avisoSala = ''; sonido.clic();
       if (v === 'salas') h.salas('abrir');
@@ -1513,6 +1541,8 @@ export function crearUI(h) {
       $('capa').className = 'visible';
       raiz.classList.remove('en-inicio');
     },
+    // Los skins elegidos para los bots (null sin /admin).
+    skinsBots: misSkinsBots,
     pintar(estado, contexto) {
       e = estado; ctx = contexto; YO = contexto.yo;
       if (!e.jugadores[YO] || enInicio) { pintarCapa(); return; }
