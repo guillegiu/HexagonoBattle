@@ -11,6 +11,8 @@ import { aplicarTema } from './tema.js';
 import { FUTUROS } from './vista/futuros.js';
 import { TEMAS_DADO } from './vista/dadostema.js';
 import { CONSTRUCCIONES } from './vista/construcciones.js';
+import { CAMINOS } from './vista/caminos.js';
+import { BLOQUEOS } from './vista/bloqueos.js';
 
 const CANDADO = `<svg class="candado" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
@@ -124,14 +126,15 @@ export function crearUI(h) {
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
   const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null };
-  const verFuturos = () => { as.sel = null; h.muestra(as.tipo, as.tipo === 'cons' ? as.civ : as.mat); };
+  const porImperio = () => as.tipo === 'cons' || as.tipo === 'cam';
+  const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
   function elegirMuestra(id) {
     if (!enAssets || as.pag !== 'futuros') return;
     const repite = as.sel === id;
     as.sel = id;
     sonido.clic();
     // En la vista de todos los imperios, tocar uno abre su comparación.
-    if (as.tipo === 'cons' && as.civ === 'todos') { as.civ = id; verFuturos(); }
+    if (porImperio() && as.civ === 'todos') { as.civ = id; verFuturos(); }
     else if (as.tipo === 'dados') h.probarDados(id);
     else if (repite) verFuturos();
     else h.muestra('pieza', id);
@@ -1084,11 +1087,17 @@ export function crearUI(h) {
       return barra + panel('Cartas y logros', cuerpo, { clase: 'alto', extra: `<button data-a="assetstodas" data-v="${todas[0]}">${todas[1]}</button>` });
     }
     if (as.pag === 'futuros') {
-      const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones']], as.tipo);
-      if (as.tipo === 'cons') {
+      const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones'], ['cam', 'Caminos'], ['bloq', 'Bandidos']], as.tipo);
+      if (porImperio()) {
+        const que = as.tipo === 'cam' ? 'sus caminos nuevos con los' : 'sus construcciones nuevas con las', notas = as.tipo === 'cam' ? CAMINOS : CONSTRUCCIONES;
         const cuerpo = `${chips('futciv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.civ)}
-          <p class="anota">${as.civ === 'todos' ? 'Tocá un imperio para comparar sus construcciones nuevas con las que usa hoy el juego.' : `<b>${CIVS[as.civ].nombre}.</b> ${CONSTRUCCIONES[as.civ].nota} Tocá una pieza para acercarte y otra vez para volver.`}</p>`;
+          <p class="anota">${as.civ === 'todos' ? 'Tocá un imperio para comparar ' + que + ' que usa hoy el juego.' : `<b>${CIVS[as.civ].nombre}.</b> ${notas[as.civ].nota} Tocá una pieza para acercarte y otra vez para volver.`}</p>`;
         return barra + panel('Agregados futuros', cuerpo, { extra: tipos });
+      }
+      if (as.tipo === 'bloq') {
+        const b = BLOQUEOS.find(x => x.id === as.sel);
+        return barra + panel('Agregados futuros', `${chips('futver', BLOQUEOS.map(x => [x.id, x.nombre]), as.sel)}
+          <p class="anota">${b ? `<b>${b.nombre}.</b> ${b.nota}` : 'Tocá una casilla para acercarte y otra vez para volver. La primera es la que usa hoy el juego.'}</p>`, { extra: tipos });
       }
       const esHex = as.tipo === 'hex';
       const lista = !esHex ? TEMAS_DADO : as.mat === 'todos' ? Object.values(FUTUROS).flat() : FUTUROS[as.mat];

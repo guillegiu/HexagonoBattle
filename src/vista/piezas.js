@@ -376,10 +376,16 @@ export function crearCamino(civ, color, conAnimal) {
   }
   via.hito(g, col, -0.13, 0.125);
   via.hito(g, col, 0.13, -0.125);
+  const viaje = ponerViajero(g, civ, col, conAnimal);
+  if (viaje) g.userData.animar = viaje;
+  return g;
+}
 
-  // Por algunos caminos va y viene el animal de la civilización: camello en Egipto, caballo con
-  // jinete en Roma, búfalo de agua en China, jaguar entre los mayas y elefante en la India.
-  // En los demás va gente a pie con la ropa de su cultura; entre los mayas, cargadores o un señor con tocado.
+// Por algunos caminos va y viene el animal de la civilización: camello en Egipto, caballo con
+// jinete en Roma, búfalo de agua en China, jaguar entre los mayas y elefante en la India.
+// En los demás va gente a pie con la ropa de su cultura; entre los mayas, cargadores o un señor con tocado.
+// Devuelve la función que lo mueve, o nada si el camino quedó vacío.
+export function ponerViajero(g, civ, col, conAnimal) {
   if (conAnimal ?? Math.random() < 0.6) {
     const azar = Math.random();
     const viajero = conAnimal === true || azar < 0.5 ? crearAnimal(civ, col)
@@ -389,7 +395,7 @@ export function crearCamino(civ, color, conAnimal) {
     grupo.position.y = 0.043;
     g.add(grupo);
     const f = Math.random() * 6.28, vel = 0.4 + Math.random() * 0.25;
-    g.userData.animar = t => {
+    return t => {
       const fase = t * vel + f;
       grupo.position.x = Math.sin(fase) * 0.19;
       // Mira hacia donde camina y gira al llegar a cada punta.
@@ -402,7 +408,7 @@ export function crearCamino(civ, color, conAnimal) {
       gesto(t + f);
     };
   }
-  return g;
+  return null;
 }
 
 // Empalme: donde dos caminos del mismo jugador se encuentran en una esquina sin edificio,

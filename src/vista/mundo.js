@@ -8,6 +8,8 @@ import { Dados } from './dados3d.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { TEMAS_DADO, crearDado } from './dadostema.js';
 import { crearConstruccion } from './construcciones.js';
+import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
+import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
 
 const ALTO = 0.2;
 const RESALTE_DURA = 6;
@@ -592,17 +594,52 @@ export class Mundo {
   }
 
   // Construcciones nuevas. De un imperio: pueblo y ciudad, la actual a la izquierda de cada par; de todos: solo las nuevas.
+  mesaVerde(w, d) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, ALTO, d), new THREE.MeshStandardMaterial({ color: 0x9cc46a, roughness: 1 }));
+    m.position.y = ALTO / 2;
+    m.receiveShadow = true;
+    this.tablero.add(m);
+  }
+
+  // Caminos rediseñados. Con un imperio, camino y cruce al lado de los que usa hoy el juego; con 'todos', los ocho nuevos.
+  galeriaCaminos(cual) {
+    const { poner, cartel } = this.mesaMuestra();
+    if (cual !== 'todos') {
+      const color = CIVS[cual].color, angulos = [Math.PI, -Math.PI / 3, Math.PI / 3];
+      this.mesaVerde(11, 6.6);
+      [['actual', 'actual', crearCamino, crearUnion, -2.75], ['nuevo', 'nuevo', crearCaminoNuevo, crearUnionNueva, 2.75]].forEach(([id, n, camino, union, x]) => {
+        poner(camino(cual, color, true), x, -1.95).scale.setScalar(4.6);
+        cartel('Camino ' + n, x, -0.85, ALTO + 0.12, 1.7);
+        this.muestra.push({ id: 'camino-' + id, x, z: -1.95, r: 1.3 });
+        const s = 2.3, z = 1.05;
+        poner(union(cual, color, angulos), x, z).scale.setScalar(s);
+        for (const a of angulos) {
+          const m = poner(camino(cual, color), x + Math.cos(a) * 0.5 * s, z + Math.sin(a) * 0.5 * s);
+          m.scale.setScalar(s);
+          m.rotation.y = -a;
+        }
+        cartel('Cruce ' + n, x - 1.2, 2.5, ALTO + 0.12, 1.7);
+        this.muestra.push({ id: 'cruce-' + id, x, z, r: 1.5 });
+      });
+      this.encuadrar(-5.2, 5.2, -3.2, 3.2, true);
+      return;
+    }
+    const lista = Object.keys(CIVS), col = 4, filas = Math.ceil(lista.length / col);
+    this.mesaVerde(col * 3 + 0.3, filas * 2.6 + 0.3);
+    lista.forEach((civ, i) => {
+      const x = ((i % col) - (col - 1) / 2) * 3, z = (Math.floor(i / col) - (filas - 1) / 2) * 2.6 - 0.1;
+      poner(crearCaminoNuevo(civ, CIVS[civ].color, true), x, z).scale.setScalar(4.2);
+      cartel(CIVS[civ].nombre, x, z + 1.12, ALTO + 0.1, 1.5);
+      this.muestra.push({ id: civ, x, z, r: 1.3 });
+    });
+    this.encuadrar(-col * 1.55, col * 1.55, -filas * 1.35, filas * 1.35, true);
+  }
+
   galeriaConstrucciones(cual) {
     const { poner, cartel } = this.mesaMuestra();
-    const mesa = (w, d) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, ALTO, d), new THREE.MeshStandardMaterial({ color: 0x9cc46a, roughness: 1 }));
-      m.position.y = ALTO / 2;
-      m.receiveShadow = true;
-      this.tablero.add(m);
-    };
     if (cual !== 'todos') {
       const color = CIVS[cual].color;
-      mesa(9.6, 3.6);
+      this.mesaVerde(9.6, 3.6);
       [['pueblo-actual', 'Pueblo actual', crearEdificio(cual, 1, color), -3.5], ['pueblo', 'Pueblo nuevo', crearConstruccion(cual, 1, color), -1.4],
         ['ciudad-actual', 'Ciudad actual', crearEdificio(cual, 2, color), 0.9], ['ciudad', 'Ciudad nueva', crearConstruccion(cual, 2, color), 3.4]].forEach(([id, nombre, obj, x]) => {
         poner(obj, x, -0.15).scale.setScalar(3);
@@ -613,7 +650,7 @@ export class Mundo {
       return;
     }
     const lista = Object.keys(CIVS), col = 4, filas = Math.ceil(lista.length / col);
-    mesa(col * 3.2 + 0.3, filas * 2.6 + 0.3);
+    this.mesaVerde(col * 3.2 + 0.3, filas * 2.6 + 0.3);
     lista.forEach((civ, i) => {
       const x = ((i % col) - (col - 1) / 2) * 3.2, z = (Math.floor(i / col) - (filas - 1) / 2) * 2.6 - 0.1;
       poner(crearConstruccion(civ, 1, CIVS[civ].color), x - 0.85, z + 0.1).scale.setScalar(2.2);
@@ -622,6 +659,26 @@ export class Mundo {
       this.muestra.push({ id: civ, x, z, r: 1.3 });
     });
     this.encuadrar(-col * 1.65, col * 1.65, -filas * 1.35, filas * 1.35, true);
+  }
+
+  // Bandidos de prueba sobre casillas reales, con los actuales primero para comparar.
+  galeriaBloqueos() {
+    const { poner, cartel, hex } = this.mesaMuestra();
+    const lista = [null, ...BLOQUEOS], col = 5, filas = Math.ceil(lista.length / col);
+    const suelos = ['pradera', 'pradera', 'bosque', 'montana', 'barrial', 'bosque', 'pradera', 'campos', 'barrial', 'montana'];
+    lista.forEach((v, i) => {
+      const t = suelos[i % suelos.length], x = ((i % col) - (col - 1) / 2) * 2.7, z = (Math.floor(i / col) - (filas - 1) / 2) * 3.5;
+      hex(TERRENOS[t].color, x, z, v ? new THREE.Group() : crearAdornos(t, Math.random));
+      const num = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 28), new THREE.MeshStandardMaterial({ color: 0xf6ecd2 }));
+      num.position.set(x, ALTO + 0.02, z + FICHA_Z);
+      const cara = new THREE.Mesh(new THREE.CircleGeometry(0.25, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texturaNumero([8, 5, 9, 4, 10, 6, 3, 11, 5, 8][i % 10]) }));
+      cara.position.set(x, ALTO + 0.042, z + FICHA_Z);
+      this.tablero.add(num, cara);
+      poner(v ? crearBloqueoNuevo(v) : crearBloqueo(), x, z);
+      cartel(v ? v.nombre : 'Bandidos actuales', x, z + 1.42, 0.12, 2);
+      this.muestra.push({ id: v ? v.id : 'actual', x, z, r: 1 });
+    });
+    this.encuadrar(-col * 1.35, col * 1.35, -filas * 1.9, filas * 1.75, true);
   }
 
   // Acerca la vista a una pieza del muestrario.

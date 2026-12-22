@@ -604,6 +604,12 @@ export const CONSTRUCCIONES = {
   elfos: { suelo: 0x86b06c, pueblo: elfosPueblo, ciudad: elfosCiudad, nota: 'Casas en los árboles unidas por un puente y laguna. En la ciudad, árbol madre con terrazas, torres blancas y cascada.' },
 };
 
+// Las usan también bloqueos.js y caminos.js.
+export {
+  mat, luz, oro, agua, en, talud, bola, torno, barra, suelto, fundir, fuego, humo, luces, bandera, farol,
+  palmera, cipres, copa, bambu, secoArbol, lapida, obelisco, estela, techoChino, craneo, colmillo, estaca, hongo,
+};
+
 // Junta en una sola malla todo lo quieto que comparte material: mucho detalle con pocas llamadas de dibujo.
 function fundir(raiz) {
   raiz.updateMatrixWorld(true);
