@@ -524,29 +524,174 @@ function texturaRizo() {
   return texRizo;
 }
 
+// Puerto con dueño: el muelle y el barco toman el aspecto de su imperio.
+// vela: forma del aparejo. Los colores son los de la madera, la piedra y la tela de cada uno.
+const PUERTOS_CIV = {
+  egipto: { casco: 0xb98a4a, cubierta: 0xe0c078, muelle: 0xd9c08a, pilote: 0xa88a58, vela: 'cuadrada', tela: 0xf1e6c4 },
+  roma: { casco: 0x7a3a26, cubierta: 0xb08a5a, muelle: 0xcfc8ba, pilote: 0x8f887a, vela: 'cuadrada', tela: 0xf4efe2 },
+  china: { casco: 0x5a2a1e, cubierta: 0x9a5a36, muelle: 0x8a2f24, pilote: 0x3a2c22, vela: 'junco', tela: 0xc23a2a },
+  maya: { casco: 0x6a4a2a, cubierta: 0x9a7a4a, muelle: 0x9aa08a, pilote: 0x6f7566, vela: 'toldo', tela: 0x2f9a6a },
+  india: { casco: 0x6a3a2a, cubierta: 0xc08a4a, muelle: 0xd9a070, pilote: 0x8a5a3a, vela: 'latina', tela: 0xf0dfc0 },
+  orcos: { casco: 0x2e2620, cubierta: 0x5a4636, muelle: 0x4f3a26, pilote: 0x2a2018, vela: 'rota', tela: 0x6a3226 },
+  muertos: { casco: 0x2a2a33, cubierta: 0x4a4a58, muelle: 0x55535f, pilote: 0x25242b, vela: 'rota', tela: 0x3f6a52 },
+  elfos: { casco: 0xe8e2cf, cubierta: 0xcdb98a, muelle: 0xd8d2bc, pilote: 0x9ab08a, vela: 'hoja', tela: 0x8fd0a0 },
+};
+const DORADO = () => M(0xf2c84b, { metalness: 0.6, roughness: 0.35 });
+const HUESO = () => M(0xe6dfc8);
+const brillo = (color, luz) => M(color, { emissive: luz, emissiveIntensity: 1.5, roughness: 0.5 });
+const bola = (g, r, mat, x, y, z) => poner(g, new THREE.SphereGeometry(r, 8, 6), mat, x, y, z);
+
+// Mástil, vela y detalles del casco de un imperio. Devuelve el grupo de la vela, que se hincha con el viento.
+function aparejo(casco, tema, est) {
+  const civ = tema.civ, palo = M(0x6a4a2e), cascoMat = M(est.casco), suyo = M(tema.color, { roughness: 0.7 });
+  const tela = M(est.tela, { roughness: 0.8, side: THREE.DoubleSide });
+  const vela = new THREE.Group();
+  vela.position.x = 0.012;
+  casco.add(vela);
+  if (est.vela !== 'toldo') {
+    cil(casco, 0.008, 0.008, 0.27, 5, palo, 0, 0.05, 0);
+    // Gallardete del color del dueño, en la punta del palo.
+    caja(casco, 0.075, 0.036, 0.006, suyo, -0.04, 0.3, 0);
+  }
+  const forma = dibujar => {
+    const s = new THREE.Shape();
+    dibujar(s);
+    return poner(vela, new THREE.ShapeGeometry(s).rotateY(Math.PI / 2), tela);
+  };
+  if (est.vela === 'cuadrada') {
+    caja(vela, 0.012, 0.15, 0.13, tela, 0, 0.13, 0);
+    caja(vela, 0.014, 0.028, 0.132, suyo, 0, 0.19, 0);
+  } else if (est.vela === 'junco') {
+    for (let i = 0; i < 3; i++) {
+      caja(vela, 0.012, 0.046, 0.15 - i * 0.014, tela, 0, 0.11 + i * 0.056, 0);
+      caja(vela, 0.016, 0.008, 0.16 - i * 0.014, palo, 0, 0.156 + i * 0.056, 0);
+    }
+  } else if (est.vela === 'rota') {
+    caja(vela, 0.016, 0.01, 0.15, palo, 0, 0.28, 0);
+    [[-0.047, 0.15], [0, 0.1], [0.047, 0.13]].forEach(([z, h]) => caja(vela, 0.012, h, 0.042, tela, 0, 0.28 - h, z));
+  } else if (est.vela === 'latina') {
+    forma(s => { s.moveTo(-0.09, 0.09); s.lineTo(0.07, 0.11); s.lineTo(0.02, 0.31); });
+  } else if (est.vela === 'hoja') {
+    forma(s => { s.moveTo(0, 0.08); s.quadraticCurveTo(0.12, 0.19, 0, 0.32); s.quadraticCurveTo(-0.12, 0.19, 0, 0.08); });
+  } else {
+    // Canoa con toldo de hojas: sin vela.
+    for (const x of [-0.05, 0.05]) for (const z of [-0.035, 0.035]) cil(casco, 0.005, 0.005, 0.075, 5, palo, x, 0.055, z);
+    tejado(vela, 0.14, 0.11, 0.05, tela, -0.012, 0.13, 0);
+    caja(casco, 0.006, 0.13, 0.006, palo, -0.11, 0.05, 0);
+    caja(casco, 0.055, 0.032, 0.006, suyo, -0.14, 0.15, 0);
+  }
+
+  if (civ === 'egipto') {
+    for (const [x, h] of [[-0.13, 0.1], [0.2, 0.075]]) { caja(casco, 0.022, h, 0.03, cascoMat, x, 0.03, 0); caja(casco, 0.028, 0.024, 0.036, DORADO(), x, 0.03 + h, 0); }
+  } else if (civ === 'roma') {
+    for (const x of [-0.07, 0, 0.07]) for (const s of [-1, 1]) caja(casco, 0.008, 0.006, 0.1, palo, x, 0.03, s * 0.085).rotation.x = s * 0.35;
+    const e = cono(casco, 0.02, 0.07, 6, DORADO(), 0.24, 0, 0);
+    e.rotation.z = -Math.PI / 2; e.position.y = 0.014;
+    caja(casco, 0.245, 0.012, 0.104, M(0xc8362e), 0, 0.03, 0);
+  } else if (civ === 'china') {
+    caja(casco, 0.07, 0.045, 0.09, M(0x8a2f24), -0.085, 0.055, 0);
+    caja(casco, 0.088, 0.01, 0.108, M(0x2e2620), -0.085, 0.1, 0);
+  } else if (civ === 'maya') {
+    for (const s of [-1, 1]) caja(casco, 0.008, 0.006, 0.09, palo, 0.09, 0.035, s * 0.08).rotation.x = s * 0.4;
+  } else if (civ === 'india') {
+    caja(casco, 0.06, 0.03, 0.08, M(0xc08a4a), -0.09, 0.055, 0);
+    cupula(casco, 0.03, DORADO(), -0.09, 0.085, 0);
+  } else if (civ === 'orcos') {
+    for (const x of [-0.08, -0.02, 0.04, 0.1]) for (const s of [-1, 1]) cono(casco, 0.012, 0.055, 4, HUESO(), x, 0.035, s * 0.058).rotation.x = s * 0.9;
+    for (const s of [-1, 1]) { const c = cono(casco, 0.013, 0.09, 5, HUESO(), 0.2, 0, s * 0.03); c.rotation.z = -1.25; c.position.y = 0.05; }
+  } else if (civ === 'muertos') {
+    for (const x of [-0.08, -0.03, 0.02, 0.07]) for (const s of [-1, 1]) caja(casco, 0.008, 0.055, 0.008, HUESO(), x, 0.05, s * 0.05);
+    cil(casco, 0.005, 0.005, 0.07, 5, palo, 0.15, 0.05, 0);
+    bola(casco, 0.022, brillo(0x7dffb0, 0x39ff9a), 0.15, 0.135, 0);
+  } else if (civ === 'elfos') {
+    const n = cil(casco, 0.009, 0.014, 0.13, 6, cascoMat, 0.2, 0.03, 0);
+    n.rotation.z = -0.5;
+    bola(casco, 0.017, cascoMat, 0.238, 0.155, 0);
+    caja(casco, 0.245, 0.008, 0.104, DORADO(), 0, 0.046, 0);
+  }
+  return vela;
+}
+
+// Lo que el imperio levanta en el muelle: un andén al costado con su construcción y el estandarte del dueño.
+function muelleDe(g, tema, est) {
+  const civ = tema.civ, piso = M(est.muelle), pilote = M(est.pilote), suyo = M(tema.color, { roughness: 0.7 });
+  const bx = 0.5, by = 0.135, bz = -0.165;
+  caja(g, 0.22, 0.025, 0.17, piso, bx, 0.11, bz);
+  for (const x of [bx - 0.09, bx + 0.09]) cil(g, 0.016, 0.016, 0.15, 6, pilote, x, 0, bz - 0.07);
+  cil(g, 0.007, 0.007, 0.3, 5, M(0x5a4634), 0.24, by, 0.06);
+  caja(g, 0.1, 0.065, 0.008, suyo, 0.295, by + 0.225, 0.06);
+
+  if (civ === 'egipto') {
+    caja(g, 0.05, 0.22, 0.05, M(0xe0c890), bx, by, bz);
+    cono(g, 0.036, 0.05, 4, DORADO(), bx, by + 0.22, bz, Math.PI / 4);
+  } else if (civ === 'roma') {
+    const marmol = M(0xeeeae0);
+    for (const s of [-1, 1]) cil(g, 0.016, 0.019, 0.18, 8, marmol, bx + s * 0.065, by, bz);
+    caja(g, 0.18, 0.03, 0.05, marmol, bx, by + 0.18, bz);
+    caja(g, 0.18, 0.012, 0.056, M(0xc8362e), bx, by + 0.21, bz);
+  } else if (civ === 'china') {
+    for (const s of [-1, 1]) cil(g, 0.012, 0.012, 0.17, 6, M(0xc23a2a), bx + s * 0.07, by, bz);
+    tejado(g, 0.21, 0.1, 0.05, M(0x2e4a3a), bx, by + 0.17, bz);
+    bola(g, 0.018, brillo(0xff8a4a, 0xff5a2a), bx, by + 0.13, bz);
+  } else if (civ === 'maya') {
+    const piedra = M(0xa8ad98);
+    caja(g, 0.16, 0.05, 0.14, piedra, bx, by, bz);
+    caja(g, 0.11, 0.05, 0.1, piedra, bx, by + 0.05, bz);
+    caja(g, 0.065, 0.05, 0.065, M(0xc8502e), bx, by + 0.1, bz);
+  } else if (civ === 'india') {
+    const blanco = M(0xf0e6d8);
+    for (const x of [-0.05, 0.05]) for (const z of [-0.045, 0.045]) cil(g, 0.008, 0.008, 0.12, 6, blanco, bx + x, by, bz + z);
+    caja(g, 0.14, 0.015, 0.13, blanco, bx, by + 0.12, bz);
+    cupula(g, 0.055, blanco, bx, by + 0.135, bz);
+    cono(g, 0.01, 0.04, 6, DORADO(), bx, by + 0.185, bz);
+  } else if (civ === 'orcos') {
+    cil(g, 0.02, 0.024, 0.2, 6, M(0x3a2c22), bx, by, bz);
+    bola(g, 0.032, HUESO(), bx, by + 0.215, bz);
+    for (const s of [-1, 1]) cono(g, 0.011, 0.07, 5, HUESO(), bx + s * 0.04, by + 0.2, bz).rotation.z = -s * 0.9;
+    for (const x of [-0.08, -0.04, 0.04, 0.08]) cono(g, 0.014, 0.09, 5, M(0x4f3a26), bx + x, by, bz - 0.07);
+  } else if (civ === 'muertos') {
+    const lapida = M(0x7a7886);
+    caja(g, 0.05, 0.1, 0.016, lapida, bx - 0.06, by, bz - 0.03);
+    caja(g, 0.045, 0.075, 0.016, lapida, bx + 0.07, by, bz - 0.05).rotation.z = 0.15;
+    cil(g, 0.03, 0.018, 0.05, 8, M(0x25242b), bx, by, bz + 0.02);
+    cono(g, 0.024, 0.09, 6, brillo(0x7dffb0, 0x39ff9a), bx, by + 0.05, bz + 0.02);
+  } else if (civ === 'elfos') {
+    const blanco = M(0xf4f0e2);
+    for (const s of [-1, 1]) cil(g, 0.007, 0.011, 0.2, 6, blanco, bx + s * 0.05, by, bz).rotation.z = s * 0.22;
+    poner(g, new THREE.OctahedronGeometry(0.035), brillo(0x9fe8ff, 0x4fc3e8), bx, by + 0.23, bz);
+    for (const s of [-1, 1]) bola(g, 0.03, M(0x5fae6a), bx + s * 0.085, by + 0.02, bz - 0.05);
+  }
+}
+
 // Puerto: muelle, barco y cartel. El eje +x apunta mar adentro.
 // El barco zarpa, se aleja hasta "alcance" y vuelve a amarrar.
-export function crearPuerto(tipo, alcance = 2.4) {
+// tema: { civ, color } del jugador que lo ocupa; sin dueño queda el puerto de madera de siempre.
+export function crearPuerto(tipo, alcance = 2.4, tema = null) {
   const g = new THREE.Group();
-  const madera = M(0x7a5a3a), oscura = M(0x4f3a26);
+  const est = (tema && PUERTOS_CIV[tema.civ]) || null;
+  const madera = M(est ? est.muelle : 0x7a5a3a), oscura = M(est ? est.pilote : 0x4f3a26);
   const color = tipo ? RES_INFO[tipo].color : '#f1ece0';
   caja(g, 0.64, 0.025, 0.17, madera, 0.46, 0.11, 0);
   for (const x of [0.2, 0.47, 0.75]) for (const z of [-0.075, 0.075]) cil(g, 0.016, 0.016, 0.15, 6, oscura, x, 0, z);
   caja(g, 0.075, 0.075, 0.075, M(color, { roughness: 0.7 }), 0.68, 0.135, 0.035);
   caja(g, 0.06, 0.06, 0.06, madera, 0.6, 0.135, -0.04);
   cil(g, 0.03, 0.03, 0.075, 10, oscura, 0.36, 0.135, 0.04);
+  if (est) muelleDe(g, tema, est);
 
   // "barco" lleva el rumbo y la posición; "casco" se hamaca con las olas.
   const barco = new THREE.Group();
   const casco = new THREE.Group();
   barco.add(casco);
-  caja(casco, 0.24, 0.05, 0.1, oscura, 0, 0, 0);
-  const proa = cono(casco, 0.05, 0.1, 4, oscura, 0.165, 0, 0);
+  const cascoMat = est ? M(est.casco) : oscura;
+  // El barco de un imperio es algo más grande que el de madera, para que se reconozca de lejos.
+  if (est) casco.scale.setScalar(1.3);
+  caja(casco, 0.24, 0.05, 0.1, cascoMat, 0, 0, 0);
+  const proa = cono(casco, 0.05, 0.1, 4, cascoMat, 0.165, 0, 0);
   proa.rotation.z = -Math.PI / 2;
   proa.position.y = 0.025;
-  caja(casco, 0.2, 0.012, 0.08, M(0xb08a5a), 0, 0.045, 0);
-  cil(casco, 0.008, 0.008, 0.26, 5, madera, 0, 0.05, 0);
-  const vela = caja(casco, 0.012, 0.15, 0.13, M(color, { roughness: 0.8 }), 0.012, 0.13, 0);
+  caja(casco, 0.2, 0.012, 0.08, M(est ? est.cubierta : 0xb08a5a), 0, 0.045, 0);
+  if (!est) cil(casco, 0.008, 0.008, 0.26, 5, madera, 0, 0.05, 0);
+  const vela = est ? aparejo(casco, tema, est) : caja(casco, 0.012, 0.15, 0.13, M(color, { roughness: 0.8 }), 0.012, 0.13, 0);
   // Estela: una cuña de espuma que se abre detrás del barco y se desvanece, pegada al agua.
   // Bajo el casco, un rizo de espuma que late con las olas.
   const espuma = new THREE.MeshBasicMaterial({ map: texturaEstela(), transparent: true, opacity: 0, depthWrite: false });

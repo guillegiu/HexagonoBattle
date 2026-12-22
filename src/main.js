@@ -72,7 +72,7 @@ const ui = crearUI({
 });
 mundo.alInspeccionar = inspeccionar;
 fondo();
-if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
+if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, reloj, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
 
 // Tablero de muestra que gira detrás de la pantalla de inicio.
 function fondo() {
@@ -318,10 +318,20 @@ function aplicar(pid, a) {
       return ok;
     }
     // Oferta a los rivales: los bots responden al instante; las personas, desde su pantalla.
+    // A quien no tiene lo que se pide no se le muestra: pasados entre 3 y 7 segundos figura como que no quiso,
+    // así quien ofrece no sabe si fue por falta de recursos o por decisión.
     case 'oferta': {
       if (!R.proponer(e, pid, a.da, a.recibe)) return false;
       const o = e.oferta;
-      for (const b of e.jugadores) if (b.esBot && b.id !== pid) R.responderOferta(e, b.id, botAcepta(e, b.id, pid, o.da, o.recibe));
+      o.oculta = {};
+      for (const b of e.jugadores) {
+        if (b.id === pid) continue;
+        if (b.esBot) R.responderOferta(e, b.id, botAcepta(e, b.id, pid, o.da, o.recibe));
+        else if (!R.puedePagar(b, o.recibe)) {
+          o.oculta[b.id] = true;
+          setTimeout(() => { if (e && e.oferta === o && R.responderOferta(e, b.id, false)) refrescar(); }, 3000 + Math.random() * 4000);
+        }
+      }
       refrescar();
       return true;
     }
@@ -414,13 +424,13 @@ function marcar() {
   if (e.fase === 'principal' && modo) {
     const ids = R.sitios(e, YO, modo);
     const tipo = modo;
-    // Con la carta Carreteras se colocan solo los caminos sin costo: al terminarlos se sale del modo,
-    // así el siguiente toque no compra un camino sin querer.
+    // Cada compra coloca una sola pieza: para otro camino hay que volver a comprarlo, aunque alcancen
+    // los materiales. La excepción es la carta Carreteras, que deja poner seguidos sus caminos sin costo.
     const deRegalo = tipo === 'camino' && e.caminosGratis > 0;
     return mundo.marcar(e, tipo === 'camino' ? { aristas: ids } : { vertices: ids }, (_, id) => {
       pedir({ t: 'construir', tipo, id }).then(() => {
         if (!e) return;
-        if (!R.puedeConstruir(e, YO, tipo) || tipo !== 'camino' || (deRegalo && e.caminosGratis === 0)) modo = null;
+        if (!(deRegalo && e.caminosGratis > 0 && R.puedeConstruir(e, YO, tipo))) modo = null;
         pintar();
       });
     });

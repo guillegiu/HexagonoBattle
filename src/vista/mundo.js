@@ -503,6 +503,11 @@ export class Mundo {
       const g = crearPuerto(tipo, 1.6);
       poner(g, 3.6 + (i % 2) * 3.4, -1.9 + Math.floor(i / 2) * 2.6, 0);
     });
+    // Puertos ya ocupados, uno por imperio.
+    Object.keys(CIVS).forEach((civ, i) => {
+      const g = crearPuerto(null, 1.2, { civ, color: CIVS[civ].color });
+      poner(g, 3.6 + (i % 2) * 3.4, 5.9 + Math.floor(i / 2) * 2.3, 0);
+    });
     cartel('Puertos', 5.6, -2.9, 1.4);
 
     this.cam.position.set(0, 11.5, 12.5);
@@ -589,6 +594,7 @@ export class Mundo {
 
   sincronizar(e, animado = true) {
     this.estado = e;
+    this.vestirPuertos(e);
     for (const a of e.aristas) {
       if (a.dueno === null || this.caminos.has(a.id)) continue;
       const va = e.vertices[a.a], vb = e.vertices[a.b];
@@ -850,6 +856,30 @@ export class Mundo {
     const c = this.estado && this.estado.casillas[id];
     if (!c) return null;
     return this.fotoDe(c.x, c.z, 2.5, 2.05, 0.35);
+  }
+
+  // Un puerto ocupado toma el aspecto del imperio de su dueño: muelle, barco y estandarte. Si queda libre, vuelve al de madera.
+  vestirPuertos(e) {
+    if (!this.puertos || !e.puertos) return;
+    for (const p of e.puertos) {
+      const viejo = this.puertos[p.id];
+      if (!viejo) continue;
+      const vid = [p.a, p.b].find(v => e.vertices[v].edificio);
+      const j = vid === undefined ? null : e.jugadores[e.vertices[vid].edificio.dueno];
+      const clave = j ? j.civ + colorDe(j) : '';
+      if ((viejo.userData.tema || '') === clave) continue;
+      const g = crearPuerto(p.tipo, this.alcanceMar(e, p), j ? { civ: j.civ, color: colorDe(j) } : null);
+      g.userData.puerto = p.id;
+      g.userData.tema = clave;
+      g.position.copy(viejo.position);
+      g.rotation.copy(viejo.rotation);
+      this.vivos = this.vivos.filter(f => f !== viejo.userData.animar);
+      this.tablero.remove(viejo);
+      viejo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } });
+      this.tablero.add(g);
+      this.vivos.push(g.userData.animar);
+      this.puertos[p.id] = g;
+    }
   }
 
   // Foto de un puerto, mirado desde el mar hacia la costa.

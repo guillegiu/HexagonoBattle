@@ -273,6 +273,10 @@ export const sonido = {
     // Suena solo el efecto grabado (public/sonidos/logro.mp3).
     archivo('logro', 0.8);
   }),
+  // Cuenta regresiva del turno: un toque por segundo, más agudo y fuerte en los últimos tres.
+  tic: con(fuerte => { tono(fuerte ? 1320 : 880, 0, 0.1, { tipo: 'square', vol: fuerte ? 0.13 : 0.07 }); if (fuerte) tono(660, 0.1, 0.12, { tipo: 'square', vol: 0.08 }); }),
+  // La oferta armada sirve para el banco: tres notas que suben, como una caja que se abre.
+  bancoListo: con(() => { tono(784, 0, 0.14, { tipo: 'triangle', vol: 0.15 }); tono(1047, 0.1, 0.16, { tipo: 'triangle', vol: 0.15 }); tono(1568, 0.2, 0.34, { tipo: 'triangle', vol: 0.16 }); }),
   turno: con(() => { tono(659, 0, 0.35, { vol: 0.13 }); tono(988, 0.12, 0.5, { vol: 0.11 }); }),
   error: con(() => tono(180, 0, 0.18, { tipo: 'square', vol: 0.06, hasta: 120 })),
   ver: con(() => { tono(1245, 0, 0.09, { vol: 0.08 }); tono(1661, 0.05, 0.14, { vol: 0.07 }); }),

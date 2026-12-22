@@ -1183,3 +1183,79 @@ html, body { height: 100dvh; }
   #ui.en-inicio #audio { display: none; }
   .infocuerpo { max-height: calc(100dvh - 150px); }
 }
+
+/* ---- Logro abierto: la ilustración es lo principal; el texto va debajo, corto. */
+.bonocaja { width: min(860px, calc(100vw - 24px)); padding: 10px; }
+.bonocaja .cerrarx { z-index: 3; background: rgba(20, 16, 10, 0.8); }
+.logroficha.grande { display: block; margin: 0; padding: 0; background: none; border: none; }
+.logroficha.grande.tomado { box-shadow: none; }
+.logroficha.grande .lamina { border-radius: 12px; overflow: hidden; border: 2px solid #f6d98a; box-shadow: 0 0 0 2px var(--c), 0 0 26px 3px var(--c); }
+.logroficha.grande .lam { aspect-ratio: 1280 / 930; max-height: min(66vh, 600px); border-radius: 0; }
+.logroficha.grande .lamina em { top: 12px; right: auto; left: 12px; display: flex; align-items: center; gap: 2px; font-size: 20px; padding: 2px 12px 2px 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+.logroficha.grande .lamina em .pv { width: 26px; height: 26px; }
+.logroficha.grande .lamina strong { position: absolute; left: 0; right: 0; bottom: 0; padding: 46px 18px 12px; font: 600 30px Georgia, serif; color: #fff3c4; text-shadow: 0 2px 6px #000; background: linear-gradient(transparent, rgba(0, 0, 0, 0.88)); }
+.logroficha.grande h3 { display: none; }
+.logroficha.grande > div:last-child { padding: 10px 8px 2px; display: grid; gap: 4px; }
+.logroficha.grande p { margin: 0; }
+@media (max-width: 620px) { .logroficha.grande .lamina strong { font-size: 21px; } }
+
+/* ---- Repisa de logros abierta: una bandeja con fondo, no tarjetas sueltas. Tocar el fondo la cierra. */
+#panel .trofeos.abierta { padding: 10px 12px; border-radius: 12px; background: rgba(28, 22, 14, 0.94); border: 1px solid #8a7446; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); cursor: pointer; align-items: stretch; }
+#panel .trofeos.abierta::before { content: 'Tus logros'; position: absolute; left: 12px; top: -11px; padding: 1px 9px; border-radius: 9px; background: #6a5320; border: 1px solid #f6d98a; color: #fff3c4; font: bold 11px Georgia, serif; letter-spacing: 0.4px; }
+#panel .trofeos.abierta .trofeo.monu { cursor: default; }
+#panel .trofeos.abierta .repisaboton { align-self: stretch; height: auto; background: rgba(0, 0, 0, 0.3); }
+
+/* ---- Tus puntos, grandes, al lado de tu mano. */
+.mispv { display: inline-flex; align-items: center; gap: 4px; flex: none; padding: 4px 12px 4px 6px; border-radius: 12px; border: 2px solid #f6d98a; background: linear-gradient(#5a4516, #2c241a); color: #fff3c4; box-shadow: 0 0 12px 1px rgba(246, 217, 138, 0.45); }
+.mispv .pv { width: 38px; height: 38px; }
+.mispv b { font: bold 34px/1 Georgia, serif; color: #ffe08a; text-shadow: 0 2px 4px #000; }
+.mispv small { align-self: flex-end; font: 600 11px Georgia, serif; opacity: 0.85; padding-bottom: 4px; white-space: nowrap; }
+.mispv.cerca { animation: brilla 1.6s infinite; --c: #f6d98a; }
+#panel .resumen .mispv { padding: 1px 9px 1px 4px; }
+#panel .resumen .mispv .pv { width: 26px; height: 26px; }
+#panel .resumen .mispv b { font-size: 22px; }
+#ui .jug .pts { height: 34px; padding: 0 8px 0 3px; border-width: 2px; background: rgba(0, 0, 0, 0.55); box-shadow: 0 0 8px rgba(246, 217, 138, 0.4); }
+#ui .jug .pts b { font-size: 26px; }
+#ui .jug .pts .pv { width: 30px; height: 30px; }
+
+/* ---- Reloj del turno y cuenta regresiva. */
+#reloj { font-size: 15px; padding: 1px 9px; border: 1px solid #f6d98a; }
+#reloj.mio { background: #5a4516; }
+#reloj.poco { border-color: #ff8a7a; animation: relojRojo 0.9s ease-in-out infinite; }
+@keyframes relojRojo { 50% { background: #e0483a; box-shadow: 0 0 12px 3px #e0483a; } }
+#cuentaatras { position: fixed; left: 50%; top: 112px; transform: translateX(-50%); z-index: 60; pointer-events: none; display: grid; justify-items: center; gap: 2px; }
+#cuentaatras b { display: grid; place-items: center; width: 108px; height: 108px; border-radius: 50%; font: bold 68px/1 Georgia, serif; color: #fff; background: radial-gradient(#e0483a, #7a1d14); border: 4px solid #ffb3a8; box-shadow: 0 0 34px 8px rgba(224, 72, 58, 0.8); text-shadow: 0 3px 8px #000; }
+#cuentaatras span { padding: 3px 12px; border-radius: 10px; background: rgba(122, 29, 20, 0.95); color: #fff; font: bold 14px Georgia, serif; text-transform: uppercase; letter-spacing: 0.6px; }
+#cuentaatras.pum b { animation: cuentaPum 0.9s ease-out; }
+@keyframes cuentaPum { 0% { transform: scale(1.5); } 35% { transform: scale(1); } 100% { transform: scale(0.94); } }
+@media (max-width: 700px) { #cuentaatras b { width: 92px; height: 92px; font-size: 56px; } }
+
+/* ---- Avisar: iconos de los materiales, con su nombre. */
+#panel .gestos button { width: 54px; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+#panel .gestos button .mi.g { width: 34px; height: 34px; margin: 0; }
+#panel .gestos button .mi.g svg { display: none; }
+#panel .gestos button .mi.g .ico { object-fit: contain; border-radius: 0; }
+#panel .gestos button small { font-size: 9.5px; line-height: 1; opacity: 0.9; }
+.globoancla .globo .mi.g { width: 30px; height: 30px; margin: 0; }
+.globoancla .globo .mi.g .ico { object-fit: contain; border-radius: 0; }
+
+/* ---- Comercio: cada recurso es su carta, con el nombre. */
+.cartares { position: relative; display: flex; align-items: flex-end; width: 54px; height: 74px; flex: none; border-radius: 7px; overflow: hidden; border: 2px solid var(--c); background: #2c241a; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+.cartares > svg { position: absolute; inset: 12% 14% 26%; width: 72%; height: 62%; }
+.cartares .arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cartares small { position: relative; z-index: 1; width: 100%; padding: 2px 0 3px; text-align: center; font: 600 10px/1.05 Georgia, serif; color: #f4ecd8; background: rgba(28, 22, 14, 0.82); }
+.ficha.carta { padding: 4px 4px 2px; border-bottom-width: 0; gap: 2px; }
+.trueque .ficha.carta, .trueque .bandeja .ficha.carta { height: auto; min-width: 0; }
+.trueque .fichas .ficha.carta .cartares { width: 100%; max-width: 62px; height: auto; aspect-ratio: 54 / 74; }
+.ficha.carta:disabled .cartares { filter: grayscale(0.9) brightness(0.6); }
+.ficha.carta.puesta .cartares { box-shadow: 0 0 10px 2px rgba(246, 217, 138, 0.7); }
+.lote.carta { flex-direction: column; gap: 3px; font-size: 16px; }
+.trueque .bandeja { min-height: 116px; }
+
+/* ---- Cambio con el banco disponible: el botón se enciende. */
+button.principal.vale { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(#2f8a4a, #1c5c30); border: 2px solid #b6f5c4; color: #fff; font-size: 16px; padding: 9px 16px; box-shadow: 0 0 18px 4px rgba(90, 220, 130, 0.75); animation: bancoVale 1s ease-in-out infinite; }
+button.principal.vale:hover:not(:disabled) { background: linear-gradient(#3aa85a, #23703a); }
+button[data-a="banco"] .barco { width: 26px; height: 20px; flex: none; display: none; }
+button.principal.vale .barco { display: block; }
+@keyframes bancoVale { 50% { transform: scale(1.07); box-shadow: 0 0 30px 9px rgba(90, 220, 130, 0.95); } }
+.bancook { color: #9af0b0; }
