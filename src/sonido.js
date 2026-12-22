@@ -257,7 +257,6 @@ export const sonido = {
     tono(165, 0.05, 0.6, { tipo: 'square', vol: 0.05, hasta: 90 });
     for (const t of [0.1, 0.32]) golpe(t, 0.12, { vol: 0.3, f: 220, q: 1.2 });
   }),
-  cerco: con(() => { for (const t of [0, 0.09, 0.18, 0.27]) golpe(t, 0.07, { vol: 0.28, f: 800 - t * 900, q: 2 }); }),
   descarte: con(() => { for (const t of [0, 0.08, 0.16]) golpe(t, 0.1, { vol: 0.16, f: 2400, q: 0.8, filtro: 'highpass' }); tono(330, 0.1, 0.3, { vol: 0.1, hasta: 196 }); }),
   // Monedas: varios tintineos metálicos.
   cambio: con(() => {

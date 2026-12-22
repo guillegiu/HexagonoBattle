@@ -149,6 +149,7 @@ export class Mundo {
     this.resalte = null;
     this.barbaros = null;
     this.barbarosEn = null;
+    this.mudando = null;
     this.dados = new Dados();
     this.victoria = new Victoria(this);
     this.conquista = new Conquista(this);
@@ -354,6 +355,7 @@ export class Mundo {
 
   // skins: hexágonos y bandidos elegidos por quien mira; sin ellos, todo original.
   construir(e, skins = null) {
+    this.cortarMudanza();
     this.conquista.quitar();
     this.victoria.cortar();
     if (this.muestra) { this.muestra = null; this.marcoMuestra = null; this.ajustar(); this.camaraInicial(); }
@@ -457,6 +459,7 @@ export class Mundo {
 
     if (!this.barbaros) this.camaraInicial();
     const banda = skinDe(skins, 'bandidos');
+    this.bandaId = banda ? banda.id : null;
     this.barbaros = banda ? crearBloqueoNuevo(banda) : crearBloqueo();
     vivo(this.barbaros);
     this.piezas.add(this.barbaros);
@@ -475,6 +478,7 @@ export class Mundo {
 
   // Muestrario para revisar todas las piezas: terrenos, edificios y caminos de cada civilización, puertos y bandidos.
   mesaMuestra() {
+    this.cortarMudanza();
     this.conquista.quitar();
     this.victoria.cortar();
     this.soltar();
@@ -1117,46 +1121,27 @@ export class Mundo {
 
   // Los bandidos levantan el cerco de una casilla y lo plantan en otra.
   ponerBloqueo(e, animado) {
-    const antes = this.barbarosEn;
-    const b = this.barbaros;
-    const c = e.casillas[e.barbaros];
+    // Si todavía venían en viaje, llegan de golpe y salen de nuevo desde ahí.
+    this.cortarMudanza();
+    const antes = this.barbarosEn, b = this.barbaros, c = e.casillas[e.barbaros], id = this.bandaId || 'actual';
     this.barbarosEn = e.barbaros;
-    const colocar = () => {
-      if (antes !== null && this.fichas.has(antes)) this.fichas.get(antes).color.set(0xffffff);
-      if (this.fichas.has(c.id)) this.fichas.get(c.id).color.set(0x8a8580);
-      b.position.set(c.x, ALTO, c.z);
-    };
+    const tinte = (cual, color) => { if (cual !== null && this.fichas.has(cual)) this.fichas.get(cual).color.set(color); };
     if (!animado || antes === null) {
-      colocar();
+      tinte(antes, 0xffffff);
+      tinte(c.id, 0x8a8580);
+      b.position.set(c.x, ALTO, c.z);
       b.scale.set(1, 1, 1);
       return;
     }
-    // El cerco se arranca del suelo, vuela en arco hasta la otra casilla y cae con un rebote.
-    const de = e.casillas[antes];
-    const largo = Math.hypot(c.x - de.x, c.z - de.z);
-    const techo = 1.5 + largo * 0.18;
-    if (this.fichas.has(antes)) this.fichas.get(antes).color.set(0xffffff);
-    if (this.alBandidos) this.alBandidos();
+    // Cada tipo de bandidos se muda a su manera. El número se apaga recién cuando llegan.
+    if (this.alBandidos) this.alBandidos(id);
     b.scale.set(1, 1, 1);
-    this.animar(1.25 + largo * 0.06, k => {
-      const sube = Math.min(1, k / 0.28), viaje = Math.min(1, Math.max(0, (k - 0.18) / 0.62)), cae = Math.max(0, (k - 0.8) / 0.2);
-      const s = viaje * viaje * (3 - 2 * viaje);
-      const y = (1 - Math.pow(1 - sube, 3)) * techo * (1 - cae * cae) + Math.sin(viaje * Math.PI) * 0.35 * (1 - cae);
-      b.position.set(de.x + (c.x - de.x) * s, ALTO + y, de.z + (c.z - de.z) * s);
-      b.rotation.z = Math.sin(viaje * Math.PI) * 0.14;
-      if (k >= 1) {
-        b.rotation.z = 0;
-        colocar();
-        const g = this.casillas.get(c.id);
-        this.animar(0.55, j => {
-          b.scale.set(1 + Math.sin(j * Math.PI) * 0.12, Math.max(0.001, 0.72 + 0.28 * saltito(j)), 1 + Math.sin(j * Math.PI) * 0.12);
-          // La casilla acusa el golpe: se hunde apenas y vuelve.
-          if (g) { g.position.y = -Math.sin(j * Math.PI) * 0.07; b.position.y = ALTO + g.position.y; }
-          if (j >= 1) { b.scale.set(1, 1, 1); if (g) g.position.y = 0; b.position.y = ALTO; }
-        });
-      }
+    this.mudando = mudar(this, b, id, e.casillas[antes], c, {
+      suena: (q, fase) => { if (fase === 'viaja') tinte(antes, 0xffffff); if (this.alMudar) this.alMudar(q, fase); },
+      alTerminar: () => { this.mudando = null; tinte(antes, 0xffffff); tinte(c.id, 0x8a8580); },
     });
   }
+  cortarMudanza() { if (this.mudando) this.mudando(); }
 
   // Las casillas del número que salió se levantan un momento. Devuelve si entre ellas está la de los bandidos,
   // que sube junto con su casilla (y no produce).
@@ -1169,7 +1154,7 @@ export class Mundo {
       if (cerco) conBandidos = true;
       this.animar(cerco ? 0.9 : 0.6, k => {
         g.position.y = Math.sin(k * Math.PI) * 0.22;
-        if (cerco && this.barbarosEn === id) {
+        if (cerco && this.barbarosEn === id && !this.mudando) {
           // El cerco sube con la casilla y además da un salto propio, con un temblor.
           cerco.position.y = ALTO + g.position.y + Math.sin(k * Math.PI) * 0.3;
           cerco.rotation.y = Math.sin(k * Math.PI * 6) * 0.12 * (1 - k);

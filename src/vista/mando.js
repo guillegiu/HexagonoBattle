@@ -21,7 +21,7 @@ export function conMando(g, animar, k = {}) {
       });
     }
     // Cada cuadro arranca de la pose original, así lo del anterior no se acumula.
-    if (hijos && (c || puesto)) for (const h of hijos) { h.o.position.copy(h.p); h.o.quaternion.copy(h.q); h.o.scale.copy(h.s); h.o.visible = true; }
+    if (hijos && (c || puesto)) for (const h of hijos) { h.o.position.copy(h.p); h.o.quaternion.copy(h.q); h.o.scale.copy(h.s); if (h.hunde) h.o.visible = true; }
     puesto = !!c;
     k.nivel = c ? (nombre, x, z) => nivel(c, nombre, null, x, z) : null;
     animar(t, dt);

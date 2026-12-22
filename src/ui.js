@@ -244,9 +244,9 @@ export function crearUI(h) {
   let skinsBots = [null, null, null], skinDuenio = 'yo';
   try { const g = JSON.parse(localStorage.getItem('imperios-skins-bots') || '[]'); skinsBots = skinsBots.map((_, i) => skinsDe(g[i])); } catch { /* sin almacenamiento */ }
   const misSkinsBots = () => (desbloqueado() ? skinsBots : null);
-  // Superponer como admin: en una sala propia, los skins del anfitrión valen para todos y se puede sumar la conquista al ganar.
-  let impone = { si: false, conquista: false };
-  try { const g = JSON.parse(localStorage.getItem('imperios-impone') || '{}'); impone = { si: g.si === true, conquista: g.conquista === true }; } catch { /* sin almacenamiento */ }
+  // Superponer como admin: en una sala propia, los skins del anfitrión valen para todos.
+  let impone = { si: false };
+  try { const g = JSON.parse(localStorage.getItem('imperios-impone') || '{}'); impone = { si: g.si === true }; } catch { /* sin almacenamiento */ }
   const soyAnfitrion = () => menu === 'salas' && !!lobby.sala && lobby.sala.anfitrion === lobby.tu;
   const imponiendo = () => desbloqueado() && impone.si && soyAnfitrion();
   const editando = () => (skinDuenio === 'yo' ? skins : skinsBots[skinDuenio]);
@@ -282,7 +282,6 @@ export function crearUI(h) {
     const tilde = (que, si, titulo, nota) => `<button class="tilde${si ? ' on' : ''}" role="checkbox" aria-checked="${si}" data-a="impone" data-v="${que}"><i></i><span><b>${titulo}</b><small>${nota}</small></span></button>`;
     const barraImpone = soyAnfitrion() ? `<div class="ajustes resumen skinsbar">
       ${tilde('si', para, 'Superponer como admin', 'Todos ven tus hexágonos, bandidos y dados')}
-      ${para ? tilde('conquista', impone.conquista, 'Conquista al ganar', 'La isla se vuelve la del imperio ganador') : ''}
     </div>` : '';
     const n = botsVestibles();
     if (skinDuenio !== 'yo' && skinDuenio >= n) skinDuenio = 'yo';
@@ -1203,7 +1202,7 @@ export function crearUI(h) {
     }
     if (as.pag === 'conquista') {
       return barra + panel('Conquista del mapa', `${chips('conqciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.conq)}
-        <p class="anota">${as.conq ? `<b>${CIVS[as.conq].nombre}.</b> ${notaConquista(as.conq)}` : 'Prueba de concepto: al ganar, la isla entera se transforma en la del imperio ganador. Elegí uno para verlo.'}</p>
+        <p class="anota">${as.conq ? `<b>${CIVS[as.conq].nombre}.</b> ${notaConquista(as.conq)}` : 'Así terminan las partidas: al ganar, la isla entera se transforma en la del imperio ganador. Elegí uno para verlo.'}</p>
         ${as.conq ? `<div class="achips"><button data-a="conqver" data-v="si">Ver de nuevo</button><button data-a="conqver" data-v="no">Ver la isla antes</button></div>` : ''}`);
     }
     if (as.pag === 'mudanza') {
@@ -1686,7 +1685,7 @@ export function crearUI(h) {
     // Los skins elegidos para los bots (null sin /admin).
     skinsBots: misSkinsBots,
     // Lo que el anfitrión superpone para todos, o null. Se pide al empezar, cuando ya se salió del menú de la sala.
-    imponer: () => (desbloqueado() && impone.si ? { skins, conquista: impone.conquista } : null),
+    imponer: () => (desbloqueado() && impone.si ? { skins } : null),
     pintar(estado, contexto) {
       e = estado; ctx = contexto; YO = contexto.yo;
       if (!e.jugadores[YO] || enInicio) { pintarCapa(); return; }

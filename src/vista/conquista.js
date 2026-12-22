@@ -1,7 +1,7 @@
 // Conquista: al ganar, la isla entera pasa a ser del imperio ganador. Desde la última construcción sale una ola:
 // cada loseta salta, se da vuelta y cae con el terreno del ganador; lo de los rivales se hunde y en su lugar se
 // levanta lo suyo; los bandidos se van, y cambian el mar, la luz y lo que flota en el aire.
-// Se ve en Assets y en las salas donde el anfitrión la activa al superponer su aspecto como admin.
+// Es el final de todas las partidas, y también se puede ver en Assets.
 
 import * as THREE from 'three';
 import { CIVS, colorDe } from '../juego/consts.js';
@@ -109,6 +109,7 @@ const PAISAJES = {
       for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const h = [0.3, 0.42, 0.46, 0.4, 0.28][i], x = -0.42 + i * 0.2, z = -0.26; barra(g, [x, 0, z + s * 0.24], [x, h * 0.7, z + s * 0.22], 0.026, 0.02, M(0xe6dcc0), 6); barra(g, [x, h * 0.7, z + s * 0.22], [x, h, z + s * 0.05], 0.02, 0.006, M(0xe6dcc0), 6); } craneo(g, 0.62, 0, -0.26, 4.2, 1.35); for (const [x, z] of [[-0.62, 0.12], [0.55, 0.2]]) colmillo(g, x, 0, z, x > 0 ? 0 : Math.PI, 0.26, 0.032, 0.3); },
   },
   muertos: {
+    sello: true,
     nota: 'Todo se marchita: árboles secos, cementerios, criptas y agujas góticas. Anochece y suben almas verdes.',
     suelo: [0x5b5866, 0x4e4c5a, 0x67626f], costa: 0x78737c, mar: 0x1f4a48, cielo: 0x3f4a5c, sol: 0xa9c8ff, fuerza: 2.1, hemi: 1.1, aire: { modo: 'sube', colores: [0x6dffa8, 0xa8ffd0, 0x4ae08a], n: 170, tam: 0.12, brilla: true },
     bosque(k, g, r) { reparte(r, 13, 0.19, (x, z, i) => secoArbol(en(g, x, z, i, 2.1), 0, 0, 0.16 + (i % 3) * 0.025, i)); luces(k, g, 7, 0x6dffa8, 0.6, 0.1, 0.3, 0.018); },
@@ -129,7 +130,7 @@ const PAISAJES = {
 };
 export const notaConquista = civ => PAISAJES[civ].nota;
 
-// Medallón con la cara del imperio: ocupa el lugar del número.
+// Medallón que ocupa el lugar del número: la cara del imperio o, en los no-muertos, un sello de almas grabado en piedra.
 const caras = new Map();
 function texturaCara(civ) {
   if (caras.has(civ)) return caras.get(civ);
@@ -141,12 +142,27 @@ function texturaCara(civ) {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
+  caras.set(civ, t);
+  if (PAISAJES[civ].sello) { dibujarSello(x); return t; }
   const img = new Image();
   img.onload = () => { // La cabeza y los hombros, que es lo que se reconoce de lejos.
     const l = img.width * 0.48; x.drawImage(img, img.width * 0.26, img.height * 0.21 - l * 0.45, l, l, 0, 0, 192, 192); t.needsUpdate = true; };
   img.src = `/cartas/caballero-${civ}.jpeg`;
-  caras.set(civ, t);
   return t;
+}
+function dibujarSello(x) {
+  const punta = (i, r) => { const a = -Math.PI / 2 + (i * TAU) / 5; return [96 + Math.cos(a) * r, 96 + Math.sin(a) * r]; };
+  x.fillStyle = '#25232f';
+  x.fillRect(0, 0, 192, 192);
+  x.strokeStyle = '#5cf0a0'; x.lineJoin = 'round'; x.shadowColor = '#2fe08a'; x.shadowBlur = 12;
+  x.lineWidth = 6;
+  for (const r of [86, 66]) { x.beginPath(); x.arc(96, 96, r, 0, TAU); x.stroke(); }
+  x.beginPath();
+  for (let i = 0; i < 5; i++) x[i ? 'lineTo' : 'moveTo'](...punta(i * 2, 66));
+  x.closePath(); x.stroke();
+  // Runas cortas entre los dos aros.
+  x.lineWidth = 4;
+  for (let i = 0; i < 15; i++) { const a = (i / 15) * TAU, b = a + (i % 3 - 1) * 0.07; x.beginPath(); x.moveTo(96 + Math.cos(a) * 71, 96 + Math.sin(a) * 71); x.lineTo(96 + Math.cos(b) * 81, 96 + Math.sin(b) * 81); x.stroke(); }
 }
 
 function crearLoseta(civ, color, terreno) {
@@ -167,7 +183,7 @@ function crearLoseta(civ, color, terreno) {
     fundir(q);
     q.traverse(o => { if (!o.isMesh) return; o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 0.05) o.castShadow = false; });
     g.add(q);
-    cil(g, 0.255, 0.265, 0.035, 28, oro(), 0, 0, FICHA_Z);
+    cil(g, 0.255, 0.265, 0.035, 28, p.sello ? M(0x8d8a99) : oro(), 0, 0, FICHA_Z);
     const cara = new THREE.Mesh(new THREE.CircleGeometry(0.222, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texturaCara(civ) }));
     cara.position.set(0, 0.037, FICHA_Z);
     g.add(cara);
@@ -300,6 +316,7 @@ export class Conquista {
       if (!seco) m.animar(0.5, k => { if (this.activa === yo) nuevo.scale.set(1, Math.max(0.01, suave(k)), 1); });
     });
     // Los bandidos huyen: su cerco se hunde.
+    m.cortarMudanza();
     const b = m.barbaros;
     if (b) paso(0.15 + lejos(b.position) * OLA, seco => { if (seco) { b.visible = false; return; } m.animar(0.45, k => { if (this.activa !== yo) return; b.position.y = ALTO - k * 0.9; if (k >= 1) b.visible = false; }); });
     yo.aire = crearAire(yo.p.aire);

@@ -1,4 +1,4 @@
-// Mudanzas: cómo se va cada tipo de bandidos de una casilla y cómo llega a la otra. Por ahora solo se ven en Assets.
+// Mudanzas: cómo se va cada tipo de bandidos de una casilla y cómo llega a la otra. Se usan en las partidas y se pueden ver en Assets.
 // Cada una tiene tres tramos (sale, viaja, entra) que van de 0 a 1.
 
 import * as THREE from 'three';
@@ -308,6 +308,7 @@ const MUDANZAS = {
 export const LISTA_MUDANZAS = Object.entries(MUDANZAS).map(([id, m]) => ({ id, nombre: m.nombre, nota: m.nota }));
 
 // Lleva el cerco b de una casilla a otra. m es el mundo; de y a, los centros { x, z }.
+// Devuelve cortar(), que lo deja de una vez en su lugar final.
 export function mudar(m, b, id, de, a, { suena = () => {}, alTerminar = () => {} } = {}) {
   const M = MUDANZAS[id] || MUDANZAS.actual, dx = a.x - de.x, dz = a.z - de.z, largo = Math.max(0.001, Math.hypot(dx, dz));
   const capa = new THREE.Group(), c = { partes: { senal: 1, manto: 1, quieto: 1 }, ola: () => 1, tras: null };
@@ -315,20 +316,26 @@ export function mudar(m, b, id, de, a, { suena = () => {}, alTerminar = () => {}
   const [ds, dv0, de0] = M.tiempos, dv = dv0 * (0.7 + 0.3 * Math.min(2, largo / 3.5)), dura = ds + dv + de0;
   m.piezas.add(capa);
   const paso = M.armar(x);
-  let sono = -1;
-  b.userData.mando = c;
-  m.animar(dura, k => {
-    const t = k * dura, s = lim(t / ds), v = lim((t - ds) / dv), e = lim((t - ds - dv) / de0), fase = e > 0 ? 2 : v > 0 ? 1 : 0;
-    if (fase > sono) { sono = fase; suena(id, ['sale', 'viaja', 'entra'][fase]); }
-    const en = v >= 1 ? a : de;
-    b.position.set(en.x, ALTO, en.z);
-    if (k < 1) { paso(s, v, e, m.tiempo || t); return; }
+  let sono = -1, lista = false;
+  const fin = () => {
+    if (lista) return;
+    lista = true;
     b.userData.mando = null;
+    b.position.set(a.x, ALTO, a.z);
     b.rotation.set(0, 0, 0);
     b.scale.set(1, 1, 1);
     m.piezas.remove(capa);
     capa.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); o.dispose(); } });
     alTerminar();
+  };
+  b.userData.mando = c;
+  m.animar(dura, k => {
+    if (lista) return;
+    const t = k * dura, s = lim(t / ds), v = lim((t - ds) / dv), e = lim((t - ds - dv) / de0), fase = e > 0 ? 2 : v > 0 ? 1 : 0;
+    if (fase > sono) { sono = fase; suena(id, ['sale', 'viaja', 'entra'][fase]); }
+    const en = v >= 1 ? a : de;
+    b.position.set(en.x, ALTO, en.z);
+    if (k < 1) paso(s, v, e, m.tiempo || t); else fin();
   });
-  return dura;
+  return fin;
 }

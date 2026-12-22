@@ -22,7 +22,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 
 const mundo = new Mundo(document.getElementById('escena'));
 // Cuando el cerco de los bandidos cambia de casilla, suenan los bandidos en todos los navegadores.
-mundo.alBandidos = () => sonido.material('ladron');
+mundo.alBandidos = id => { if (id === 'actual') sonido.material('ladron'); };
 mundo.alMudar = (id, fase) => sonido.mudanza(id, fase);
 let e = null;
 let YO = 0;
@@ -122,7 +122,7 @@ function muestra(que, v) {
   else if (que === 'conquistar') probarConquista(v, true);
 }
 
-// Prueba de concepto: una partida a punto de terminar en la que gana el imperio elegido y conquista la isla.
+// Muestra de la conquista: una partida a punto de terminar en la que gana el imperio elegido y conquista la isla.
 // Con ver en false solo muestra cómo estaba la isla antes.
 let prueba = 0;
 async function probarConquista(civ, ver) {
@@ -281,10 +281,7 @@ function iniciarSala(m) {
     e = R.crearPartida({ humanos: m.humanos, bots: m.bots, opciones: m.op, skinsBots: ui.skinsBots() });
     // Superponer como admin: todos llevan los mismos skins, así cada uno ve igual el tablero, los bandidos y los dados.
     const impone = ui.imponer();
-    if (impone) {
-      for (const p of e.jugadores) p.skins = impone.skins;
-      e.conquista = impone.conquista;
-    }
+    if (impone) for (const p of e.jugadores) p.skins = impone.skins;
     armarMapa();
     arrancar();
   } else {
@@ -391,7 +388,6 @@ function aplicar(pid, a) {
       return true;
     case 'mover': {
       const ok = R.moverBarbaros(e, pid, a.id);
-      if (ok) son('cerco');
       refrescar();
       return ok;
     }
@@ -601,7 +597,7 @@ function pintar() {
   if (gana) festejar();
 }
 
-// Final en todas las pantallas: la cámara va a la jugada que dio la victoria, cae en cámara lenta y estalla el festejo.
+// Final en todas las pantallas: la cámara va a la jugada que dio la victoria, cae en cámara lenta y el imperio ganador conquista la isla.
 async function festejar() {
   const id = partida, g = e.jugadores[e.ganador], foco = mundo.focoFinal(e);
   let golpeo = false;
@@ -613,16 +609,16 @@ async function festejar() {
     ui.victoriaGolpe();
   };
   sonido.suspenso(TRAMOS.acerca + TRAMOS.cae);
-  const saltar = ui.victoria(e), conquista = e.conquista ? g.civ : null;
+  const saltar = ui.victoria(e);
   // Si la pestaña está oculta la escena no avanza: el tope hace que igual se llegue a la tarjeta final.
-  const total = (TRAMOS.acerca + TRAMOS.cae + (conquista ? TRAMOS.conquista : TRAMOS.festejo)) * 1000;
+  const total = (TRAMOS.acerca + TRAMOS.cae + TRAMOS.conquista) * 1000;
   const como = await Promise.race([mundo.victoria.lanzar({
-    x: foco.x, z: foco.z, color: colorDe(g), conquista, alImpacto: golpe, alFuego: () => sonido.fuego(), alLoseta: () => sonido.loseta(),
+    x: foco.x, z: foco.z, color: colorDe(g), conquista: g.civ, alImpacto: golpe, alFuego: () => sonido.fuego(), alLoseta: () => sonido.loseta(),
   }), saltar.then(() => 'salto'), espera(total * 1.7)]);
   if (id !== partida || !e) return;
   golpe();
   mundo.victoria.cortar();
-  if (conquista && como === 'salto') mundo.camaraInicial();
+  if (como === 'salto') mundo.camaraInicial();
   cine = false;
   ui.victoria(null);
   pintar();
@@ -821,8 +817,10 @@ async function jugarBots() {
       await espera(850);
       if (!sigue()) return;
       botBarbaros(e);
-      son('cerco');
       refrescar();
+      // Se deja ver la mudanza antes de seguir con el turno.
+      await espera(2200);
+      if (!sigue()) return;
       await pausa();
       if (!sigue()) return;
     }
