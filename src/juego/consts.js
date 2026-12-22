@@ -6,7 +6,7 @@ export const RES_INFO = {
   madera: { nombre: 'Madera', color: '#4f9a45' },
   arcilla: { nombre: 'Arcilla', color: '#c9603a' },
   grano: { nombre: 'Trigo', color: '#e8c648' },
-  carne: { nombre: 'Oveja', color: '#e58a9a' },
+  carne: { nombre: 'Carne', color: '#e58a9a' },
   piedra: { nombre: 'Piedra', color: '#9aa3ad' },
 };
 

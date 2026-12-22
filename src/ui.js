@@ -6,6 +6,8 @@ import { REPARTO, SECUENCIA } from './juego/tablero.js';
 import { sonido } from './sonido.js';
 import { fuente, sinImagen } from './laminas.js';
 import { vitrina } from './vista/vitrina.js';
+import { MARCOS3D, ponerMarcos3d } from './vista/marcos3d.js';
+import { ponerEscena } from './vista/escenas.js';
 import { desbloqueado, civBloqueada } from './admin.js';
 import { aplicarTema } from './tema.js';
 import { FUTUROS } from './vista/futuros.js';
@@ -29,7 +31,7 @@ const ICONOS = {
   madera: svg(`<g stroke="#3b2413" stroke-width="1.3"><rect x="4" y="22" width="27" height="11" rx="5.5" fill="#8a5a2b"/><circle cx="31" cy="27.5" r="5.5" fill="#dcae6e"/><rect x="9" y="9" width="27" height="11" rx="5.5" fill="#7a4d22"/><circle cx="9.5" cy="14.5" r="5.5" fill="#dcae6e"/></g><circle cx="31" cy="27.5" r="2" fill="none" stroke="#8a5a2b"/><circle cx="9.5" cy="14.5" r="2" fill="none" stroke="#8a5a2b"/>`),
   arcilla: svg(`<g fill="#c8502e" stroke="#6e2514" stroke-width="1.3"><rect x="3" y="23" width="16" height="10" rx="1.5"/><rect x="21" y="23" width="16" height="10" rx="1.5"/><rect x="12" y="11" width="16" height="10" rx="1.5"/></g><g stroke="#e58a6a" stroke-width="1.2"><path d="M6 26h8M24 26h8M15 14h8"/></g>`),
   grano: svg(`<path d="M20 37V13" stroke="#8a6a12" stroke-width="1.8"/><g fill="#e8c648" stroke="#8a6a12" stroke-width="1"><ellipse cx="20" cy="7.5" rx="3.3" ry="5.2"/><ellipse cx="14" cy="14" rx="3" ry="4.8" transform="rotate(-30 14 14)"/><ellipse cx="26" cy="14" rx="3" ry="4.8" transform="rotate(30 26 14)"/><ellipse cx="14" cy="22.5" rx="3" ry="4.8" transform="rotate(-30 14 22.5)"/><ellipse cx="26" cy="22.5" rx="3" ry="4.8" transform="rotate(30 26 22.5)"/></g>`),
-  carne: svg(`<g stroke="#2e2a28" stroke-width="1.6"><path d="M12 27v7M17 28v6M23 28v6M28 27v7"/></g><g fill="#f6f2e8" stroke="#8d877a" stroke-width="1"><circle cx="12" cy="20" r="6"/><circle cx="19" cy="16.5" r="6.5"/><circle cx="26" cy="19" r="6"/><circle cx="19" cy="23" r="6.5"/></g><ellipse cx="32.5" cy="17" rx="4.6" ry="5.2" fill="#2e2a28"/><circle cx="33.6" cy="15.8" r="0.9" fill="#fff"/>`),
+  carne: svg(`<path d="M25 15l8-7a3.200 3.200 0 1 1 3 4.500l-7 7z" fill="#f6ecd2" stroke="#4a2418" stroke-width="1.500"/><path d="M6 24C5 14 15 8 23 11C31 14 31 23 25 29C18 36 7 33 6 24z" fill="#a8452c" stroke="#4a2418" stroke-width="1.600"/><ellipse cx="14" cy="24" rx="7" ry="7.500" fill="#e8786a" stroke="#f8dcc0" stroke-width="2"/><circle cx="14" cy="24" r="2.300" fill="#f6ecd2"/>`),
   piedra: svg(`<g stroke="#4c535a" stroke-width="1.3" stroke-linejoin="round"><path d="M4 32l5-13 10-6 9 5 8 14z" fill="#9aa3ad"/><path d="M19 13l-3 9 6 10M9 19l7 3M28 18l-6 14" fill="none"/><path d="M19 13l9 5-6 14-6-10z" fill="#b9c1c9"/></g>`),
 };
 const DIBUJO_CARTA = {
@@ -127,7 +129,7 @@ export function crearUI(h) {
   let manoPrevia = {}, ultimoTiro = -1;
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null };
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'egipto' };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
   function elegirMuestra(id) {
@@ -386,6 +388,8 @@ export function crearUI(h) {
     else if (a === 'futmat') { as.mat = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futciv') { as.civ = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futver') elegirMuestra(v);
+    else if (a === 'marcociv') { as.marco = v; sonido.clic(); pintarCapa(); }
+    else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
     else if (a === 'assets') { enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
     else if (a === 'probardados') h.probarDados();
     else if (a === 'info') { if (!e || enInicio) return; info = v; salirConf = false; pintarCapa(); }
@@ -601,7 +605,7 @@ export function crearUI(h) {
     let texto = null, clave = null, sub = 'Tocá uno de los lugares marcados en el mapa';
     const mio = e.actual === YO && e.fase !== 'fin';
     if (mio && e.fase === 'preparacion') { texto = e.prep.paso === 'aldea' ? 'Colocá tu pueblo' : 'Colocá tu camino'; clave = 'p' + e.prep.idx + e.prep.paso; }
-    else if (mio && e.fase === 'barbaros') { texto = 'Mové a los bandidos'; clave = 'b' + e.turno; sub = 'Tocá la casilla que van a cercar'; }
+    else if (mio && e.fase === 'barbaros') { texto = 'Mové a los bandidos'; clave = 'b' + e.turno; sub = 'Tocá uno de los hexágonos marcados en rojo: va a dejar de producir'; }
     else if (mio && ctx.modo) { texto = `Colocá tu ${{ camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' }[ctx.modo] || ctx.modo}`; clave = 'm' + ctx.modo + e.turno; }
     if (!texto) { colocarEl.className = ''; claveColocar = null; return; }
     if (clave === claveColocar) return;
@@ -1116,7 +1120,7 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros']];
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas']];
     const barra = `<div class="barra abarra">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
@@ -1127,6 +1131,20 @@ export function crearUI(h) {
         ${as.min ? '' : `<div class="rollo">${cuerpo}</div>`}
       </div>`;
     const chips = (accion, lista, on) => `<div class="achips">${lista.map(([k, n]) => `<button class="${on === k ? 'on' : ''}" data-a="${accion}" data-v="${k}">${n}</button>`).join('')}</div>`;
+    if (as.pag === 'marcos') {
+      // Marcos propuestos, puestos alrededor de un panel y un recuadro de muestra con los materiales reales.
+      const uno = (civ, solo) => `<div class="mesamarco">${solo ? `<div class="jugprueba" data-marco3d="${civ}" data-talla="0.4" style="--c:${CIVS[civ].color}">${cara(civ)}<div><b>Vos</b><span>${CIVS[civ].nombre}</span></div><strong>${PV} 7</strong></div>` : ''}
+        <div class="panelprueba" data-marco3d="${civ}"><p class="pista">${solo ? 'Tu turno: construí, comerciá o terminá.' : CIVS[civ].nombre}</p><div class="mano">${recursos}</div></div></div>`;
+      const elegidos = MARCOS3D[as.marco] ? [as.marco] : Object.keys(MARCOS3D);
+      return barra + panel('Marcos 3D', `${chips('marcociv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.marco)}
+        <p class="anota">${MARCOS3D[as.marco] ? `<b>${CIVS[as.marco].nombre}.</b> ${MARCOS3D[as.marco].nota}` : 'Propuestas para el panel de cada imperio. Tocá uno para verlo también en el recuadro del jugador.'}</p>
+        <div class="mesasmarco">${elegidos.map(k => uno(k, elegidos.length === 1)).join('')}</div>`, { clase: 'alto' });
+    }
+    if (as.pag === 'escenas') {
+      return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}
+        <p class="anota">Para la carta de presentación y la de victoria, en 3D y en bucle, a partir de la ilustración de cada imperio.</p>
+        <div class="escenaprueba"><canvas data-escena="${as.escena}"></canvas><figure>${foto(`/facciones/${as.escena}.jpeg`, 'lam')}<figcaption>Ilustración original</figcaption></figure></div>`, { clase: 'alto' });
+    }
     if (as.pag === 'mano') {
       // Tres maneras de ubicar monumentos, caballeros y logros, armadas con las piezas reales para comparar.
       const civ = 'egipto';
@@ -1481,6 +1499,9 @@ export function crearUI(h) {
       $('capa').dataset.obra = '';
       const rollo = $('capa').querySelector('.apanel .rollo'), alto = rollo ? rollo.scrollTop : 0;
       $('capa').innerHTML = htmlAssets();
+      ponerMarcos3d($('capa'));
+      const esc = $('capa').querySelector('canvas[data-escena]');
+      if (esc) ponerEscena(esc, esc.dataset.escena, esc.offsetWidth);
       const nuevo = $('capa').querySelector('.apanel .rollo');
       if (nuevo) nuevo.scrollTop = alto;
       $('capa').className = 'visible libre';

@@ -11,6 +11,7 @@ import { crearConstruccion } from './construcciones.js';
 import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
 import { skinDe } from './skins.js';
+import { crearCartel, crearMarcoMaterial } from './materiales.js';
 import { Victoria, texturaLuz } from './victoria.js';
 
 const ALTO = 0.2;
@@ -279,7 +280,16 @@ export class Mundo {
     const pulso = 1 + Math.sin(this.tiempo * 5) * 0.14;
     for (const m of this.marcas.children) {
       const s = m === this.sobre ? 1.45 : pulso;
-      if (m.userData.clase === 'arista') m.scale.set(1, s, s);
+      if (m.userData.clase === 'casilla') {
+        // Los rebordes laten en ola desde el centro; el que está bajo el puntero se enciende entero.
+        const { filo, luz, aviso } = m.userData, on = m === this.sobre, lat = 0.5 + Math.sin(this.tiempo * 4.5 - m.userData.lejos * 1.1) * 0.5;
+        m.material.opacity = on ? 0.5 : 0.1 + lat * 0.12;
+        filo.material.opacity = on ? 1 : 0.7 + lat * 0.3;
+        luz.material.opacity = on ? 1 : 0.55 + lat * 0.45;
+        aviso.visible = on;
+        aviso.quaternion.copy(this.cam.quaternion);
+        aviso.position.y = 0.5 + Math.sin(this.tiempo * 5) * 0.06;
+      } else if (m.userData.clase === 'arista') m.scale.set(1, s, s);
       else m.scale.setScalar(s);
     }
     this.moverConTeclas(dt);
@@ -339,6 +349,7 @@ export class Mundo {
     this.fichas.clear();
     this.vivos = [];
     this.adornos = [];
+    this.carteles = [];
     this.animaciones = [];
     this.alElegir = null;
     this.estado = e;
@@ -368,6 +379,15 @@ export class Mundo {
       vivo(adornos);
       g.add(adornos);
       this.adornos.push(adornos);
+      // Para la vista simple: qué material da, y el piso del color de siempre aunque la casilla tenga skin.
+      const res = TERRENOS[c.terreno].res, color = tapa.material.color.getHex();
+      const cartel = res ? crearCartel(res, 0.78) : new THREE.Group();
+      cartel.position.set(0, ALTO + 0.42, -0.2);
+      cartel.visible = !!this.esPlano;
+      g.add(cartel);
+      const pintarPiso = si => tapa.material.color.set(si ? TERRENOS[c.terreno].color : color);
+      pintarPiso(this.esPlano);
+      this.carteles.push({ cartel, pintarPiso });
       if (c.num) {
         const ficha = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 28), new THREE.MeshStandardMaterial({ color: 0xf6ecd2 }));
         ficha.position.set(0, ALTO + 0.02, FICHA_Z);
@@ -445,6 +465,7 @@ export class Mundo {
     this.fichas.clear();
     this.vivos = [];
     this.adornos = [];
+    this.carteles = [];
     this.animaciones = [];
     this.alElegir = null;
     this.estado = null;
@@ -1105,14 +1126,11 @@ export class Mundo {
     if (!sel) return;
     if (sel.clase === 'casilla') {
       const c = e.casillas[sel.id];
-      const aro = new THREE.Mesh(
-        new THREE.TorusGeometry(0.95, 0.035, 8, 6).rotateX(Math.PI / 2).rotateY(Math.PI / 6),
-        new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: 0.95, depthTest: false }),
-      );
-      aro.position.set(c.x, ALTO + 0.03, c.z);
-      aro.renderOrder = 4;
-      this.senales.add(aro);
-      this.resalte = { tipo: 'casilla', aro, t: 0, base: ALTO + 0.05 };
+      // Un marco hecho con el material que da: troncos, ladrillos, espigas, carne o rocas.
+      const marco = crearMarcoMaterial(TERRENOS[c.terreno].res);
+      marco.position.set(c.x, ALTO, c.z);
+      this.senales.add(marco);
+      this.resalte = { tipo: 'material', marco, t: 0 };
       return;
     }
     if (sel.clase === 'puerto') {
@@ -1156,6 +1174,8 @@ export class Mundo {
   plano(si) {
     this.esPlano = si;
     for (const a of this.adornos || []) a.visible = !si;
+    for (const { cartel, pintarPiso } of this.carteles || []) { cartel.visible = si; pintarPiso(si); }
+    if (this.resalte && this.resalte.tipo === 'material') this.resalte.marco.userData.cartel.visible = !si;
   }
 
   // Foto de una casilla vista de cerca, para la ficha de información. Devuelve una imagen en data URL.
@@ -1226,6 +1246,7 @@ export class Mundo {
     const r = this.resalte;
     if (!r) return;
     r.t += dt;
+    if (r.tipo === 'material') { r.marco.userData.mover(r.t); return; }
     if (r.tipo === 'casilla') {
       r.aro.scale.setScalar(1 + Math.sin(r.t * 5) * 0.025);
       r.aro.position.y = r.base + Math.sin(r.t * 3) * 0.02;
@@ -1265,11 +1286,26 @@ export class Mundo {
     }
     for (const id of casillas) {
       const c = e.casillas[id];
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 24), mat());
-      m.material.color.set(0xff8a7a);
-      m.position.set(c.x, ALTO + 0.95, c.z);
-      m.userData = { clase: 'casilla', id };
-      m.renderOrder = 5;
+      // La casilla entera es la marca: relleno rojo suave y un reborde grueso, blanco por dentro y rojo por fuera.
+      const plano = (geo, color, orden) => {
+        const p = new THREE.Mesh(geo.rotateX(-Math.PI / 2).rotateY(Math.PI / 6), mat());
+        p.material.color.set(color);
+        p.renderOrder = orden;
+        return p;
+      };
+      const m = plano(new THREE.CircleGeometry(0.97, 6), 0xff3a24, 4);
+      m.position.set(c.x, ALTO + 0.04, c.z);
+      const filo = plano(new THREE.RingGeometry(0.83, 0.985, 6), 0xff2a18, 5), luz = plano(new THREE.RingGeometry(0.78, 0.835, 6), 0xffffff, 5);
+      // Símbolo de bloqueo que aparece sobre la casilla que se está por elegir.
+      const aviso = new THREE.Group(), rojo = mat();
+      rojo.color.set(0xff2a18); rojo.opacity = 1; rojo.side = THREE.DoubleSide;
+      const barra = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.06), rojo);
+      barra.rotation.z = Math.PI / 4;
+      aviso.add(new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.05, 8, 28), rojo), barra);
+      aviso.children.forEach(o => { o.renderOrder = 6; });
+      aviso.visible = false;
+      m.add(filo, luz, aviso);
+      m.userData = { clase: 'casilla', id, filo, luz, aviso, lejos: Math.hypot(c.x, c.z) };
       this.marcas.add(m);
     }
   }

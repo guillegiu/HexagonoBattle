@@ -1325,6 +1325,24 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .apanel .rollo { min-height: 0; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .anota { margin: 0; font-size: 13.5px; color: #e9dfc8; min-height: 19px; }
 .anota b { color: #f6d98a; }
+/* Assets: marcos y escenas en 3D. */
+.mesasmarco { display: flex; flex-direction: column; }
+.mesamarco { position: relative; display: flex; flex-direction: column; align-items: center; gap: 66px; padding: 84px 0 50px; overflow: hidden; background: linear-gradient(#3f86ac, #2b6f95); border-radius: 10px; }
+.mesamarco + .mesamarco { margin-top: 8px; }
+.panelprueba, .jugprueba { position: relative; background: #1c1812; border-radius: 10px; box-sizing: border-box; }
+.panelprueba { width: 64%; padding: 18px 16px 20px; }
+.panelprueba > :not(canvas), .jugprueba > :not(canvas) { position: relative; z-index: 1; }
+.panelprueba .mano { justify-content: center; flex-wrap: nowrap; margin: 0; }
+.jugprueba { width: 218px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; background: linear-gradient(100deg, color-mix(in srgb, var(--c) 34%, #1c1812), #1c1812 60%); }
+.jugprueba .cara { width: 42px; height: 42px; }
+.jugprueba div b, .jugprueba div span { display: block; }
+.jugprueba div span { font-size: 12.5px; opacity: 0.8; }
+.jugprueba strong { margin-left: auto; display: flex; align-items: center; gap: 4px; color: #f6d98a; font-size: 20px; }
+.escenaprueba { position: relative; width: min(100%, calc((100dvh - 290px) * 16 / 9)); min-width: min(100%, 420px); margin: 0 auto; }
+.escenaprueba canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; border: 2px solid #f6d98a; box-sizing: border-box; background: #14110c; }
+.escenaprueba figure { margin: 8px 0 0; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #e9dfc8; }
+.escenaprueba figure img { width: 200px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
+@media (max-width: 640px) { .panelprueba { width: 66%; padding: 10px 6px; } .panelprueba .mano { zoom: 0.55; } .mesamarco { padding: 46px 0 30px; gap: 46px; } }
 .asectit { width: 100%; display: flex; gap: 8px; align-items: center; justify-content: flex-start; padding: 6px 10px; font: 600 15px Georgia, serif; text-align: left; }
 .asectit i { font-style: normal; color: #f6d98a; }
 .asec .mano { justify-content: flex-start; margin: 0; padding: 12px 8px 8px; gap: 10px; }

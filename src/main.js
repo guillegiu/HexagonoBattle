@@ -423,7 +423,7 @@ function pista() {
     return e.prep.paso === 'aldea' ? 'Elegí una esquina para fundar tu pueblo.' : 'Elegí hacia dónde sale el camino de ese pueblo.';
   }
   if (e.fase === 'tirar') return R.cartasJugables(e, YO).length ? 'Tu turno: tirá los dados, o jugá antes tu Caballero.' : 'Tu turno: tirá los dados.';
-  if (e.fase === 'barbaros') return 'Elegí qué casilla cercan los bandidos.';
+  if (e.fase === 'barbaros') return 'Tocá un hexágono rojo para mandar ahí a los bandidos.';
   if (e.fase === 'robar') return 'Elegí a quién saquear.';
   if (modo) return `Elegí dónde va: ${NOMBRE[modo]}. Tocá de nuevo el botón para cancelar.`;
   return 'Construí, comprá o jugá una carta, comerciá o terminá el turno.';
