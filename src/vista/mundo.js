@@ -10,6 +10,7 @@ import { TEMAS_DADO, crearDado } from './dadostema.js';
 import { crearConstruccion } from './construcciones.js';
 import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
+import { skinDe } from './skins.js';
 
 const ALTO = 0.2;
 const RESALTE_DURA = 6;
@@ -320,7 +321,8 @@ export class Mundo {
     return Math.max(0.35, Math.min(3.6, libre - 0.85)) * (0.8 + Math.random() * 0.2);
   }
 
-  construir(e) {
+  // skins: hexágonos y bandidos elegidos por quien mira; sin ellos, todo original.
+  construir(e, skins = null) {
     if (this.muestra) { this.muestra = null; this.marcoMuestra = null; this.ajustar(); this.camaraInicial(); }
     this.soltar();
     this.quitarTurno();
@@ -352,11 +354,12 @@ export class Mundo {
       const base = new THREE.Mesh(hexPlaya, playa);
       base.position.y = ALTO * 0.25;
       base.receiveShadow = true;
-      const tapa = new THREE.Mesh(hex, new THREE.MeshStandardMaterial({ color: TERRENOS[c.terreno].color, roughness: 0.95, flatShading: true }));
+      const skin = skinDe(skins, c.terreno);
+      const tapa = new THREE.Mesh(hex, new THREE.MeshStandardMaterial({ color: skin ? skin.color : TERRENOS[c.terreno].color, roughness: 0.95, flatShading: true }));
       tapa.position.y = ALTO / 2;
       tapa.receiveShadow = true;
       g.add(base, tapa);
-      const adornos = crearAdornos(c.terreno, Math.random);
+      const adornos = skin ? crearFuturo(skin) : crearAdornos(c.terreno, Math.random);
       adornos.position.y = ALTO;
       adornos.visible = !this.esPlano;
       vivo(adornos);
@@ -408,7 +411,8 @@ export class Mundo {
     }
 
     if (!this.barbaros) this.camaraInicial();
-    this.barbaros = crearBloqueo();
+    const banda = skinDe(skins, 'bandidos');
+    this.barbaros = banda ? crearBloqueoNuevo(banda) : crearBloqueo();
     vivo(this.barbaros);
     this.piezas.add(this.barbaros);
     this.barbarosEn = null;
@@ -550,14 +554,15 @@ export class Mundo {
         const f = fila + Math.floor(i / porFila), enFila = Math.min(porFila, lista.length - Math.floor(i / porFila) * porFila);
         const x = ((i % porFila) - (enFila - 1) / 2) * 2.7, z = (f - (filas - 1) / 2) * 3.3;
         hex(v ? v.color : TERRENOS[t].color, x, z, v ? crearFuturo(v) : crearAdornos(t, Math.random));
+        cartel(v ? v.nombre : TERRENOS[t].nombre + ' actual', x, z + 1.42, 0.12, 2);
+        this.muestra.push({ id: v ? v.id : 'actual', x, z, r: 1 });
+        if (t === 'desierto') return;
         // La ficha del número va siempre, para ver cómo convive con cada adorno.
         const cara = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 28), new THREE.MeshStandardMaterial({ color: 0xf6ecd2 }));
         cara.position.set(x, ALTO + 0.02, z + FICHA_Z);
         const num = new THREE.Mesh(new THREE.CircleGeometry(0.25, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texturaNumero([8, 5, 9, 4, 10, 6][i]) }));
         num.position.set(x, ALTO + 0.042, z + FICHA_Z);
         this.tablero.add(cara, num);
-        cartel(v ? v.nombre : TERRENOS[t].nombre + ' actual', x, z + 1.42, 0.12, 2);
-        this.muestra.push({ id: v ? v.id : 'actual', x, z, r: 1 });
       });
       return Math.min(porFila, lista.length);
     };

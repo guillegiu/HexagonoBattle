@@ -1,10 +1,11 @@
-// Agregados futuros: pruebas de concepto de casillas temáticas. Solo se ven en Assets; el juego no las usa.
+// Agregados futuros: pruebas de concepto de casillas temáticas. Se ven en Assets y cada jugador las puede elegir como skins de su tablero.
 // Cada variante: { id, nombre, nota, color (del suelo), crear(g, rnd) }. Lo que se mueve va en g.userData.animar(t, dt).
 
 import * as THREE from 'three';
 import { M, poner, caja, cil, cono, cupula, tejado } from './modelos.js';
 import { lugares, FICHA_Z } from './piezas.js';
-import { fundir } from './construcciones.js';
+import { fundir, aligerar } from './construcciones.js';
+import { DESIERTOS } from './desiertos.js';
 import { panda } from './viajeros.js';
 
 const TAU = Math.PI * 2;
@@ -742,11 +743,13 @@ export const FUTUROS = {
     { id: 'mina', nombre: 'Mina de oro', nota: 'Vetas doradas y un vagón que entra y sale.', color: 0xa8926c, crear: minaOro },
     { id: 'glaciar', nombre: 'Glaciar con pingüinos', nota: 'Picos de hielo, lago congelado y nieve.', color: 0xdcebf4, crear: glaciar },
   ],
+  desierto: DESIERTOS,
 };
 
 export function crearFuturo(v, rnd = Math.random) {
   const g = new THREE.Group();
   v.crear(g, rnd);
+  aligerar(g);
   // Lo muy chico no proyecta sombra: no se nota y alivia bastante el dibujo.
   g.traverse(o => {
     if (!o.isMesh) return;

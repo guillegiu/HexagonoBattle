@@ -10,6 +10,7 @@ import { conectar } from './red.js';
 import * as R from './juego/reglas.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta } from './juego/bot.js';
 import { mezclar } from './juego/tablero.js';
+import { skinDe } from './vista/skins.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
 import { CIVS, TERRENOS, colorDe } from './juego/consts.js';
 
@@ -130,15 +131,18 @@ function reiniciar() {
   pendientes.clear();
 }
 
-function empezar(civ, bots, opciones = null, color = null) {
+function empezar(civ, bots, opciones = null, color = null, skins = null) {
   reiniciar();
   rol = 'solo';
   YO = 0;
-  e = R.crearPartida({ humanos: [{ civ, nombre: 'Vos', color }], bots, opciones });
+  e = R.crearPartida({ humanos: [{ civ, nombre: 'Vos', color, skins }], bots, opciones });
   mundo.girarSolo(false);
-  mundo.construir(e);
+  armarMapa();
   arrancar();
 }
+
+// El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
+function armarMapa() { mundo.construir(e, e.jugadores[YO].skins); }
 
 function nueva() {
   reiniciar();
@@ -170,8 +174,8 @@ function salas(que, dato) {
     return;
   }
   if (!red) return;
-  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op });
-  else if (que === 'unirse') red.enviar({ t: 'unirse', codigo: dato.codigo, jugador: dato.jugador, civ: dato.civ, color: dato.color });
+  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins });
+  else if (que === 'unirse') red.enviar({ t: 'unirse', codigo: dato.codigo, jugador: dato.jugador, civ: dato.civ, color: dato.color, skins: dato.skins });
   else red.enviar({ t: que, ...dato });
 }
 
@@ -207,7 +211,7 @@ function iniciarSala(m) {
   if (sala && sala.anfitrion === miAsiento) {
     rol = 'anfitrion';
     e = R.crearPartida({ humanos: m.humanos, bots: m.bots, opciones: m.op });
-    mundo.construir(e);
+    armarMapa();
     arrancar();
   } else {
     rol = 'invitado';
@@ -223,7 +227,7 @@ function recibirEstado(nuevo) {
   e = nuevo;
   finLocal = typeof e.resta === 'number' ? Date.now() + e.resta : null;
   ocupado = false;
-  if (primero) mundo.construir(e);
+  if (primero) armarMapa();
   if (antes) {
     if (R.totalRes(e.jugadores[YO]) > R.totalRes(antes.jugadores[YO]) && e.tiradas.length > antes.tiradas.length) sonido.recurso();
     if (e.fase === 'tirar' && e.actual === YO && !(antes.fase === 'tirar' && antes.actual === YO)) avisarTurno();
@@ -240,8 +244,9 @@ function recibirEvento(m) {
     ocupado = true;
     pintar();
     sonido.dados();
-    ui.dados(m.vals, m.pid === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p));
-    mundo.tirarDados(m.vals);
+    const dado = skinDe(p.skins, 'dado');
+    ui.dados(m.vals, m.pid === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p), dado ? 3800 : 2150);
+    mundo.tirarDados(m.vals, dado ? dado.id : undefined);
   }
 }
 
@@ -660,9 +665,11 @@ async function lanzar() {
   sonido.dados();
   difundir({ t: 'ev', ev: 'dados', vals: e.dados, pid: p.id });
   // Si la pestaña queda oculta la escena no avanza: el tope evita que la partida se trabe.
+  // Los dados propios de quien tira los ven todos; ruedan un poco más que los clásicos.
+  const dado = skinDe(p.skins, 'dado');
   await Promise.all([
-    ui.dados(e.dados, p.id === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p)),
-    Promise.race([mundo.tirarDados(e.dados), espera(2600)]),
+    ui.dados(e.dados, p.id === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p), dado ? 3800 : 2150),
+    Promise.race([mundo.tirarDados(e.dados, dado ? dado.id : undefined), espera(dado ? 4300 : 2600)]),
   ]);
   if (id !== partida || !e) return false;
   ocupado = false;

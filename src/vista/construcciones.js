@@ -661,6 +661,25 @@ function fundir(raiz) {
   }
 }
 
+// Funde lo quieto de una escena cualquiera con userData.animar(t, dt). Lo que se mueve se descubre
+// haciendo correr su animación un rato.
+export function aligerar(g) {
+  const partes = [], animar = g.userData.animar;
+  g.traverse(o => { if (o !== g) partes.push(o); });
+  const pose = o => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray(), o.visible ? 1 : 0];
+  if (animar) {
+    animar(0, 0.05);
+    const antes = partes.map(pose);
+    for (let i = 1; i <= 70; i++) {
+      animar(i * 0.37, 0.37);
+      partes.forEach((o, j) => { if (!o.userData.suelto && pose(o).some((n, q) => Math.abs(n - antes[j][q]) > 1e-5)) o.userData.suelto = true; });
+    }
+  }
+  fundir(g);
+  g.traverse(o => { if (o.isMesh && o.material.transparent) o.castShadow = false; });
+  return g;
+}
+
 // nivel 1 = pueblo, nivel 2 = ciudad. Mismo tamaño de base que las piezas actuales.
 export function crearConstruccion(civ, nivel, color) {
   const g = new THREE.Group(), c = CONSTRUCCIONES[civ], ciudad = nivel === 2;

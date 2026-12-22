@@ -1,5 +1,5 @@
 // Bandidos de prueba: distintas amenazas que cierran una casilla, cada una con su símbolo de bloqueo.
-// Por ahora se ven en Assets > Agregados futuros; el juego sigue usando crearBloqueo de piezas.js.
+// Se ven en Assets y cada jugador los puede elegir como skin de su tablero; si no, van los de crearBloqueo (piezas.js).
 // Las esquinas quedan libres para los pueblos y la ficha del número, a la vista.
 
 import * as THREE from 'three';

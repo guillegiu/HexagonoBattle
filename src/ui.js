@@ -1,6 +1,6 @@
 // Interfaz en HTML sobre la escena: inicio, jugadores, mano en cartas, acciones, dados, comercio y final.
 
-import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, META_MIN, META_MAX, SEGUNDOS, opcionesDe, COLORES, COLOR_DE_CIV, colorDe } from './juego/consts.js';
+import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, META_MIN, META_MAX, SEGUNDOS, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, colorDe } from './juego/consts.js';
 import { puntosPuerto, puntos, totalRes, rutaMasLarga, tasa, puertosDe, cuenta, caminosDe, valeBanco, limpiarLote, puedePagar } from './juego/reglas.js';
 import { REPARTO, SECUENCIA } from './juego/tablero.js';
 import { sonido } from './sonido.js';
@@ -13,6 +13,7 @@ import { TEMAS_DADO } from './vista/dadostema.js';
 import { CONSTRUCCIONES } from './vista/construcciones.js';
 import { CAMINOS } from './vista/caminos.js';
 import { BLOQUEOS } from './vista/bloqueos.js';
+import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 
 const CANDADO = `<svg class="candado" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
@@ -226,6 +227,49 @@ export function crearUI(h) {
   let asistente = null, colorElegido = null;
   try { const c = localStorage.getItem('imperios-color'); if (COLORES[c]) colorElegido = c; } catch { /* sin almacenamiento */ }
   const miColor = () => colorElegido || COLOR_DE_CIV[civElegida];
+  // Skins propios (con /admin): hexágonos, dados y bandidos. Se recuerdan en este navegador.
+  // skinTab: grupo abierto en el selector (null: cerrado).
+  let skins = null, skinTab = null;
+  try { skins = skinsDe(JSON.parse(localStorage.getItem('imperios-skins') || 'null')); } catch { /* sin almacenamiento */ }
+  const misSkins = () => (desbloqueado() ? skins : null);
+  function guardarSkins(s) {
+    skins = skinsDe(s);
+    try { localStorage.setItem('imperios-skins', JSON.stringify(skins)); } catch { /* sin almacenamiento */ }
+    if (menu === 'salas' && lobby.sala) h.salas('skins', { skins });
+    pintarCapa();
+  }
+  function elegirSkin(que, id) {
+    const s = { ...(skins || {}), hex: { ...((skins || {}).hex || {}) } };
+    if (TERRENOS[que]) s.hex[que] = id; else s[que] = id;
+    return s;
+  }
+  const fotoSkin = (que, v) => `<img data-skin="${que}:${v ? v.id : 'original'}" alt="">`;
+  function htmlSkins() {
+    if (!desbloqueado()) return '';
+    const puestos = elegidos(skins);
+    const barra = `<div class="ajustes resumen skinsbar">
+      <span class="dato"><small>Tus skins</small><b>${puestos.length ? `${puestos.length} de ${GRUPOS.length}` : 'Todo original'}</b></span>
+      <span class="skinsmini">${puestos.map(x => `<i title="${x.grupo}: ${x.v.nombre}">${fotoSkin(x.que, x.v)}</i>`).join('')}</span>
+      <button data-a="skintab" data-v="${GRUPOS[0].id}"><b>Personalizar</b></button>
+    </div>`;
+    const g = GRUPOS.find(x => x.id === skinTab);
+    if (!g) return barra;
+    const puesto = skinDe(skins, g.id);
+    const nota = g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
+    return `${barra}<div class="velo" data-a="skintab" data-v="cerrar"><div class="caja asistente ajustes skinscaja" data-a="nada">
+      <h2>Personalizar</h2>
+      <div class="skinstabs">${GRUPOS.map(x => `<button class="${x === g ? 'on' : ''}" data-a="skintab" data-v="${x.id}">${x.nombre}${skinDe(skins, x.id) ? '<i></i>' : ''}</button>`).join('')}</div>
+      <div class="skinslista">${[null, ...g.lista].map(v => `<button class="skin${v === puesto ? ' on' : ''}" data-a="skin" data-v="${g.id}:${v ? v.id : ''}" title="${v ? v.nota : 'El de siempre.'}">${fotoSkin(g.id, v)}<b>${v ? v.nombre : 'Original'}</b></button>`).join('')}</div>
+      <p class="tenue">${nota}</p>
+      <div class="linea fin"><span><button data-a="skintodo" data-v="azar"><b>Al azar</b></button> <button data-a="skintodo" data-v="original"><b>Todo original</b></button></span>
+        <button class="principal" data-a="skintab" data-v="cerrar"><b>Listo</b></button></div>
+    </div></div>`;
+  }
+  // Los skins de un jugador, en su ficha.
+  function skinsJugador(p) {
+    const s = elegidos(p.skins);
+    return s.length ? `<h4>${p.id === YO ? 'Tus skins' : 'Sus skins'}</h4><div class="skinsjug">${s.map(x => `<figure title="${x.v.nota}">${fotoSkin(x.que, x.v)}<figcaption>${x.v.nombre}<small>${x.grupo}</small></figcaption></figure>`).join('')}</div>` : '';
+  }
   // Cambia una opción: en una sala la manda el anfitrión al servidor; contra bots queda guardada acá.
   function cambiarOpcion(a, v) {
     const enSala = menu === 'salas' && lobby.sala;
@@ -267,19 +311,27 @@ export function crearUI(h) {
     else if (a === 'gestos') { gestosAbierto = !gestosAbierto; sonido.clic(); pintarPanel(); }
     else if (a === 'gesto') { const [t, r] = v.split(':'); gestosAbierto = false; sonido.clic(); h.gesto(t, r); pintarPanel(); }
     else if (a === 'asistente') { sonido.clic(); asistente = v === 'cerrar' ? null : Number(v); pintarCapa(); }
+    else if (a === 'skintab') { sonido.clic(); skinTab = v === 'cerrar' ? null : v; pintarCapa(); }
+    else if (a === 'skin') { sonido.clic(); const [que, id] = v.split(':'); guardarSkins(elegirSkin(que, id || null)); }
+    else if (a === 'skintodo') {
+      sonido.clic();
+      const s = { hex: {} };
+      if (v === 'azar') for (const g of GRUPOS) { const id = g.lista[Math.floor(Math.random() * g.lista.length)].id; if (TERRENOS[g.id]) s.hex[g.id] = id; else s[g.id] = id; }
+      guardarSkins(s);
+    }
     else if (a === 'micolor') {
       sonido.clic();
       colorElegido = v;
       try { localStorage.setItem('imperios-color', v); } catch { /* sin almacenamiento */ }
       if (menu === 'salas' && lobby.sala) h.salas('color', { color: v }); else pintarCapa();
     }
-    else if (a === 'empezar') { sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; manoPrevia = {}; detalle = null; descarte = null; asistente = null; h.empezar(civElegida, rivales, { ...opciones, fantasia: desbloqueado() }, miColor()); }
+    else if (a === 'empezar') { sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; manoPrevia = {}; detalle = null; descarte = null; asistente = null; skinTab = null; h.empezar(civElegida, rivales, { ...opciones, fantasia: desbloqueado() }, miColor(), misSkins()); }
     else if (a === 'menu') {
       menu = v; avisoSala = ''; sonido.clic();
       if (v === 'salas') h.salas('abrir');
       pintarCapa();
-    } else if (a === 'crearsala') { avisoSala = ''; h.salas('crear', { jugador: leerNombre(), sala: '', civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() } }); }
-    else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor() }); }
+    } else if (a === 'crearsala') { avisoSala = ''; h.salas('crear', { jugador: leerNombre(), sala: '', civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins() }); }
+    else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor(), skins: misSkins() }); }
     else if (a === 'salirsala') { h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
     else if (a === 'civsala') { sonido.muestra(v); h.salas('civ', { civ: v }); }
     else if (a === 'botsala') h.salas('bots', { n: Number(v) });
@@ -668,6 +720,7 @@ export function crearUI(h) {
           <div class="ren"><span>${ver ? 'Cartas' : 'Cartas ocultas'}</span><div class="cartitas">${guarda || '<i class="tenue">ninguna</i>'}</div><b>${p.cartas.length}</b></div>
           ${puertosJug ? `<div class="ren"><span>Puertos</span><div class="cartitas">${puertosJug}</div><b></b></div>` : ''}
         </div>
+        ${skinsJugador(p)}
         <h4>Qué cosecha y con qué número</h4>
         <table>${filas}</table>
         <p class="tenue">En promedio ${total.toFixed(2)} recursos por tirada.</p>
@@ -721,6 +774,7 @@ export function crearUI(h) {
     const ficha = !detalle ? '' : detalle.clase === 'casilla' ? detalleCasilla(e.casillas[detalle.id])
       : detalle.clase === 'puerto' ? detallePuerto(e.puertos[detalle.id]) : detalleJugador(e.jugadores[detalle.id]);
     $('lateral').innerHTML = ficha ? `<section class="bloque detalle">${ficha}</section>` : '';
+    ponerFotos($('lateral'));
   }
 
   // Ficha de un puerto: qué cambia, quién lo usa y cómo se consigue.
@@ -967,6 +1021,7 @@ export function crearUI(h) {
     return `<div class="caja inicio">${cabeza}
       ${cartas}
       ${htmlOpciones(opciones, true, false)}
+      ${htmlSkins()}
       <div class="linea">
         <span>Rivales</span>
         ${[2, 3].map(n => `<button class="${rivales === n ? 'on' : ''}" data-a="rivales" data-v="${n}">${n}</button>`).join('')}
@@ -1020,6 +1075,7 @@ export function crearUI(h) {
       <table class="salas">${gente}</table>
       ${civs}
       ${htmlOpciones(opcionesDe(s.op), soyAnfitrion, true)}
+      ${htmlSkins()}
       <p class="tenue">${comoEntrar()}</p>
       <div class="linea">
         <span>Bots</span>${bots}
@@ -1106,7 +1162,7 @@ export function crearUI(h) {
       const esHex = as.tipo === 'hex';
       const lista = !esHex ? TEMAS_DADO : as.mat === 'todos' ? Object.values(FUTUROS).flat() : FUTUROS[as.mat];
       const sel = lista.find(x => x.id === as.sel);
-      const filtro = esHex ? chips('futmat', [...Object.keys(FUTUROS).map(t => [t, `${TERRENOS[t].nombre} <small>${RES_INFO[TERRENOS[t].res].nombre}</small>`]), ['todos', 'Todos']], as.mat) : '';
+      const filtro = esHex ? chips('futmat', [...Object.keys(FUTUROS).map(t => [t, `${TERRENOS[t].nombre}${TERRENOS[t].res ? ` <small>${RES_INFO[TERRENOS[t].res].nombre}</small>` : ''}`]), ['todos', 'Todos']], as.mat) : '';
       const cuerpo = `${filtro}
         ${esHex && as.mat === 'todos' ? '' : chips('futver', lista.map(x => [x.id, x.nombre]), as.sel)}
         <p class="anota">${sel ? `<b>${sel.nombre}.</b> ${sel.nota}` : esHex ? 'Tocá una casilla para acercarte y otra vez para volver. A la izquierda está la que usa hoy el juego.' : 'Tocá un dado para tirarlo. En esta muestra siempre sale un 1, para ver despertar la figura.'}</p>`;
@@ -1409,7 +1465,10 @@ export function crearUI(h) {
     const esObra = html.includes('data-pieza=');
     if (esObra && capa.dataset.obra === html) return;
     capa.dataset.obra = esObra ? html : '';
+    const listaVieja = capa.querySelector('.skinslista'), bajado = listaVieja ? listaVieja.scrollTop : 0;
     capa.innerHTML = html;
+    if (bajado && capa.querySelector('.skinslista')) capa.querySelector('.skinslista').scrollTop = bajado;
+    ponerFotos(capa);
     capa.className = html ? 'visible' : '';
     ajustarFinal();
     for (const im of capa.querySelectorAll('.final img')) if (!im.complete) im.addEventListener('load', ajustarFinal, { once: true });
@@ -1433,7 +1492,7 @@ export function crearUI(h) {
     // Empieza una partida de sala: se sale del menú.
     enJuego() {
       enInicio = false; comercio = null; manoPrevia = {}; detalle = null; descarte = null; e = null; ctx = null;
-      lobby.sala = null;
+      lobby.sala = null; skinTab = null;
       sorteoPend = true; sorteoVisto.clear(); turnoSorteo++;
       sonido.muestra(null);
       $('capa').dataset.obra = '';
@@ -1707,14 +1766,14 @@ export function crearUI(h) {
       mostrar();
     },
     // Cartel de la tirada: quién tira y cuánto sumó. Los dados los dibuja la escena 3D.
-    dados(vals, titulo, color) {
+    dados(vals, titulo, color, ms = 2150) {
       const cont = $('tirada');
       cont.innerHTML = `<div class="quien" style="--c:${color}">${titulo}</div><div class="hueco"></div><div class="suma${vals[0] + vals[1] === 7 ? ' siete' : ''}">${vals[0] + vals[1]}</div>`;
       cont.className = 'visible';
       return new Promise(listo => setTimeout(() => {
         cont.className = '';
         listo();
-      }, 2150));
+      }, ms));
     },
   };
 }

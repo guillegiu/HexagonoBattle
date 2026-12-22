@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RES_INFO } from '../juego/consts.js';
 import { M, poner, caja, cil, cono, cupula, tejado, EDIFICIOS as EDIFICIOS_BASE } from './modelos.js';
 import { EDIFICIOS_FANTASIA, VIAS_FANTASIA, SUELOS, PIELES_FANTASIA, GENTE, MONTURAS } from './fantasia.js';
-import { fundir } from './construcciones.js';
+import { fundir, aligerar } from './construcciones.js';
 import { VIAJEROS } from './viajeros.js';
 
 const EDIFICIOS = { ...EDIFICIOS_BASE, ...EDIFICIOS_FANTASIA };
@@ -914,22 +914,6 @@ function oveja() {
   return { g, cabeza };
 }
 
-function vaca(rnd) {
-  const g = new THREE.Group();
-  const blanco = M(0xf1ece0), mancha = M(rnd() < 0.5 ? 0x3a2c22 : 0x8a5a36);
-  caja(g, 0.14, 0.068, 0.066, blanco, 0, 0.045, 0);
-  caja(g, 0.05, 0.07, 0.068, mancha, -0.025, 0.045, 0);
-  caja(g, 0.03, 0.04, 0.068, mancha, 0.045, 0.075, 0);
-  for (const x of [-0.05, 0.05]) for (const z of [-0.022, 0.022]) caja(g, 0.016, 0.045, 0.016, blanco, x, 0, z);
-  const cabeza = new THREE.Group();
-  cabeza.position.set(0.07, 0.1, 0);
-  caja(cabeza, 0.055, 0.045, 0.046, blanco, 0.027, -0.022, 0);
-  caja(cabeza, 0.02, 0.03, 0.047, M(0xe7a9a0), 0.052, -0.02, 0);
-  caja(cabeza, 0.01, 0.02, 0.07, M(0xd8cfb8), 0.012, 0.022, 0);
-  g.add(cabeza);
-  return { g, cabeza };
-}
-
 function pradera(g, rnd) {
   const establo = [-0.36, -0.42, 0.26];
   const bebedero = [0.4, -0.3, 0.18];
@@ -962,9 +946,9 @@ function pradera(g, rnd) {
     Math.hypot(x, z) < 0.66 && Math.hypot(x, z - FICHA_Z) > 0.36 &&
     Math.hypot(x - establo[0], z - establo[1]) > establo[2] && Math.hypot(x - bebedero[0], z - bebedero[1]) > bebedero[2];
   const animales = [];
-  lugares(5, rnd, { sep: 0.22, rmax: 0.62, libre: 0.38, evitar: [establo, bebedero] }).forEach(([x, z], i) => {
-    const m = i < 3 ? oveja() : vaca(rnd);
-    const a = { ...m, x, z, tx: x, tz: z, vel: (i < 3 ? 0.075 : 0.05) * (0.8 + rnd() * 0.4), pausa: rnd() * 4, k: 0, giro: rnd() * 6.28, f: rnd() * 6 };
+  lugares(5, rnd, { sep: 0.22, rmax: 0.62, libre: 0.38, evitar: [establo, bebedero] }).forEach(([x, z]) => {
+    const m = oveja();
+    const a = { ...m, x, z, tx: x, tz: z, vel: 0.075 * (0.8 + rnd() * 0.4), pausa: rnd() * 4, k: 0, giro: rnd() * 6.28, f: rnd() * 6 };
     g.add(m.g);
     animales.push(a);
   });
@@ -1182,5 +1166,5 @@ const ADORNOS = { bosque, pradera, montana, barrial, campos, desierto };
 export function crearAdornos(terreno, rnd) {
   const g = new THREE.Group();
   ADORNOS[terreno](g, rnd);
-  return g;
+  return aligerar(g);
 }

@@ -2,7 +2,7 @@
 
 import {
   RES, RES_INFO, CIVS, TERRENOS, CARTAS, LIMITES, PUNTOS_NIVEL, PRODUCE_NIVEL,
-  COLORES, COLOR_DE_CIV, META, RUTA_MIN, EJERCITO_MIN, PUERTO_MIN, opcionesDe, LIMITE_MANO, TASA_BANCO, TASA_GENERAL, TASA_PUERTO,
+  COLORES, COLOR_DE_CIV, META, RUTA_MIN, EJERCITO_MIN, PUERTO_MIN, opcionesDe, skinsDe, LIMITE_MANO, TASA_BANCO, TASA_GENERAL, TASA_PUERTO,
   CAMINOS_CARRETERAS, RECURSOS_INVENTO, costoDe,
 } from './consts.js';
 import { generarTablero, mezclar } from './tablero.js';
@@ -29,7 +29,7 @@ export function crearPartida({ civ, bots = 3, rng = Math.random, todosBots = fal
       .find(k => k && !colores.includes(k) && (k === pedidos[i] || !pedidos.slice(i + 1).includes(k))));
   });
   const jugadores = [...usadas, ...otras].map((c, i) => ({
-    id: i, civ: c, color: colores[i],
+    id: i, civ: c, color: colores[i], skins: i < gente.length ? skinsDe(gente[i].skins) : null,
     nombre: i < gente.length && !todosBots ? gente[i].nombre : CIVS[c].nombre,
     esBot: todosBots || i >= gente.length,
     res: ceroRes(),

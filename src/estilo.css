@@ -516,7 +516,7 @@ table.salas td { padding: 6px 14px 6px 0; border-bottom: 1px solid rgba(107, 90,
 /* Ficha de un jugador: lo que se sabe de él, con dibujos. */
 #ui #lateral { scrollbar-width: none; }
 #ui #lateral::-webkit-scrollbar { display: none; }
-@media (min-width: 1180px) { html #ui #lateral { max-height: calc(100vh - 78px); } }
+@media (min-width: 1400px) { html #ui #lateral { max-height: calc(100vh - 78px); } }
 .bloque > header .conCara { display: flex; align-items: center; gap: 7px; }
 .sabemos { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 4px; }
 .sabemos .ren { display: grid; grid-template-columns: 74px 1fr auto; gap: 6px; align-items: center; padding: 3px 7px; border-radius: 7px; background: rgba(0, 0, 0, 0.26); min-height: 30px; }
@@ -1337,3 +1337,22 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
   .abarra { max-width: calc(100vw - 24px); justify-self: center; margin-left: 0; margin-top: 60px; }
   .opciones.una { inset: 228px 0 0; }
 }
+
+/* Skins propios: resumen en el menú, selector con fotos y muestra en la ficha del jugador. */
+.skinsbar { margin-top: 8px; }
+.skinsmini { display: flex; flex-wrap: wrap; gap: 4px; }
+.skinsmini img { display: block; width: 46px; height: 33px; object-fit: cover; border-radius: 5px; background: #2f5f7a; }
+.caja.skinscaja { width: min(860px, 94vw); max-height: 92vh; display: flex; flex-direction: column; }
+.skinscaja h2 { margin-top: 0; }
+.skinstabs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.skinstabs button { position: relative; padding: 6px 12px; }
+.skinstabs button i { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #f6d98a; }
+.skinslista { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 12px 0 8px; padding: 3px; overflow-y: auto; min-height: 120px; }
+.skinslista .skin { display: grid; gap: 4px; padding: 5px; text-align: center; }
+.skinslista .skin img { width: 100%; aspect-ratio: 264 / 190; border-radius: 6px; background: linear-gradient(#3f86a8, #2a5d7c); }
+.skinslista .skin.on { border-color: #f6d98a; box-shadow: 0 0 0 2px #f6d98a; }
+.skinsjug { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.skinsjug figure { margin: 0; text-align: center; }
+.skinsjug img { display: block; width: 100%; aspect-ratio: 264 / 190; border-radius: 6px; background: linear-gradient(#3f86a8, #2a5d7c); }
+.skinsjug figcaption { font-size: 11px; line-height: 1.2; margin-top: 2px; }
+.skinsjug small { display: block; opacity: 0.65; }

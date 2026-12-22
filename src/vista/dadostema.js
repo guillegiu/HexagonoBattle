@@ -1,4 +1,4 @@
-// Dados temáticos: pruebas de concepto. Por ahora solo se ven y se tiran en Assets; el juego usa los clásicos.
+// Dados temáticos: se ven en Assets y cada jugador los puede elegir como skin; todos los ven cuando tira.
 // Las caras se dibujan en un lienzo: fondo, forma del punto y, si brilla, qué parte se enciende.
 // La cara del 1 lleva una figura en relieve (dadofiguras.js) y cada tema suelta sus propias partículas.
 

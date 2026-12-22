@@ -4,7 +4,7 @@
 
 import { WebSocketServer } from 'ws';
 import os from 'node:os';
-import { opcionesDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
+import { opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
 
 const CIVS = Object.keys(IMPERIOS);
 const MAX = 4;
@@ -75,6 +75,7 @@ function recibir(ws, m) {
       let codigo;
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
       ws.jugador = texto(m.jugador, 16) || 'Anfitrión';
+      ws.skins = skinsDe(m.skins);
       ws.civ = CIVS.includes(m.civ) ? m.civ : CIVS[0];
       const sala = { codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: 2, enJuego: false, op: opcionesDe(m.op) };
       ws.color = colorLibre(sala, ws, m.color);
@@ -90,6 +91,7 @@ function recibir(ws, m) {
       if (!sala) return enviar(ws, { t: 'error', texto: 'Esa sala ya no existe.' });
       if (sala.enJuego) return enviar(ws, { t: 'error', texto: 'Esa partida ya empezó.' });
       if (sala.miembros.length >= MAX) return enviar(ws, { t: 'error', texto: 'La sala está llena.' });
+      ws.skins = skinsDe(m.skins);
       ws.jugador = texto(m.jugador, 16) || `Jugador ${sala.miembros.length + 1}`;
       ws.civ = CIVS.includes(m.civ) && !sala.miembros.some(x => x.civ === m.civ) ? m.civ : civLibre(sala);
       ws.color = colorLibre(sala, ws, m.color);
@@ -110,6 +112,11 @@ function recibir(ws, m) {
       ws.color = m.color;
       avisarSala(s);
       break;
+    // Skins propios: no se anuncian en la sala, viajan recién con la partida.
+    case 'skins':
+      if (!s || s.enJuego) return;
+      ws.skins = skinsDe(m.skins);
+      break;
     case 'bots':
       if (!soyAnfitrion || s.enJuego) return;
       s.bots = Number(m.n) || 0;
@@ -127,7 +134,7 @@ function recibir(ws, m) {
       ajustarBots(s);
       s.enJuego = true;
       for (const x of s.miembros) {
-        enviar(x, { t: 'iniciar', asientos: s.miembros.map(y => y.asiento), humanos: s.miembros.map(y => ({ nombre: y.jugador, civ: y.civ, color: y.color })), bots: s.bots, op: s.op });
+        enviar(x, { t: 'iniciar', asientos: s.miembros.map(y => y.asiento), humanos: s.miembros.map(y => ({ nombre: y.jugador, civ: y.civ, color: y.color, skins: y.skins })), bots: s.bots, op: s.op });
       }
       avisarLista();
       break;
