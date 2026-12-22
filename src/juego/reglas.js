@@ -3,7 +3,7 @@
 import {
   RES, RES_INFO, CIVS, TERRENOS, CARTAS, LIMITES, PUNTOS_NIVEL, PRODUCE_NIVEL,
   COLORES, COLOR_DE_CIV, META, RUTA_MIN, EJERCITO_MIN, PUERTO_MIN, opcionesDe, skinsDe, LIMITE_MANO, TASA_BANCO, TASA_GENERAL, TASA_PUERTO,
-  CAMINOS_CARRETERAS, RECURSOS_INVENTO, costoDe,
+  CAMINOS_CARRETERAS, RECURSOS_INVENTO, CARITAS, costoDe,
 } from './consts.js';
 import { generarTablero, mezclar } from './tablero.js';
 import { CIVS_RESERVADAS } from './consts.js';
@@ -377,9 +377,9 @@ export function intercambiar(e, a, b, da, recibe) {
 
 // ---- Ofertas entre jugadores: quien tiene el turno propone, cada rival responde y el que propone elige con quién cerrar.
 
-// Mensaje rápido para la mesa: "quiero" o "doy" un recurso. No cambia nada del juego: solo avisa.
+// Mensaje rápido para la mesa: "quiero" o "doy" un recurso, o una "cara" de CARITAS. No cambia nada del juego: solo avisa.
 export function gesto(e, pid, tipo, r) {
-  if (e.fase === 'fin' || !e.jugadores[pid] || !['quiero', 'doy'].includes(tipo) || !RES.includes(r)) return false;
+  if (e.fase === 'fin' || !e.jugadores[pid] || !(tipo === 'cara' ? Object.keys(CARITAS) : ['quiero', 'doy'].includes(tipo) ? RES : []).includes(r)) return false;
   e.nGestos = (e.nGestos || 0) + 1;
   e.gestos = { ...(e.gestos || {}), [pid]: { tipo, r, n: e.nGestos } };
   return true;

@@ -159,7 +159,11 @@ function partidaPorGanar(civ) {
     const s = R.sitiosAldea(d, p.id);
     if (s.length && R.cuenta(d, p.id, 1) < 4) d.vertices[azar(s)].edificio = { dueno: p.id, nivel: 1 };
   }
-  for (const p of d.jugadores) d.vertices.filter(v => v.edificio && v.edificio.dueno === p.id).slice(0, p.id ? 1 : 2).forEach(v => { v.edificio.nivel = 2; });
+  // Siempre queda al menos un pueblo sin ascender: es el que da la victoria.
+  for (const p of d.jugadores) {
+    const suyos = d.vertices.filter(v => v.edificio && v.edificio.dueno === p.id);
+    suyos.slice(0, Math.min(p.id ? 1 : 2, suyos.length - 1)).forEach(v => { v.edificio.nivel = 2; });
+  }
   const g = d.jugadores[0], ultima = d.vertices.find(v => v.edificio && v.edificio.dueno === 0 && v.edificio.nivel === 1).id;
   Object.assign(d, { fase: 'principal', actual: 0 });
   // Lo que le falte para quedar a un punto lo ponen monumentos.

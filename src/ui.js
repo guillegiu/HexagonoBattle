@@ -1,6 +1,6 @@
 // Interfaz en HTML sobre la escena: inicio, jugadores, mano en cartas, acciones, dados, comercio y final.
 
-import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, META_MIN, META_MAX, SEGUNDOS, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, colorDe } from './juego/consts.js';
+import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, META_MIN, META_MAX, SEGUNDOS, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, colorDe, CARITAS } from './juego/consts.js';
 import { puntosPuerto, puntos, totalRes, rutaMasLarga, tasa, puertosDe, cuenta, caminosDe, valeBanco, limpiarLote, puedePagar } from './juego/reglas.js';
 import { REPARTO, SECUENCIA } from './juego/tablero.js';
 import { sonido } from './sonido.js';
@@ -590,7 +590,14 @@ export function crearUI(h) {
   }
   setInterval(pintarReloj, 250);
 
-  // Mensajes rápidos ("quiero" / "doy" un recurso): un globo al lado de la tarjeta de quien lo manda, por unos segundos.
+  // Caritas para la mesa. Van dibujadas para que se vean iguales en todos los equipos; se mueven en el globo.
+  const RASGOS = {
+    enojo: ['#e8452c', '<path d="M13 21l13 6M51 21l-13 6" class="trazo"/><circle cx="22" cy="31" r="4"/><circle cx="42" cy="31" r="4"/><path d="M20 49c5-9 19-9 24 0" class="trazo"/>'],
+    risa: ['#ffcf3a', '<path d="M13 27c3-7 10-7 13 0M38 27c3-7 10-7 13 0" class="trazo"/><path d="M15 34h34c0 12-8 19-17 19s-17-7-17-19z"/><path d="M22 48c5-6 15-6 20 0-3 3-6 5-10 5s-7-2-10-5z" fill="#f0563f"/><path d="M17 34h30v4H17z" fill="#fff"/><path class="gota" d="M11 29c-5 5-8 9-6 13s8 2 8-3z" fill="#4fb4f0"/><path class="gota" d="M53 29c5 5 8 9 6 13s-8 2-8-3z" fill="#4fb4f0"/>'],
+    triste: ['#ffcf3a', '<path d="M14 24l11-5M50 24l-11-5" class="trazo"/><circle cx="22" cy="31" r="4.5"/><circle cx="42" cy="31" r="4.5"/><path d="M22 50c4-7 16-7 20 0" class="trazo"/><path class="gota" d="M44 37c-4 6-5 8-5 11a5 5 0 0 0 10 0c0-3-1-5-5-11z" fill="#4fb4f0"/>'],
+  };
+  const carita = k => `<span class="carita ${k}"><svg viewBox="0 0 64 64" role="img" aria-label="${CARITAS[k]}"><circle cx="32" cy="32" r="29" fill="${RASGOS[k][0]}" stroke="#4a2c0c" stroke-width="3"/>${RASGOS[k][1]}</svg></span>`;
+  // Mensajes rápidos ("quiero" / "doy" un recurso, o una carita): un globo al lado de la tarjeta de quien lo manda, por unos segundos.
   const GLOBO_DURA = 6000;
   const globos = {};
   let gestosAbierto = false;
@@ -617,7 +624,8 @@ export function crearUI(h) {
     if (!g || Date.now() >= g.hasta) return '';
     const nuevo = g.nuevo;
     g.nuevo = false;
-    return `<div class="globoancla" style="--c:${colorDe(p)}"><div class="globo ${g.tipo}${nuevo ? ' nuevo' : ''}">${icono(g.r)}<span><em>${g.tipo === 'quiero' ? 'Quiero' : 'Doy'}</em> ${RES_INFO[g.r].nombre.toLowerCase()}</span></div></div>`;
+    const dentro = g.tipo === 'cara' ? carita(g.r) : `${icono(g.r)}<span><em>${g.tipo === 'quiero' ? 'Quiero' : 'Doy'}</em> ${RES_INFO[g.r].nombre.toLowerCase()}</span>`;
+    return `<div class="globoancla" style="--c:${colorDe(p)}"><div class="globo ${g.tipo === 'cara' ? 'concarita' : g.tipo}${nuevo ? ' nuevo' : ''}">${dentro}</div></div>`;
   }
   // Aviso de que te toca colocar algo en el mapa: entra grande y queda latiendo arriba mientras dure.
   const colocarEl = document.createElement('div');
@@ -1024,8 +1032,9 @@ export function crearUI(h) {
     // Tus logros quedan siempre a la vista, en una repisa propia sobre el panel, y no mezclados con la mano.
     const esquina = `${ofertaChica}${repisa ? `<div class="trofeos${repisaMin ? ' cerrada"' : ' abierta" data-a="repisa" title="Tocá el fondo para esconder tus logros"'}>${repisa}</div>` : ''}${gestosAbierto ? `<div class="gestos" data-a="nada">
           ${[['quiero', 'Quiero'], ['doy', 'Doy']].map(([t, n]) => `<div><span>${n}</span>${RES.map(r => `<button data-a="gesto" data-v="${t}:${r}" title="${n} ${RES_INFO[r].nombre.toLowerCase()}">${icono(r)}<small>${RES_INFO[r].nombre}</small></button>`).join('')}</div>`).join('')}
+          <div class="caras"><span>Caritas</span>${Object.keys(CARITAS).map(k => `<button data-a="gesto" data-v="cara:${k}" title="${CARITAS[k]}">${carita(k)}</button>`).join('')}</div>
         </div>` : ''}<div class="esquina">
-        <button data-a="gestos" class="${gestosAbierto ? 'on' : ''}" title="Avisale a la mesa qué recurso querés o cuál ofrecés. Aparece al lado de tu tarjeta."><b>Avisar</b></button>
+        <button data-a="gestos" class="${gestosAbierto ? 'on' : ''}" title="Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una carita. Aparece al lado de tu tarjeta."><b>Avisar</b></button>
         <button data-a="centrar" title="Arrastrar mueve el mapa, el botón derecho lo gira y la rueda acerca. Con el teclado: W A S D o las flechas mueven, Q y E giran. Este botón vuelve a centrar la vista."><b>Vista</b></button>
         <button data-a="sonido" class="${sonido.callado ? '' : 'on'}" title="Activar o silenciar los efectos de sonido"><b>Sonido</b><span>${sonido.callado ? 'no' : 'sí'}</span></button>
         <button data-a="ubicar" class="foco" title="¿Dónde estoy? Ilumina tus pueblos, ciudades y caminos y lleva la vista ahí.">${FOCO}</button>
