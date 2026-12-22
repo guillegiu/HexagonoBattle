@@ -115,6 +115,57 @@ function muestra(que, v) {
   else if (que === 'via') mundo.galeriaCaminantes(v);
   else if (que === 'cons') mundo.galeriaConstrucciones(v);
   else if (que === 'pieza') mundo.verPieza(v);
+  else if (que === 'conquista') probarConquista(v, false);
+  else if (que === 'conquistar') probarConquista(v, true);
+}
+
+// Prueba de concepto: una partida a punto de terminar en la que gana el imperio elegido y conquista la isla.
+// Con ver en false solo muestra cómo estaba la isla antes.
+let prueba = 0;
+async function probarConquista(civ, ver) {
+  const yo = ++prueba, d = partidaPorGanar(civ);
+  mundo.girarSolo(false);
+  mundo.victoria.cortar();
+  mundo.construir(d.e);
+  mundo.camaraInicial();
+  if (!ver) return;
+  const g = d.e.jugadores[0];
+  R.construir(d.e, 0, 'ciudad', d.ultima);
+  mundo.sincronizar(d.e, true, d.e.final);
+  const saltar = ui.victoria(d.e, 'Conquistó la isla'), foco = mundo.focoFinal(d.e);
+  sonido.suspenso(TRAMOS.acerca + TRAMOS.cae);
+  const total = (TRAMOS.acerca + TRAMOS.cae + TRAMOS.conquista) * 1000;
+  const como = await Promise.race([mundo.victoria.lanzar({
+    x: foco.x, z: foco.z, color: colorDe(g), conquista: civ,
+    alImpacto: () => { if (yo !== prueba) return; sonido.golpeFinal(); sonido.victoria(civ); ui.victoriaGolpe(); },
+    alFuego: () => sonido.fuego(), alLoseta: () => sonido.loseta(),
+  }), saltar.then(() => 'salto'), espera(total * 1.7)]);
+  if (yo !== prueba) return;
+  mundo.victoria.cortar();
+  // Si se saltea, la cámara quedó encima de la ciudad: se vuelve a ver la isla entera.
+  if (como === 'salto') mundo.camaraInicial();
+  ui.victoria(null);
+}
+
+// Tablero avanzado de muestra: cuatro imperios con piezas repartidas, y el elegido a una ciudad de ganar.
+function partidaPorGanar(civ) {
+  const d = R.crearPartida({ civ, bots: 3, todosBots: true });
+  R.sortear(d);
+  while (d.fase === 'preparacion') botPreparar(d);
+  const azar = l => l[Math.floor(Math.random() * l.length)];
+  for (let v = 0; v < 6; v++) for (const p of d.jugadores) {
+    const c = R.sitiosCamino(d, p.id);
+    if (c.length) d.aristas[azar(c)].dueno = p.id;
+    const s = R.sitiosAldea(d, p.id);
+    if (s.length && R.cuenta(d, p.id, 1) < 4) d.vertices[azar(s)].edificio = { dueno: p.id, nivel: 1 };
+  }
+  for (const p of d.jugadores) d.vertices.filter(v => v.edificio && v.edificio.dueno === p.id).slice(0, p.id ? 1 : 2).forEach(v => { v.edificio.nivel = 2; });
+  const g = d.jugadores[0], ultima = d.vertices.find(v => v.edificio && v.edificio.dueno === 0 && v.edificio.nivel === 1).id;
+  Object.assign(d, { fase: 'principal', actual: 0 });
+  // Lo que le falte para quedar a un punto lo ponen monumentos.
+  g.res = Object.fromEntries(Object.keys(g.res).map(r => [r, 9]));
+  while (R.puntos(d, 0) < R.puntosMeta(d) - 1) g.cartas.push({ tipo: 'monumento', turno: 0 });
+  return { e: d, ultima };
 }
 
 function probarDados(tema) {

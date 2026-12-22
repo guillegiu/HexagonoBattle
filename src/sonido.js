@@ -294,6 +294,8 @@ export const sonido = {
     tono(95, 0, 1.3, { vol: 0.6, hasta: 26 });
     golpe(0, 0.9, { vol: 0.5, f: 1800, q: 0.5, filtro: 'lowpass', hasta: 90 });
   }),
+  // Una loseta que cae al dar la vuelta, en la conquista de la isla.
+  loseta: con(() => golpe(0, 0.13, { vol: 0.2, f: 240 + Math.random() * 160, q: 0.8, filtro: 'lowpass', hasta: 90 })),
   fuego: con(() => { golpe(0, 0.35, { vol: 0.13, f: 500 + Math.random() * 500, q: 0.8, hasta: 160 }); for (let i = 0; i < 4; i++) golpe(0.12 + Math.random() * 0.4, 0.04, { vol: 0.05, f: 3500, q: 2 }); }),
   // Final de partida: suena la música de victoria de la civilización que ganó (public/sonidos/victoria-<civ>.mp3).
   // Si el archivo falta, queda la fanfarria hecha por código.

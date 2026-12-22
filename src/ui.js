@@ -17,6 +17,7 @@ import { CAMINOS } from './vista/caminos.js';
 import { BLOQUEOS } from './vista/bloqueos.js';
 import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
+import { notaConquista } from './vista/conquista.js';
 
 const CANDADO = `<svg class="candado" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
@@ -376,7 +377,8 @@ export function crearUI(h) {
         const habia = as.pag;
         as.pag = v; as.min = false;
         if (v === 'futuros') verFuturos();
-        else if (habia === 'futuros') { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (v === 'conquista') { as.conq = null; h.muestra('conquista', 'egipto'); }
+        else if (habia === 'futuros' || habia === 'conquista') { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
@@ -389,6 +391,8 @@ export function crearUI(h) {
     else if (a === 'futciv') { as.civ = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futver') elegirMuestra(v);
     else if (a === 'marcociv') { as.marco = v; sonido.clic(); pintarCapa(); }
+    else if (a === 'conqciv') { as.conq = v; pintarCapa(); h.muestra('conquistar', v); }
+    else if (a === 'conqver') { sonido.clic(); h.muestra(v === 'si' ? 'conquistar' : 'conquista', as.conq); }
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
     else if (a === 'assets') { enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
     else if (a === 'probardados') h.probarDados();
@@ -1143,7 +1147,7 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas']];
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista']];
     const barra = `<div class="barra abarra">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
@@ -1162,6 +1166,11 @@ export function crearUI(h) {
       return barra + panel('Marcos 3D', `${chips('marcociv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.marco)}
         <p class="anota">${MARCOS3D[as.marco] ? `<b>${CIVS[as.marco].nombre}.</b> ${MARCOS3D[as.marco].nota}` : 'Propuestas para el panel de cada imperio. Tocá uno para verlo también en el recuadro del jugador.'}</p>
         <div class="mesasmarco">${elegidos.map(k => uno(k, elegidos.length === 1)).join('')}</div>`, { clase: 'alto' });
+    }
+    if (as.pag === 'conquista') {
+      return barra + panel('Conquista del mapa', `${chips('conqciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.conq)}
+        <p class="anota">${as.conq ? `<b>${CIVS[as.conq].nombre}.</b> ${notaConquista(as.conq)}` : 'Prueba de concepto: al ganar, la isla entera se transforma en la del imperio ganador. Elegí uno para verlo.'}</p>
+        ${as.conq ? `<div class="achips"><button data-a="conqver" data-v="si">Ver de nuevo</button><button data-a="conqver" data-v="no">Ver la isla antes</button></div>` : ''}`);
     }
     if (as.pag === 'escenas') {
       return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}
@@ -1903,17 +1912,18 @@ export function crearUI(h) {
     },
     // Secuencia de victoria: franjas de cine, lámina que cae y cartel. Con null se cierra.
     // Devuelve una promesa que se cumple si, ya pasado el golpe, alguien toca para seguir.
-    victoria(estado) {
+    // lema: reemplaza la línea de los puntos (lo usa la prueba de conquista, desde Assets).
+    victoria(estado, lema = '') {
       const el = $('victoria');
       raiz.classList.toggle('cine', !!estado);
       if (!estado) { el.className = ''; el.innerHTML = ''; return null; }
       e = estado;
-      const g = e.jugadores[e.ganador], j = jugadaFinal(), gane = g.id === YO;
+      const g = e.jugadores[e.ganador], j = jugadaFinal(), gane = !lema && g.id === YO;
       el.style.setProperty('--c', colorDe(g));
       el.innerHTML = `<i class="franja"></i><i class="franja abajo"></i><div class="vineta"></div>
         ${j.lamina ? `<div class="cae${j.pieza ? ' alGolpe' : ''}" style="--t:${TRAMOS.cae}s;--d:${TRAMOS.acerca}s">${j.lamina}</div>` : ''}
         <div class="destello"></div>
-        <div class="cartelfin">${cara(g.civ, 'cara')}<small>${j.titulo}</small><h1>${gane ? '¡Victoria!' : `¡Ganó ${g.nombre}!`}</h1><p>${CIVS[g.civ].nombre} llega a ${puntos(e, g.id)} puntos</p></div>
+        <div class="cartelfin">${cara(g.civ, 'cara')}<small>${j.titulo}</small><h1>${gane ? '¡Victoria!' : `¡Ganó ${g.nombre}!`}</h1><p>${lema || `${CIVS[g.civ].nombre} llega a ${puntos(e, g.id)} puntos`}</p></div>
         <span class="seguir">Tocá para seguir</span>`;
       el.className = 'visible';
       return new Promise(ok => { el.onclick = () => { if (el.classList.contains('golpe')) ok(); }; });

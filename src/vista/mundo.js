@@ -13,6 +13,7 @@ import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
 import { skinDe } from './skins.js';
 import { crearCartel, crearMarcoMaterial } from './materiales.js';
 import { Victoria, texturaLuz } from './victoria.js';
+import { Conquista } from './conquista.js';
 
 const ALTO = 0.2;
 const RESALTE_DURA = 6;
@@ -108,8 +109,9 @@ export class Mundo {
     window.addEventListener('keyup', ev => this.teclas.delete(ev.code));
     window.addEventListener('blur', () => this.teclas.clear());
 
-    this.escena.add(new THREE.HemisphereLight(0xffffff, 0x3f6b86, 1.25));
-    const sol = new THREE.DirectionalLight(0xfff0d2, 2.4);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x3f6b86, 1.25);
+    this.escena.add(this.hemi);
+    const sol = this.sol = new THREE.DirectionalLight(0xfff0d2, 2.4);
     sol.position.set(7, 13, 5);
     sol.castShadow = true;
     sol.shadow.mapSize.set(2048, 2048);
@@ -118,7 +120,8 @@ export class Mundo {
     this.escena.add(sol);
 
     this.uMar = { value: 0 };
-    this.escena.add(crearMar(this.uMar));
+    this.mar = crearMar(this.uMar);
+    this.escena.add(this.mar);
 
     this.tablero = new THREE.Group();
     this.piezas = new THREE.Group();
@@ -147,6 +150,7 @@ export class Mundo {
     this.barbarosEn = null;
     this.dados = new Dados();
     this.victoria = new Victoria(this);
+    this.conquista = new Conquista(this);
 
     this.rayo = new THREE.Raycaster();
     this.puntero = new THREE.Vector2();
@@ -291,6 +295,7 @@ export class Mundo {
     for (const f of this.vivos) f(this.tiempo, dt);
     this.moverResalte(dt);
     this.moverTurno(dt);
+    this.conquista.cuadro(this.tiempo, dt);
     const pulso = 1 + Math.sin(this.tiempo * 5) * 0.14;
     for (const m of this.marcas.children) {
       const s = m === this.sobre ? 1.45 : pulso;
@@ -348,6 +353,7 @@ export class Mundo {
 
   // skins: hexágonos y bandidos elegidos por quien mira; sin ellos, todo original.
   construir(e, skins = null) {
+    this.conquista.quitar();
     this.victoria.cortar();
     if (this.muestra) { this.muestra = null; this.marcoMuestra = null; this.ajustar(); this.camaraInicial(); }
     this.soltar();
@@ -369,7 +375,7 @@ export class Mundo {
     this.estado = e;
     const vivo = obj => { if (obj.userData.animar) this.vivos.push(obj.userData.animar); };
 
-    const playa = new THREE.MeshStandardMaterial({ color: 0xe6d6a4, roughness: 1 });
+    const playa = this.playa = new THREE.MeshStandardMaterial({ color: 0xe6d6a4, roughness: 1 });
     const hex = new THREE.CylinderGeometry(0.965, 0.965, ALTO, 6);
     const hexPlaya = new THREE.CylinderGeometry(1.12, 1.2, ALTO * 0.5, 6);
     // Espuma: un borde blanco que avanza y retrocede alrededor de la costa.
@@ -386,6 +392,7 @@ export class Mundo {
       const tapa = new THREE.Mesh(hex, new THREE.MeshStandardMaterial({ color: skin ? skin.color : TERRENOS[c.terreno].color, roughness: 0.95, flatShading: true }));
       tapa.position.y = ALTO / 2;
       tapa.receiveShadow = true;
+      base.userData.piso = 'base'; tapa.userData.piso = 'tapa';
       g.add(base, tapa);
       const adornos = skin ? crearFuturo(skin) : crearAdornos(c.terreno, Math.random);
       adornos.position.y = ALTO;
@@ -467,6 +474,8 @@ export class Mundo {
 
   // Muestrario para revisar todas las piezas: terrenos, edificios y caminos de cada civilización, puertos y bandidos.
   mesaMuestra() {
+    this.conquista.quitar();
+    this.victoria.cortar();
     this.soltar();
     this.quitarTurno();
     this.vaciar(this.tablero);
@@ -823,8 +832,9 @@ export class Mundo {
     const mat = new THREE.MeshBasicMaterial({ color: 0xf5ead0, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
     const aro = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 28).rotateX(-Math.PI / 2), mat);
     aro.position.set(x, ALTO + 0.03, z);
+    const grano = new THREE.SphereGeometry(0.05, 6, 5);
     const motas = Array.from({ length: 7 }, (_, i) => {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 5), mat);
+      const m = new THREE.Mesh(grano, mat);
       m.userData.a = (i / 7) * Math.PI * 2 + Math.random();
       m.userData.v = 0.5 + Math.random() * 0.5;
       this.senalesFx.add(m);
@@ -839,7 +849,7 @@ export class Mundo {
         const r = (0.15 + k * m.userData.v) * tam;
         m.position.set(x + Math.cos(m.userData.a) * r, ALTO + 0.05 + Math.sin(k * Math.PI) * 0.35 * m.userData.v, z + Math.sin(m.userData.a) * r);
       }
-      if (k >= 1) { this.senalesFx.remove(aro, ...motas); aro.geometry.dispose(); mat.dispose(); }
+      if (k >= 1) { this.senalesFx.remove(aro, ...motas); aro.geometry.dispose(); grano.dispose(); mat.dispose(); }
     });
   }
 
@@ -885,6 +895,8 @@ export class Mundo {
   // final: la jugada que terminó la partida ({ tipo, id }). Esa pieza no cae: queda en reserva para la secuencia de victoria.
   sincronizar(e, animado = true, final = null) {
     this.estado = e;
+    // Con la isla conquistada el tablero ya no muestra de quién era cada cosa.
+    if (this.conquista.activa) return;
     for (const a of e.aristas) {
       if (a.dueno === null || this.caminos.has(a.id)) continue;
       const va = e.vertices[a.a], vb = e.vertices[a.b];
@@ -1026,7 +1038,7 @@ export class Mundo {
     const brillo = sube * (0.5 + lat * 0.22 + tiembla);
     const s = 1 + lat * 0.07 + tiembla * 0.5;
     // Al elegir a quién frenar ya hay un halo por dueño: el aura del turno taparía las construcciones.
-    this.auras.visible = !this.pistas.children.length;
+    this.auras.visible = !this.pistas.children.length && !(this.conquista.activa && this.conquista.activa.corre);
     for (const m of this.auras.children) {
       const { papel, fase } = m.userData;
       if (papel === 'calma') m.material.opacity = 0.34 + Math.sin(r.t * 1.6) * 0.07;

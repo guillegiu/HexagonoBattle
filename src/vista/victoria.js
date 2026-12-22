@@ -7,7 +7,7 @@ import * as THREE from 'three';
 const ALTO = 0.2;
 const ORO = 0xffd766;
 // Segundos de cada tramo: acercarse, caída lenta y festejo.
-export const TRAMOS = { acerca: 1.5, cae: 2.7, festejo: 4.4 };
+export const TRAMOS = { acerca: 1.5, cae: 2.7, festejo: 4.4, conquista: 9.5 };
 const suave = k => k * k * (3 - 2 * k);
 
 let texLuz = null;
@@ -47,9 +47,10 @@ export class Victoria {
     this.activa = null;
   }
 
-  // que: { x, z, color, alImpacto, alFuego }. La pieza que falta caer está en mundo.reserva.
+  // que: { x, z, color, alImpacto, alFuego, conquista, alLoseta }. Con conquista (el imperio ganador) el festejo dura más
+  // y la isla entera se transforma. La pieza que falta caer está en mundo.reserva.
   // Devuelve una promesa que se cumple cuando termina el festejo.
-  lanzar({ x, z, color, alImpacto, alFuego }) {
+  lanzar({ x, z, color, alImpacto, alFuego, conquista = null, alLoseta }) {
     this.cortar();
     const m = this.m, { cam, ctl } = m, yo = (this.activa = {});
     const col = new THREE.Color(color);
@@ -70,6 +71,8 @@ export class Victoria {
     const animar = (dur, fn) => m.animar(dur, k => { if (this.activa === yo) fn(k); });
     const pieza = m.reserva;
     if (pieza) { pieza.obj.visible = false; }
+    if (conquista) m.conquista.preparar(m.estado, conquista);
+    const dura = conquista ? TRAMOS.conquista : TRAMOS.festejo;
 
     return new Promise(listo => {
       this.listo = listo;
@@ -77,13 +80,15 @@ export class Victoria {
         this.golpe(x, z, col, animar);
         this.saltar(x, z, animar);
         if (alImpacto) alImpacto();
+        if (conquista) m.conquista.lanzar(x, z, alLoseta);
         let fuegos = 0;
-        animar(TRAMOS.festejo, k => {
-          const s = suave(Math.min(1, Math.max(0, (k - 0.27) / 0.73)));
+        animar(dura, k => {
+          // Con la conquista la cámara se abre enseguida, para ver correr la ola.
+          const s = conquista ? suave(Math.min(1, Math.max(0, (k * dura - 0.35) / 2.6))) : suave(Math.min(1, Math.max(0, (k - 0.27) / 0.73)));
           ctl.target.set(foco.x * (1 - s), foco.y * (1 - s), foco.z * (1 - s) + s);
-          poner(muyCerca + (amplia - muyCerca) * s, alt1 + 0.05 * s, giro0 + 0.75 + k * 0.55, k < 0.14 ? 0.2 * (1 - k / 0.14) : 0);
+          poner(muyCerca + (amplia - muyCerca) * s, alt1 + 0.05 * s, giro0 + 0.75 + k * (conquista ? 1.1 : 0.55), k * dura < 0.6 ? 0.2 * (1 - (k * dura) / 0.6) : 0);
           // Fuegos artificiales sobre toda la isla.
-          while (fuegos < 13 && k * TRAMOS.festejo > 0.25 + fuegos * 0.3) { this.fuego(fuegos % 3 === 1 ? new THREE.Color(ORO) : fuegos % 3 === 2 ? new THREE.Color(0xffffff) : col, animar, fuegos); if (alFuego) alFuego(); fuegos++; }
+          while (fuegos < 13 && k * dura > (conquista ? 5 : 0.25) + fuegos * 0.3) { this.fuego(fuegos % 3 === 1 ? new THREE.Color(ORO) : fuegos % 3 === 2 ? new THREE.Color(0xffffff) : col, animar, fuegos); if (alFuego) alFuego(); fuegos++; }
           if (k >= 1) listo();
         });
       };
@@ -187,6 +192,7 @@ export class Victoria {
     if (!this.activa) return;
     this.activa = null;
     const m = this.m;
+    m.conquista.terminar();
     this.senal(true);
     m.soltarReserva();
     for (const o of [...m.edificios.values(), ...m.uniones.values()].map(u => u.obj).concat([...m.caminos.values()])) o.position.y = ALTO;
