@@ -154,7 +154,11 @@ function dibujar(civ, tipo) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${fondo(civ, w, h, rnd)}${m}${frente(civ, w, h, rnd)}</svg>`;
 }
 
-const hechas = new Map(), faltan = new Set();
+// faltan: dirección -> cuándo se vio que el archivo no estaba. Se vuelve a probar pasado un rato,
+// para que una página que quedó abierta tome el archivo real cuando aparece, sin recargar.
+const hechas = new Map(), faltan = new Map();
+const REINTENTO = 30000;
+const sigueFaltando = src => faltan.has(src) && Date.now() - faltan.get(src) < REINTENTO;
 // Qué lámina es una dirección de public/: { civ, tipo }, o null si no es de un imperio de fantasía.
 function cual(src) {
   const a = /^\/(?:bonos|cartas)\/([a-z]+)-([a-z]+)\.jpeg$/.exec(src), b = /^\/facciones\/([a-z]+)\.jpeg$/.exec(src);
@@ -168,12 +172,12 @@ function provisoria(src) {
   return hechas.get(src);
 }
 // Dirección a usar para una ilustración: el archivo, o su lámina provisoria si ya se supo que falta.
-export const fuente = src => (faltan.has(src) ? provisoria(src) : src);
+export const fuente = src => (sigueFaltando(src) ? provisoria(src) : src);
 // Una imagen que no cargó: se pasa a la provisoria; si no hay, se quita y queda el dibujo de siempre.
 export function sinImagen(img) {
   const src = img.getAttribute('src');
   const otra = provisoria(src);
   if (!otra) { img.remove(); return; }
-  faltan.add(src);
+  faltan.set(src, Date.now());
   img.src = otra;
 }
