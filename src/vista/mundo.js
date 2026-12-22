@@ -7,6 +7,7 @@ import { crearEdificio, crearCamino, crearUnion, crearBloqueo, crearPuerto, crea
 import { Dados } from './dados3d.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { TEMAS_DADO, crearDado } from './dadostema.js';
+import { crearConstruccion } from './construcciones.js';
 
 const ALTO = 0.2;
 const RESALTE_DURA = 6;
@@ -588,6 +589,39 @@ export class Mundo {
       this.muestra.push({ id: t.id, x, z, r: 1.05 });
     });
     this.encuadrar(-col * 1.2, col * 1.2, -filas * 2.05, filas * 1.75, true);
+  }
+
+  // Construcciones nuevas. De un imperio: pueblo y ciudad, la actual a la izquierda de cada par; de todos: solo las nuevas.
+  galeriaConstrucciones(cual) {
+    const { poner, cartel } = this.mesaMuestra();
+    const mesa = (w, d) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, ALTO, d), new THREE.MeshStandardMaterial({ color: 0x9cc46a, roughness: 1 }));
+      m.position.y = ALTO / 2;
+      m.receiveShadow = true;
+      this.tablero.add(m);
+    };
+    if (cual !== 'todos') {
+      const color = CIVS[cual].color;
+      mesa(9.6, 3.6);
+      [['pueblo-actual', 'Pueblo actual', crearEdificio(cual, 1, color), -3.5], ['pueblo', 'Pueblo nuevo', crearConstruccion(cual, 1, color), -1.4],
+        ['ciudad-actual', 'Ciudad actual', crearEdificio(cual, 2, color), 0.9], ['ciudad', 'Ciudad nueva', crearConstruccion(cual, 2, color), 3.4]].forEach(([id, nombre, obj, x]) => {
+        poner(obj, x, -0.15).scale.setScalar(3);
+        cartel(nombre, x, 1.3, ALTO + 0.12, 1.7);
+        this.muestra.push({ id, x, z: -0.15, r: 1.05 });
+      });
+      this.encuadrar(-4.6, 4.6, -1.7, 1.7, true);
+      return;
+    }
+    const lista = Object.keys(CIVS), col = 4, filas = Math.ceil(lista.length / col);
+    mesa(col * 3.2 + 0.3, filas * 2.6 + 0.3);
+    lista.forEach((civ, i) => {
+      const x = ((i % col) - (col - 1) / 2) * 3.2, z = (Math.floor(i / col) - (filas - 1) / 2) * 2.6 - 0.1;
+      poner(crearConstruccion(civ, 1, CIVS[civ].color), x - 0.85, z + 0.1).scale.setScalar(2.2);
+      poner(crearConstruccion(civ, 2, CIVS[civ].color), x + 0.55, z).scale.setScalar(2.2);
+      cartel(CIVS[civ].nombre, x, z + 1.12, ALTO + 0.1, 1.5);
+      this.muestra.push({ id: civ, x, z, r: 1.3 });
+    });
+    this.encuadrar(-col * 1.65, col * 1.65, -filas * 1.35, filas * 1.35, true);
   }
 
   // Acerca la vista a una pieza del muestrario.

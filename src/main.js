@@ -102,6 +102,7 @@ function muestra(que, v) {
   else if (que === 'zona') mundo.verMuestra(v);
   else if (que === 'hex') mundo.galeriaHex(v);
   else if (que === 'dados') mundo.galeriaDados();
+  else if (que === 'cons') mundo.galeriaConstrucciones(v);
   else if (que === 'pieza') mundo.verPieza(v);
 }
 
