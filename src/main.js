@@ -69,6 +69,7 @@ const ui = crearUI({
   fotoCasilla: id => mundo.fotoCasilla(id),
   fotoPuerto: id => mundo.fotoPuerto(id),
   plano: si => mundo.plano(si),
+  mandarBandidos: id => pedir({ t: 'mover', id }),
   victima: v => pedir({ t: 'robar', victima: v }),
   carta: () => pedir({ t: 'carta' }),
   jugar: (tipo, opcion) => pedir({ t: 'jugar', tipo, opcion }).then(ok => { if (ok) { modo = tipo === 'carreteras' ? 'camino' : null; pintar(); } }),
@@ -76,6 +77,8 @@ const ui = crearUI({
   refrescar: () => { if (!e) return; if (rol === 'invitado') pintar(); else refrescar(); },
 });
 mundo.alInspeccionar = inspeccionar;
+// Mientras se elige adónde van los bandidos, el cartel cuenta a quién frena la casilla que se mira.
+mundo.alMirarCasilla = (id, tocada) => { if (e) ui.previaBandidos(id, tocada); };
 mundo.alMuestra = id => ui.muestraElegida(id);
 fondo();
 // Número de versión, chico, abajo a la izquierda.
@@ -423,7 +426,7 @@ function pista() {
     return e.prep.paso === 'aldea' ? 'Elegí una esquina para fundar tu pueblo.' : 'Elegí hacia dónde sale el camino de ese pueblo.';
   }
   if (e.fase === 'tirar') return R.cartasJugables(e, YO).length ? 'Tu turno: tirá los dados, o jugá antes tu Caballero.' : 'Tu turno: tirá los dados.';
-  if (e.fase === 'barbaros') return 'Tocá un hexágono rojo para mandar ahí a los bandidos.';
+  if (e.fase === 'barbaros') return 'Elegí en el mapa a qué hexágono van los bandidos.';
   if (e.fase === 'robar') return 'Elegí a quién saquear.';
   if (modo) return `Elegí dónde va: ${NOMBRE[modo]}. Tocá de nuevo el botón para cancelar.`;
   return 'Construí, comprá o jugá una carta, comerciá o terminá el turno.';

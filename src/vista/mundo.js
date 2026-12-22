@@ -126,8 +126,11 @@ export class Mundo {
     this.senales = new THREE.Group();
     this.senalesFx = new THREE.Group();
     this.auras = new THREE.Group();
+    // Ayudas para elegir adónde van los bandidos.
+    this.pistas = new THREE.Group();
+    this.tocada = null; this.mirada = null; this.levantadas = [];
     this.turno = null;
-    this.escena.add(this.tablero, this.piezas, this.marcas, this.auras, this.senales, this.senalesFx);
+    this.escena.add(this.tablero, this.piezas, this.marcas, this.pistas, this.auras, this.senales, this.senalesFx);
 
     this.caminos = new Map();
     this.edificios = new Map();
@@ -157,6 +160,11 @@ export class Mundo {
       // Con el dedo el toque se corre más que con el mouse.
       if (movido > (ev.pointerType === 'mouse' ? 6 : 14)) return;
       const m = this.bajoPuntero(ev);
+      // Con el dedo no hay "pasar por encima": el primer toque muestra a quién frenan los bandidos y el segundo confirma.
+      if (ev.pointerType !== 'mouse' && (m ? m.userData.clase === 'casilla' : this.tocada !== null)) {
+        const id = m ? m.userData.id : null;
+        if (id === null || id !== this.tocada) { this.sobre = null; this.tocada = id; this.mirarCasilla(id); return; }
+      }
       if (m && this.alElegir) { this.alElegir(m.userData.clase, m.userData.id); return; }
       if (this.muestra) { const id = this.muestraEn(ev); if (id && this.alMuestra) this.alMuestra(id); return; }
       if (this.alInspeccionar) this.alInspeccionar(this.queHay(ev));
@@ -166,6 +174,7 @@ export class Mundo {
       dom.style.cursor = m ? 'pointer' : 'grab';
       dom.dataset.toca = m ? '1' : '';
       this.sobre = this.muestra ? null : m;
+      if (ev.pointerType === 'mouse' && !this.muestra && this.pistasActivas()) this.mirarCasilla(m ? m.userData.id : this.tocada);
     });
 
     window.addEventListener('resize', () => this.ajustar());
@@ -207,6 +216,11 @@ export class Mundo {
     const b = this.r.domElement.getBoundingClientRect();
     this.puntero.set(((ev.clientX - b.left) / b.width) * 2 - 1, -((ev.clientY - b.top) / b.height) * 2 + 1);
     this.rayo.setFromCamera(this.puntero, this.cam);
+  }
+
+  pistasActivas() {
+    const m = this.marcas.children[0];
+    return !!m && m.userData.clase === 'casilla';
   }
 
   bajoPuntero(ev) {
@@ -281,17 +295,16 @@ export class Mundo {
     for (const m of this.marcas.children) {
       const s = m === this.sobre ? 1.45 : pulso;
       if (m.userData.clase === 'casilla') {
-        // Los rebordes laten en ola desde el centro; el que está bajo el puntero se enciende entero.
-        const { filo, luz, aviso } = m.userData, on = m === this.sobre, lat = 0.5 + Math.sin(this.tiempo * 4.5 - m.userData.lejos * 1.1) * 0.5;
-        m.material.opacity = on ? 0.5 : 0.1 + lat * 0.12;
-        filo.material.opacity = on ? 1 : 0.7 + lat * 0.3;
-        luz.material.opacity = on ? 1 : 0.55 + lat * 0.45;
-        aviso.visible = on;
-        aviso.quaternion.copy(this.cam.quaternion);
-        aviso.position.y = 0.5 + Math.sin(this.tiempo * 5) * 0.06;
+        // Los aros laten en ola desde el centro; en la casilla que se mira, además, se prende el borde.
+        const { aro, borde } = m.userData, on = m.userData.id === this.mirada, lat = 0.5 + Math.sin(this.tiempo * 4.5 - m.userData.lejos * 1.1) * 0.5;
+        aro.material.opacity = on ? 1 : 0.55 + lat * 0.45;
+        aro.scale.setScalar(on ? 1.16 : 1 + lat * 0.07);
+        borde.visible = on;
+        borde.material.opacity = 0.75 + Math.sin(this.tiempo * 6) * 0.25;
       } else if (m.userData.clase === 'arista') m.scale.set(1, s, s);
       else m.scale.setScalar(s);
     }
+    this.levantadas.forEach((o, i) => { o.position.y = ALTO + 0.13 + Math.sin(this.tiempo * 4 + i) * 0.035; });
     this.moverConTeclas(dt);
     this.ctl.update();
     this.r.render(this.escena, this.cam);
@@ -342,6 +355,7 @@ export class Mundo {
     this.vaciar(this.tablero);
     this.vaciar(this.piezas);
     this.vaciar(this.marcas);
+    this.vaciar(this.pistas);
     this.caminos.clear();
     this.edificios.clear();
     this.uniones.clear();
@@ -458,6 +472,7 @@ export class Mundo {
     this.vaciar(this.tablero);
     this.vaciar(this.piezas);
     this.vaciar(this.marcas);
+    this.vaciar(this.pistas);
     this.caminos.clear();
     this.edificios.clear();
     this.uniones.clear();
@@ -1010,6 +1025,8 @@ export class Mundo {
     const lat = Math.sin(r.t * 4.2), tiembla = Math.sin(r.t * 23) * 0.04;
     const brillo = sube * (0.5 + lat * 0.22 + tiembla);
     const s = 1 + lat * 0.07 + tiembla * 0.5;
+    // Al elegir a quién frenar ya hay un halo por dueño: el aura del turno taparía las construcciones.
+    this.auras.visible = !this.pistas.children.length;
     for (const m of this.auras.children) {
       const { papel, fase } = m.userData;
       if (papel === 'calma') m.material.opacity = 0.34 + Math.sin(r.t * 1.6) * 0.07;
@@ -1205,7 +1222,7 @@ export class Mundo {
     // La foto siempre sale con los adornos, aunque se esté mirando en vista plana.
     const eraPlano = this.esPlano;
     if (eraPlano) for (const a of this.adornos) a.visible = true;
-    const ocultos = [this.marcas, this.auras, this.senales, this.senalesFx].filter(g => g.visible);
+    const ocultos = [this.marcas, this.pistas, this.auras, this.senales, this.senalesFx].filter(g => g.visible);
     for (const g of ocultos) g.visible = false;
     this.r.render(this.escena, cam);
     const W = 600, H = 300;
@@ -1263,6 +1280,7 @@ export class Mundo {
 
   marcar(e, { vertices = [], aristas = [], casillas = [] }, alElegir) {
     this.vaciar(this.marcas);
+    this.vaciar(this.pistas);
     this.sobre = null;
     this.alElegir = alElegir || null;
     const mat = () => new THREE.MeshBasicMaterial({ color: 0xfff3a8, transparent: true, opacity: 0.85, depthTest: false });
@@ -1284,30 +1302,49 @@ export class Mundo {
       m.renderOrder = 5;
       this.marcas.add(m);
     }
+    // Bandidos: nada tapa la casilla. Un aro rodea su número, y las construcciones de todos llevan un halo del
+    // color de su dueño. La casilla que se mira prende el borde y levanta lo que quedaría frenado.
     for (const id of casillas) {
       const c = e.casillas[id];
-      // La casilla entera es la marca: relleno rojo suave y un reborde grueso, blanco por dentro y rojo por fuera.
-      const plano = (geo, color, orden) => {
-        const p = new THREE.Mesh(geo.rotateX(-Math.PI / 2).rotateY(Math.PI / 6), mat());
-        p.material.color.set(color);
-        p.renderOrder = orden;
+      const plano = (geo, color, y, z = 0) => {
+        const p = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }));
+        p.position.set(0, y, z);
+        p.renderOrder = 3;
         return p;
       };
-      const m = plano(new THREE.CircleGeometry(0.97, 6), 0xff3a24, 4);
-      m.position.set(c.x, ALTO + 0.04, c.z);
-      const filo = plano(new THREE.RingGeometry(0.83, 0.985, 6), 0xff2a18, 5), luz = plano(new THREE.RingGeometry(0.78, 0.835, 6), 0xffffff, 5);
-      // Símbolo de bloqueo que aparece sobre la casilla que se está por elegir.
-      const aviso = new THREE.Group(), rojo = mat();
-      rojo.color.set(0xff2a18); rojo.opacity = 1; rojo.side = THREE.DoubleSide;
-      const barra = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.06), rojo);
-      barra.rotation.z = Math.PI / 4;
-      aviso.add(new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.05, 8, 28), rojo), barra);
-      aviso.children.forEach(o => { o.renderOrder = 6; });
-      aviso.visible = false;
-      m.add(filo, luz, aviso);
-      m.userData = { clase: 'casilla', id, filo, luz, aviso, lejos: Math.hypot(c.x, c.z) };
+      const m = plano(new THREE.CircleGeometry(0.97, 6).rotateZ(Math.PI / 6), 0xffffff, ALTO + 0.03);
+      m.position.set(c.x, ALTO + 0.03, c.z);
+      m.material.opacity = 0;
+      const aro = plano(new THREE.RingGeometry(0.265, 0.34, 40), 0xff2a18, 0.02, FICHA_Z);
+      const borde = plano(new THREE.RingGeometry(0.86, 0.985, 6).rotateZ(Math.PI / 6), 0xff2a18, 0.012);
+      borde.visible = false;
+      m.add(aro, borde);
+      m.userData = { clase: 'casilla', id, aro, borde, lejos: Math.hypot(c.x, c.z) };
       this.marcas.add(m);
     }
+    if (casillas.length) {
+      for (const [vid, u] of this.edificios) {
+        const v = e.vertices[vid];
+        const h = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.texturaAura(), color: colorDe(e.jugadores[u.obj.userData.dueno]), transparent: true, opacity: 0.8, depthWrite: false }));
+        h.position.set(v.x, ALTO + 0.025, v.z);
+        h.renderOrder = 2;
+        this.pistas.add(h);
+      }
+    }
+    // Si la partida se redibuja mientras se elige, la casilla tocada sigue elegida.
+    this.tocada = casillas.includes(this.tocada) ? this.tocada : null;
+    this.mirarCasilla(this.tocada, true);
+  }
+
+  // Casilla que se está por elegir para los bandidos (null: ninguna). Avisa afuera para mostrar a quién frena.
+  mirarCasilla(id, deNuevo) {
+    if (id === this.mirada && !deNuevo) return;
+    for (const o of this.levantadas) o.position.y = ALTO;
+    const c = id === null || !this.estado ? null : this.estado.casillas[id];
+    this.levantadas = c ? c.vertices.map(v => this.edificios.get(v)).filter(Boolean).map(u => u.obj) : [];
+    const cambio = id !== this.mirada;
+    this.mirada = id;
+    if (cambio && this.alMirarCasilla) this.alMirarCasilla(id, id !== null && id === this.tocada);
   }
 
   girarSolo(si) {

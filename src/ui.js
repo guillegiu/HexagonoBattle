@@ -98,7 +98,7 @@ export function crearUI(h) {
   raiz.innerHTML = '<div id="jugadores"></div><div id="lateral"></div><div id="panel"></div><div id="tirada"></div><div id="robo"></div><div id="avisos"></div><div id="vuelos"></div><div id="logro"></div><div id="turno"></div><div id="sorteo"></div><div id="capa"></div><div id="victoria"></div><button id="tuerca" data-a="info" data-v="reg" title="Registro, logros, cartas, mapa, reglas y terminar la partida">' + TUERCA + '</button>';
   const $ = id => document.getElementById(id);
   // Pantalla chica (celular): los jugadores van en una tira arriba y no en una columna a la izquierda.
-  const chica = matchMedia('(max-width: 760px), (max-height: 520px)');
+  const chica = matchMedia('(max-width: 840px), (max-height: 520px)');
   // Ubica un cartelito junto a la tarjeta de un jugador: a su derecha, o debajo (alternando la altura) si van en tira.
   const junto = (el, rc) => {
     if (chica.matches) {
@@ -479,6 +479,7 @@ export function crearUI(h) {
       if (!comercio) return;
       if (!hecho) { sonido.error(); comercio.msg = 'No se pudo hacer esa oferta.'; }
       pintarCapa();
+    } else if (a === 'mandar') { sonido.clic(); h.mandarBandidos(Number(v));
     } else if (a === 'victima') { victimaSel = Number(v); sonido.clic(); pintarCapa(); }
     else if (a === 'robar') {
       if (saqueo) return;
@@ -601,19 +602,39 @@ export function crearUI(h) {
   raiz.appendChild(colocarEl);
   let claveColocar = null;
   const PIN = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.800 7-13a7 7 0 0 0-7-7zm0 9.500a2.500 2.500 0 1 1 0-5 2.500 2.500 0 0 1 0 5z"/></svg>';
+  // A quién frena la casilla que se está mirando para los bandidos. Sin casilla, la consigna.
+  function subBandidos(id, tocada) {
+    if (id === null || id === undefined) return `<em>${matchMedia('(hover: none)').matches ? 'Tocá' : 'Recorré'} los números con aro rojo para ver a quién frenás</em>`;
+    const c = e.casillas[id], t = TERRENOS[c.terreno], porJug = new Map();
+    for (const vid of c.vertices) {
+      const ed = e.vertices[vid].edificio;
+      if (!ed) continue;
+      if (!porJug.has(ed.dueno)) porJug.set(ed.dueno, [0, 0, 0]);
+      porJug.get(ed.dueno)[ed.nivel]++;
+    }
+    const gente = [...porJug].map(([pid, n]) => {
+      const p = e.jugadores[pid], cartas = totalRes(p);
+      const obras = [n[2] ? `${n[2]} ${n[2] > 1 ? 'ciudades' : 'ciudad'}` : '', n[1] ? `${n[1]} ${n[1] > 1 ? 'pueblos' : 'pueblo'}` : ''].filter(Boolean).join(' y ');
+      return `<span class="frena" style="--c:${colorDe(p)}">${cara(p.civ, 'cara mini')}<span><b>${nombreDe(p)}</b>${obras}${pid === YO ? '' : `, ${cartas} ${cartas === 1 ? 'carta' : 'cartas'}`}</span></span>`;
+    }).join('');
+    return `<em>${t.nombre}${c.num ? ` <strong>${c.num}</strong> · sale ${pips(c.num)} de 36` : ' · no produce'}</em>
+      <span class="frenados">${gente || '<em>No hay construcciones: no frena a nadie.</em>'}</span>
+      ${tocada ? `<button class="principal" data-a="mandar" data-v="${id}"><b>Mandar los bandidos acá</b></button>` : ''}`;
+  }
+
   function avisarColocar() {
     let texto = null, clave = null, sub = 'Tocá uno de los lugares marcados en el mapa';
     const mio = e.actual === YO && e.fase !== 'fin';
     if (mio && e.fase === 'preparacion') { texto = e.prep.paso === 'aldea' ? 'Colocá tu pueblo' : 'Colocá tu camino'; clave = 'p' + e.prep.idx + e.prep.paso; }
-    else if (mio && e.fase === 'barbaros') { texto = 'Mové a los bandidos'; clave = 'b' + e.turno; sub = 'Tocá uno de los hexágonos marcados en rojo: va a dejar de producir'; }
+    else if (mio && e.fase === 'barbaros') { texto = 'Mové a los bandidos'; clave = 'b' + e.turno; sub = subBandidos(null); }
     else if (mio && ctx.modo) { texto = `Colocá tu ${{ camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' }[ctx.modo] || ctx.modo}`; clave = 'm' + ctx.modo + e.turno; }
     if (!texto) { colocarEl.className = ''; claveColocar = null; return; }
     if (clave === claveColocar) return;
     claveColocar = clave;
-    colocarEl.innerHTML = `<div style="--c:${colorDe(e.jugadores[YO])}">${PIN}<p><b>${texto}</b><span>${sub}</span></p></div>`;
+    colocarEl.innerHTML = `<div style="--c:${colorDe(e.jugadores[YO])}">${PIN}<p><b>${texto}</b><span class="sub1">${sub}</span></p></div>`;
     colocarEl.className = '';
     void colocarEl.offsetWidth;
-    colocarEl.className = 'visible';
+    colocarEl.className = e.fase === 'barbaros' ? 'visible bandidos' : 'visible';
     if (e.fase === 'preparacion') sonido.turno();
   }
 
@@ -806,8 +827,14 @@ export function crearUI(h) {
     // A la derecha queda solo la ficha de lo que se tocó en el mapa. El registro y lo informativo están en la tuerca.
     const ficha = !detalle ? '' : detalle.clase === 'casilla' ? detalleCasilla(e.casillas[detalle.id])
       : detalle.clase === 'puerto' ? detallePuerto(e.puertos[detalle.id]) : detalleJugador(e.jugadores[detalle.id]);
+    // Si se redibuja la misma ficha, queda donde se la estaba leyendo.
+    const clave = detalle ? `${detalle.clase}${detalle.id}` : '', viejo = $('lateral').querySelector('.cuerpo');
+    const bajado = viejo && $('lateral').dataset.clave === clave ? viejo.scrollTop : 0;
+    $('lateral').dataset.clave = clave;
     $('lateral').innerHTML = ficha ? `<section class="bloque detalle">${ficha}</section>` : '';
     ponerFotos($('lateral'));
+    const cuerpo = $('lateral').querySelector('.cuerpo');
+    if (cuerpo && bajado) cuerpo.scrollTop = bajado;
   }
 
   // Ficha de un puerto: qué cambia, quién lo usa y cómo se consigue.
@@ -836,7 +863,7 @@ export function crearUI(h) {
     const color = pid => colorDe(e.jugadores[pid]);
     let cuerpo = '';
     if (info === 'reg') cuerpo = `<div class="lineas" id="lineas">${e.registro.slice(-80).map(l => `<p style="--c:${color(l.pid)}">${l.texto}</p>`).join('') || '<p class="tenue">Todavía no pasó nada.</p>'}</div>`;
-    else if (info === 'logros') cuerpo = bonosActivos().map(bonoFicha).join('');
+    else if (info === 'logros') cuerpo = `<div class="logrosinfo">${bonosActivos().map(k => bonoFicha(k)).join('')}</div>`;
     else if (info === 'cartas') cuerpo = cartasInfoHtml();
     else if (info === 'mapa') cuerpo = mapaHtml();
     else cuerpo = reglasHtml();
@@ -1053,8 +1080,7 @@ export function crearUI(h) {
     if (menu === 'salas') return `<div class="caja inicio">${cabeza}${lobby.sala ? htmlSala() : htmlSalas(cartas)}</div>`;
     return `<div class="caja inicio">${cabeza}
       ${cartas}
-      ${htmlOpciones(opciones, true, false)}
-      ${htmlSkins()}
+      <div class="barras">${htmlOpciones(opciones, true, false)}${htmlSkins()}</div>
       <div class="linea">
         <span>Rivales</span>
         ${[2, 3].map(n => `<button class="${rivales === n ? 'on' : ''}" data-a="rivales" data-v="${n}">${n}</button>`).join('')}
@@ -1093,10 +1119,8 @@ export function crearUI(h) {
     const s = lobby.sala;
     const soyAnfitrion = s.anfitrion === lobby.tu;
     const yo = s.jugadores.find(j => j.asiento === lobby.tu);
-    const gente = s.jugadores.map(j => `<tr>
-        <td><i class="pt" style="background:${colorDe(j)}"></i> <b>${j.nombre}</b>${j.asiento === lobby.tu ? ' (vos)' : ''}</td>
-        <td>${CIVS[j.civ].nombre}</td><td class="tenue">${j.asiento === s.anfitrion ? 'anfitrión' : ''}</td></tr>`).join('')
-      + Array.from({ length: s.bots }, () => '<tr><td class="tenue">Bot</td><td class="tenue">al azar</td><td></td></tr>').join('');
+    const gente = s.jugadores.map(j => `<span style="--c:${colorDe(j)}">${cara(j.civ, 'cara chica')}<span><b>${j.nombre}${j.asiento === lobby.tu ? ' (vos)' : ''}</b><small>${CIVS[j.civ].nombre}${j.asiento === s.anfitrion ? ' · anfitrión' : ''}</small></span></span>`).join('')
+      + Array.from({ length: s.bots }, () => '<span class="bot"><span><b>Bot</b><small>al azar</small></span></span>').join('');
     const tomadas = s.jugadores.filter(j => j.asiento !== lobby.tu).map(j => j.civ);
     const civs = selectorImperio('civsala', yo ? yo.civ : civElegida, tomadas,
       yo && COLORES[yo.color] ? yo.color : miColor(), s.jugadores.filter(j => j.asiento !== lobby.tu).map(j => j.color));
@@ -1105,10 +1129,9 @@ export function crearUI(h) {
     const bots = Array.from({ length: maxBots - minBots + 1 }, (_, i) => minBots + i)
       .map(n => `<button class="${s.bots === n ? 'on' : ''}" data-a="botsala" data-v="${n}" ${soyAnfitrion ? '' : 'disabled'}>${n}</button>`).join('');
     return `<h3>${s.nombre}</h3>
-      <table class="salas">${gente}</table>
+      <div class="gente">${gente}</div>
       ${civs}
-      ${htmlOpciones(opcionesDe(s.op), soyAnfitrion, true)}
-      ${htmlSkins()}
+      <div class="barras">${htmlOpciones(opcionesDe(s.op), soyAnfitrion, true)}${htmlSkins()}</div>
       <p class="tenue">${comoEntrar()}</p>
       <div class="linea">
         <span>Bots</span>${bots}
@@ -1415,7 +1438,44 @@ export function crearUI(h) {
     }
     if (rayos) rayos.style.display = '';
   }
-  window.addEventListener('resize', ajustarFinal);
+  window.addEventListener('resize', () => { ajustarFinal(); encajar(); });
+
+  // Ventanas sin barra de desplazamiento siempre que se pueda: si una no entra, primero se achica un poco. Si ni así
+  // alcanza, queda fija la cabecera y los botones de abajo, y se desplaza solo lo del medio.
+  function encajar() {
+    // Con el teclado del celular abierto no se toca nada: mover el campo le sacaría el foco.
+    if (document.activeElement && document.activeElement.matches('#capa input')) return;
+    // Se mide con las cartas quietas: a mitad de una animación parecen ocupar más.
+    $('capa').classList.add('midiendo');
+    for (const c of $('capa').querySelectorAll('.caja:not(.final)')) {
+      const previa = c.querySelector(':scope > .rueda');
+      const bajado = previa ? previa.scrollTop : 0;
+      if (previa) { previa.replaceWith(...previa.childNodes); c.classList.remove('conrueda'); }
+      Object.assign(c.style, { zoom: '', maxHeight: '', maxWidth: '', width: '' });
+      const entra = () => c.scrollHeight <= c.clientHeight + 1;
+      // Estas ya tienen su parte del medio que se desplaza.
+      if (c.matches('.infocaja, .skinscaja') || entra()) continue;
+      const tope = parseFloat(getComputedStyle(c).maxHeight), ancho = c.offsetWidth;
+      let z = 1;
+      while (!entra() && z > (chica.matches ? 0.87 : 0.8)) {
+        z -= 0.03;
+        Object.assign(c.style, { zoom: z, maxHeight: `${tope / z}px`, maxWidth: 'none', width: `${ancho / z}px` });
+      }
+      if (entra()) continue;
+      Object.assign(c.style, { zoom: '', maxHeight: '', maxWidth: '', width: '' });
+      const hijos = [...c.children];
+      let i = 0, j = hijos.length;
+      while (i < j && hijos[i].matches('h1, h2, .cerrarx, .sub, .pestanas, .pasos')) i++;
+      while (j > i + 1 && hijos[j - 1].matches('.linea, .msg')) j--;
+      const rueda = document.createElement('div');
+      rueda.className = 'rueda';
+      hijos[i].before(rueda);
+      rueda.append(...hijos.slice(i, j));
+      c.classList.add('conrueda');
+      rueda.scrollTop = bajado;
+    }
+    $('capa').classList.remove('midiendo');
+  }
 
   // Con qué jugada se ganó: título y lámina (null si fue una pieza, que se ve caer en el mapa).
   function jugadaFinal() {
@@ -1528,11 +1588,19 @@ export function crearUI(h) {
     if (esObra && capa.dataset.obra === html) return;
     capa.dataset.obra = esObra ? html : '';
     const listaVieja = capa.querySelector('.skinslista'), bajado = listaVieja ? listaVieja.scrollTop : 0;
+    // Al redibujar la misma ventana (elegir un color, sumar una carta) se sigue viendo la misma parte.
+    const vista = () => { const x = capa.querySelector('.caja'); return x ? x.className.replace(' conrueda', '') + (info || '') + menu : ''; };
+    const queEra = vista(), medio = capa.querySelector('.rueda, .infocuerpo'), alto = medio ? medio.scrollTop : 0;
     capa.innerHTML = html;
+    // Lo que se abre encima (asistente, skins) va suelto: adentro de la otra ventana heredaría su tamaño.
+    capa.append(...capa.querySelectorAll('.caja .velo'));
     if (bajado && capa.querySelector('.skinslista')) capa.querySelector('.skinslista').scrollTop = bajado;
     ponerFotos(capa);
     capa.className = html ? 'visible' : '';
     ajustarFinal();
+    encajar();
+    const medioNuevo = capa.querySelector('.rueda, .infocuerpo');
+    if (medioNuevo && alto && vista() === queEra) medioNuevo.scrollTop = alto;
     for (const im of capa.querySelectorAll('.final img')) if (!im.complete) im.addEventListener('load', ajustarFinal, { once: true });
     if (esObra) {
       const elegido = capa.querySelector('[data-civ]');
@@ -1543,6 +1611,10 @@ export function crearUI(h) {
   }
 
   return {
+    previaBandidos(id, tocada) {
+      const s = colocarEl.querySelector('.sub1');
+      if (s && colocarEl.classList.contains('bandidos')) s.innerHTML = subBandidos(id, tocada);
+    },
     muestraElegida: elegirMuestra,
     inicio() { enInicio = true; pintarCapa(); },
     // Datos del servidor de salas: lista de salas abiertas o la sala en la que se está.
