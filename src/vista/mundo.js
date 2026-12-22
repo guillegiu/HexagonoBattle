@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TERRENOS, CIVS, colorDe } from '../juego/consts.js';
-import { crearEdificio, crearCamino, crearUnion, crearBloqueo, crearPuerto, crearAdornos, FICHA_Z } from './piezas.js';
+import { crearEdificio, crearCamino, crearUnion, crearBloqueo, crearPuerto, crearAdornos, caminantes, crearCaminante, FICHA_Z } from './piezas.js';
 import { Dados } from './dados3d.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { TEMAS_DADO, crearDado } from './dadostema.js';
@@ -633,6 +633,37 @@ export class Mundo {
       this.muestra.push({ id: civ, x, z, r: 1.3 });
     });
     this.encuadrar(-col * 1.55, col * 1.55, -filas * 1.35, filas * 1.35, true);
+  }
+
+  // Quiénes caminan por los caminos. Con un imperio, cada uno en su camino; con 'todos', la lista completa caminando en el lugar.
+  galeriaCaminantes(cual) {
+    const { poner, cartel } = this.mesaMuestra();
+    if (cual !== 'todos') {
+      const lista = caminantes(cual).filter(c => c.id !== 'pareja'), color = CIVS[cual].color;
+      this.mesaVerde(7.4, 5.4);
+      lista.forEach((c, i) => {
+        const x = (i % 2 ? 1 : -1) * 1.8, z = (i < 2 ? -1 : 1) * 1.3 - 0.15;
+        poner(crearCaminoNuevo(cual, color, c.id), x, z).scale.setScalar(5);
+        cartel(c.nombre, x, z + 1.1, ALTO + 0.12, 1.9);
+        this.muestra.push({ id: c.id, x, z, r: 1.4 });
+      });
+      this.encuadrar(-3.7, 3.7, -2.5, 2.5, true);
+      return;
+    }
+    const civs = Object.keys(CIVS), ids = caminantes(civs[0]).filter(c => c.id !== 'pareja').length;
+    this.mesaVerde(civs.length * 1.75 + 0.3, ids * 1.7 + 1);
+    civs.forEach((civ, i) => {
+      const x = (i - (civs.length - 1) / 2) * 1.75, col = new THREE.MeshStandardMaterial({ color: CIVS[civ].color, roughness: 0.6, flatShading: true });
+      cartel(CIVS[civ].nombre, x, -(ids * 1.7) / 2 - 0.1, ALTO + 0.1, 1.2);
+      caminantes(civ).filter(c => c.id !== 'pareja').forEach((c, j) => {
+        const v = crearCaminante(c, col), z = (j - (ids - 1) / 2) * 1.7 + 0.3;
+        v.g.userData.animar = t => v.andar(t + i + j, 0.8);
+        v.g.rotation.y = -0.6;
+        poner(v.g, x, z).scale.setScalar(8);
+      });
+      this.muestra.push(...[-2.2, -0.7, 0.8, 2.3].map(z => ({ id: civ, x, z, r: 0.85 })));
+    });
+    this.encuadrar(-civs.length * 0.9, civs.length * 0.9, -ids * 1, ids * 1, true);
   }
 
   galeriaConstrucciones(cual) {

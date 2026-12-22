@@ -126,7 +126,7 @@ export function crearUI(h) {
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
   const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null };
-  const porImperio = () => as.tipo === 'cons' || as.tipo === 'cam';
+  const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
   function elegirMuestra(id) {
     if (!enAssets || as.pag !== 'futuros') return;
@@ -1087,7 +1087,11 @@ export function crearUI(h) {
       return barra + panel('Cartas y logros', cuerpo, { clase: 'alto', extra: `<button data-a="assetstodas" data-v="${todas[0]}">${todas[1]}</button>` });
     }
     if (as.pag === 'futuros') {
-      const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones'], ['cam', 'Caminos'], ['bloq', 'Bandidos']], as.tipo);
+      const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones'], ['cam', 'Caminos'], ['via', 'Caminantes'], ['bloq', 'Bandidos']], as.tipo);
+      if (as.tipo === 'via') {
+        return barra + panel('Agregados futuros', `${chips('futciv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.civ)}
+          <p class="anota">${as.civ === 'todos' ? 'Los que pasan por los caminos de cada imperio. Tocá uno para verlos en su camino.' : 'En la partida se van turnando: al llegar a una punta, cada tanto uno se va y aparece otro.'}</p>`, { extra: tipos });
+      }
       if (porImperio()) {
         const que = as.tipo === 'cam' ? 'sus caminos con los' : 'sus construcciones con las', notas = as.tipo === 'cam' ? CAMINOS : CONSTRUCCIONES;
         const cuerpo = `${chips('futciv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.civ)}

@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { M, poner, caja, cil, cono, cupula, tejado } from './modelos.js';
 import { lugares, FICHA_Z } from './piezas.js';
+import { fundir } from './construcciones.js';
+import { panda } from './viajeros.js';
 
 const TAU = Math.PI * 2;
 const uno = (lista, rnd) => lista[Math.floor(rnd() * lista.length)];
@@ -677,6 +679,36 @@ function glaciar(g, rnd) {
   vida(g, pasear(g, [pinguino(1.1), pinguino(1.1), pinguino(1.1), pinguino(0.65)], rnd, [[0.02, -0.4, 0.4], [-0.38, -0.32, 0.3], [0.4, -0.3, 0.28], [-0.6, 0.02, 0.17]], 0.68), lluvia(g, 28, [0xffffff], rnd, { nieve: true, tam: 0.018 }));
 }
 
+// Cañas altas atrás y a los costados, y pandas en el claro.
+function bambuzal(g, rnd) {
+  const verdes = [0x7fae42, 0x93c050, 0x6a9a38].map(c => M(c)), hojas = [0x4f9a3a, 0x6fba48, 0x3f8632].map(c => M(c)), nudo = M(0xc8d88a), vivos = [];
+  const claros = [[0.02, -0.12, 0.27], [-0.42, 0.24, 0.16], [0.44, 0.2, 0.15]];
+  for (const [x, z] of lugares(26, rnd, { rmax: 0.74, sep: 0.13, libre: 0.36, evitar: claros })) {
+    const m = grupo(g, x, z, rnd() * TAU), alto = (z > 0.05 ? 0.3 : 0.5) + rnd() * 0.16;
+    m.userData.suelto = true;
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.7 + rnd(), r = 0.012 + i * 0.009, h = alto * (0.72 + rnd() * 0.28), dx = Math.cos(a), dz = Math.sin(a), n = 5, ver = uno(verdes, rnd);
+      const en = u => [dx * (r + u * u * 0.05), h * u, dz * (r + u * u * 0.05)];
+      for (let k = 0; k < n; k++) { palo(m, en(k / n), en((k + 1) / n), 0.0095 - k * 0.0011, 0.0088 - k * 0.0011, ver); if (k) { const [nx, ny, nz] = en(k / n); cil(m, 0.0112 - k * 0.0011, 0.0112 - k * 0.0011, 0.006, 6, nudo, nx, ny - 0.003, nz); } }
+      for (let k = 0; k < 7; k++) { const [hx, hy, hz] = en(0.5 + k * 0.083), b = k * 2.4 + i, c = Math.cos(b), s = Math.sin(b); palo(m, [hx, hy, hz], [hx + c * 0.042, hy + 0.012, hz + s * 0.042], 0.002, 0.0085, uno(hojas, rnd)); palo(m, [hx + c * 0.042, hy + 0.012, hz + s * 0.042], [hx + c * 0.086, hy - 0.016, hz + s * 0.086], 0.0085, 0.0008, uno(hojas, rnd)); }
+    }
+    fundir(m);
+    const f = x * 4 + z * 3;
+    vivos.push(t => { m.rotation.x = Math.sin(t * 1.1 + f) * 0.035; m.rotation.z = Math.cos(t * 0.9 + f) * 0.035; });
+  }
+  // Brotes, piedras con musgo y cañas cortadas para la merienda.
+  for (const [x, z] of lugares(12, rnd, { rmax: 0.78, sep: 0.12, libre: 0.33, evitar: [claros[0]] })) { cono(g, 0.013, 0.05 + rnd() * 0.03, 6, M(0xa8a860), x, 0, z); cono(g, 0.015, 0.03, 6, M(0x8a7a48), x, 0, z); }
+  for (const [x, z, r] of [[0.26, -0.22, 0.05], [0.31, -0.17, 0.032], [-0.24, 0.05, 0.036]]) { bola(g, r, M(0x8d938c), x, r * 0.45, z, 1); bola(g, r * 0.75, hojas[0], x - 0.006, r * 0.85, z, 1).scale.y = 0.45; }
+  for (let i = 0; i < 5; i++) { const m = palo(g, [-0.16 + i * 0.02, 0.01 + (i % 2) * 0.012, 0.02], [-0.06 + i * 0.012, 0.01 + (i % 2) * 0.012, 0.1], 0.0085, 0.0085, verdes[i % 3]); m.castShadow = true; }
+  // Mamá comiendo, otro que pasea y una cría que rueda.
+  const sumar = (op, x, z, giro, mover) => { const p = panda(op), q = grupo(g, x, z, giro); const antes = []; p.grupo.traverse(o => antes.push(o)); q.userData.suelto = true; antes.forEach(o => { if (o.isGroup) o.userData.suelto = true; }); fundir(p.grupo); q.add(p.grupo); vivos.push(t => { p.gesto(t); mover(t, q, p.patas); }); };
+  sumar({ talla: 3.1, sentado: true }, 0.02, -0.14, -Math.PI / 2 + 0.15, () => {});
+  sumar({ talla: 2.3 }, -0.42, 0.24, 0, (t, q, patas) => { const a = t * 0.45; q.position.set(-0.43 + Math.cos(a) * 0.075, 0, 0.22 + Math.sin(a) * 0.09); q.rotation.y = -a - Math.PI / 2; patas.forEach((p, i) => { p.rotation.z = Math.sin(t * 5 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.4; }); });
+  sumar({ talla: 1.6, sentado: true }, 0.44, 0.2, -Math.PI / 2 - 0.4, (t, q) => { const u = (t % 6) / 6, k = Math.min(1, u * 3), s = k * k * (3 - 2 * k); const v = u < 0.66 ? s : 1 - Math.min(1, (u - 0.66) * 3); q.position.set(0.38 + v * 0.12, 0.045 * Math.sin(v * Math.PI), 0.2); q.children[0].rotation.x = v * TAU; });
+  const caen = lluvia(g, 14, [0x9ccc5a, 0x7fb544, 0xc8d870], rnd, { tam: 0.02, vel: 0.09 });
+  g.userData.animar = t => { for (const f of vivos) f(t); caen(t); };
+}
+
 export const FUTUROS = {
   bosque: [
     { id: 'cerezos', nombre: 'Cerezos japoneses', nota: 'Pétalos que caen, torii rojo y farol de piedra.', color: 0x8fc27a, crear: cerezos },
@@ -692,6 +724,7 @@ export const FUTUROS = {
   ],
   campos: [
     { id: 'maiz', nombre: 'Maizal', nota: 'Hileras altas con choclos, silo, carro cargado y un cuervo.', color: 0x9a8a48, crear: maizal },
+    { id: 'bambu', nombre: 'Bambuzal con pandas', nota: 'Cañas altas que se mecen, una panda comiendo, otro paseando y una cría que rueda.', color: 0x8fb858, crear: bambuzal },
     { id: 'girasoles', nombre: 'Girasoles', nota: 'Flores que siguen al sol, colmena y abejas.', color: 0x9ab04a, crear: girasoles },
     { id: 'calabazar', nombre: 'Calabazar de Halloween', nota: 'Espantapájaros, calabazas con cara y cuervos.', color: 0x8a6a3a, crear: calabazar },
     { id: 'arrozal', nombre: 'Arrozal en terrazas', nota: 'Terrazas con agua, brotes y campesinos.', color: 0x86b050, crear: arrozal },

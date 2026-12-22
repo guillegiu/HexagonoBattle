@@ -6,6 +6,7 @@ import { RES_INFO } from '../juego/consts.js';
 import { M, poner, caja, cil, cono, cupula, tejado, EDIFICIOS as EDIFICIOS_BASE } from './modelos.js';
 import { EDIFICIOS_FANTASIA, VIAS_FANTASIA, SUELOS, PIELES_FANTASIA, GENTE, MONTURAS } from './fantasia.js';
 import { fundir } from './construcciones.js';
+import { VIAJEROS } from './viajeros.js';
 
 const EDIFICIOS = { ...EDIFICIOS_BASE, ...EDIFICIOS_FANTASIA };
 
@@ -393,36 +394,69 @@ function fundirViajero({ grupo, patas, gesto }) {
   fundir(grupo);
 }
 
-// Por algunos caminos va y viene el animal de la civilización: camello en Egipto, caballo con
-// jinete en Roma, búfalo de agua en China, jaguar entre los mayas y elefante en la India.
-// En los demás va gente a pie con la ropa de su cultura; entre los mayas, cargadores o un señor con tocado.
-// Devuelve la función que lo mueve, o nada si el camino quedó vacío.
+// Quiénes pueden pasar por los caminos de un imperio: su montura (camello en Egipto, caballo en Roma, búfalo
+// en China, cargadores mayas, elefante en la India...), su gente a pie y los de viajeros.js.
+const MONTURA = { egipto: 'Camello', roma: 'Jinete', china: 'Búfalo de agua', maya: 'Cargadores', india: 'Elefante', orcos: 'Jabalí de guerra', muertos: 'Jinete en caballo muerto', elfos: 'Ciervo blanco' };
+export function caminantes(civ) {
+  const otro = civ === 'maya' ? 'cargador' : undefined;
+  return [
+    { id: 'montura', nombre: MONTURA[civ], crear: col => crearAnimal(civ, col) },
+    { id: 'gente', nombre: 'A pie', crear: col => crearPersona(civ, col) },
+    { id: 'pareja', nombre: 'De a dos', crear: col => crearFila([crearPersona(civ, col), crearPersona(civ, col, otro)], 0.05) },
+    ...VIAJEROS[civ],
+  ];
+}
+// Arma un caminante. andar(t, paso) mueve patas y gesto; paso va de 0 (quieto) a 1.
+export function crearCaminante(quien, col) {
+  const v = quien.crear(col), g = new THREE.Group();
+  fundirViajero(v);
+  v.grupo.scale.setScalar(quien.talla || 1);
+  g.add(v.grupo);
+  const andar = (t, paso) => {
+    v.patas.forEach((p, i) => { p.rotation.z = Math.sin(t * 9 + (i % 4 === 0 || i % 4 === 3 ? 0 : Math.PI)) * 0.55 * paso; });
+    v.gesto(t);
+  };
+  return { g, andar };
+}
+
+// Pone a alguien a ir y venir por un camino, y devuelve la función que lo mueve (nada si quedó vacío).
+// quien: true = la montura, false = nadie, un id = ese; sin indicar, en algunos caminos y va cambiando:
+// al llegar a una punta, cada tanto uno se va y aparece otro.
 // tramo: centro y alcance de la caminata; puede cambiar si después se acorta el camino.
-export function ponerViajero(g, civ, col, conAnimal, tramo = { centro: 0, alcance: 0.19 }) {
-  if (conAnimal ?? Math.random() < 0.6) {
-    const azar = Math.random();
-    const viajero = conAnimal === true || azar < 0.5 ? crearAnimal(civ, col)
-      : azar < 0.8 ? crearPersona(civ, col)
-        : crearFila([crearPersona(civ, col), crearPersona(civ, col, civ === 'maya' ? 'cargador' : undefined)], 0.05);
-    const { grupo, patas, gesto } = viajero;
-    fundirViajero(viajero);
-    grupo.position.y = 0.043;
-    g.add(grupo);
-    const f = Math.random() * 6.28, vel = 0.4 + Math.random() * 0.25;
-    return t => {
-      const fase = t * vel + f;
-      grupo.position.x = tramo.centro + Math.sin(fase) * tramo.alcance;
-      // Mira hacia donde camina y gira al llegar a cada punta.
-      const avance = Math.cos(fase);
-      const giro = Math.max(-1, Math.min(1, avance * 6));
-      grupo.rotation.y = (1 - giro) * Math.PI / 2;
-      const paso = Math.abs(avance);
-      grupo.position.y = 0.043 + Math.abs(Math.sin(t * 9 + f)) * 0.003 * paso;
-      patas.forEach((p, i) => { p.rotation.z = Math.sin(t * 9 + f + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.55 * paso; });
-      gesto(t + f);
-    };
-  }
-  return null;
+export function ponerViajero(g, civ, col, quien, tramo = { centro: 0, alcance: 0.19 }) {
+  if (quien === false || (quien === undefined && Math.random() > 0.65)) return null;
+  const lista = caminantes(civ), fijo = quien !== undefined;
+  const sortear = menos => { const l = lista.filter(x => x !== menos); return l[Math.floor(Math.random() * l.length)]; };
+  let actual = fijo ? lista.find(x => x.id === (quien === true ? 'montura' : quien)) : sortear();
+  let c = crearCaminante(actual, col);
+  g.add(c.g);
+  const f = Math.random() * 6.28, vel = 0.4 + Math.random() * 0.25;
+  let previo = -Infinity, relevo = null;
+  // Las puntas del recorrido son las fases PI/2 + n * PI.
+  const punta = fase => (Math.floor(fase / Math.PI - 0.5) + 2 + Math.floor(Math.random() * 4)) * Math.PI + Math.PI / 2;
+  return t => {
+    const fase = t * vel + f;
+    let talla = 1;
+    if (!fijo) {
+      if (relevo === null) relevo = punta(fase);
+      if (fase >= relevo) {
+        g.remove(c.g);
+        c.g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        actual = sortear(actual);
+        c = crearCaminante(actual, col);
+        g.add(c.g);
+        previo = relevo;
+        relevo = punta(fase);
+      }
+      talla = Math.max(0.001, Math.min(1, (relevo - fase) / 0.3, (fase - previo) / 0.3));
+    }
+    // Mira hacia donde camina y gira al llegar a cada punta.
+    const avance = Math.cos(fase), giro = Math.max(-1, Math.min(1, avance * 6)), paso = Math.abs(avance);
+    c.g.position.set(tramo.centro + Math.sin(fase) * tramo.alcance, 0.043 + Math.abs(Math.sin(t * 9 + f)) * 0.003 * paso, 0);
+    c.g.rotation.y = ((1 - giro) * Math.PI) / 2;
+    c.g.scale.setScalar(talla);
+    c.andar(t + f, paso);
+  };
 }
 
 // Empalme: donde dos caminos del mismo jugador se encuentran en una esquina sin edificio,
