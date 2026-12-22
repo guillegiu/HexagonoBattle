@@ -484,6 +484,8 @@ export function dibujarEscena(t) {
 }
 // Anima la escena del imperio en ese <canvas>. Se detiene y libera todo cuando el lienzo sale de la página.
 export function ponerEscena(canvas, civ, ancho = 960) {
+  // Los no-muertos ya tienen la versión esculpida; se carga aparte para no pesar en el juego.
+  if (civ === 'muertos') { import('./muertos3d.js').then(m => { if (canvas.isConnected) m.ponerMuertos(canvas, ancho); }); return; }
   if (!r) {
     r = new THREE.WebGLRenderer({ antialias: true });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;

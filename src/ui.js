@@ -129,7 +129,7 @@ export function crearUI(h) {
   let manoPrevia = {}, ultimoTiro = -1;
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'egipto' };
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos' };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
   function elegirMuestra(id) {
@@ -1142,7 +1142,7 @@ export function crearUI(h) {
     }
     if (as.pag === 'escenas') {
       return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}
-        <p class="anota">Para la carta de presentación y la de victoria, en 3D y en bucle, a partir de la ilustración de cada imperio.</p>
+        <p class="anota">${as.escena === 'muertos' ? '<b>Versión nueva.</b> Modelos esculpidos, materiales con relieve y luz de entorno, a partir de la ilustración.' : 'Versión anterior, a la espera de que apruebes el nivel de la de No-muertos.'}</p>
         <div class="escenaprueba"><canvas data-escena="${as.escena}"></canvas><figure>${foto(`/facciones/${as.escena}.jpeg`, 'lam')}<figcaption>Ilustración original</figcaption></figure></div>`, { clase: 'alto' });
     }
     if (as.pag === 'mano') {
