@@ -5,10 +5,9 @@ import * as THREE from 'three';
 import { M, caja, cil } from './modelos.js';
 import { crearPersona, crearCaminante } from './piezas.js';
 import { lote, lim, suave, tramo, rebote, azar, plano, mate, esfera } from './mudanzas.js';
+import { MAS_APARICIONES, meseta, brillo, grietas, terrones } from './apariciones2.js';
 
 const ALTO = 0.2, PI = Math.PI, TAU = PI * 2;
-// Sube y vuelve a bajar entre a y d, quieto en el medio.
-const meseta = (k, a, b, c, d) => tramo(k, a, b) * (1 - tramo(k, c, d));
 
 // ---------- Mano de esqueleto
 
@@ -62,20 +61,6 @@ function manos(x, n, material) {
 // ---------- No-muertos
 
 const HUESO = () => mate(0xe9e1c8, { emissive: 0x2c3a26, emissiveIntensity: 0.5 });
-// Grietas de luz que salen del centro, en zigzag. fn da qué tan abiertas están.
-function grietas(x, n, r, largoX = 1, anchoZ = 1) {
-  const poner = lote(x, new THREE.BoxGeometry(1, 0.012, 1), plano(0x7dffa0), n * 3);
-  return abierta => poner((o, i) => {
-    const g = Math.floor(i / 3), s = i % 3, a = (g / n) * TAU + azar(g) * 0.4, crece = lim(abierta * 3 - s);
-    if (crece <= 0) return;
-    let px = 0, pz = 0, b = a;
-    for (let j = 0; j <= s; j++) { b = a + (azar(g * 3 + j) - 0.5) * 1.3; const l = r * (j === s ? 0.2 * crece : 0.4); px += Math.sin(b) * l; pz += Math.cos(b) * l; }
-    const nace = r * 0.62;
-    o.position.set((px + Math.sin(a) * nace) * largoX, 0.012, (pz + Math.cos(a) * nace) * anchoZ);
-    o.rotation.y = b;
-    o.scale.set(0.024 * (1 - s * 0.25) * Math.min(1, abierta * 2), 1, r * 0.42 * crece);
-  });
-}
 // Ánimas que suben en espiral y se apagan.
 function animas(x, n, r, desde = 0.1, hasta = 0.75, rz = r) {
   const poner = lote(x, esfera(1), plano(0x9dffbe, 0.75), n);
@@ -87,19 +72,6 @@ function animas(x, n, r, desde = 0.1, hasta = 0.75, rz = r) {
     o.scale.set(1, 1.7, 1).multiplyScalar(0.026 * Math.sin(u * PI));
   });
 }
-// Terrones que saltan cuando algo rompe el suelo. donde(i) = { x, z, k } con k de 0 a 1.
-function terrones(x, n, color) {
-  const poner = lote(x, new THREE.DodecahedronGeometry(1, 0), mate(color), n);
-  return donde => poner((o, i) => {
-    const d = donde(i);
-    if (!d || d.k <= 0 || d.k >= 1) return;
-    const a = i * 2.4, v = 0.1 + azar(i) * 0.2;
-    o.position.set(d.x + Math.cos(a) * v * d.k, 0.01 + Math.sin(d.k * PI) * (0.12 + azar(i + 9) * 0.22), d.z + Math.sin(a) * v * d.k);
-    o.rotation.set(d.k * 7 + i, i, d.k * 5);
-    o.scale.setScalar((0.016 + azar(i + 3) * 0.022) * (1 - d.k * d.k * 0.7));
-  });
-}
-
 function manosTraen(x) {
   const n = x.nivel === 2 ? 7 : 5, S = x.nivel === 2 ? 1.5 : 1.2, r = x.r;
   const mano = manos(x, n, x.recorta(HUESO()));
@@ -282,7 +254,6 @@ function medano() {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   return geo;
 }
-const brillo = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 
 function arenaEgipcia(x) {
   const r = x.r, H = x.h, cumbre = H * 1.22 + 0.1;
@@ -398,6 +369,7 @@ export const APARICIONES = {
     },
     camino: escarabajoCamino, pieza: arenaEgipcia,
   },
+  ...MAS_APARICIONES,
 };
 
 // Hace nacer obj en su lugar. tipo: 'camino', 'aldea' o 'ciudad'. previo es el pueblo que la ciudad reemplaza.
@@ -432,7 +404,7 @@ export function nacer(m, civ, tipo, obj, { escala = 1, r = 0, color, previo = nu
     });
   };
   const x = {
-    m, obj, capa, propio, prestado, previo, r, h: 0, color, nivel: tipo === 'ciudad' ? 2 : 1,
+    m, obj, capa, propio, prestado, previo, r, h: 0, color, giro: giro.y, nivel: tipo === 'ciudad' ? 2 : 1,
     recorta: mat => { mat.clippingPlanes = [suelo]; return mat; },
     // Muestra el camino solo hasta f, a lo largo de su propio eje.
     hasta: f => { corte.normal.copy(eje).negate(); corte.constant = eje.dot(centro) + f; },

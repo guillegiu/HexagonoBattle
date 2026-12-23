@@ -21,6 +21,8 @@ import { Victoria, texturaLuz } from './victoria.js';
 import { Conquista } from './conquista.js';
 import { Oceano } from './oceano.js';
 
+const CALMO = matchMedia('(prefers-reduced-motion: reduce)');
+
 const ALTO = 0.2;
 const RESALTE_DURA = 6;
 const saltito = k => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
@@ -337,7 +339,16 @@ export class Mundo {
     this.levantadas.forEach((o, i) => { o.position.y = ALTO + 0.13 + Math.sin(this.tiempo * 4 + i) * 0.035; });
     this.moverConTeclas(dt);
     this.ctl.update();
-    this.r.render(this.escena, this.cam);
+    // Con el rugido del kraken la vista vibra un poco: se tuerce solo para dibujar y vuelve a su lugar.
+    const vibra = CALMO.matches ? 0 : this.oceano.temblor * 0.006, T = this.tiempo;
+    if (vibra) {
+      const q = this.cam.quaternion.clone();
+      this.cam.rotateX((Math.sin(T * 71) + Math.sin(T * 43)) * 0.5 * vibra);
+      this.cam.rotateY((Math.sin(T * 59 + 1) + Math.sin(T * 37)) * 0.5 * vibra);
+      this.cam.rotateZ(Math.sin(T * 47) * vibra * 0.7);
+      this.r.render(this.escena, this.cam);
+      this.cam.quaternion.copy(q);
+    } else this.r.render(this.escena, this.cam);
     if (this.dados.activo) {
       this.dados.cuadro(dt);
       this.r.autoClear = false;

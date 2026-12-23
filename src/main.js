@@ -25,6 +25,8 @@ const mundo = new Mundo(document.getElementById('escena'));
 // Cuando el cerco de los bandidos cambia de casilla, suenan los bandidos en todos los navegadores.
 mundo.alBandidos = id => { if (id === 'actual') sonido.material('ladron'); };
 mundo.alMudar = (id, fase) => sonido.mudanza(id, fase);
+// En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
+mundo.oceano.alSonar = que => { const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
 let e = null;
 let YO = 0;
 let modo = null;
@@ -148,6 +150,7 @@ function muestra(que, v) {
     if (v.nueva) { mundo.girarSolo(false); mundo.construir(partidaPorGanar('egipto').e); mundo.camaraInicial(); }
     mundo.cambiarMar(v.id === 'actual' ? null : v.id);
   }
+  else if (que === 'kraken') mundo.oceano.llamar('kraken', mundo.cam);
   else if (que === 'aparicion') probarAparicion(v);
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);

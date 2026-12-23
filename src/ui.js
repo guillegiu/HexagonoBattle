@@ -441,6 +441,7 @@ export function crearUI(h) {
     else if (a === 'tallamodo') { as.tallamodo = v; sonido.clic(); verTallas(false); pintarCapa(); }
     else if (a === 'tallafoco') { as.tallafoco = v; sonido.clic(); verTallas(false, false); pintarCapa(); }
     else if (a === 'tallaciv') { as.tallaciv = v; sonido.clic(); verTallas(true); pintarCapa(); }
+    else if (a === 'krakenver') { sonido.clic(); if (innerWidth < 760) { as.min = true; pintarCapa(); } h.muestra('kraken'); }
     else if (a === 'marver') { as.mar = v; sonido.clic(); h.muestra('mar', { id: v }); pintarCapa(); }
     else if (a === 'nombrever') {
       const [c, n] = v.split('|');
@@ -1330,7 +1331,7 @@ export function crearUI(h) {
     if (as.pag === 'mares') {
       const d = MARES.find(x => x.id === as.mar);
       return barra + panel('Mares alternativos', `${chips('marver', [['actual', 'El de siempre'], ...MARES.map(x => [x.id, x.nombre])], as.mar)}
-        <p class="anota">${d ? `<b>${d.nombre}.</b> ${d.nota}` : 'El mar que se usa hoy en las partidas, para comparar.'} Girá y acercate para ver las naves de los puertos.</p>`);
+        <p class="anota">${d ? `<b>${d.nombre}.</b> ${d.nota}` : 'El mar que se usa hoy en las partidas, para comparar.'} Girá y acercate para ver las naves de los puertos.</p>${d ? '' : '<div class="achips"><button data-a="krakenver"><b>Llamar al kraken</b></button></div>'}`);
     }
     if (as.pag === 'propuestas') {
       const lista = PROPUESTAS.filter(g => as.prop === 'todas' || g.id === as.prop);
@@ -1346,7 +1347,7 @@ export function crearUI(h) {
     }
     if (as.pag === 'nacer') {
       const n = APARICIONES[as.nace].nota, hoy = as.nacemodo === 'hoy';
-      return barra + panel('Cómo aparece lo que se construye', `<div class="dosfilas">${chips('naceciv', ['muertos', 'roma', 'egipto'].map(k => [k, CIVS[k].nombre]), as.nace)}${chips('nacemodo', [['nueva', 'Propuesta'], ['hoy', 'Como hoy']], as.nacemodo)}</div>
+      return barra + panel('Cómo aparece lo que se construye', `<div class="dosfilas">${chips('naceciv', Object.keys(APARICIONES).map(k => [k, CIVS[k].nombre]), as.nace)}${chips('nacemodo', [['nueva', 'Propuesta'], ['hoy', 'Como hoy']], as.nacemodo)}</div>
         ${chips('nacetipo', [...TIPOS, ['todo', 'Los tres seguidos']], as.nacetipo)}
         <p class="anota"><b>${CIVS[as.nace].nombre}.</b> ${hoy ? 'Así es hoy: la pieza cae desde lo alto, igual para todos los imperios.' : as.nacetipo === 'todo' ? 'Pueblo, camino y ciudad, uno detrás del otro.' : n[as.nacetipo]}</p>
         <div class="achips"><button data-a="nacever"><b>Ver otra vez</b></button></div>`);

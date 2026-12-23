@@ -3,11 +3,16 @@
 
 import * as THREE from 'three';
 import { M, poner } from './modelos.js';
+import { crearBarco } from './piezas.js';
+import { CIVS, CIVS_RESERVADAS } from '../juego/consts.js';
 
 const azar = (a, b) => a + Math.random() * (b - a);
 const suave = k => { const x = Math.min(1, Math.max(0, k)); return x * x * (3 - 2 * x); };
 const tramo = (k, a, b) => suave((k - a) / (b - a));
 const CERCA = 7.7, LEJOS = 13;
+// Kraken: cuándo empieza a salir entero, cuánto dura esa parte y en qué segundo ruge y se traga el barco.
+const INICIO = 9.8, KRAKEN = 15, RUGIDO = INICIO + 3.4, TRAGA = RUGIDO + 2;
+const BARCOS = Object.keys(CIVS).filter(c => !CIVS_RESERVADAS.includes(c));
 
 // Una ola acostada a lo largo de x que avanza hacia +z, con las puntas adelantadas para abrazar la isla.
 // perfil: por cada punto, cuánto avanza y cuánto sube.
@@ -143,10 +148,10 @@ export class Oceano {
     this.datosRizos = Array.from({ length: 70 }, () => this.nuevoRizo({ k: Math.random() }));
 
     // Gotas y aros de las salpicaduras: un solo juego que se reusa.
-    this.gotas = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xf4fbff }), 150);
+    this.gotas = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: 0xf4fbff }), 260);
     this.gotas.frustumCulled = false;
     this.g.add(this.gotas);
-    this.datosGotas = Array.from({ length: 150 }, () => ({ v: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), t: 1 }));
+    this.datosGotas = Array.from({ length: 260 }, () => ({ v: 0, p: new THREE.Vector3(), d: new THREE.Vector3(), t: 1 }));
     this.nGota = 0;
     this.aros = Array.from({ length: 10 }, () => {
       const m = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 22).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
@@ -165,6 +170,20 @@ export class Oceano {
       this.g.add(o);
     }
     this.kraken.scale.setScalar(1.15);
+    this.chorro = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x4f9cc8, emissiveIntensity: 0.3, roughness: 0.4, flatShading: true }), 130);
+    for (let i = 0; i < 130; i++) this.chorro.setColorAt(i, new THREE.Color([0xffffff, 0xe2f3fc, 0xc4e4f6][i % 3]));
+    this.chorro.frustumCulled = false;
+    this.chorro.visible = false;
+    this.g.add(this.chorro);
+    this.astillas = Array.from({ length: 14 }, (_, i) => {
+      const m = poner(this.g, new THREE.BoxGeometry(0.2 + (i % 3) * 0.08, 0.03, 0.06), M(i % 2 ? 0x7a5230 : 0xa8763e), 0, 0, 0);
+      m.visible = false;
+      return m;
+    });
+    this.barcos = {};
+    // Cuánto vibra la pantalla (0 a 1) y a quién avisarle qué está pasando, para los sonidos.
+    this.temblor = 0;
+    this.alSonar = () => {};
     for (const d of this.delfines) d.scale.setScalar(1.4);
     this.visita = null;
     this.falta = 7;
@@ -195,10 +214,12 @@ export class Oceano {
   }
 
   // Un lugar mar adentro que en este momento se vea en pantalla: se prueban puntos de la pantalla y se descarta lo que
-  // quede debajo del panel, las tarjetas o las fichas, cerca de la costa o en el camino de un barco. Si no hay ninguno, cualquiera.
+  // quede debajo del panel, las tarjetas o las fichas, cerca de la costa o en el camino de un barco. Si no hay ninguno despejado,
+  // al menos uno que caiga dentro de la pantalla.
   lugar(cam) {
     const dom = this.dom, b = dom.getBoundingClientRect(), v = new THREE.Vector3(), m = b.height * 0.06;
     const libre = (x, y) => document.elementFromPoint(x, y) === dom;
+    let tapado = null;
     for (let i = 0; i < 160; i++) {
       const x = b.left + azar(0.05, 0.95) * b.width, y = b.top + azar(0.07, 0.95) * b.height;
       v.set(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2, 0.5).unproject(cam).sub(cam.position);
@@ -206,7 +227,9 @@ export class Oceano {
       const k = -cam.position.y / v.y, px = cam.position.x + v.x * k, pz = cam.position.z + v.z * k, r = Math.hypot(px, pz);
       if (r < CERCA || r > LEJOS || this.hayBarco(px, pz)) continue;
       if (libre(x, y) && libre(x - m, y) && libre(x + m, y) && libre(x, y + m) && libre(x, y - m)) return { x: px, z: pz, a: Math.atan2(pz, px) };
+      if (!tapado || (libre(x, y) && !tapado.libre)) tapado = { x: px, z: pz, a: Math.atan2(pz, px), libre: libre(x, y) };
     }
+    if (tapado) return tapado;
     const a = Math.random() * Math.PI * 2;
     return { x: Math.cos(a) * LEJOS, z: Math.sin(a) * LEJOS, a };
   }
@@ -220,10 +243,26 @@ export class Oceano {
     // Nada en círculo alrededor de la isla: rumbo es hacia dónde mira.
     const v = { cual, t: 0, ...p, lado, rumbo: Math.atan2(-Math.sin(p.a) * lado, Math.cos(p.a) * lado), hechos: new Set() };
     v.dx = Math.sin(v.rumbo); v.dz = Math.cos(v.rumbo);
-    v.dur = { ballena: 12, delfines: 7.5, kraken: 15 }[cual];
+    v.dur = { ballena: 12, delfines: 7.5, kraken: INICIO + KRAKEN }[cual];
     // El kraken mira a quien juega.
-    if (cual === 'kraken') { this.kraken.position.set(p.x, 0, p.z); this.kraken.rotation.y = Math.atan2(cam.position.x - p.x, cam.position.z - p.z); }
+    if (cual === 'kraken') {
+      this.kraken.position.set(p.x, 0, p.z); this.kraken.rotation.y = Math.atan2(cam.position.x - p.x, cam.position.z - p.z);
+      // El barco viene del lado que más se ve en pantalla.
+      const orilla = s => Math.abs(new THREE.Vector3(p.x - v.dx * 4 * s, 0, p.z - v.dz * 4 * s).project(cam).x);
+      if (orilla(-1) < orilla(1)) { v.dx *= -1; v.dz *= -1; v.rumbo += Math.PI; }
+      const civ = BARCOS[Math.floor(Math.random() * BARCOS.length)];
+      v.barco = this.barcos[civ];
+      if (!v.barco) { v.barco = this.barcos[civ] = crearBarco(civ, CIVS[civ].color); this.g.add(v.barco); }
+      v.barco.visible = false;
+    }
     this.visita = v;
+  }
+
+  // Trae a uno ya mismo, sin esperar el turno.
+  llamar(cual, cam) {
+    this.irse();
+    this.llega(cual, cam);
+    this.visita.pedida = true;
   }
 
   una(clave, fn) { if (!this.visita.hechos.has(clave)) { this.visita.hechos.add(clave); fn(); } }
@@ -276,34 +315,121 @@ export class Oceano {
     });
   }
 
-  // Primero los tentáculos, después la boca en el medio; muerde, golpea el agua y se hunde.
-  moverKraken(v, t) {
-    const o = this.kraken, { boca, coronas, tentaculos } = o.userData.partes, k = v.t / v.dur;
+  // El chorro: bolas de agua que suben apretadas y se abren arriba.
+  moverChorro(v, t, fuerza) {
+    const x = this.aux;
+    this.chorro.visible = fuerza > 0.01;
+    if (!this.chorro.visible) return;
+    for (let i = 0; i < 130; i++) {
+      const u = (t * 1.7 + i / 130) % 1, a = i * 2.4 + t * 2, r = 0.1 + u * u * 0.42 + Math.sin(i * 5.3) * 0.05;
+      x.position.set(v.x + Math.cos(a) * r, (1 - (1 - u) ** 1.7) * 3.3 * fuerza * (0.86 + 0.14 * Math.sin(i * 7.1)), v.z + Math.sin(a) * r);
+      // Abajo son hilos largos de agua; arriba se abren y se redondean en espuma.
+      x.rotation.set(Math.sin(a) * u * 0.5, i, -Math.cos(a) * u * 0.5);
+      const g = fuerza * (0.085 + u * 0.055 + (i % 5) * 0.008) * (1 - Math.max(0, u - 0.75) * 3.2);
+      x.scale.set(g, g * (3.4 - u * 2.3), g);
+      x.updateMatrix();
+      this.chorro.setMatrixAt(i, x.matrix);
+    }
+    this.chorro.instanceMatrix.needsUpdate = true;
+  }
+
+  // Gotas sueltas que caen alrededor del chorro.
+  lluvia(v, dt) {
+    v.gotas = (v.gotas || 0) + dt * 90;
+    for (; v.gotas > 1; v.gotas--) {
+      const g = this.datosGotas[this.nGota++ % this.datosGotas.length], a = Math.random() * 7, f = azar(0.5, 1.5);
+      g.p.set(v.x, azar(0.2, 1.4), v.z);
+      g.d.set(Math.cos(a) * f, azar(2.6, 4.2), Math.sin(a) * f);
+      g.t = 0; g.s = azar(0.9, 1.9);
+    }
+  }
+
+  astillar(x, y, z) {
+    for (const m of this.astillas) {
+      const a = Math.random() * 7, f = azar(0.6, 1.8);
+      m.position.set(x, y, z);
+      m.userData.d = new THREE.Vector3(Math.cos(a) * f, azar(1.6, 3.4), Math.sin(a) * f);
+      m.rotation.set(a, a * 2, 0);
+      m.visible = true;
+    }
+  }
+
+  // La secuencia entera, en segundos: chorro, un tentáculo que tantea, dos que atrapan un barco y, desde INICIO,
+  // el kraken completo: salen los ocho, asoma la boca, ruge, se come el barco, golpea el agua y se hunde.
+  moverKraken(v, t, dt) {
+    const o = this.kraken, { boca, coronas, tentaculos } = o.userData.partes, T = v.t, k = Math.max(0, (T - INICIO) / KRAKEN);
+    const una = (cuando, clave, fn) => { if (T > cuando) this.una(clave, fn); };
     o.visible = true;
+
+    // 1. El agua hierve y revienta en un chorro.
+    if (T < 0.8) { v.hierve = (v.hierve || 0) + dt; if (v.hierve > 0.16) { v.hierve = 0; this.salpicar(v.x + azar(-0.5, 0.5), v.z + azar(-0.5, 0.5), 0.35, 3); } }
+    const fuerza = tramo(T, 0.7, 1.15) * (1 - tramo(T, 2.5, 3.1));
+    this.moverChorro(v, t, fuerza * (1 + Math.sin(t * 17) * 0.05));
+    if (fuerza > 0.4) this.lluvia(v, dt);
+    una(0.7, 'chorro', () => { this.salpicar(v.x, v.z, 1.8, 24); this.alSonar('chorro'); });
+    una(1.7, 'chorro2', () => this.salpicar(v.x, v.z, 2.3, 10));
+
     const sale = tramo(k, 0.12, 0.27) - tramo(k, 0.82, 0.93);
     boca.visible = sale > 0.01;
     boca.position.y = -1.2 + sale * 1.3 + Math.sin(t * 1.6) * 0.05;
+    // Rugido: la boca abierta de par en par y temblando, y la pantalla que vibra un poco.
+    const ruge = tramo(T, RUGIDO - 0.15, RUGIDO + 0.25) * (1 - tramo(T, RUGIDO + 1.2, RUGIDO + 2));
+    this.temblor = ruge;
+    boca.scale.setScalar(1 + ruge * 0.1 + Math.sin(t * 43) * 0.025 * ruge);
     // Apenas inclinada hacia quien juega, para que se vean la garganta y los dientes.
-    boca.rotation.set(0.2 + Math.sin(t * 1.1) * 0.05, Math.sin(t * 0.5) * 0.3, Math.sin(t * 1.3) * 0.05);
-    // Mordisco: abre despacio y cierra de golpe.
-    const m = (t * 0.55) % 1, cierra = m < 0.62 ? 0.12 + 0.1 * Math.sin(t * 5) : Math.sin(((m - 0.62) / 0.38) * Math.PI);
-    coronas.forEach(({ dientes, cierre }, i) => { for (const d of dientes) d.rotation.x = -cierre * (0.25 + 0.85 * Math.max(0, cierra)) - i * 0.08; });
-    if (k > 0.14) this.una('boca', () => this.salpicar(v.x, v.z, 1.7, 30));
-    if (k > 0.86) this.una('chau', () => this.salpicar(v.x, v.z, 1.9, 34));
+    boca.rotation.set(0.2 + Math.sin(t * 1.1) * 0.05 + ruge * 0.15, Math.sin(t * 0.5) * 0.3, Math.sin(t * 1.3) * 0.05 + Math.sin(t * 37) * 0.04 * ruge);
+    // Mordisco: abre despacio y cierra de golpe. Espera abierta hasta que cae el barco.
+    const m = (t * 0.55) % 1, muerde = m < 0.62 ? 0.12 + 0.1 * Math.sin(t * 5) : Math.sin(((m - 0.62) / 0.38) * Math.PI);
+    const cierra = T < TRAGA + 0.45 ? -0.35 : T < TRAGA + 1.1 ? Math.sin(((T - TRAGA - 0.45) / 0.65) * Math.PI) * 1.1 : muerde;
+    coronas.forEach(({ dientes, cierre }, i) => { for (const d of dientes) d.rotation.x = -cierre * (0.25 + 0.85 * Math.max(-0.4, cierra)) - i * 0.08; });
+    una(INICIO + 0.14 * KRAKEN, 'boca', () => this.salpicar(v.x, v.z, 1.7, 30));
+    una(RUGIDO, 'ruge', () => { this.salpicar(v.x, v.z, 2.4, 34); this.alSonar('rugido'); });
+    una(INICIO + 0.86 * KRAKEN, 'chau', () => { this.salpicar(v.x, v.z, 1.9, 34); this.alSonar('hunde'); });
+
+    // Los dos que atrapan: cuánto están cerrados sobre el barco y cuánto lo levantan.
+    const agarra = tramo(T, 7.1, 7.9) * (1 - tramo(T, TRAGA, TRAGA + 0.6)), alza = tramo(T, 8.4, 9.7), manos = [];
     tentaculos.forEach(({ base, huesos, fase }, i) => {
-      const s = tramo(k, i * 0.018, 0.13 + i * 0.018) - tramo(k, 0.84 + i * 0.012, 0.95 + i * 0.006);
-      base.position.y = -2.6 + s * 2.55;
+      const mano = i === 1 || i === 6, tarde = i === 6 ? 0.2 : 0;
+      let s = tramo(k, i * 0.018, 0.13 + i * 0.018);
+      if (mano) s = tramo(T, 6.2 + tarde, 7 + tarde);
+      s -= tramo(k, 0.84 + i * 0.012, 0.95 + i * 0.006);
+      // 2. El primero asoma solo, da un golpe en el agua y se va.
+      const solo = i === 0 ? tramo(T, 3, 3.8) * (1 - tramo(T, 5.2, 5.9)) : 0;
+      s = Math.max(s, solo);
+      base.position.y = -2.6 + s * 2.55 - (mano ? agarra * (1 - alza) * 0.45 : 0);
       base.visible = s > 0.01;
       // Golpe: el tentáculo se estira y cae contra el agua, uno por vez.
-      const g = k > 0.4 && k < 0.8 ? ((k - 0.4) / 0.1 - (i % 4)) : -1, pega = g > 0 && g < 1 && i % 2 ? Math.sin(g * Math.PI) ** 2 : 0;
+      const g = i === 0 && T < INICIO ? (T - 4.2) / 0.9 : k > 0.4 && k < 0.8 ? ((k - 0.4) / 0.1 - (i % 4)) : -1;
+      const pega = g > 0 && g < 1 && (i % 2 || T < INICIO) ? Math.sin(g * Math.PI) ** 2 : 0;
       huesos.forEach((h, j) => {
-        const u = j / huesos.length;
-        h.rotation.x = (j ? -0.03 - u * 0.3 : 0.3) + Math.sin(t * 2 - j * 0.45 + fase) * (0.05 + u * 0.17) + pega * (j < 6 ? 0.24 : 0.12);
-        h.rotation.z = Math.sin(t * 1.5 - j * 0.5 + fase * 1.7) * (0.04 + u * 0.12);
+        const u = j / huesos.length, f = mano ? agarra : 0;
+        const libre = (j ? -0.03 - u * 0.3 : 0.3) + Math.sin(t * 2 - j * 0.45 + fase) * (0.05 + u * 0.17) + pega * (j < 6 ? 0.24 : 0.12);
+        const preso = (j ? -0.3 + alza * 0.09 - (j > 7 ? 0.25 : 0) : alza * 0.08) + Math.sin(t * 9 + j) * 0.012;
+        h.rotation.x = libre * (1 - f) + preso * f;
+        h.rotation.z = Math.sin(t * 1.5 - j * 0.5 + fase * 1.7) * (0.04 + u * 0.12) * (1 - f * 0.85);
       });
-      if (k > 0.02 + i * 0.018) this.una('t' + i, () => this.salpicar(...this.alMundo(base), 0.7, 7));
-      if (pega > 0.9) this.una('g' + i, () => this.salpicar(...this.alMundo(base, 1.5), 1.4, 16));
+      if (mano) una(6.25 + tarde, 't' + i, () => { this.salpicar(...this.alMundo(base), 1, 12); this.alSonar('tentaculo'); });
+      else if (k > 0.02 + i * 0.018) this.una('t' + i, () => this.salpicar(...this.alMundo(base), 0.7, 7));
+      if (i === 0) una(3.05, 'solo', () => { this.salpicar(...this.alMundo(base), 1.1, 14); this.alSonar('tentaculo'); });
+      if (pega > 0.9) this.una(T < INICIO ? 'golpe' : 'g' + i, () => { this.salpicar(...this.alMundo(base, 1.5), 1.4, 16); if (T < INICIO) this.alSonar('golpe'); });
+      if (mano) { base.updateWorldMatrix(true, true); manos.push(new THREE.Vector3().setFromMatrixPosition(huesos[7].matrixWorld)); }
     });
+
+    // 3. El barco llega navegando, queda atrapado, sube por el aire y cae en la boca.
+    const b = v.barco, ll = Math.min(1, Math.max(0, (T - 1.2) / 5.6)), falta = (1 - ll) ** 1.6 * 5.2, cae = Math.max(0, T - TRAGA) / 0.75;
+    b.visible = T > 1.2 && cae < 1;
+    if (b.visible) {
+      const alto = (manos[0].y + manos[1].y) / 2 - 0.5, w = tramo(T, 7.8, 8.4), nada = 0.02 + Math.sin(t * 2.2) * 0.03;
+      const y = nada + (Math.max(nada, alto) - nada) * w;
+      b.position.set(v.x - v.dx * falta, y - cae * cae * (y - 0.2), v.z - v.dz * falta);
+      const susto = w * (1 - Math.min(1, cae));
+      b.rotation.set(Math.sin(t * 2) * 0.07 + Math.sin(t * 13) * 0.09 * susto, v.rumbo - Math.PI / 2 + Math.sin(t * 5) * 0.12 * susto, Math.sin(t * 1.6) * 0.05 + 0.22 * susto + cae * 1.1, 'YXZ');
+      b.scale.setScalar(2.1 * tramo(T, 1.2, 1.9) * (1 - Math.max(0, cae - 0.7) * 2));
+      v.espuma = (v.espuma || 0) + dt;
+      if (falta > 0.4 && v.espuma > 0.3) { v.espuma = 0; this.salpicar(b.position.x - v.dx * 0.5, b.position.z - v.dz * 0.5, 0.3, 2); }
+    }
+    una(7.8, 'atrapa', () => { this.salpicar(v.x, v.z, 1.3, 18); this.astillar(v.x, 0.5, v.z); this.alSonar('barco'); });
+    una(TRAGA + 0.6, 'traga', () => { this.astillar(v.x, 0.9, v.z); this.salpicar(v.x, v.z, 1.2, 16); this.alSonar('barco'); });
   }
 
   alMundo(base, lejos = 0) {
@@ -314,13 +440,14 @@ export class Oceano {
   irse() {
     this.visita = null;
     this.falta = azar(9, 17);
-    for (const o of [this.ballena, ...this.delfines, this.kraken]) o.visible = false;
+    for (const o of [this.ballena, ...this.delfines, this.kraken, this.chorro, ...this.astillas, ...Object.values(this.barcos)]) o.visible = false;
+    this.temblor = 0;
   }
 
   cuadro(t, dt, cam, ver) {
     this.g.visible = ver;
     this.uBravo.value = ver ? 1 : 0;
-    if (!ver) return;
+    if (!ver) { this.temblor = 0; return; }
     for (const o of this.olas) {
       o.k += dt / o.dur;
       if (o.k >= 1) { o.k = 0; this.nuevaOla(o); }
@@ -359,6 +486,14 @@ export class Oceano {
       o.m.scale.setScalar((0.25 + o.t * 0.75) * o.r);
       o.m.material.opacity = 0.7 * (1 - o.t / 1.8);
     }
+    for (const m of this.astillas) {
+      if (!m.visible) continue;
+      const d = m.userData.d;
+      d.y -= 5.2 * dt;
+      m.position.addScaledVector(d, dt);
+      m.rotation.x += dt * 7; m.rotation.z += dt * 5;
+      if (m.position.y < -0.1) m.visible = false;
+    }
     if (!this.visita) {
       this.falta -= dt;
       if (this.falta > 0) return;
@@ -370,6 +505,6 @@ export class Oceano {
     if (v.t >= v.dur) return this.irse();
     if (v.cual === 'ballena') this.moverBallena(v, t);
     else if (v.cual === 'delfines') this.moverDelfines(v);
-    else this.moverKraken(v, t);
+    else this.moverKraken(v, t, dt);
   }
 }

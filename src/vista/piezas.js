@@ -719,6 +719,18 @@ function muelleDe(g, tema, est) {
   }
 }
 
+// Un barco suelto de un imperio, con la proa hacia +x y el agua en y = 0.
+export function crearBarco(civ, color) {
+  const casco = new THREE.Group(), est = PUERTOS_CIV[civ], m = M(est.casco);
+  caja(casco, 0.24, 0.05, 0.1, m, 0, 0, 0);
+  const proa = cono(casco, 0.05, 0.1, 4, m, 0.165, 0, 0);
+  proa.rotation.z = -Math.PI / 2;
+  proa.position.y = 0.025;
+  caja(casco, 0.2, 0.012, 0.08, M(est.cubierta), 0, 0.045, 0);
+  aparejo(casco, { civ, color }, est);
+  return casco;
+}
+
 // Puerto: muelle, barco y cartel. El eje +x apunta mar adentro.
 // El barco zarpa, se aleja hasta "alcance" y vuelve a amarrar.
 // tema: { civ, color } del jugador que lo ocupa; sin dueño queda el puerto de madera de siempre.

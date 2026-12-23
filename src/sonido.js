@@ -339,6 +339,20 @@ export const sonido = {
     } else if (viaja) pasos(12, 0.13, 300, 0.24);
     else { pasos(9, 0.07, 800, 0.2); if (!sale) llegada(); }
   }),
+  // Los momentos del kraken en el mar.
+  kraken: con(que => {
+    const r = Math.random;
+    if (que === 'chorro') { golpe(0, 0.5, { vol: 0.3, f: 300, q: 0.7, filtro: 'lowpass', hasta: 70 }); golpe(0.05, 2.3, { vol: 0.2, f: 900, q: 0.5, hasta: 2600 }); }
+    else if (que === 'tentaculo') { golpe(0, 0.6, { vol: 0.2, f: 1500, q: 0.6, hasta: 350 }); tono(150, 0.05, 0.6, { tipo: 'triangle', vol: 0.09, hasta: 62 }); }
+    else if (que === 'golpe') { golpe(0, 0.5, { vol: 0.32, f: 700, q: 0.6, filtro: 'lowpass', hasta: 90 }); golpe(0.05, 0.7, { vol: 0.12, f: 2600, q: 0.5, hasta: 900 }); }
+    else if (que === 'barco') for (let i = 0; i < 7; i++) golpe(i * 0.07 + r() * 0.05, 0.09, { vol: 0.24, f: 500 + r() * 900, q: 2.5 });
+    else if (que === 'rugido') {
+      // Varias voces graves apenas desafinadas, que suben y caen, con aire de garganta encima.
+      for (const [f, vol] of [[58, 0.15], [61, 0.13], [87, 0.09], [118, 0.05]]) { tono(f, 0, 0.55, { tipo: 'sawtooth', vol: vol * 0.7, hasta: f * 1.7 }); tono(f * 1.7, 0.35, 1.6, { tipo: 'sawtooth', vol, hasta: f * 0.6 }); }
+      for (let i = 0; i < 12; i++) golpe(0.2 + i * 0.12, 0.13, { vol: 0.2 * (1 - i / 14), f: 420 - i * 20, q: 1.3 });
+      golpe(0, 1.9, { vol: 0.3, f: 240, q: 0.8, filtro: 'lowpass', hasta: 45 });
+    } else golpe(0, 1.2, { vol: 0.24, f: 800, q: 0.6, filtro: 'lowpass', hasta: 80 });
+  }),
   // Aparición temática de una pieza nueva. d es cuánto dura; los golpes van a la par de apariciones.js.
   aparicion: con((civ, tipo, d) => {
     const r = Math.random, camino = tipo === 'camino', toque = (t, vol) => setTimeout(() => archivo('impacto', vol), t * 1000);
@@ -360,6 +374,44 @@ export const sonido = {
         for (let i = 0; i < 6; i++) golpe(d * (0.82 + i * 0.016), 0.1, { vol: 0.22, f: 500 + r() * 300, q: 1.5, hasta: 200 });
         metal([392, 494, 587], d * 0.84, 0.18, 0.03); metal([523, 659, 784], d * 0.84 + 0.2, 0.6, 0.035);
       }
+    } else if (civ === 'china') {
+      if (camino) { golpe(0, d * 0.7, { vol: 0.11, f: 2600, q: 0.7, hasta: 4200 }); for (let i = 0; i < 9; i++) tono([587, 659, 784, 880, 1047][i % 5], d * (0.12 + i * 0.075), 0.35, { tipo: 'triangle', vol: 0.08 }); }
+      else {
+        // Tambor de fiesta que se apura, platillos y fuegos artificiales.
+        for (let i = 0; i < 16; i++) golpe(d * 0.66 * Math.sqrt(i / 16), 0.14, { vol: 0.28, f: 170, q: 1, filtro: 'lowpass', hasta: 70 });
+        for (let i = 0; i < 5; i++) golpe(d * (0.1 + i * 0.13), 0.35, { vol: 0.07, f: 6200, q: 0.8, filtro: 'highpass' });
+        for (let i = 0; i < 3; i++) { golpe(d * (0.72 + i * 0.055), 0.45, { vol: 0.25, f: 900, q: 0.6, filtro: 'lowpass', hasta: 120 }); for (let j = 0; j < 6; j++) golpe(d * (0.75 + i * 0.055) + r() * 0.35, 0.03, { vol: 0.09, f: 4200, q: 3 }); }
+        [523, 587, 784, 1047].forEach((f, i) => tono(f, d * 0.74 + i * 0.09, 0.6, { tipo: 'triangle', vol: 0.09 }));
+      }
+    } else if (civ === 'maya') {
+      if (camino) { for (let t = 0.12; t < d * 0.74; t += 0.13) golpe(t, 0.05, { vol: 0.2, f: 330 + r() * 80, q: 1.5, filtro: 'lowpass' }); golpe(0.1, d * 0.7, { vol: 0.1, f: 3000, q: 0.6, filtro: 'highpass', hasta: 1800 }); tono(120, d * 0.74, 0.5, { tipo: 'sawtooth', vol: 0.09, hasta: 62 }); }
+      else {
+        // Piedra que raspa al girar, el golpe del encaje y un caracol.
+        golpe(0, d * 0.34, { vol: 0.26, f: 210, q: 1.6, hasta: 330 });
+        for (let i = 0; i < 3; i++) golpe(d * (0.31 + i * 0.022), 0.12, { vol: 0.34, f: 420, q: 1, filtro: 'lowpass', hasta: 90 });
+        for (let i = 0; i < 4; i++) golpe(d * (0.44 + i * 0.09), 0.3, { vol: 0.32, f: 260, q: 0.8, filtro: 'lowpass', hasta: 60 });
+        for (const f of [220, 330]) tono(f, d * 0.42, d * 0.42, { tipo: 'triangle', vol: 0.09, hasta: f * 1.12 });
+        toque(d * 0.8, asienta * 0.8);
+      }
+    } else if (civ === 'india') {
+      // Campanas sobre una nota larga; al abrirse el loto, un soplo.
+      for (const f of [146.8, 220, 293.7]) tono(f, 0, d * 0.9, { tipo: 'triangle', vol: 0.045 });
+      if (camino) for (let t = 0.15; t < d * 0.8; t += 0.34) { golpe(t, 0.16, { vol: 0.26, f: 150, q: 1, filtro: 'lowpass', hasta: 60 }); tono(1760 + r() * 500, t + 0.08, 0.25, { tipo: 'sine', vol: 0.05 }); }
+      else { golpe(d * 0.44, 0.9, { vol: 0.2, f: 700, q: 0.6, hasta: 3000 }); for (let i = 0; i < 5; i++) golpe(d * (0.48 + i * 0.045), 0.2, { vol: 0.1, f: 1300, q: 0.7, hasta: 500 }); }
+      [587, 622, 740, 880, 932, 1175].forEach((f, i) => tono(f, d * (camino ? 0.74 : 0.5) + i * 0.1, 0.7, { tipo: 'triangle', vol: 0.08 }));
+    } else if (civ === 'orcos') {
+      if (camino) { for (let i = 0; i < 6; i++) { golpe(d * (0.12 + i * 0.103), 0.22, { vol: 0.32, f: 240, q: 0.9, filtro: 'lowpass', hasta: 70 }); tono(105 + r() * 25, d * (0.12 + i * 0.103), 0.16, { tipo: 'sawtooth', vol: 0.06, hasta: 75 }); } tono(130, d * 0.78, 0.45, { tipo: 'sawtooth', vol: 0.1, hasta: 190 }); }
+      else {
+        for (const g of [0.2, 0.39, 0.58]) { golpe(d * g, 0.7, { vol: 0.5, f: 320, q: 0.7, filtro: 'lowpass', hasta: 40 }); tono(72, d * g, 0.5, { tipo: 'triangle', vol: 0.2, hasta: 34 }); golpe(d * (g - 0.05), 0.2, { vol: 0.09, f: 500, q: 1, hasta: 1500 }); for (let i = 0; i < 5; i++) golpe(d * g + 0.05 + r() * 0.3, 0.06, { vol: 0.13, f: 600 + r() * 700, q: 2 }); toque(d * g, asienta * 0.7); }
+        for (const f of [82, 110, 123]) tono(f, d * 0.66, 0.9, { tipo: 'sawtooth', vol: 0.06, hasta: f * 1.2 });
+      }
+    } else if (civ === 'elfos') {
+      // Arpa que sube, brisa de hojas y destellos.
+      const notas = [392, 440, 523, 587, 659, 784, 880, 1047, 1175, 1319];
+      notas.forEach((f, i) => tono(f, d * (0.1 + i * 0.062), 0.8, { tipo: 'triangle', vol: 0.075 }));
+      golpe(d * 0.1, d * 0.7, { vol: 0.07, f: 4200, q: 0.5, filtro: 'highpass', hasta: 2600 });
+      if (!camino) { tono(1568, 0, d * 0.12, { tipo: 'sine', vol: 0.07, hasta: 520 }); for (const f of [196, 294, 392]) tono(f, d * 0.2, d * 0.6, { tipo: 'sine', vol: 0.06 }); }
+      [1568, 1760, 2093].forEach((f, i) => tono(f, d * 0.78 + i * 0.09, 0.6, { tipo: 'sine', vol: 0.06 }));
     } else {
       // Viento con arena, y campanitas cuando brilla el sol.
       golpe(0, d * 0.5, { vol: 0.14, f: 1200, q: 0.9, hasta: 3200 });
