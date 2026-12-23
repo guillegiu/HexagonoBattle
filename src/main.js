@@ -23,8 +23,12 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 const mundo = new Mundo(document.getElementById('escena'));
 // Cuando el cerco de los bandidos cambia de casilla, suenan los bandidos en todos los navegadores.
 mundo.alBandidos = id => { if (id === 'actual') sonido.material('ladron'); };
-// Las amenazas con skin hacen su propio ruido al mudarse y, al llegar, suena además su grabación.
-mundo.alMudar = (id, fase) => { sonido.mudanza(id, fase); if (fase === 'entra' && SONIDOS_SKIN.bandidos[id]) sonido.material('ladron', SONIDOS_SKIN.bandidos[id]); };
+// La amenaza que tiene grabación suena solo con ella, al llegar. Las demás hacen su ruido hecho por código al mudarse.
+mundo.alMudar = (id, fase) => {
+  const propio = SONIDOS_SKIN.bandidos[id];
+  if (!propio) sonido.mudanza(id, fase);
+  else if (fase === 'entra') sonido.material('ladron', propio);
+};
 // Suena una casilla o la amenaza ('bandidos') con la skin que se ve en esta pantalla.
 function sonarSkin(grupo) {
   const v = skinDe(mundo.skins, grupo);
