@@ -1,5 +1,5 @@
 // Mares alternativos: lo que rodea la isla, con sus naves en los puertos y su vida alrededor.
-// Por ahora solo se ven en Assets. ponerMar() cambia el piso, el cielo, la luz y los barcos, y devuelve cómo sacarlo todo.
+// Se eligen como fondo de la partida con /admin, y se ven todos en Assets. ponerMar() cambia el piso, el cielo, la luz y los barcos, y devuelve cómo sacarlo todo.
 
 import * as THREE from 'three';
 import { M, poner, caja, cil, cono } from './modelos.js';
@@ -424,7 +424,7 @@ function vidaHielo(k) {
   sembrar(k, new THREE.OctahedronGeometry(1, 0), hielo, 80, (o, i) => { const [x, z] = lugar(k, i + 740, 7, 18, 1.2), t = 0.07 + sr(i, 3) * 0.2; o.position.set(x, 0, z); o.rotation.set((sr(i) - 0.5) * 1.1, i, (sr(i, 5) - 0.5) * 1.1); o.scale.set(t * 0.7, t * 1.9, t); });
   // Pingüinos en fila.
   const ping = (g, s) => { bola(g, 0.12 * s, M(0x1c2630), 0, 0.17 * s, 0, 1.4); bola(g, 0.1 * s, M(0xffffff), 0.045 * s, 0.155 * s, 0, 1.35); bola(g, 0.085 * s, M(0x1c2630), 0, 0.36 * s, 0); barra(g, [0.06 * s, 0.355 * s, 0], [0.15 * s, 0.34 * s, 0], 0.025 * s, 0.004 * s, M(0xf0962a), 5); for (const l of [1, -1]) { bola(g, 0.013 * s, M(0xffffff), 0.07 * s, 0.39 * s, l * 0.035 * s); barra(g, [0, 0.25 * s, l * 0.1 * s], [-0.02 * s, 0.09 * s, l * 0.17 * s], 0.03 * s, 0.012 * s, M(0x1c2630), 5); caja(g, 0.09 * s, 0.02 * s, 0.05 * s, M(0xf0962a), 0.03 * s, 0, l * 0.05 * s); } fundir(g); };
-  for (let i = 0; i < 8; i++) { const q = new THREE.Group(); k.g.add(q); ping(q, i ? 1.15 : 1.5); k.vivos.push(t => { const a = t * 0.028 + 0.3 - i * 0.055, r = 7.6 + Math.sin(a * 6) * 0.15; q.position.set(Math.cos(a) * r, Math.abs(Math.sin(t * 5 + i)) * 0.05, Math.sin(a) * r); q.rotation.set(Math.sin(t * 5 + i) * 0.14, -a - Math.PI / 2, 0); }); }
+  for (let i = 0; i < 8; i++) { const q = new THREE.Group(); k.g.add(q); ping(q, i ? 0.3 : 0.37); k.vivos.push(t => { const a = t * 0.028 + 0.3 - i * 0.02, r = 7.6 + Math.sin(a * 6) * 0.15; q.position.set(Math.cos(a) * r, Math.abs(Math.sin(t * 7 + i)) * 0.014, Math.sin(a) * r); q.rotation.set(Math.sin(t * 5 + i) * 0.14, -a - Math.PI / 2, 0); }); }
   // Iglú y muñeco de nieve.
   const [ix, iz] = lugar(k, 90, 8, 9.5, 2), ig = en(k.g, ix, iz, 0.6, 1.3); bola(ig, 0.45, M(0xeaf6ff), 0, 0, 0, 0.85); for (const y of [0.12, 0.25]) { const a = poner(ig, new THREE.TorusGeometry(Math.sqrt(0.2025 - y * y * 1.38) + 0.003, 0.008, 4, 24), M(0xa8cce0), 0, y, 0); a.rotation.x = Math.PI / 2; } const tu = cil(ig, 0.17, 0.17, 0.3, 10, M(0xf4fbff), 0, -0.05, 0.42); tu.rotation.x = Math.PI / 2; tu.position.y = 0.06; bola(ig, 0.12, luz(0xffb050, 1), 0, 0.07, 0.5); fundir(ig);
   // Aurora.
@@ -601,6 +601,17 @@ export const MARES = [
       float o = exp(-pow((fract(r * 0.075 - uT * 0.16) - 0.5) * 7.0, 2.0)); vec3 t = mix(vec3(0.2, 0.9, 1.0), vec3(1.0, 0.22, 0.8), smoothstep(6.0, 15.0, r));
       return vec3(0.055, 0.03, 0.13) + t * (l * (0.55 + o) + o * 0.13) + t * exp(-pow((r - 6.1) * 1.1, 2.0)) * 0.22;` },
 ];
+
+// Una porción de mar con su vida, para la foto del catálogo.
+export function maquetaMar(d) {
+  const g = new THREE.Group(), uT = { value: 3 };
+  const k = { g, uT, vivos: [], propios: [], puertos: [], casillas: [{ x: 0, z: 0 }] };
+  k.cubos = Array.from({ length: 40 }, (_, i) => lugar(k, i + 660, 6.8, 14, 1.2));
+  g.add(crearPiso(d, uT));
+  d.vida(k);
+  for (let i = 0; i < 12; i++) for (const f of k.vivos) f(2.4 + i * 0.05);
+  return { g, propios: k.propios };
+}
 
 // Cambia el mar del mundo que se está viendo. Devuelve { cuadro(t), quitar() }.
 export function ponerMar(mundo, id) {

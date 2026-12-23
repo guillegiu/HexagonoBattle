@@ -318,6 +318,8 @@ export const SONIDOS_SKIN = {
   pradera: hexes('corral zombis chanchos unicornios llamas'),
   montana: hexes('cristales volcan mina glaciar'),
   desierto: hexes('agujero movedizas oasis ovni gusano'),
+  // Suenan cuando sale un 1 y la figura despierta.
+  dado: Object.fromEntries('muertos orcos elfos egipto roma china maya india halloween cerezo lava hielo'.split(' ').map(id => [id, 'dado-' + id])),
   bandidos: { dragon: 'bandido-dragon', tormenta: 'bandido-tormenta', tornado: 'bandido-tornado', helada: 'bandido-helada', goblins: 'bandido-goblins', incendio: 'bandido-incendio', toxica: 'bandido-toxica', aranas: 'bandido-aranas', lobos: 'bandido-lobos', selva: 'bandido-selva' },
 };
 // Las que esperan revisión en Assets: varias por skin, cada una con su archivo y su nombre. La elegida pasa a la lista de arriba.
@@ -587,6 +589,20 @@ export const sonido = {
   // Una loseta que cae al dar la vuelta, en la conquista de la isla.
   loseta: con(() => golpe(0, 0.13, { vol: 0.2, f: 240 + Math.random() * 160, q: 0.8, filtro: 'lowpass', hasta: 90 })),
   fuego: con(() => { golpe(0, 0.35, { vol: 0.13, f: 500 + Math.random() * 500, q: 0.8, hasta: 160 }); for (let i = 0; i < 4; i++) golpe(0.12 + Math.random() * 0.4, 0.04, { vol: 0.05, f: 3500, q: 2 }); }),
+  // Cuando despierta la figura de un dado especial.
+  dadoUno(id) { archivo('dado-' + id, 0.6); },
+  // Un logro que arde: la llamarada al empezar y el crepitar hasta que se deshace.
+  quema: con(() => {
+    golpe(0.55, 1.1, { vol: 0.26, f: 300, q: 0.6, hasta: 1500 }); golpe(1.2, 2, { vol: 0.17, f: 900, q: 0.5, hasta: 180 });
+    for (let i = 0; i < 34; i++) golpe(0.8 + Math.random() * 2.4, 0.02 + Math.random() * 0.03, { vol: 0.05 + Math.random() * 0.09, f: 1800 + Math.random() * 3600, q: 3 });
+    [392, 330, 262, 196].forEach((f, i) => tono(f, 0.9 + i * 0.42, 0.7, { tipo: 'triangle', vol: 0.07 }));
+  }),
+  // Cada camino que cuenta en la ruta más larga: una nota más aguda que la anterior, y un acorde en el último.
+  pasoRuta: con((i, de) => {
+    const escala = [0, 2, 4, 7, 9], f = 262 * 2 ** ((escala[i % 5] + 12 * Math.floor(i / 5)) / 12);
+    tono(f, 0, 0.35, { tipo: 'triangle', vol: 0.12 }); tono(f * 2, 0, 0.2, { vol: 0.04 });
+    if (i === de - 1) [1, 1.26, 1.5, 2].forEach((k, j) => tono(f * k, 0.12 + j * 0.05, 0.9, { tipo: 'triangle', vol: 0.07 }));
+  }),
   // Final de partida: el que gana oye el tema de su imperio con la gente festejando; los demás, su derrota y después el tema del ganador, más bajo.
   victoria(civ, gano = true) {
     const soltar = bajarMusica(gano ? 7 : 10, 0.08);

@@ -6,6 +6,7 @@ import { correrEntero, despejar } from './despejar.js';
 import { M, poner, caja, cil, cono, cupula, tejado } from './modelos.js';
 import { lugares, FICHA_Z } from './piezas.js';
 import { fundir, aligerar } from './construcciones.js';
+import { brilloLava, charcoLava, coladaLava, relojLava } from './lavaviva.js';
 import { DESIERTOS } from './desiertos.js';
 import { panda } from './viajeros.js';
 
@@ -350,22 +351,40 @@ function canon(g, rnd) {
   });
 }
 
+const METAL = () => new THREE.MeshBasicMaterial({ color: 0xffa832 });
 function barroVolcanico(g, rnd) {
-  const pozas = [[-0.32, -0.26, 0.25], [0.34, -0.34, 0.2], [0.46, 0.14, 0.13], [-0.5, 0.2, 0.12]];
-  const lava = luz(0xff7a1a, 0xff3a00, 1.3), burbujas = [];
-  for (const [x, z, r] of pozas) {
-    cil(g, r, r * 1.1, 0.024, 14, M(0x2a1c1a), x, 0, z);
-    cil(g, r * 0.82, r * 0.82, 0.027, 14, lava, x, 0, z);
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; bola(g, 0.03 + rnd() * 0.02, M(uno([0x3a2a28, 0x4a3430, 0x2a1f1e], rnd)), x + Math.cos(a) * r * 1.02, 0.015, z + Math.sin(a) * r * 1.02); }
-    for (let i = 0; i < 3; i++) burbujas.push({ m: bola(g, 0.03, luz(0xffb03a, 0xff6a10, 1.5), 0, 0, 0, 1), x: x + (rnd() - 0.5) * r, z: z + (rnd() - 0.5) * r, f: rnd(), v: 0.35 + rnd() * 0.3 });
-  }
-  for (const [x, z] of lugares(7, rnd, { sep: 0.16, rmax: 0.7, evitar: pozas.map(([a, b, r]) => [a, b, r + 0.06]) })) {
+  const pozas = [[-0.36, -0.28, 0.25], [0.38, -0.36, 0.2], [0.5, 0.12, 0.13], [-0.52, 0.2, 0.12]], R = relojLava(), burbujas = [], gota = new THREE.IcosahedronGeometry(1, 1);
+  const plano = (o, x, y, z) => { o.position.set(x, y, z); g.add(o); return o; };
+  pozas.forEach(([x, z, r], j) => {
+    cil(g, r * 1.02, r * 1.12, 0.02, 18, M(0x2a1c1a), x, 0, z);
+    plano(charcoLava(r * 0.93, R, { semilla: j * 1.7 + 0.4 }), x, 0.0235, z);
+    plano(brilloLava(r * 1.75, R, { fuerza: 0.5 }), x, 0.026, z);
+    const n = Math.round(r * 46);
+    for (let i = 0; i < n; i++) { const a = (i / n) * TAU + rnd() * 0.2, s = 0.02 + rnd() * 0.024; bola(g, s, M(uno([0x3a2a28, 0x4a3430, 0x2a1f1e], rnd)), x + Math.cos(a) * r * 1.03, 0.012, z + Math.sin(a) * r * 1.03).rotation.set(rnd() * 3, rnd() * 3, 0); }
+    // Burbujas que se inflan despacio, revientan y salpican.
+    for (let i = 0; i < (r > 0.18 ? 3 : 1); i++) {
+      const a = rnd() * TAU, d = r * 0.55 * Math.sqrt(rnd()), piel = M(0x7a2408, { emissive: 0xff4a08, emissiveIntensity: 0.75, roughness: 0.35, flatShading: false }), oro = METAL();
+      const m = poner(g, new THREE.SphereGeometry(1, 14, 7, 0, TAU, 0, Math.PI / 2), piel, x + Math.cos(a) * d, 0.022, z + Math.sin(a) * d);
+      burbujas.push({ m, piel, r: 0.034 + rnd() * 0.022, f: rnd(), v: 0.2 + rnd() * 0.13, gotas: Array.from({ length: 4 }, (_, q) => ({ o: poner(g, gota, oro, m.position.x, 0, m.position.z), a: q * 1.57 + rnd() })) });
+    }
+  });
+  // Un canal une las dos pozas grandes: la lava pasa de una a la otra.
+  const canal = v => [-0.17 + v * 0.4, -0.33 - 0.055 * Math.sin(v * Math.PI) - 0.035 * Math.sin(v * 7)];
+  const cruce = sep => (v, s) => { const [x, z] = canal(v), [x2, z2] = canal(v + 0.01), l = Math.hypot(x2 - x, z2 - z), w = sep * (1 + 0.25 * Math.sin(v * 9)) * s; return [x - ((z2 - z) / l) * w, 0.0245 + 0.006 * (1 - s * s), z + ((x2 - x) / l) * w]; };
+  g.add(coladaLava(cruce(0.05), 0.42, 0.5, R, { semilla: 6 }));
+  for (let i = 1; i < 9; i++) for (const s of [-1.35, 1.35]) { const p = cruce(0.05)(i / 9, s); bola(g, 0.018 + rnd() * 0.014, M(uno([0x3a2a28, 0x2a1f1e], rnd)), p[0], 0.012, p[2]).rotation.set(rnd() * 3, rnd() * 3, 0); }
+  for (const [x, z] of lugares(7, rnd, { sep: 0.16, rmax: 0.7, evitar: [...pozas.map(([a, b, r]) => [a, b, r + 0.06]), [0.03, -0.38, 0.15]] })) {
     const n = 3 + Math.floor(rnd() * 3);
     for (let i = 0; i < n; i++) { const h = 0.06 + rnd() * 0.14; cil(g, 0.03, 0.03, h, 6, M(uno([0x3a2e30, 0x4a3c3e], rnd)), x + (i % 2) * 0.052, 0, z + Math.floor(i / 2) * 0.045); }
   }
   vida(g, t => {
-    lava.emissiveIntensity = 1.2 + Math.sin(t * 2) * 0.35;
-    for (const b of burbujas) { const u = (t * b.v + b.f) % 1; b.m.position.set(b.x, 0.02 + u * 0.03, b.z); b.m.scale.setScalar(u < 0.85 ? 0.2 + u : 0.001); }
+    R.uT.value = t;
+    for (const b of burbujas) {
+      const w = (t * b.v + b.f) % 1, infla = Math.min(1, w / 0.74), viva = w < 0.74, x = (w - 0.74) / 0.26, tam = b.r * (0.15 + 0.85 * infla * infla * (3 - 2 * infla));
+      b.m.scale.set(tam, viva ? tam * (0.5 + 0.35 * infla) : 0.0001, tam);
+      b.piel.emissiveIntensity = 0.55 + infla * infla * 0.9;
+      for (const { o, a } of b.gotas) { const q = viva ? 0.0001 : 0.011 * (1 - x) + 0.0001; o.scale.setScalar(q); o.position.set(b.m.position.x + Math.cos(a) * 0.09 * Math.max(0, x), 0.03 + Math.max(0, 0.42 * x * (1 - x)), b.m.position.z + Math.sin(a) * 0.09 * Math.max(0, x)); }
+    }
   }, lluvia(g, 18, [0xffa030, 0xff5a1a], rnd, { sube: true, brilla: true, tam: 0.012, alto: 0.7, vel: 0.2 }));
 }
 
@@ -636,21 +655,42 @@ function cristales(g, rnd) {
   vida(g, t => mats.forEach((m, i) => { m.emissiveIntensity = 0.55 + Math.sin(t * 1.5 + i * 1.6) * 0.35; }), lluvia(g, 18, cols, rnd, { sube: true, brilla: true, tam: 0.012, vel: 0.09, alto: 0.8 }));
 }
 
-function volcan(g, rnd) {
-  const X = 0, Z = -0.24, H = 0.52, roca = M(0x4a3c3c), lava = luz(0xff7a1a, 0xff3a00, 1.4);
-  cil(g, 0.13, 0.5, H, 9, roca, X, 0, Z); cil(g, 0.105, 0.105, 0.012, 9, lava, X, H, Z);
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; bola(g, 0.035, M(0x3a2e2e), X + Math.cos(a) * 0.125, H, Z + Math.sin(a) * 0.125); }
-  // Coladas pegadas a la ladera, del borde a la base.
-  for (const [a, l] of [[1.2, 0.95], [2.2, 0.8], [0.15, 0.7], [3.3, 0.55]]) {
-    const en = u => { const r = 0.135 + 0.375 * u; return [X + Math.cos(a + Math.sin(u * 7) * 0.07) * r, H * (1 - u) + 0.004, Z + Math.sin(a + Math.sin(u * 7) * 0.07) * r]; };
-    for (let i = 0; i < 5; i++) palo(g, en((i / 5) * l), en(((i + 1) / 5) * l), 0.024 + i * 0.002, 0.022 + i * 0.002, lava);
-  }
-  for (const [x, z] of lugares(9, rnd, { sep: 0.13, rmax: 0.76, evitar: [[X, Z, 0.5]] })) bola(g, 0.035 + rnd() * 0.03, M(uno([0x3a2e2e, 0x574848], rnd)), x, 0.02, z);
-  const bombas = Array.from({ length: 6 }, (_, i) => ({ m: bola(g, 0.022, lava, X, H, Z), a: rnd() * TAU, f: i / 6, r: 0.25 + rnd() * 0.3 }));
-  vida(g, t => {
-    lava.emissiveIntensity = 1.4 + Math.sin(t * 2.4) * 0.4;
-    for (const b of bombas) { const u = (t * 0.45 + b.f) % 1; b.m.position.set(X + Math.cos(b.a) * b.r * u, H + 1.5 * u - 2 * u * u, Z + Math.sin(b.a) * b.r * u); b.m.scale.setScalar(u > 0.93 ? 0.001 : 1); }
-  }, humo(g, X, H + 0.05, Z, { color: 0x5a5254, n: 7, tam: 1.7, alto: 0.7 }));
+function volcan(todo, rnd) {
+  const X = 0, Z = -0.24, H = 0.52, roca = M(0x4a3c3c), R = relojLava(), rios = [[1.2, 0.84], [2.25, 0.78], [0.12, 1], [3.35, 1], [4.7, 0.6]];
+  // Va todo en un grupo: si una ciudad lo achica o lo corre, la lava se mueve con el cerro.
+  const g = new THREE.Group(); g.position.set(X, 0, Z); todo.add(g);
+  cil(g, 0.13, 0.5, H, 9, roca);
+  // La ladera tiene nueve caras: la colada se apoya justo sobre ellas.
+  const cara = a => { const paso = TAU / 9, b = ((Math.PI / 2 - a) % paso + paso) % paso; return Math.cos(paso / 2) / Math.cos(b - paso / 2); };
+  const boca = charcoLava(0.122, R, { semilla: 2, escala: 17 }); boca.position.y = H + 0.012; g.add(boca);
+  const luzBoca = brilloLava(0.3, R, { fuerza: 0.75 }); luzBoca.position.y = H + 0.03; g.add(luzBoca);
+  for (let i = 0; i < 13; i++) { const a = (i / 13) * TAU; if (rios.every(([b]) => Math.cos(a - b) < 0.95)) bola(g, 0.03 + rnd() * 0.012, M(0x3a2e2e), Math.cos(a) * 0.128, H, Math.sin(a) * 0.128).rotation.set(rnd() * 3, rnd() * 3, 0); }
+  rios.forEach(([a, l], j) => {
+    const punto = (v, s) => {
+      const w = v * l, ancho = 0.034 + 0.022 * w + 0.008 * Math.sin(w * 11 + j), an = a + Math.sin(w * 6 + j) * 0.09 * w + (s * ancho) / (0.13 + 0.37 * w), lomo = 0.02 * (1 - s * s) + 0.002;
+      const r = (0.13 + 0.37 * w) * cara(an) + lomo * 0.81; return [Math.cos(an) * r, H * (1 - w) + lomo * 0.58 + (v < 0.02 ? 0.008 : 0), Math.sin(an) * r];
+    };
+    g.add(coladaLava(punto, l * 0.64, 0.4, R, { semilla: j + 1 }));
+    if (l < 1) return;
+    // Las que llegan abajo se juntan en un charco.
+    const an = a + Math.sin(6 + j) * 0.09, c = charcoLava(0.105, R, { semilla: j + 5, escala: 15 }), b = brilloLava(0.23, R, { fuerza: 0.5 });
+    c.position.set(Math.cos(an) * 0.545, 0.014, Math.sin(an) * 0.545); b.position.set(c.position.x, 0.03, c.position.z); g.add(c, b);
+    for (let i = 0; i < 7; i++) { const q = an + (i / 6 - 0.5) * 3.6; bola(g, 0.018 + rnd() * 0.014, M(uno([0x3a2e2e, 0x574848], rnd)), c.position.x + Math.cos(q) * 0.115, 0.01, c.position.z + Math.sin(q) * 0.115); }
+  });
+  for (const [x, z] of lugares(9, rnd, { sep: 0.13, rmax: 0.76, evitar: [[X, Z, 0.56], [0.55, -0.2, 0.18], [-0.55, -0.35, 0.18]] })) bola(todo, 0.035 + rnd() * 0.03, M(uno([0x3a2e2e, 0x574848], rnd)), x, 0.02, z);
+  // Hierve todo el tiempo y, cada unos diez segundos, entra en erupción: más bombas, más alto y las coladas se encienden.
+  const erupcion = t => Math.max(0, Math.sin(t * 0.62)) ** 5, metal = [METAL(), new THREE.MeshBasicMaterial({ color: 0xff5a14 })];
+  const bombas = Array.from({ length: 16 }, (_, i) => ({ m: poner(g, new THREE.IcosahedronGeometry(1, 0), metal[i % 2], 0, H, 0), a: i * 2.4 + rnd(), f: i / 16, v: 0.62 + rnd() * 0.2, r: 0.55 + rnd() * 0.45, s: 0.014 + rnd() * 0.012 }));
+  vida(todo, t => {
+    R.uT.value = t; R.uE.value = erupcion(t);
+    for (const b of bombas) {
+      const n = t * b.v + b.f, w = n % 1, fz = erupcion((Math.floor(n) - b.f) / b.v), sale = fz > 0.12 || b.f < 0.26, r = 0.06 + b.r * (0.16 + fz * 0.42), alto = 0.09 + fz * 0.4;
+      // Cae sobre la ladera, o en el llano si voló lejos.
+      const piso = Math.max(0.01, H * (1 - Math.max(0, r - 0.13) / 0.37));
+      b.m.position.set(Math.cos(b.a) * r * w, H + (piso - H) * w * w + 4 * alto * w * (1 - w), Math.sin(b.a) * r * w);
+      b.m.scale.setScalar(sale ? b.s * Math.min(1, w * 12, (1 - w) * 10) + 0.0001 : 0.0001);
+    }
+  }, humo(g, 0, H + 0.05, 0, { color: 0x5a5254, n: 7, tam: 1.7, alto: 0.7 }));
 }
 
 function minaOro(g, rnd) {

@@ -1,0 +1,81 @@
+/* Comercio: un tratado sobre pergamino, con la misma hoja que las reglas (.reglamento en portada.css).
+   Siempre lo que das en rojo a la izquierda y lo que recibís en verde a la derecha, con la cantidad bien grande sobre la carta. */
+.mercado { --da: #8a2a18; --recibe: #25602f; width: min(860px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px 30px 18px; text-align: left; }
+.mercado.quieta { animation: none; }
+.mercado > h2, .mercado > .rival2 h2 { margin: 0 44px 2px 0; font: 700 36px/1 var(--titulo); color: #2c1d0d; letter-spacing: 0; }
+.mercado > .cerrarx { position: absolute; top: 10px; right: 12px; min-width: 44px; min-height: 44px; }
+.mercado h3 { margin: 0; font: 700 25px/1 var(--titulo); letter-spacing: 0; } .mercado h3 small { font: 400 16px/1.2 var(--texto); color: #5a3d1c; margin-left: 6px; }
+.mercado .da { --t: var(--da); } .mercado .rec { --t: var(--recibe); } .mercado :is(.da, .rec) h3 { color: var(--t); }
+.mercado .bajada { margin: 0 0 4px; font-size: 17px; color: #4c3316; }
+.rival2 { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; } .rival2 .cara { width: 58px; height: 58px; flex: none; border: 3px solid var(--c); } .rival2 .bajada { margin: 3px 0 0; }
+
+/* Armar: dos filas de cartas. Tocar la carta suma; los botones suman y restan. */
+.mesas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; margin-top: 12px; }
+.mesas section { padding: 10px 10px 11px; background: rgba(120, 70, 20, 0.12); border-top: 5px solid var(--t); }
+.celdas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 9px; }
+.celda { display: grid; align-content: start; gap: 4px; text-align: center; min-width: 0; }
+.mercado .naipito { position: relative; display: block; width: 100%; aspect-ratio: 0.74; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: #2c241a; box-shadow: 0 2px 6px rgba(80, 45, 10, 0.4); }
+.naipito > svg { position: absolute; inset: 12% 14% 26%; width: 72%; height: 62%; } .naipito .arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.naipito small { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 0 4px; font: 700 14px/1 var(--texto); color: #fff2d2; background: rgba(28, 18, 8, 0.85); }
+.naipito em, .pila em { position: absolute; left: 50%; top: 40%; translate: -50% -50%; min-width: 46px; height: 46px; padding: 0 6px; box-sizing: border-box; border-radius: 23px; display: grid; place-items: center; font: 700 34px/1 var(--texto); font-variant-numeric: lining-nums; color: #fff; background: var(--t); box-shadow: 0 0 0 3px #fff2d2, 0 3px 10px rgba(0, 0, 0, 0.5); }
+.celda.con .naipito { box-shadow: 0 0 0 4px var(--t), 0 4px 12px rgba(80, 45, 10, 0.5); }
+.celda:not(.con) .naipito { filter: saturate(0.55) brightness(0.86); } .celda .naipito:hover:not(:disabled) { filter: none; }
+.celda .naipito:disabled { opacity: 1; } .celda:not(.con) .naipito:disabled { filter: grayscale(1) brightness(0.72); opacity: 0.6; }
+.pasitos { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+.mercado .pasitos button { min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 3px; font: 700 28px/1 var(--texto); color: #fff6df; background: var(--t); }
+.mercado .pasitos button:hover:not(:disabled) { filter: brightness(1.25); } .mercado .pasitos button:disabled { background: #cdb486; color: #7b613a; opacity: 1; }
+.celda > span { font-size: 15px; line-height: 1.15; color: #4c3316; } .celda > span b { white-space: nowrap; } .celda > span.puerto b { color: var(--recibe); } .celda > span.cambio b { color: #fff6df; background: #6b4b25; padding: 0 5px; border-radius: 3px; }
+.resumen { min-height: 30px; margin: 14px 0 0; padding: 10px 14px; text-align: center; font-size: 21px; line-height: 1.25; background: #fff7e2; border-left: 5px solid #b8934f; border-right: 5px solid #b8934f; }
+.resumen .d { color: var(--da); } .resumen .r { color: var(--recibe); } .resumen small { display: block; margin-top: 3px; font-size: 16px; color: #4c3316; } .resumen small.si { color: var(--recibe); font-weight: 700; } .resumen small.no { color: var(--da); font-weight: 700; }
+.reglamento.mercado footer { flex-direction: row; gap: 10px; justify-content: flex-end; margin-top: 14px; padding-top: 12px; } .reglamento.mercado footer button { min-height: 46px; } .mercado footer .izq { margin-right: auto; }
+.mercado footer .avanzar { display: inline-flex; align-items: center; justify-content: center; gap: 9px; } .mercado footer .barco { width: 28px; height: 21px; animation: none; }
+.reglamento.mercado footer button.avanzar:disabled { background: #cdb486; color: #5a4424; opacity: 1; }
+
+/* Un trato ya planteado: pilas de cartas enfrentadas. */
+.acuerdo { display: grid; grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); align-items: stretch; margin-top: 14px; }
+.acuerdo section { padding: 12px; background: rgba(120, 70, 20, 0.12); border-top: 5px solid var(--t); text-align: center; }
+.acuerdo > svg { align-self: center; justify-self: center; width: 34px; color: #6b4b25; }
+.pilas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+.pila { width: 96px; font-size: 16px; line-height: 1.2; color: #4c3316; } .pila .naipito { margin-bottom: 6px; box-shadow: 4px 4px 0 -1px #b8934f, 0 5px 14px rgba(80, 45, 10, 0.5); } .pila b.no { color: var(--da); }
+.tumano { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 16px; margin: 12px 0 0; font-size: 17px; } .tumano span { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 19px; } .tumano span.cero { opacity: 0.45; } .tumano .mi.g { width: 28px; height: 28px; }
+.respuestas { display: grid; gap: 6px; margin-top: 14px; }
+.respuesta { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: rgba(120, 70, 20, 0.12); border-left: 6px solid var(--c); font-size: 17px; }
+.respuesta .cara { width: 42px; height: 42px; flex: none; } .respuesta > b { margin-right: auto; font: 700 23px/1 var(--titulo); }
+.respuesta.no { opacity: 0.62; } .respuesta .avanzar.avanzar { font-size: 19px; padding: 11px 22px; min-height: 44px; }
+.respuesta.contra { flex-wrap: wrap; background: #fff7e2; box-shadow: inset 0 0 0 2px #b8934f; }
+.pide { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; } .pide > span { display: inline-flex; align-items: center; gap: 8px; } .pide small { font: 700 16px/1 var(--texto); color: var(--t); }
+.pide .lote { font: 700 25px/1 var(--texto); font-variant-numeric: lining-nums; color: var(--t); gap: 2px; } .pide .lote .mi.g { width: 34px; height: 34px; } .pide .lote.dif { background: #f3d789; border-radius: 4px; padding: 0 5px 0 2px; }
+
+/* Avisos del comercio y propuesta minimizada, con las letras nuevas. */
+.aviso.trato { font: 400 17px/1.2 var(--texto); border-radius: 4px; background: rgba(21, 16, 11, 0.95); } .aviso.trato .pj { font: 700 17px/1.2 var(--texto); border-radius: 4px; } .aviso.trato .lote { font: 700 21px/1 var(--texto); font-variant-numeric: lining-nums; } .aviso.trato .mi.g { width: 32px; height: 32px; }
+#panel .ofertamin { border-radius: 4px; font: 700 17px/1.2 var(--texto); } #panel .ofertamin span { font: 400 14px/1.2 var(--texto); opacity: 1; }
+
+@media (max-width: 840px) and (min-height: 521px) {
+  .reglamento.mercado { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); padding: 13px 12px 11px; }
+  .mercado > h2, .mercado > .rival2 h2 { font-size: 27px; } .mercado > .cerrarx { top: 2px; right: 4px; } .mercado .bajada { font-size: 16px; } .mercado h3 { font-size: 22px; }
+  .rival2 { gap: 10px; } .rival2 .cara { width: 46px; height: 46px; }
+  .mesas { grid-template-columns: 1fr; gap: 9px; margin-top: 8px; } .mesas section { padding: 7px 7px 8px; } .celdas { gap: 5px; margin-top: 6px; }
+  /* Cada carta suma al tocarla, así que abajo alcanza con el botón de restar, a todo el ancho. */
+  .celda .naipito { aspect-ratio: 0.86; } .pasitos { grid-template-columns: 1fr; } .pasitos .mas { display: none; } .celda > span { font-size: 14px; } .naipito small { font-size: 13.5px; } .celda .naipito em { min-width: 40px; height: 40px; font-size: 30px; }
+  .resumen { margin-top: 9px; padding: 7px 8px; font-size: 19px; } .resumen small { font-size: 15.5px; }
+  .reglamento.mercado footer { flex-wrap: wrap; gap: 7px; margin-top: 9px; padding-top: 9px; } .reglamento.mercado footer > * { flex: 1 1 auto; margin: 0; padding-left: 12px; padding-right: 12px; } .reglamento.mercado footer .avanzar { font-size: 19px; }
+  .reglamento.mercado footer .izq.flechita { flex: 0 0 46px; }
+  .acuerdo { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr); } .acuerdo section { padding: 9px 5px; } .acuerdo > svg { width: 24px; } .pilas { gap: 8px; } .pila { width: 74px; font-size: 15px; }
+  .respuesta { flex-wrap: wrap; gap: 8px; padding: 7px 9px; } .respuesta .avanzar.avanzar { flex: 1 1 100%; } .pide { flex: 1 1 100%; justify-content: center; }
+}
+@media (max-height: 520px) {
+  .reglamento.mercado { padding: 8px 16px; } .mercado > h2, .mercado > .rival2 h2 { font-size: 23px; } .mercado .bajada { font-size: 15px; } .rival2 .cara { width: 36px; height: 36px; }
+  .mesas { margin-top: 5px; gap: 10px; } .mesas section { padding: 5px 6px; } .mercado h3 { font-size: 20px; } .mercado h3 small { display: none; } .celdas { margin-top: 5px; }
+  .celda .naipito { aspect-ratio: 1.05; } .celda .naipito em { min-width: 34px; height: 34px; font-size: 25px; } .celda > span { font-size: 13.5px; }
+  .resumen { margin-top: 6px; padding: 4px 8px; font-size: 17px; } .resumen small { font-size: 14.5px; } .reglamento.mercado footer { margin-top: 6px; padding-top: 6px; } .pila { width: 66px; } .acuerdo { margin-top: 6px; } .tumano { margin-top: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { .mercado { animation: none; } }
+/* En tabletas la carta ya suma al tocarla: un solo botón, el de restar, a todo el ancho. */
+@media (pointer: coarse) { .pasitos { grid-template-columns: 1fr; } .pasitos .mas { display: none; } }
+/* Sin el botón de sumar a la vista, la propia carta avisa que suma. */
+.naipito u { display: none; }
+@media (pointer: coarse), (max-width: 840px) and (min-height: 521px) { .celda .naipito:not(:disabled) u { position: absolute; top: 0; right: 0; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 0 0 0 6px; background: var(--t); color: #fff6df; font: 700 20px/1 var(--texto); text-decoration: none; } }
+/* La ventana queda por encima de las fichas de los jugadores y de los controles de sonido. */
+#ui:not(.en-inicio) #capa.visible:has(> :is(.mercado, .infocaja, .construir)) { z-index: 35; }
+@media (min-width: 841px) { #ui:not(.en-inicio):has(#capa.visible > :is(.mercado, .infocaja, .construir)) #audio { z-index: 1; } #ui:not(.en-inicio):has(#capa.visible > .mercado) #avisos { z-index: 36; } }
+@media (max-height: 520px) { .mercado > .cerrarx { top: 0; right: 4px; min-height: 40px; padding: 2px 12px; } .mercado:has(.mesas) .rival2 .bajada { display: none; } .mercado:has(.mesas) .rival2 .cara { width: 30px; height: 30px; } .mercado:has(.mesas) .rival2 { margin-bottom: 2px; } }

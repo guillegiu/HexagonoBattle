@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { FIGURAS, crearAura } from './dadofiguras.js';
+import { cuerpoVivo, sueloVivo, tieneCuerpo } from './dadosvivos.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const PUNTOS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -98,16 +99,11 @@ export const TEMAS_DADO = [
     fx: { forma: 'petalo', modo: 'cae', n: 18, tam: 0.075, colores: [0xffb0cc, 0xf47aa8, 0xffe0ea] },
     fondo: (x, rnd) => { degrade(x, '#fff4f7', '#f6bcd0'); for (let i = 0; i < 12; i++) { x.save(); x.translate(rnd() * L, rnd() * L); x.rotate(rnd() * 6); x.fillStyle = 'rgba(240,130,170,0.25)'; x.beginPath(); x.ellipse(0, 0, 12, 6, 0, 0, TAU); x.fill(); x.restore(); } },
     punto: (x, px, py, r) => flor(x, px, py, r * 1.4, 5, '#e84a86', '#fff0b0', true) },
-  { id: 'lava', nombre: 'Lava', nota: 'Roca con grietas al rojo vivo. En el 1, un cráter que entra en erupción.', roughness: 0.8, luz: 0xff5a10, fuerza: 1.9, aro: '#ff7a20', hueco: '#120808',
-    fx: { forma: 'chispa', modo: 'sube', n: 18, tam: 0.055, colores: [0xff6a1a, 0xffb03a, 0xff3a0a] },
-    fondo: (x, rnd) => { degrade(x, '#3a2c2a', '#171010'); motas(x, rnd, 'rgba(90,70,66,0.5)', 70, 5); grietas(x, rnd, '#ff7a20', 5, 4); },
-    fondoLuz: (x, rnd) => { for (let i = 0; i < 70 * 3; i++) rnd(); grietas(x, rnd, '#fff', 5, 4); },
-    punto: (x, px, py, r) => { disco(x, px, py, r * 1.15, '#0c0606'); disco(x, px, py, r * 0.9, '#ff8a2a'); disco(x, px, py, r * 0.45, '#ffe08a'); },
-    brillo: (x, px, py, r) => disco(x, px, py, r * 0.9, '#fff') },
-  { id: 'hielo', nombre: 'Hielo', nota: 'Translúcido y con escarcha. En el 1, cristales que crecen y brillan.', roughness: 0.06, opacidad: 0.86, aro: '#ffffff', hueco: '#2a78b8',
-    fx: { forma: 'copo', modo: 'cae', n: 18, tam: 0.06, colores: [0xffffff, 0xc8ecff] },
-    fondo: (x, rnd) => { degrade(x, '#d6f2ff', '#6cbcea'); grietas(x, rnd, 'rgba(255,255,255,0.75)', 6, 3, 5, 40); marco(x, 'rgba(255,255,255,0.7)', 12, 6, 30); },
-    punto: (x, px, py, r) => { disco(x, px, py, r * 1.05, '#ffffff'); disco(x, px, py, r * 0.86, '#17548c'); } },
+  // El cuerpo de estos dos se dibuja en dadosvivos.js.
+  { id: 'lava', nombre: 'Lava', nota: 'Roca partida con metal fundido corriendo por las grietas. En el 1, el cráter revienta: un surtidor y coladas que bajan por los costados.',
+    fx: { forma: 'chispa', modo: 'sube', n: 14, tam: 0.034, onda: 0.22, colores: [0xff6a1a, 0xffb03a, 0xff3a0a] } },
+  { id: 'hielo', nombre: 'Hielo', nota: 'Hielo macizo, con fracturas y burbujas adentro. En el 1, la escarcha lo cubre, brotan cristales y se levanta un copo.',
+    fx: { forma: 'copo', modo: 'cae', n: 16, tam: 0.042, onda: 0.22, colores: [0xffffff, 0xc8ecff] } },
 ];
 
 function lienzo(tema, n, encendido) {
@@ -133,7 +129,8 @@ function lienzo(tema, n, encendido) {
 export function crearDado(id) {
   const tema = TEMAS_DADO.find(t => t.id === id) || TEMAS_DADO[0];
   const g = new THREE.Group();
-  const mats = CARAS.map(n => {
+  const vivo = tieneCuerpo(tema.id) ? { uT: { value: 0 }, uK: { value: 0 } } : null;
+  const mats = vivo ? cuerpoVivo(tema.id, CARAS, PUNTOS, vivo) : CARAS.map(n => {
     const o = { map: lienzo(tema, n, false), roughness: tema.roughness, metalness: tema.metalness || 0 };
     if (tema.luz) Object.assign(o, { emissive: (n === 1 && tema.luzUno) || tema.luz, emissiveIntensity: tema.fuerza, emissiveMap: lienzo(tema, n, true) });
     if (tema.opacidad) Object.assign(o, { transparent: true, opacity: tema.opacidad });
@@ -154,17 +151,21 @@ export function crearDado(id) {
       g.add(m);
     }
   }
-  // vida(t, k): mueve figura, brillo y partículas. k va de 0 a 1: cuánto "despertó" la figura del 1.
+  // vida(t, k, s): mueve figura, brillo y partículas. k va de 0 a 1: cuánto "despertó" la figura del 1. s: segundos desde que despertó.
   if (FIGURAS[tema.id]) {
     const figura = new THREE.Group();
     figura.position.y = 0.49;
     figura.rotation.x = -Math.PI / 2;
     g.add(figura);
-    const mover = FIGURAS[tema.id](figura);
+    const mover = FIGURAS[tema.id](figura, vivo);
     const aura = crearAura(tema.fx);
     g.add(aura.grupo);
-    g.userData.vida = (t, k = 0) => {
-      mover(t, k);
+    // El piso solo cambia en una tirada: en las muestras el dado está en el aire.
+    const suelo = vivo && sueloVivo(tema.id, vivo);
+    if (suelo) g.add(suelo.grupo);
+    g.userData.vida = (t, k = 0, s = k * 1.6) => {
+      if (vivo) { vivo.uT.value = t; vivo.uK.value = k; if (g.userData.rueda) suelo.mover(k, s, g); }
+      mover(t, k, s);
       if (tema.luz) mats.forEach((m, i) => { m.emissiveIntensity = tema.fuerza * (1 + Math.sin(t * 3 + i) * 0.35 + (CARAS[i] === 1 ? k * 0.4 : 0)); });
       // Las partículas no giran con el dado: flotan siempre derechas a su alrededor.
       aura.grupo.quaternion.copy(g.quaternion).invert();

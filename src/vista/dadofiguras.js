@@ -2,6 +2,7 @@
 // Cada figura se arma mirando a +z, con el arriba en +y y dentro de un círculo de radio 0.34; devuelve su mover(t, k).
 
 import * as THREE from 'three';
+import { figuraHielo, figuraLava } from './dadosvivos.js';
 
 const TAU = Math.PI * 2;
 const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.5, ...o });
@@ -137,19 +138,8 @@ export const FIGURAS = {
     esf(f, 0.04, mat(0xe84a86), 0, 0, 0.06);
     return (t, k) => { f.rotation.z = t * 0.6 + k * Math.sin(t * 2) * 0.3; f.position.z = 0.03 + k * 0.12; const s = 0.5 + 0.5 * Math.sin(t * 2); ps.forEach(p => { p.rotation.x = 0.12 + s * 0.14 + k * 0.25; }); ps2.forEach(p => { p.rotation.x = 0.4 + s * 0.15; }); est.forEach((e, i) => { e.position.z = 0.1 + Math.sin(t * 4 + i) * 0.012 + k * 0.05; }); am.emissiveIntensity = 0.6 + k * 2; };
   },
-  lava(g) {
-    const roca = mat(0x3a2a28, { flatShading: true, roughness: 0.95 }), l = luz(0xff5208, 1);
-    const v = pon(g, new THREE.CylinderGeometry(0.13, 0.31, 0.17, 9, 1, true).rotateX(Math.PI / 2), roca, 0, 0, 0.07); v.material.side = THREE.DoubleSide;
-    const charco = pon(g, new THREE.CircleGeometry(0.14, 18), l, 0, 0, 0.13);
-    for (let i = 0; i < 5; i++) { const e = sub(g); e.rotation.z = (i / 5) * TAU + 0.3; caja(e, 0.035, 0.2, 0.02, l, 0, 0.215, 0.075).rotation.x = -0.76; }
-    const gotas = Array.from({ length: 7 }, (_, i) => ({ m: esf(g, 0.028, l, 0, 0, 0.1), a: i * 2.4, f: i / 7 }));
-    return (t, k) => { l.emissiveIntensity = 0.8 + Math.sin(t * 3.4) * 0.3 + k * 0.4; charco.position.z = 0.13 + Math.sin(t * 3) * 0.015; for (const { m, a, f } of gotas) { const u = (t * (0.7 + k * 0.05) + f) % 1, al = 0.3 + k * 0.6; m.position.set(Math.cos(a) * u * al * 0.7, Math.sin(a) * u * al * 0.7, 0.13 + al * 2.4 * u * (1 - u)); m.scale.setScalar(Math.sin(u * Math.PI) * (1 + k * 0.6) + 0.001); } };
-  },
-  hielo(g) {
-    const m = mat(0xc0ecff, { roughness: 0.05, transparent: true, opacity: 0.9, emissive: 0x4ab8ff, emissiveIntensity: 0.4, flatShading: true });
-    const cs = Array.from({ length: 11 }, (_, i) => { const a = i * 2.4, r = i ? 0.09 + (i % 3) * 0.065 : 0, e = sub(g, Math.cos(a) * r, Math.sin(a) * r, 0); const p = cono(e, i ? 0.05 : 0.075, 1, m, 0, 0, 0.5, Math.PI / 2, 0, 6); e.rotation.set(-Math.sin(a) * r * 2.6, Math.cos(a) * r * 2.6, 0); return { e, h: i ? 0.13 + (i % 4) * 0.035 : 0.27, i, p }; });
-    return (t, k) => { m.emissiveIntensity = 0.35 + Math.sin(t * 2.2) * 0.25 + k * 1.3; for (const { e, h, i } of cs) e.scale.z = h * (1 + Math.sin(t * 1.8 + i) * 0.12 + k * 0.9); };
-  },
+  lava: figuraLava,
+  hielo: figuraHielo,
 };
 
 // ---------- Partículas
@@ -266,7 +256,7 @@ export class Estela {
       o.t += dt;
       const k = o.t / 0.8;
       o.m.visible = k > 0 && k < 1;
-      if (o.m.visible) { o.m.scale.setScalar(0.5 + o.tam * (1 - (1 - k) ** 3)); o.m.material.opacity = 0.75 * (1 - k); }
+      if (o.m.visible) { o.m.scale.setScalar(0.5 + o.tam * (1 - (1 - k) ** 3)); o.m.material.opacity = (this.fx.onda ?? 0.75) * (1 - k); }
     }
   }
   apagar() { this.halo.visible = false; for (const p of this.ps) { p.vida = 0; p.m.visible = false; } for (const o of this.ondas) { o.t = 9; o.m.visible = false; } }

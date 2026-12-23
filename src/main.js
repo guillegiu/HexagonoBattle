@@ -8,8 +8,12 @@ import '@fontsource/alegreya-sans/700.css';
 import '@fontsource/alegreya-sans/800.css';
 import './estilo.css';
 import './portada.css';
+import './momentos.css';
+import './guia.css';
+import './comercio.css';
 import { Mundo } from './vista/mundo.js';
 import { crearUI } from './ui.js';
+import { crearGuia, crearPista } from './guia.js';
 import { sonido, SONIDOS_SKIN } from './sonido.js';
 import { conectar } from './red.js';
 import * as R from './juego/reglas.js';
@@ -18,7 +22,7 @@ import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
-import { CIVS, TERRENOS, colorDe } from './juego/consts.js';
+import { CIVS, TERRENOS, colorDe, skinsDe } from './juego/consts.js';
 
 const TIPOS = ['camino', 'aldea', 'ciudad'];
 const NOMBRE = { camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' };
@@ -26,6 +30,8 @@ const SONIDO_DE = { carta: 'jugarCarta', compra: 'carta' };
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
 const mundo = new Mundo(document.getElementById('escena'));
+// Un dado especial que saca un 1 despierta con su propio sonido, en todos los navegadores.
+mundo.dados.alDespertar = id => sonido.dadoUno(id);
 // Cuando el cerco de los bandidos cambia de casilla, suenan los bandidos en todos los navegadores.
 mundo.alBandidos = id => { if (id === 'actual') sonido.material('ladron'); };
 // La amenaza que tiene grabación suena solo con ella, al llegar. Las demás hacen su ruido hecho por código al mudarse.
@@ -46,6 +52,12 @@ const muestraNace = {};
 mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dura, muestraNace.estado === mundo.estado && muestraNace.tipo === tipo ? muestraNace.sonido : null); else sonido[tipo === 'aldea' ? 'pueblo' : tipo](); };
 // En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
 mundo.oceano.alSonar = que => { const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
+// La ruta más larga marcándose en el mapa: el nombre de quien la tiene y una nota por cada camino que cuenta.
+mundo.alRuta = (p, n) => {
+  sonido.aparicion(p.civ, 'camino', 2);
+  if (e) ui.cartel(`<span class="pj" style="--c:${colorDe(p)}">${p.id === YO ? 'Tu ruta' : p.nombre}</span> <b class="oro">${n} caminos seguidos</b>`, 2600 + n * 450);
+};
+mundo.alPasoRuta = (i, de) => sonido.pasoRuta(i, de);
 let e = null;
 let YO = 0;
 let modo = null;
@@ -55,8 +67,7 @@ let ocupado = false;
 let alDescartar = null;
 let finSonado = false;
 let roboVisto = 0;
-let descarteVisto = 0, cartaVista = 0;
-let pausaRobo = false;
+let descarteVisto = 0, cartaVista = 0, pistaDada = false;
 // Mientras dura la secuencia de victoria no se muestra la tarjeta final.
 let cine = false;
 let vistoRuta = null, vistoEjercito = null, vistoPuerto = null, cambioVisto = 0, cosechaVista = 0;
@@ -78,6 +89,7 @@ let nPedido = 0;
 const pendientes = new Map();
 
 const ui = crearUI({
+  guia: civ => { mundo.girarSolo(false); guia.abrir(civ); },
   empezar, nueva, assets, muestra, probarDados, inspeccionar, salas,
   tirar: () => pedir({ t: 'tirar' }),
   sorteo: () => pedir({ t: 'sorteo' }),
@@ -92,12 +104,15 @@ const ui = crearUI({
   cerrarTrato: con => pedir({ t: 'cerrar', con }),
   cancelarOferta: () => pedir({ t: 'cancelar' }),
   centrar: () => mundo.camaraInicial(),
+  marActual: () => (mundo.otroMar ? mundo.otroMar.id : null),
+  cambiarFondo,
   // Marca en el mapa todo lo del jugador de este navegador y lleva la vista ahí.
   pasear: si => mundo.pasear(si),
   ubicar: () => { if (!e) return; inspeccionar({ clase: 'jugador', id: YO }); mundo.enfocarJugador(e, YO); },
   fotoCasilla: id => mundo.fotoCasilla(id),
   fotoPuerto: id => mundo.fotoPuerto(id),
   plano: si => mundo.plano(si),
+  verRuta: () => { if (e && e.granRuta !== null) mundo.verRuta(e, e.granRuta); },
   mandarBandidos: id => pedir({ t: 'mover', id }),
   victima: v => pedir({ t: 'robar', victima: v }),
   carta: () => pedir({ t: 'carta' }),
@@ -105,6 +120,13 @@ const ui = crearUI({
   descartar: sel => pedir({ t: 'descartar', sel }),
   refrescar: () => { if (!e) return; if (rol === 'invitado') pintar(); else refrescar(); },
 });
+const raizUI = document.getElementById('ui'), pistaCursor = crearPista(raizUI, mundo.r.domElement);
+const guia = crearGuia(raizUI, {
+  mundo, sonido, robo: (r, d) => ui.robo(r, d),
+  alAbrir: d => { mundo.construir(d); mundo.tematico = !calmo.matches; mundo.camaraInicial(); mundo.marcar(d, {}, null); },
+  alCerrar: () => { ui.limpiar(); fondo(); },
+});
+mundo.alMoverVista = como => { pistaCursor.quitar(); guia.vista(como); };
 // Tocar en el mapa lo mismo que ya está abierto lo cierra.
 mundo.alInspeccionar = sel => inspeccionar(sel && visto && sel.clase === visto.clase && sel.id === visto.id ? null : sel);
 // Mientras se elige adónde van los bandidos, el cartel cuenta a quién frena la casilla que se mira.
@@ -175,6 +197,7 @@ function muestra(que, v) {
   }
   else if (que === 'kraken') mundo.oceano.llamar('kraken', mundo.cam, v);
   else if (que === 'aparicion') probarAparicion(v);
+  else if (que === 'ruta') probarRuta(v);
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);
 }
@@ -242,6 +265,21 @@ async function probarAparicion({ civ, tipo, modo, sonido: otro }) {
     if (modo === 'hoy') await espera(1100);
     while (yo === pruebaNace && mundo.estado === d && mundo.naciendo) await espera(60);
   }
+}
+
+// Muestra de la ruta más larga: una isla donde el imperio elegido tiene varios caminos seguidos.
+let demoRuta = null;
+function probarRuta(civ) {
+  let mejor = null;
+  for (let i = 0; i < 30 && !(mejor && mejor.n >= 7); i++) {
+    const d = partidaPorGanar(civ).e, n = R.rutaMasLarga(d, 0);
+    if (!mejor || n > mejor.n) mejor = { d, n };
+  }
+  if (!demoRuta || demoRuta.civ !== civ) demoRuta = { civ, d: mejor.d };
+  mundo.girarSolo(false);
+  mundo.construir(demoRuta.d);
+  mundo.camaraInicial();
+  mundo.verRuta(demoRuta.d, 0, 300);
 }
 
 // Muestra de la conquista: una partida a punto de terminar en la que gana el imperio elegido y conquista la isla.
@@ -322,9 +360,11 @@ function reiniciar() {
   cine = false;
   mundo.victoria.cortar();
   ui.victoria(null);
+  ui.limpiar();
+  pistaCursor.quitar();
+  pistaDada = false;
   roboVisto = 0;
   descarteVisto = 0; cartaVista = 0;
-  pausaRobo = false;
   vistoRuta = null; vistoEjercito = null; vistoPuerto = null; cambioVisto = 0; cosechaVista = 0;
   reloj.clave = null; reloj.fin = null; finLocal = null;
   pendientes.clear();
@@ -341,7 +381,15 @@ function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBo
 }
 
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
-function armarMapa() { sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; }
+// Cambia el mar en plena partida: en esta pantalla o, si el anfitrión lo superpone como admin, en todas.
+function cambiarFondo(id, paraTodos) {
+  if (!e) return;
+  mundo.cambiarMar(id);
+  if (rol === 'invitado') return;
+  for (const p of e.jugadores) if (p.id === YO || paraTodos) p.skins = skinsDe({ ...(p.skins || {}), mar: id });
+  refrescar();
+}
+function armarMapa() { sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); }
 
 function nueva() {
   reiniciar();
@@ -429,6 +477,9 @@ function recibirEstado(nuevo) {
   finLocal = typeof e.resta === 'number' ? Date.now() + e.resta : null;
   ocupado = false;
   if (primero) armarMapa();
+  // El anfitrión cambió el fondo para todos.
+  const mar = d => { const x = skinDe(d.jugadores[YO].skins, 'mar'); return x ? x.id : null; };
+  if (antes && mar(antes) !== mar(e)) mundo.cambiarMar(mar(e));
   if (antes) {
     if (R.totalRes(e.jugadores[YO]) > R.totalRes(antes.jugadores[YO]) && e.tiradas.length > antes.tiradas.length) sonido.recurso();
     if (e.fase === 'tirar' && e.actual === YO && !(antes.fase === 'tirar' && antes.actual === YO)) avisarTurno();
@@ -697,17 +748,12 @@ function pintar() {
   marcar();
   ambientar();
   ui.pintar(e, contexto());
-  // Si alguien acaba de saquearte, se muestra qué carta se llevó.
-  const robo = e.ultimoRobo;
-  if (robo && robo.n !== roboVisto) {
-    roboVisto = robo.n;
-    sonido.saqueo(robo.victima === YO);
-    if (robo.victima === YO) {
-      ui.robado(e.jugadores[robo.ladron], robo.recurso);
-      pausaRobo = true;
-    } else if (robo.ladron !== YO) ui.saqueo(e.jugadores[robo.ladron], e.jugadores[robo.victima]);
-    // En todos los navegadores, una carta boca abajo viaja de la víctima al ladrón.
-    ui.cartaViaja(robo.victima, robo.ladron);
+  // Una vez por partida, al salir del sorteo, el cursor recuerda cómo se mueve la vista.
+  if (!pistaDada && e.fase === 'preparacion') {
+    pistaDada = true;
+    const mia = partida, cartel = document.getElementById('sorteo');
+    const ver = () => { if (mia !== partida) return; if (cartel.className) setTimeout(ver, 300); else pistaCursor.mostrar(); };
+    ver();
   }
   // Descartes por un 7: en todos los navegadores se ve quién pierde la mitad y qué entrega.
   const nuevos = (e.avisosDescarte || []).filter(d => d.n > descarteVisto);
@@ -715,11 +761,17 @@ function pintar() {
     descarteVisto = d.n;
     ui.descarte(e.jugadores[d.pid], d.sel, i);
   });
-  // Carta de evolución jugada: cartel para todos; el Monopolio muestra además a quién le saca.
+  // Carta de evolución jugada: se muestra en grande para todos; el Monopolio muestra además a quién le saca.
   const jugada = e.ultimaCarta;
   if (jugada && jugada.n !== cartaVista) {
     cartaVista = jugada.n;
     ui.cartaJugada(jugada);
+  }
+  // Robo: en todos los navegadores la carta cruza la pantalla de la víctima al ladrón.
+  const robo = e.ultimoRobo;
+  if (robo && robo.n !== roboVisto) {
+    roboVisto = robo.n;
+    ui.robo(robo);
   }
   // Cosecha de la tirada: los recursos vuelan hacia cada jugador que cosechó.
   const cosecha = e.ultimaCosecha;
@@ -734,21 +786,16 @@ function pintar() {
     sonido.cambio();
     ui.trato(cambio);
   }
-  if (e.granRuta !== vistoRuta) {
-    const antes = vistoRuta ?? null;
-    vistoRuta = e.granRuta;
-    if (vistoRuta !== null && e.fase !== 'fin') { sonido.logro(); ui.logro('ruta', e.jugadores[vistoRuta], antes !== null ? e.jugadores[antes] : null); }
-  }
-  if (e.granEjercito !== vistoEjercito) {
-    const antes = vistoEjercito ?? null;
-    vistoEjercito = e.granEjercito;
-    if (vistoEjercito !== null && e.fase !== 'fin') { sonido.logro(); ui.logro('ejercito', e.jugadores[vistoEjercito], antes !== null ? e.jugadores[antes] : null); }
-  }
-  if ((e.granPuerto ?? null) !== vistoPuerto) {
-    const antes = vistoPuerto;
-    vistoPuerto = e.granPuerto ?? null;
-    if (vistoPuerto !== null && e.fase !== 'fin') { sonido.logro(); ui.logro('puerto', e.jugadores[vistoPuerto], antes !== null ? e.jugadores[antes] : null); }
-  }
+  // Un logro que cambia de dueño. La ruta primero se recorre en el mapa y después se ve el cartel.
+  const logro = (clave, ahora, antes) => {
+    if (e.fase === 'fin' || ahora === antes) return;
+    const demora = clave === 'ruta' && ahora !== null ? mundo.verRuta(e, ahora, ui.enCola()) : 0;
+    ui.logro(clave, ahora === null ? null : e.jugadores[ahora], antes === null ? null : e.jugadores[antes], demora);
+  };
+  const [ruta, ejercito, puerto] = [e.granRuta ?? null, e.granEjercito ?? null, e.granPuerto ?? null];
+  logro('ruta', ruta, vistoRuta); vistoRuta = ruta;
+  logro('ejercito', ejercito, vistoEjercito); vistoEjercito = ejercito;
+  logro('puerto', puerto, vistoPuerto); vistoPuerto = puerto;
   if (gana) festejar();
 }
 
@@ -958,7 +1005,8 @@ async function obras() {
 async function jugarBots() {
   const id = partida;
   const sigue = () => id === partida && e && e.fase !== 'fin';
-  const pausa = async () => { if (pausaRobo) { pausaRobo = false; await espera(1900); } };
+  // Las escenas (carta jugada, robo, ruta, logro) se ven enteras antes de la próxima jugada.
+  const pausa = async () => { while (sigue() && ui.faltaEscena() > 0) await espera(Math.min(400, ui.faltaEscena() + 20)); };
   while (sigue() && e.jugadores[e.actual].esBot) {
     if (e.fase === 'preparacion') {
       await espera(520);
@@ -993,12 +1041,19 @@ async function jugarBots() {
     for (let i = 0; i < 60; i++) {
       await espera(650);
       if (!sigue() || e.fase !== 'principal') break;
-      const hecho = botActuar(e);
+      const hecho = botActuar(e, true);
       if (!hecho) break;
       if (SONIDO_DE[hecho.tipo]) son(SONIDO_DE[hecho.tipo]);
       refrescar();
       await obras();
       await pausa();
+      // Jugó un caballero: ya vista la carta, muda la amenaza y roba.
+      if (sigue() && e.fase === 'barbaros') {
+        botBarbaros(e);
+        refrescar();
+        await espera(2200);
+        await pausa();
+      }
     }
     if (!sigue() || e.fase !== 'principal') break;
     R.terminarTurno(e);

@@ -12,6 +12,8 @@ import { TALLAS, tallar } from './tallas.js';
 import { ESCALA, PUNTA_GRANDE, radioDe, azarFijo, baseCostera, puertaCiudad } from './despejar.js';
 import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
 import { ponerMar } from './mares.js';
+import { recorrerRuta, duraRuta } from './rutas.js';
+import { caminoMasLargo } from '../juego/reglas.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
 import { mudar } from './mudanzas.js';
 import { APARICIONES, nacer } from './apariciones.js';
@@ -172,6 +174,7 @@ export class Mundo {
     const dom = this.r.domElement;
     let abajo = null;
     dom.addEventListener('pointerdown', ev => { abajo = [ev.clientX, ev.clientY]; });
+    this.seguirVista(dom);
     dom.addEventListener('pointerup', ev => {
       if (!abajo) return;
       const movido = Math.hypot(ev.clientX - abajo[0], ev.clientY - abajo[1]);
@@ -216,13 +219,19 @@ export class Mundo {
     this.dados.cam.updateProjectionMatrix();
     // En pantallas angostas (un celular parado) la cámara se aleja para que entre el tablero a lo ancho.
     const lejos = this.lejania();
-    this.ctl.maxDistance = this.muestra ? 55 : 22 * (1 + lejos * 0.55);
+    this.ctl.maxDistance = this.muestra ? 55 : this.topeLejos();
     this.ponerNiebla();
     // Forma de la pantalla: parada, acostada y baja (un celular de costado) o normal. Si cambia, la vista se vuelve a centrar.
     const forma = lejos > 0.5 ? 'parada' : h < 520 ? 'baja' : 'normal';
     const antes = this.forma;
     this.forma = forma;
     if (this.muestra) { if (this.marcoMuestra) this.encuadrar(...this.marcoMuestra, true); } else if (antes !== undefined && antes !== forma) this.camaraInicial();
+  }
+
+  // Hasta dónde se puede alejar la vista. Los mares que se entienden de lejos, como la tortuga, dejan más.
+  topeLejos() {
+    const v = this.otroMar && this.otroMar.vista;
+    return Math.max(22 * (1 + this.lejania() * 0.55), v ? v[3] * Math.min(2.1, Math.max(1, 1.25 / this.cam.aspect)) : 0);
   }
 
   // En una pantalla angosta la vista se aleja, y la niebla con ella.
@@ -320,6 +329,7 @@ export class Mundo {
     for (const f of this.vivos) f(this.tiempo, dt);
     this.moverResalte(dt);
     this.moverTurno(dt);
+    if (this.ruta) this.ruta.cuadro(dt);
     this.conquista.cuadro(this.tiempo, dt);
     this.oceano.cuadro(this.tiempo, dt, this.cam, !this.muestra && !this.otroMar);
     if (this.otroMar) this.otroMar.cuadro(this.tiempo);
@@ -403,6 +413,7 @@ export class Mundo {
     this.tematico = false;
     this.naciendo = 0;
     this.sacarMar();
+    this.cortarRuta();
     this.reserva = null;
     this.terrenos = new Map();
     this.muelles = [];
@@ -704,6 +715,7 @@ export class Mundo {
   // Muestrario para revisar todas las piezas: terrenos, edificios y caminos de cada civilización, puertos y bandidos.
   mesaMuestra() {
     this.sacarMar();
+    this.cortarRuta();
     this.cortarMudanza();
     this.conquista.quitar();
     this.victoria.cortar();
@@ -1051,6 +1063,7 @@ export class Mundo {
   cambiarMar(id) {
     this.sacarMar();
     if (id) this.otroMar = ponerMar(this, id);
+    if (this.otroMar && !this.muestra) this.ctl.maxDistance = this.topeLejos();
     this.ponerNiebla();
   }
   sacarMar() {
@@ -1136,6 +1149,29 @@ export class Mundo {
       this.cam.position.lerpVectors(camDe, camHasta, s);
     };
     if (ya) ir(1); else this.animar(0.6, ir);
+  }
+
+  // Avisa cómo se mueve la vista (alMoverVista: 'mover', 'girar' o 'acercar'), una vez por gesto, y cambia el cursor al arrastrar.
+  seguirVista(dom) {
+    const dedos = new Map(), avisar = q => { if (this.alMoverVista) this.alMoverVista(q); };
+    let de = null, dicho = new Set();
+    const medir = () => { const [a, b] = [...dedos.values()]; return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) } : { x: a.x, y: a.y, d: 0 }; };
+    const decir = q => { if (!dicho.has(q)) { dicho.add(q); avisar(q); } };
+    dom.addEventListener('pointerdown', ev => { dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY }); if (dedos.size <= 2) de = { ...medir(), boton: ev.button }; dicho = new Set(); });
+    dom.addEventListener('pointermove', ev => {
+      if (!de || !dedos.has(ev.pointerId)) return;
+      dedos.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      const m = medir(), corrio = Math.hypot(m.x - de.x, m.y - de.y), dos = dedos.size > 1;
+      if (dos && Math.abs(m.d - de.d) > 36) decir('acercar');
+      if (corrio < 6 || de.boton === 1) return;
+      const gira = dos || de.boton === 2;
+      dom.dataset.arrastra = gira ? 'gira' : 'mueve';
+      if (corrio > 36) decir(gira ? 'girar' : 'mover');
+    });
+    const soltar = ev => { dedos.delete(ev.pointerId); if (dedos.size) de = { ...medir(), boton: 0 }; else { de = null; delete dom.dataset.arrastra; } };
+    for (const q of ['pointerup', 'pointercancel']) window.addEventListener(q, soltar);
+    dom.addEventListener('wheel', () => avisar('acercar'), { passive: true });
+    window.addEventListener('keydown', ev => { if (this.teclas.has(ev.code) && !ev.repeat) avisar(ev.code === 'KeyQ' || ev.code === 'KeyE' ? 'girar' : 'mover'); });
   }
 
   moverConTeclas(dt) {
@@ -1475,6 +1511,21 @@ export class Mundo {
     });
   }
   cortarMudanza() { if (this.mudando) this.mudando(); }
+
+  // Marca en el mapa la ruta más larga de un jugador, camino por camino. Devuelve en cuántos milisegundos termina.
+  verRuta(e, pid, espera = 0) {
+    this.cortarRuta();
+    const camino = caminoMasLargo(e, pid), n = camino.aristas.length, p = e.jugadores[pid];
+    if (!n) return 0;
+    // Si el último camino se está construyendo, se lo deja terminar.
+    const demora = espera + (this.naciendo ? 1500 : 300);
+    this.ruta = recorrerRuta(this, e, {
+      civ: p.civ, color: colorDe(p), camino, espera: demora,
+      alEmpezar: () => { if (this.alRuta) this.alRuta(p, n); }, alPaso: (i, de) => { if (this.alPasoRuta) this.alPasoRuta(i, de); },
+    });
+    return demora + duraRuta(n);
+  }
+  cortarRuta() { if (this.ruta) this.ruta.quitar(); }
 
   // Las casillas del número que salió se levantan un momento. Devuelve si entre ellas está la de los bandidos,
   // que sube junto con su casilla (y no produce).

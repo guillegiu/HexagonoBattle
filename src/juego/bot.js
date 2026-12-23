@@ -126,7 +126,7 @@ function bloqueado(e, pid) {
   return e.casillas[e.barbaros].vertices.some(v => e.vertices[v].edificio && e.vertices[v].edificio.dueno === pid);
 }
 
-function usarCarta(e, pid, falta, costo) {
+function usarCarta(e, pid, falta, costo, porPartes) {
   const p = e.jugadores[pid];
   const jug = cartasJugables(e, pid);
   if (!jug.length) return null;
@@ -153,7 +153,7 @@ function usarCarta(e, pid, falta, costo) {
   }
   if (jug.includes('explorador') && (bloqueado(e, pid) || e.rng() < 0.4)) {
     jugarCarta(e, pid, 'explorador');
-    botBarbaros(e);
+    if (!porPartes && e.fase === 'barbaros') botBarbaros(e);
     return 'explorador';
   }
   return null;
@@ -177,7 +177,8 @@ export function botDescartar(e, pid) {
 }
 
 // Hace una sola acción y la devuelve, o null si ya no tiene nada que hacer.
-export function botActuar(e) {
+// porPartes: tras un caballero deja la amenaza sin mover, para que se vea la carta antes que la mudanza.
+export function botActuar(e, porPartes = false) {
   const pid = e.actual;
   const p = e.jugadores[pid];
   if (e.fase !== 'principal') return null;
@@ -200,7 +201,7 @@ export function botActuar(e) {
   const costo = meta ? costoDe(p.civ, meta) : {};
   const falta = faltante(p, costo);
 
-  const carta = usarCarta(e, pid, falta, costo);
+  const carta = usarCarta(e, pid, falta, costo, porPartes);
   if (carta) return { tipo: 'carta', carta };
 
   if (meta === 'camino' && puedeConstruir(e, pid, 'camino')) return hacerCamino();

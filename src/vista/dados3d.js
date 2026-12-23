@@ -88,6 +88,7 @@ export class Dados {
     if (!this.pares[tema]) {
       this.pares[tema] = [0, 1].map(() => {
         const g = crearDado(tema);
+        g.userData.rueda = true;
         this.escena.add(g);
         return g;
       });
@@ -97,6 +98,7 @@ export class Dados {
     this.velo.visible = !!this.tema;
     this.estela.preparar(this.tema && this.tema.fx);
     this.t = 0;
+    this.despertado = false;
     this.activo = true;
     this.tiros = vals.map((n, i) => {
       const lado = i ? 1 : -1;
@@ -161,6 +163,8 @@ export class Dados {
     const quieto = this.t - tiro.demora - TIEMPOS.rodar;
     if (k >= 1 && !tiro.freno) {
       tiro.freno = true;
+      // Una vez por tiro, aunque salgan dos 1.
+      if (tiro.n === 1 && !this.despertado) { this.despertado = true; if (this.alDespertar) this.alDespertar(this.tema.id); }
       this.estela.anillo(d.position, tiro.n === 1);
       this.estela.soltar(d.position, tiro.n === 1 ? 45 : 14, tiro.n === 1 ? 3 : 2);
     }
@@ -177,6 +181,6 @@ export class Dados {
         if (Math.random() < 0.5) this.estela.soltar(d.position, 1, 1.2);
       }
     }
-    d.userData.vida(this.t, despierta);
+    d.userData.vida(this.t, despierta, tiro.n === 1 ? Math.max(0, quieto) : 0);
   }
 }

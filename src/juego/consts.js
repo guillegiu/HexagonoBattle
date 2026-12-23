@@ -87,14 +87,14 @@ export function opcionesDe(op) {
     logros: logros.length >= LOGROS_MIN ? logros : [...LOGROS],
   };
 }
-// Skins personales: { hex: { terreno: variante }, dado, bandidos }. Acá solo se controla la forma; el catálogo
+// Skins personales: { hex: { terreno: variante }, dado, bandidos, mar }. Acá solo se controla la forma; el catálogo
 // está en vista/skins.js. Devuelve null si está todo original.
 export function skinsDe(s) {
   const id = v => (typeof v === 'string' && /^[a-z0-9]{1,20}$/.test(v) ? v : null);
   const o = s && typeof s === 'object' ? s : {}, h = o.hex && typeof o.hex === 'object' ? o.hex : {}, hex = {};
   for (const t of Object.keys(TERRENOS)) if (id(h[t])) hex[t] = h[t];
-  const dado = id(o.dado), bandidos = id(o.bandidos);
-  return Object.keys(hex).length || dado || bandidos ? { hex, dado, bandidos } : null;
+  const dado = id(o.dado), bandidos = id(o.bandidos), mar = id(o.mar);
+  return Object.keys(hex).length || dado || bandidos || mar ? { hex, dado, bandidos, mar } : null;
 }
 // Con un 7, quien tenga más recursos que esto descarta la mitad.
 export const LIMITE_MANO = 7;

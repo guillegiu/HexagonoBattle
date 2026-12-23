@@ -1,0 +1,56 @@
+/* Dorso único de todas las cartas: el mismo dibujo en la mano, en el robo, al comprar y al revelar. */
+:root { --dorso: url(/cartas/dorso.svg) center / 100% 100% no-repeat #6b1d1c; }
+.cartita.dorso, .sabemos .cartita.dorso.res, .volteo i, .cartarobada, .naipe.tapada, .dorsal, #descubre .cara1 { background: var(--dorso); }
+
+/* Escenas encima del mapa. */
+#momento { position: fixed; inset: 0; display: none; pointer-events: none !important; z-index: 38; overflow: hidden; font-family: var(--texto); color: var(--papel); --ancho: min(200px, 44vw, 30vh); }
+#momento.visible { display: block; background: radial-gradient(circle at 50% 40%, rgba(12, 8, 5, 0.62), rgba(12, 8, 5, 0.12) 62%, transparent); }
+.mocarta { position: absolute; left: 0; top: 0; width: var(--ancho); aspect-ratio: 180 / 248; perspective: 900px; }
+.mogira { position: absolute; inset: 0; transform-style: preserve-3d; }
+.mogira > div { position: absolute; inset: 0; border-radius: 12px; overflow: hidden; backface-visibility: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); }
+.mocarta .dorsal { transform: rotateY(180deg); }
+.mofrente { background: #2c241a; display: grid; place-items: center; border: 4px solid var(--oro); }
+.mofrente svg { width: 60%; height: auto; }
+.mofrente .arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mofrente strong { position: absolute; left: 0; right: 0; bottom: 0; padding: 7px 4px 9px; text-align: center; background: rgba(21, 16, 11, 0.86); color: var(--oro); font: 700 clamp(18px, 3.2vh, 25px)/1 var(--titulo); }
+.morayos { position: absolute; left: 50%; top: 40%; width: 130vmax; aspect-ratio: 1; translate: -50% -50%; background: repeating-conic-gradient(color-mix(in srgb, var(--c) 34%, transparent) 0 7deg, transparent 7deg 18deg); -webkit-mask: radial-gradient(circle, #000, transparent 42%); mask: radial-gradient(circle, #000, transparent 42%); }
+.moleyenda { position: absolute; left: 50%; top: calc(40% + var(--ancho) * 0.689 + 22px); transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 24px)); margin: 0; padding: 10px 20px; box-sizing: border-box; text-align: center; border-radius: 4px; background: rgba(21, 16, 11, 0.93); font-size: 18px; line-height: 1.3; }
+.moleyenda .pj { vertical-align: middle; } .moleyenda b.oro { color: var(--oro); }
+.moleyenda .lote, .moleyenda .mi { vertical-align: middle; }
+.moparte { position: absolute; top: calc(40% - 74px); display: grid; justify-items: center; gap: 7px; width: clamp(92px, 20vw, 190px); }
+.moparte.pierde { left: max(2vw, calc(50% - 400px)); } .moparte.gana { right: max(2vw, calc(50% - 400px)); }
+.moparte .cara { width: clamp(72px, 11vw, 116px); height: clamp(72px, 11vw, 116px); border-width: 4px; }
+.moparte b { max-width: 100%; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 12px; border-radius: 4px; background: rgba(21, 16, 11, 0.93); border-bottom: 4px solid var(--c); font: 700 18px/1.2 var(--texto); }
+.moparte em { position: absolute; top: -8px; right: 6px; min-width: 40px; padding: 4px 6px; box-sizing: border-box; border-radius: 4px; text-align: center; font: 700 22px/1 var(--texto); opacity: 0; color: #fff; background: #b3261a; }
+.moparte.gana em { background: #2c7a3c; }
+.moparte.ya em { opacity: 1; animation: mosalta 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+.moparte.pierde.ya .cara { animation: sacude 0.5s; }
+.moparte.gana.ya .cara { box-shadow: 0 0 0 4px var(--oro), 0 0 30px 6px var(--c); }
+@keyframes mosalta { from { transform: scale(0.2) translateY(20px); } }
+
+/* Elegir qué carta robar: el abanico de la víctima. */
+.cajarobo { width: min(760px, 96vw); box-sizing: border-box; text-align: center; }
+.cajarobo .devictima { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.cajarobo .devictima .cara { width: 62px; height: 62px; }
+.cajarobo .devictima h2 { margin: 0; text-align: left; } .cajarobo .devictima p { margin: 2px 0 0; text-align: left; }
+.abanico.grande { --an: 92px; display: flex; flex-wrap: nowrap; justify-content: center; align-items: flex-end; gap: 0; min-height: 190px; margin: 0; padding: 42px 34px 22px; box-sizing: border-box; }
+.abanico.grande .naipe.tapada { flex: 0 1 var(--an); min-width: 0; margin: 0; width: var(--an); height: auto; overflow: visible; background: none; border: 0; box-shadow: none; padding: 0; transform: translateY(var(--baja)) rotate(var(--gira)); transform-origin: 50% 130%; }
+.abanico.grande .naipe.tapada > span { all: unset; display: block; position: relative; left: 50%; translate: -50% 0; width: var(--an); aspect-ratio: 180 / 248; border-radius: 7px; background: var(--dorso); box-shadow: 0 5px 14px rgba(0, 0, 0, 0.6); transition: transform 0.16s; }
+.abanico.grande .naipe.tapada:is(:hover, :focus-visible):not(.quieta) { z-index: 3; background: none; box-shadow: none; transform: translateY(var(--baja)) rotate(var(--gira)); outline: 0; }
+.abanico.grande .naipe.tapada:is(:hover, :focus-visible):not(.quieta) > span { transform: translateY(-26px) scale(1.08); box-shadow: 0 0 0 3px var(--oro), 0 12px 26px rgba(0, 0, 0, 0.7); }
+.abanico.grande .naipe.elegida { opacity: 0; }
+
+/* Logro perdido: la lámina arde y recién después se ve quién se lo quedó. */
+#logro.perdido { place-items: start center; padding-top: 5vh; background: radial-gradient(circle, rgba(20, 8, 4, 0.82), rgba(20, 8, 4, 0.35) 60%, transparent); }
+#logro .quema { display: grid; justify-items: center; color: var(--papel); }
+#logro .quema canvas { width: min(560px, 94vw); height: auto; max-height: 50vh; object-fit: contain; }
+#logro .quema h2 { margin: 0; font: 700 clamp(30px, 6vw, 46px)/1 var(--titulo); color: #ffb48a; text-shadow: 0 2px 14px #000; }
+#logro .quema p { margin: 8px 0 0; font: 400 19px/1.3 var(--texto); text-shadow: 0 1px 6px #000; display: flex; align-items: center; gap: 8px; }
+
+@media (max-width: 840px) {
+  .moparte .cara { width: 64px; height: 64px; } .moparte { top: calc(40% - 52px); width: 88px; } .moparte b { font-size: 16px; padding: 4px 8px; }
+  #momento { --ancho: min(150px, 38vw, 34vh); }
+  .moleyenda { font-size: 16px; padding: 9px 14px; }
+  .abanico.grande { --an: 74px; min-height: 160px; padding: 36px 26px 18px; }
+}
+@media (max-height: 520px) { .moleyenda { top: auto; bottom: 10px; } .abanico.grande { --an: 66px; min-height: 124px; padding: 30px 30px 10px; } }

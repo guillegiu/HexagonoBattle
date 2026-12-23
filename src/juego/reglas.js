@@ -513,11 +513,16 @@ export function jugarCarta(e, pid, tipo, opcion = null) {
 
 // ---- Puntos.
 
-export function rutaMasLarga(e, pid) {
-  let mejor = 0;
-  const usados = new Set();
+export const rutaMasLarga = (e, pid) => caminoMasLargo(e, pid).aristas.length;
+
+// La cadena de caminos seguidos más larga, en orden: por qué caminos pasa y qué esquinas toca.
+export function caminoMasLargo(e, pid) {
+  let mejor = { aristas: [], vertices: [] };
+  const usados = new Set(), esquinas = [];
   const andar = (vid, largo) => {
-    if (largo > mejor) mejor = largo;
+    esquinas.length = largo;
+    esquinas.push(vid);
+    if (largo > mejor.aristas.length) mejor = { aristas: [...usados], vertices: [...esquinas] };
     const v = e.vertices[vid];
     if (largo > 0 && v.edificio && v.edificio.dueno !== pid) return;
     for (const aid of v.aristas) {

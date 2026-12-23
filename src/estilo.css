@@ -102,7 +102,7 @@ select { font: inherit; background: #2a241b; color: #f4ecd8; border: 1px solid #
 .cartita svg { width: 22px; height: 22px; }
 .cartita .arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cartita b { position: absolute; right: 0; bottom: 0; background: #f6d98a; color: #1c160e; font: bold 11px Georgia, serif; padding: 0 4px; border-radius: 5px 0 0 0; }
-.cartita.dorso { background: repeating-linear-gradient(45deg, #5a2f2a 0 5px, #6d3a33 5px 10px); border-color: #c9a85a; }
+.cartita.dorso { border-color: #c9a85a; }
 .cartita.propia { border-color: #9fe0a8; }
 
 /* Avisos de arriba: saqueos y comercio, visibles para todos. */
@@ -116,8 +116,6 @@ select { font: inherit; background: #2a241b; color: #f4ecd8; border: 1px solid #
 /* Descarte por un 7 y carta de evolución jugada: carteles más grandes, para que nadie se los pierda. */
 .aviso.descarte { font-size: 17px; padding: 10px 18px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 18px 2px rgba(224, 72, 58, 0.55); animation: entra 0.35s, sacude 0.5s 0.35s; }
 .aviso.descarte .pierde { color: #ffb0a6; font-size: 20px; }
-.aviso.cartajugada { font-size: 16px; padding: 8px 16px; }
-.aviso.cartajugada .cartita { flex: none; width: 40px; height: 56px; }
 .aviso .oro { color: #f6d98a; }
 .aviso .lote { display: inline-flex; align-items: center; gap: 2px; }
 .aviso .mi.g { width: 26px; height: 26px; }
@@ -160,25 +158,8 @@ select { font: inherit; background: #2a241b; color: #f4ecd8; border: 1px solid #
   100% { transform: translateX(-44vw) scale(0.2); opacity: 0; }
 }
 
-/* Comercio. */
-.comercio { position: relative; width: min(680px, calc(100vw - 32px)); }
 .cerrarx { position: absolute; top: 14px; right: 14px; padding: 5px 11px; }
-.trueque { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: start; }
-.trueque h3 { margin: 10px 0 6px; }
-.trueque .flecha { align-self: center; font-size: 34px; color: #f6d98a; }
-.fichas, .bandeja { display: flex; gap: 6px; flex-wrap: wrap; }
-.bandeja { min-height: 62px; align-items: center; padding: 8px; border: 2px dashed #6b5a3c; border-radius: 10px; background: rgba(0, 0, 0, 0.25); }
-.trueque.fijo .bandeja { border-style: solid; gap: 12px; justify-content: center; }
-.ficha { display: flex; flex-direction: column; align-items: center; gap: 0; padding: 5px 7px 3px; min-width: 50px; border-bottom: 4px solid var(--c); }
-.ficha .mi.g { width: 34px; height: 34px; }
-.ficha b { font: bold 13px Georgia, serif; color: #f6d98a; }
-.ficha.puesta { background: #4c4130; border-color: #f6d98a; border-bottom-color: var(--c); }
 .linea.fin { justify-content: flex-end; }
-.resps { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
-.resp { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); border-left: 5px solid var(--c); }
-.resp > b { font: 600 16px Georgia, serif; margin-right: auto; }
-.resp.si { background: rgba(120, 190, 120, 0.16); }
-.resp .no { color: #ff9c8f; }
 
 /* Ilustración de cada facción: en la elección de civilización y en la victoria. */
 .civ .faccion { width: calc(100% + 24px); margin: -12px -12px 2px; aspect-ratio: 16 / 10; object-fit: cover; object-position: 22% 30%; border-radius: 6px 6px 0 0; display: block; }
@@ -309,37 +290,13 @@ select { font: inherit; background: #2a241b; color: #f4ecd8; border: 1px solid #
 .abanico { gap: 0; padding: 10px 26px 4px; min-height: 104px; }
 .abanico .naipe { margin-left: -22px; }
 .naipe.tapada {
-  background: repeating-linear-gradient(45deg, #5a2f2a 0 7px, #6d3a33 7px 14px); border: 2px solid var(--c, #c9a85a);
+  border: 2px solid var(--c, #c9a85a);
   cursor: pointer; padding: 0; min-width: 0; animation: reparte 0.35s backwards; animation-delay: calc(var(--i) * 35ms);
 }
-.naipe.tapada span { width: 30px; height: 30px; border: 2px solid #f6d98a; border-radius: 50%; margin: auto; opacity: 0.8; }
 .naipe.tapada:hover:not(.quieta) { transform: translateY(-16px) rotate(-3deg); z-index: 2; box-shadow: 0 0 14px 2px #f6d98a; }
 .naipe.tapada.quieta { animation: none; opacity: 0.45; cursor: default; pointer-events: none; }
 @keyframes reparte { from { transform: translateY(40px) rotate(8deg); opacity: 0; } }
-.naipe.voltea { animation: voltea 1.7s forwards; z-index: 3; }
-@keyframes voltea {
-  0% { transform: translateY(-16px) rotateY(180deg) scale(1); filter: brightness(0.3); }
-  25% { transform: translateY(-46px) rotateY(0) scale(1.35); filter: none; box-shadow: 0 0 22px 5px #f6d98a; }
-  70% { transform: translateY(-46px) scale(1.35); box-shadow: 0 0 22px 5px #f6d98a; opacity: 1; }
-  100% { transform: translateY(190px) scale(0.6); opacity: 0; }
-}
-#robo {
-  position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
-  pointer-events: none !important; background: radial-gradient(circle, rgba(110, 15, 10, 0.4), transparent 60%);
-}
-#robo.visible { display: flex; }
-#robo .quien {
-  background: rgba(28, 24, 18, 0.94); border-bottom: 4px solid var(--c); border-radius: 8px;
-  padding: 8px 18px; font: 600 18px Georgia, serif; color: #ffb3a8; animation: sacude 0.5s;
-}
-#robo .naipe { transform: scale(1.4); animation: seva 1.9s forwards; }
 @keyframes sacude { 0%, 100% { transform: none; } 20% { transform: translateX(-9px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); } }
-@keyframes seva {
-  0% { transform: translateY(240px) scale(0.7); opacity: 0; }
-  20% { transform: translateY(0) scale(1.4); opacity: 1; }
-  60% { transform: translateY(0) scale(1.4) rotate(-4deg); opacity: 1; }
-  100% { transform: translate(-46vw, -34vh) scale(0.4) rotate(-40deg); opacity: 0; }
-}
 .elige { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .masmenos { display: flex; align-items: center; gap: 6px; }
 .masmenos button { padding: 2px 9px; font-size: 16px; }
@@ -515,7 +472,7 @@ table.salas td { padding: 6px 14px 6px 0; border-bottom: 1px solid rgba(107, 90,
 .sabemos .cartitas { margin: 0; gap: 3px; }
 .sabemos .cartita { width: 25px; height: 35px; border-radius: 4px; }
 .sabemos .cartita svg { width: 15px; height: 15px; }
-.sabemos .cartita.dorso.res { width: 13px; height: 19px; border-radius: 3px; background: repeating-linear-gradient(45deg, #34305a 0 4px, #2a2650 4px 8px); }
+.sabemos .cartita.dorso.res { width: 13px; height: 19px; border-radius: 3px; }
 .sabemos i.tenue { font-style: normal; font-size: 12px; }
 .lote.chico { display: inline-flex; align-items: center; gap: 1px; }
 .lote.chico .mi.g { width: 22px; height: 22px; }
@@ -767,30 +724,12 @@ table.salas td { padding: 6px 14px 6px 0; border-bottom: 1px solid rgba(107, 90,
 /* Saqueo: carta que viaja de un jugador a otro. */
 .cartarobada {
   position: fixed; width: 46px; height: 64px; border-radius: 7px; border: 2px solid #f6d98a;
-  background: repeating-linear-gradient(45deg, #34305a 0 6px, #2a2650 6px 12px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6), 0 0 14px 2px #e0483a;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6), 0 0 14px 2px #e0483a;
 }
-.cartarobada::after { content: ''; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px; border: 2px solid #f6d98a; border-radius: 50%; }
 .ganancia.menos { color: #ffb0a6; }
 .ganancia .gl { width: 20px; height: 20px; }
 
 /* Comercio: lo que cobra el banco, arriba de todo. */
-.puertosmios { margin: 10px 0 4px; padding: 9px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); border: 1px solid #6b5a3c; }
-.puertosmios.con { border-color: #f6d98a; background: rgba(106, 83, 32, 0.35); }
-.puertosmios p { margin: 0 0 7px; font-size: 13.5px; display: flex; align-items: center; gap: 8px; }
-.puertosmios .barco { width: 30px; flex: none; }
-.tasas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-.tasas .tasa { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; border-radius: 8px; border-bottom: 3px solid var(--c); background: rgba(0, 0, 0, 0.25); opacity: 0.75; }
-.tasas .tasa .mi.g { width: 28px; height: 28px; }
-.tasas .tasa b { font: bold 15px Georgia, serif; }
-.tasas .tasa small { font-size: 10.5px; opacity: 0.8; white-space: nowrap; }
-.tasas .tasa.buena { opacity: 1; background: rgba(246, 217, 138, 0.18); box-shadow: 0 0 0 1px #f6d98a; }
-.tasas .tasa.buena b { color: #f6d98a; }
-/* Las dos columnas del trueque quedan a la misma altura. */
-.trueque .lado { display: grid; grid-template-rows: auto auto auto 1fr; min-width: 0; }
-.trueque .fichas { flex-wrap: nowrap; }
-.trueque .ficha { flex: 1 1 0; min-width: 0; height: 66px; justify-content: center; }
-.trueque .bandeja .ficha { flex: none; min-width: 50px; }
-.trueque .bandeja { min-height: 84px; align-content: center; }
 .detalle .tasagrande { display: flex; align-items: center; gap: 6px; font: 600 15px Georgia, serif; color: #f6d98a; }
 .detalle .tasagrande .mi.g { width: 30px; height: 30px; }
 .detalle .tasagrande span { font-size: 20px; }
@@ -1004,8 +943,7 @@ html, body { height: 100dvh; }
 
   /* Carteles de arriba: debajo de la tira de jugadores y sin salirse de la pantalla. */
   #avisos { top: calc(92px + env(safe-area-inset-top)); gap: 5px; }
-  .aviso, .aviso.descarte, .aviso.cartajugada { max-width: calc(100vw - 16px); flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px 10px; font-size: 13px; }
-  .aviso.descarte .pierde { font-size: 15px; }
+  .aviso, .aviso.descarte,   .aviso.descarte .pierde { font-size: 15px; }
   .aviso .mi.g { width: 22px; height: 22px; }
   .via { min-width: 0; }
   .pj { font-size: 13px; padding: 2px 8px; }
@@ -1095,7 +1033,7 @@ html, body { height: 100dvh; }
   /* Ventanas: casi todo el ancho y con menos margen. En partida tapan la tira de jugadores, la tuerca y la música. */
   #ui:not(.en-inicio) #capa.visible:not(.libre) { z-index: 35; }
   .caja { padding: 14px 13px; border-radius: 12px; max-width: calc(100vw - 12px); max-height: calc(100dvh - 12px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .inicio, .comercio, .infocaja, .bonocaja, .construir, .final, .final:has(.estampa .faccion) { width: calc(100vw - 12px); }
+  .inicio, .infocaja, .bonocaja, .construir, .final, .final:has(.estampa .faccion) { width: calc(100vw - 12px); }
   .caja.asistente { width: calc(100vw - 12px); padding: 14px 12px; }
   .cerrarx { top: 8px; right: 8px; padding: 7px 13px; }
   .sub { margin: 4px 0 10px; }
@@ -1117,17 +1055,6 @@ html, body { height: 100dvh; }
   .asistente .oplogro img { height: 64px; }
   .asistente .pasos button { padding: 4px 9px 4px 4px; font-size: 12px; }
   table.salas td { padding: 6px 8px 6px 0; }
-  /* Comercio: lo que das arriba y lo que pedís abajo, a todo el ancho. */
-  .trueque { grid-template-columns: 1fr; gap: 4px; }
-  .trueque .flecha { justify-self: center; font-size: 24px; line-height: 1; transform: rotate(90deg); }
-  .trueque h3 { margin: 6px 0 4px; }
-  .trueque .ficha { height: 58px; padding: 4px 2px 2px; }
-  .trueque .bandeja { min-height: 66px; padding: 6px; }
-  .ficha .mi.g { width: 30px; height: 30px; }
-  .puertosmios { padding: 7px 8px; }
-  .tasas { gap: 4px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .tasas .tasa small { font-size: 9.5px; white-space: normal; text-align: center; line-height: 1.05; }
-  .resp { flex-wrap: wrap; gap: 6px; }
   .masmenos button { min-width: 38px; min-height: 38px; font-size: 18px; }
   .abanico { padding: 10px 18px 4px; flex-wrap: wrap; justify-content: center; }
   .obras { gap: 8px; }
@@ -1217,24 +1144,7 @@ html, body { height: 100dvh; }
 .globoancla .globo .mi.g { width: 30px; height: 30px; margin: 0; }
 .globoancla .globo .mi.g .ico { object-fit: contain; border-radius: 0; }
 
-/* ---- Comercio: cada recurso es su carta, con el nombre. */
-.cartares { position: relative; display: flex; align-items: flex-end; width: 54px; height: 74px; flex: none; border-radius: 7px; overflow: hidden; border: 2px solid var(--c); background: #2c241a; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
-.cartares > svg { position: absolute; inset: 12% 14% 26%; width: 72%; height: 62%; }
-.cartares .arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cartares small { position: relative; z-index: 1; width: 100%; padding: 2px 0 3px; text-align: center; font: 600 10px/1.05 Georgia, serif; color: #f4ecd8; background: rgba(28, 22, 14, 0.82); }
-.ficha.carta { padding: 4px 4px 2px; border-bottom-width: 0; gap: 2px; }
-.trueque .ficha.carta, .trueque .bandeja .ficha.carta { height: auto; min-width: 0; }
-.trueque .fichas .ficha.carta .cartares { width: 100%; max-width: 62px; height: auto; aspect-ratio: 54 / 74; }
-.ficha.carta:disabled .cartares { filter: grayscale(0.9) brightness(0.6); }
-.ficha.carta.puesta .cartares { box-shadow: 0 0 10px 2px rgba(246, 217, 138, 0.7); }
-.lote.carta { flex-direction: column; gap: 3px; font-size: 16px; }
-.trueque .bandeja { min-height: 116px; }
 
-/* ---- Cambio con el banco disponible: el botón se enciende. */
-button.principal.vale { display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(#2f8a4a, #1c5c30); border: 2px solid #b6f5c4; color: #fff; font-size: 16px; padding: 9px 16px; box-shadow: 0 0 18px 4px rgba(90, 220, 130, 0.75); animation: bancoVale 1s ease-in-out infinite; }
-button.principal.vale:hover:not(:disabled) { background: linear-gradient(#3aa85a, #23703a); }
-button[data-a="banco"] .barco { width: 26px; height: 20px; flex: none; display: none; }
-button.principal.vale .barco { display: block; }
 @keyframes bancoVale { 50% { transform: scale(1.07); box-shadow: 0 0 30px 9px rgba(90, 220, 130, 0.95); } }
 .bancook { color: #9af0b0; }
 
@@ -1505,23 +1415,6 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
   .barras > .ajustes.resumen > button, .barras > .ajustes.resumen > .tenue { flex: 0 1 auto; margin-left: auto; }
   .caja.inicio > .linea { flex-wrap: nowrap; }
   .caja.inicio > .linea > .principal { flex: 1 1 auto; }
-  /* Comercio: todo en una pantalla. */
-  .comercio:has(.puertosmios) > .sub { display: none; }
-  .comercio .sub { margin: 4px 0; }
-  .puertosmios { margin: 8px 0 2px; padding: 6px 7px; }
-  .puertosmios p { font-size: 12px; margin-bottom: 4px; line-height: 1.2; }
-  .tasas .tasa { flex-direction: row; justify-content: center; gap: 3px; padding: 2px; }
-  .tasas .tasa .mi.g { width: 22px; height: 22px; }
-  .tasas .tasa small { display: none; }
-  .trueque h3 { margin: 4px 0 3px; font-size: 13.5px; }
-  .trueque .fichas .ficha.carta .cartares { aspect-ratio: 1; }
-  .trueque .ficha.carta { padding: 3px 2px 1px; }
-  .trueque .bandeja { min-height: 74px; padding: 4px 6px; flex-wrap: nowrap; }
-  .trueque .bandeja .ficha.carta .cartares { width: 50px; height: 48px; }
-  .trueque .flecha { font-size: 18px; margin: -2px 0 -6px; }
-  .comercio .msg { margin: 5px 0; font-size: 12.5px; line-height: 1.25; }
-  .comercio .linea.fin { flex-wrap: nowrap; margin-top: 6px; }
-  .comercio .linea.fin button { flex: 1 1 auto; padding: 8px 6px; font-size: 12.5px; }
   /* Bandidos */
   #colocar.bandidos > div { padding: 7px 10px 8px; }
   #colocar.bandidos svg { display: none; }
@@ -1545,8 +1438,6 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 /* Teléfono acostado: imperio a la izquierda y sus datos a la derecha, fichas angostas contra el borde. */
 @media (max-height: 520px) and (orientation: landscape) {
   html #ui #lateral { max-height: calc(100dvh - 60px); }
-  .trueque { grid-template-columns: 1fr auto 1fr; gap: 10px; }
-  .trueque .flecha { transform: none; }
   .laminaelige { width: 88px; }
   #ui.en-inicio #capa > .caja { max-height: calc(100dvh - 26px); }
   .skinstabs { flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; padding: 3px 2px; }
@@ -1587,13 +1478,6 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 @media (max-width: 840px), (max-height: 520px) { .globoancla .globo .carita { width: 42px; height: 42px; } }
 @media (prefers-reduced-motion: reduce) { .globo .carita svg, .globo .carita .gota { animation: none !important; } }
 
-/* Contraofertas. */
-.resp.contra { background: rgba(246, 217, 138, 0.14); flex-wrap: wrap; }
-.loscontra { display: flex; align-items: center; gap: 10px; }
-.loscontra > span { display: flex; align-items: center; gap: 5px; }
-.loscontra small { opacity: 0.75; font-size: 11.5px; }
-.loscontra i { font-style: normal; color: #f6d98a; font-size: 18px; }
-.contraoferta > .sub { display: flex; align-items: center; justify-content: center; gap: 6px; }
 
 /* Ayudamemoria: a la derecha, donde sale la ficha de lo que se toca. */
 #memo { position: absolute; top: 64px; right: 12px; width: 264px; max-height: calc(100dvh - 290px); display: flex; pointer-events: none !important; }
@@ -1625,9 +1509,6 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 @media (max-width: 840px), (max-height: 520px) {
   #memo { top: calc(92px + env(safe-area-inset-top)); left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); z-index: 31; }
   #memo .bloque { background: rgba(28, 24, 18, 0.97); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); }
-  .loscontra { flex: 1 1 100%; justify-content: center; }
-  .resp.contra > button { flex: 1 1 100%; }
-  .contraoferta:has(.trueque) > .sub { display: flex; }
 }
 @media (max-height: 520px) and (orientation: landscape) { #memo { top: calc(52px + env(safe-area-inset-top)); left: auto; width: min(320px, 46vw); max-height: calc(100dvh - 60px); } }
 /* Con el botón Ayuda son siete: en el celular van más juntos para que entren todos. */
@@ -1719,7 +1600,6 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
   /* El sonido se prende y se apaga desde la tuerca. Los demás botones se reparten el ancho. */
   #panel .esquina button[data-a=sonido] { display: none; }
   #colocar b { font-size: 15px; }
-  .trueque .fichas .ficha.carta { padding-bottom: 4px; }
 }
 @media (max-width: 840px) and (min-height: 521px) {
   #panel .esquina { gap: 4px; padding: 0 6px; }
@@ -1756,8 +1636,7 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 #descubre.visible { display: grid; }
 #descubre .gira { position: relative; width: min(230px, 56vw, 36vh); aspect-ratio: 900 / 1240; transform-style: preserve-3d; animation: descubreEntra 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards, descubreTiembla 0.16s linear 0.45s 6, descubreGira 0.55s cubic-bezier(0.3, 0, 0.2, 1) var(--v) both; }
 #descubre .gira > div { position: absolute; inset: 0; border-radius: 16px; overflow: hidden; backface-visibility: hidden; border: 3px solid #f6d98a; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); }
-#descubre .cara1 { transform: rotateY(180deg); display: grid; place-items: center; background: radial-gradient(circle, rgba(246, 217, 138, 0.25), transparent 60%), repeating-linear-gradient(45deg, #5a2f2a 0 12px, #6d3a33 12px 24px); }
-#descubre .cara1 span { width: 42%; aspect-ratio: 1; border-radius: 50%; border: 4px solid #f6d98a; box-shadow: 0 0 24px #f6d98a, inset 0 0 24px rgba(246, 217, 138, 0.6); }
+#descubre .cara1 { transform: rotateY(180deg); display: grid; place-items: center; }
 #descubre .cara2 { background: #2c241a; display: grid; place-items: center; }
 #descubre .cara2 svg { width: 60%; height: auto; }
 #descubre .cara2 .arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -1815,7 +1694,7 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .sello { position: relative; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; border: 3px solid #f6d98a; box-shadow: 0 0 10px rgba(246, 217, 138, 0.7); } .sello .arte { object-position: 50% 30%; }
 .opmano .revela { display: grid; gap: 8px; } .opmano .revela > div { display: flex; align-items: center; gap: 8px; } .opmano .revela > div > b { font: bold 20px Georgia, serif; color: #f6d98a; }
 .volteo { position: relative; width: 46px; height: 62px; border-radius: 6px; overflow: hidden; border: 2px solid #f6d98a; }
-.volteo i { position: absolute; inset: 0; z-index: 1; background: repeating-linear-gradient(45deg, #5a2f2a 0 5px, #6d3a33 5px 10px); }
+.volteo i { position: absolute; inset: 0; z-index: 1; }
 .opmano .volteo i { animation: destapa 5s calc(var(--i) * 0.6s) infinite; }
 @keyframes destapa { 0%, 20% { transform: none; } 32%, 92% { transform: translateY(-105%); } 100% { transform: none; } }
 
