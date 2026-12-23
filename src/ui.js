@@ -1291,12 +1291,13 @@ export function crearUI(h) {
       const editar = n => (import.meta.env.DEV ? `<button data-a="soneditar" data-v="${n}" title="Abre ${n} en el editor de pistas">Editar</button>` : '');
       let hechos = 0, propuestos = 0, total = 0;
       const cuerpo = grupos.map(g => `<section class="songrupo"><h4>${g.nombre}</h4><div class="sonlista">${g.lista.map(v => {
-        const listo = (SONIDOS_SKIN[g.id] || {})[v.id], n = listo || (SONIDOS_PROPUESTOS[g.id] || {})[v.id];
-        total++; if (listo) hechos++; else if (n) propuestos++;
-        return `<article class="${listo ? '' : n ? 'propuesto' : 'falta'}">${fotoSkin(g.id, v)}<b>${v.nombre}</b>
-          <div class="achips">${n ? `<button class="on" data-a="sonprobar" data-v="${n}" title="${n}.mp3">${listo ? 'En la partida' : 'Propuesta'}</button>` : '<span>Falta</span>'}<button data-a="sonprobar" data-v="${hoy(g)}" title="El del material, sin skin">Original</button>${n ? editar(n) : ''}</div></article>`;
+        const listo = (SONIDOS_SKIN[g.id] || {})[v.id], n = listo, nuevos = (SONIDOS_PROPUESTOS[g.id] || {})[v.id] || [];
+        total++; if (listo) hechos++;
+        propuestos += nuevos.length;
+        return `<article class="${nuevos.length ? 'propuesto' : listo ? '' : 'falta'}">${fotoSkin(g.id, v)}<b>${v.nombre}</b>
+          <div class="achips">${n ? `<button class="on" data-a="sonprobar" data-v="${n}" title="${n}.mp3">En la partida</button>` : '<span>Falta</span>'}<button data-a="sonprobar" data-v="${hoy(g)}" title="El del material, sin skin">Original</button>${n ? editar(n) : ''}</div>${nuevos.map(([a, nombre], i) => `<div class="achips"><button data-a="sonprobar" data-v="${a}" title="${a}.mp3">${i + 1}. ${nombre}</button>${editar(a)}</div>`).join('')}</article>`;
       }).join('')}</div></section>`).join('');
-      return barra + panel('Sonidos de las skins', `<p class="anota">${hechos} de ${total} con sonido propio${propuestos ? ` y ${propuestos} con una propuesta para revisar (borde punteado)` : ''}. En la partida suenan al tocar la casilla o la amenaza. "Original" es el que suena sin skin. Tocar el mismo otra vez lo corta.${import.meta.env.DEV ? ' "Editar" lo abre en el editor de pistas.' : ''}</p>${cuerpo}`, { clase: 'alto', extra: '<button data-a="sonprobar" data-v="">Cortar</button>' });
+      return barra + panel('Sonidos de las skins', `<p class="anota">${hechos} de ${total} con sonido propio${propuestos ? `. Hay ${propuestos} opciones nuevas para elegir (borde punteado)` : ''}. En la partida suenan al tocar la casilla o la amenaza. "Original" es el que suena sin skin. Tocar el mismo otra vez lo corta.${import.meta.env.DEV ? ' "Editar" lo abre en el editor de pistas.' : ''}</p>${cuerpo}`, { clase: 'alto', extra: '<button data-a="sonprobar" data-v="">Cortar</button>' });
     }
     if (as.pag === 'marcos') {
       // Marcos propuestos, puestos alrededor de un panel y un recuadro de muestra con los materiales reales.

@@ -1710,7 +1710,8 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .sonlista { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .sonlista article { display: grid; gap: 5px; padding: 6px; text-align: center; background: rgba(255, 255, 255, 0.05); border: 1px solid #6b5a3c; border-radius: 8px; }
 .sonlista article.falta { opacity: 0.6; }
-.sonlista article.propuesto { border: 1px dashed #f6d98a; }
+.sonlista article.propuesto { border: 1px dashed #f6d98a; grid-column: span 2; align-content: start; }
+.sonlista article.propuesto img { max-width: 200px; justify-self: center; }
 .sonlista img { width: 100%; aspect-ratio: 264 / 190; border-radius: 6px; background: linear-gradient(#3f86a8, #2a5d7c); }
 .sonlista b { font-size: 13.5px; }
 .sonlista .achips { justify-content: center; align-items: center; }

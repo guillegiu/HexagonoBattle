@@ -248,7 +248,8 @@ export const SONIDOS_SKIN = {
   desierto: hexes('agujero movedizas oasis ovni gusano'),
   bandidos: { dragon: 'bandido-dragon', tormenta: 'bandido-tormenta', tornado: 'bandido-tornado', helada: 'bandido-helada', goblins: 'bandido-goblins', incendio: 'bandido-incendio', toxica: 'bandido-toxica', aranas: 'bandido-aranas', lobos: 'bandido-lobos', selva: 'bandido-selva' },
 };
-// Las que esperan revisión en Assets, con la misma forma. La aprobada pasa a la lista de arriba.
+// Las que esperan revisión en Assets: varias por skin, cada una con su archivo y su nombre. La elegida pasa a la lista de arriba.
+// Por ejemplo: { bandidos: { tornado: [['bandido-tornado-2', 'Rugido grave']] } }.
 export const SONIDOS_PROPUESTOS = {};
 // Grabados más fuerte que el resto: suenan a la mitad para quedar parejos.
 const FUERTES = new Set(['hex-corral', 'hex-zombis', 'hex-volcan', 'hex-ovni', 'hex-gusano', 'bandido-tormenta', 'bandido-helada']);

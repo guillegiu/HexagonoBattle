@@ -29,11 +29,12 @@ const sonidos = [
   ['bandido-aranas', 'Arañas', [['bandido_spiders', 0]]],
   ['bandido-lobos', 'Lobos', [['bandido_lobos', 0]]],
   ['bandido-selva', 'Plantas carnívoras', [['bandido_planta_carnivora', 0], ['gigantye plants 2', 0, true]]],
+  ['bandido-tornado', 'Tornado', [['eleven-bandido-tornado-4', 0]]],
   ['hex-corral', 'Corral', [['chickenhexagon_sound', 0]]],
   ['hex-zombis', 'Ovejas zombi', [['zombiessheephexangon', 0], ['oveja_original', 0, true]]],
   // Hechos con ElevenLabs.
   ...[
-    ['bandido-dragon', 'Dragón'], ['bandido-tormenta', 'Tormenta'], ['bandido-tornado', 'Tornado'], ['bandido-helada', 'Témpano de hielo'],
+    ['bandido-dragon', 'Dragón'], ['bandido-tormenta', 'Tormenta'], ['bandido-helada', 'Témpano de hielo'],
     ['hex-cerezos', 'Cerezos japoneses'], ['hex-halloween', 'Bosque de Halloween'], ['hex-nevado', 'Bosque nevado'], ['hex-otono', 'Bosque de otoño'],
     ['hex-alfareria', 'Taller de alfarero'], ['hex-canon', 'Cañón rojo'], ['hex-volcanico', 'Barro volcánico'], ['hex-pantano', 'Pantano'],
     ['hex-maiz', 'Maizal'], ['hex-bambu', 'Bambuzal con pandas'], ['hex-girasoles', 'Girasoles'], ['hex-calabazar', 'Calabazar de Halloween'], ['hex-arrozal', 'Arrozal en terrazas'],
