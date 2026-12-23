@@ -68,20 +68,27 @@ function crearDelfin() {
 
 function crearKraken() {
   const g = new THREE.Group(), piel = M(0x9c3350), manchas = M(0x6e2140), ventosa = M(0xf2b8a8), tentaculos = [];
-  const cabeza = new THREE.Group();
-  g.add(cabeza);
-  poner(cabeza, new THREE.IcosahedronGeometry(0.62, 2), piel, 0, 0.1, 0).scale.set(1, 1.35, 0.95);
-  // La cara va en un grupo inclinado hacia arriba: la cámara siempre mira desde lo alto.
-  const frente = new THREE.Group();
-  frente.rotation.x = -0.95;
-  cabeza.add(frente);
-  for (const [x, y, z, r] of [[0.2, 0.72, 0.3, 0.13], [-0.28, 0.6, 0.32, 0.1], [0, 0.9, 0.02, 0.15], [0.45, 0.4, -0.2, 0.14], [-0.42, 0.5, -0.22, 0.16]]) poner(cabeza, new THREE.IcosahedronGeometry(r, 1), manchas, x, y, z).scale.z = 0.7;
-  const ojo = M(0xffd23e, { emissive: 0xffa200, emissiveIntensity: 0.8 }), pupila = M(0x1a0a10);
-  for (const s of [1, -1]) {
-    poner(frente, new THREE.IcosahedronGeometry(0.17, 2), ojo, s * 0.27, 0.12, 0.58);
-    poner(frente, new THREE.IcosahedronGeometry(0.075, 1), pupila, s * 0.27, 0.12, 0.72).scale.set(0.55, 1.5, 0.6);
-    const ceja = poner(frente, new THREE.BoxGeometry(0.36, 0.09, 0.2), manchas, s * 0.28, 0.29, 0.6);
-    ceja.rotation.z = s * 0.38;
+  // En el medio asoma solo la boca: un montículo de carne con el labio arriba, la garganta oscura y tres coronas de dientes.
+  const boca = new THREE.Group(), carne = M(0xc2455f), diente = M(0xf6ecd2), coronas = [];
+  g.add(boca);
+  const lado = (r1, r2, h, m, y, cara = THREE.FrontSide) => { const c = m.clone(); c.side = cara; return poner(boca, new THREE.CylinderGeometry(r1, r2, h, 18, 1, true), c, 0, y, 0); };
+  lado(0.7, 0.98, 0.7, piel, 0.1);
+  poner(boca, new THREE.TorusGeometry(0.66, 0.12, 8, 22).rotateX(Math.PI / 2), carne, 0, 0.45, 0);
+  lado(0.62, 0.24, 0.42, M(0x7a1830), 0.24, THREE.BackSide);
+  poner(boca, new THREE.CylinderGeometry(0.3, 0.3, 0.02, 16), M(0x14040a), 0, 0.05, 0);
+  for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3; poner(boca, new THREE.IcosahedronGeometry(0.07 + (i % 3) * 0.03, 0), manchas, Math.sin(a) * 0.82, 0.18 + (i % 2) * 0.12, Math.cos(a) * 0.82); }
+  // Cada diente gira sobre su encía: la corona se abre y se cierra hacia el centro.
+  for (const [n, r, y, alto, ancho, cierre] of [[13, 0.62, 0.5, 0.36, 0.075, 0.55], [10, 0.5, 0.36, 0.26, 0.06, 0.8], [7, 0.36, 0.2, 0.18, 0.05, 0.95]]) {
+    const dientes = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r, eje = new THREE.Group(), encia = new THREE.Group();
+      eje.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
+      eje.rotation.y = a;
+      const h = alto * (i % 2 ? 0.78 : 1);
+      poner(encia, new THREE.ConeGeometry(ancho, h, 6), diente, 0, h / 2, 0);
+      eje.add(encia); boca.add(eje); dientes.push(encia);
+    }
+    coronas.push({ dientes, cierre });
   }
   const TRAMO = 0.24, N = 10;
   for (let i = 0; i < 8; i++) {
@@ -101,7 +108,7 @@ function crearKraken() {
     g.add(base);
     tentaculos.push({ base, huesos, fase: i * 1.9 });
   }
-  g.userData.partes = { cabeza, tentaculos };
+  g.userData.partes = { boca, coronas, tentaculos };
   return g;
 }
 
@@ -269,14 +276,19 @@ export class Oceano {
     });
   }
 
-  // Primero los tentáculos, después la cabeza; sacude, golpea el agua y se hunde.
+  // Primero los tentáculos, después la boca en el medio; muerde, golpea el agua y se hunde.
   moverKraken(v, t) {
-    const o = this.kraken, { cabeza, tentaculos } = o.userData.partes, k = v.t / v.dur;
+    const o = this.kraken, { boca, coronas, tentaculos } = o.userData.partes, k = v.t / v.dur;
     o.visible = true;
     const sale = tramo(k, 0.12, 0.27) - tramo(k, 0.82, 0.93);
-    cabeza.position.y = -1.6 + sale * 1.95 + Math.sin(t * 1.6) * 0.06;
-    cabeza.rotation.set(Math.sin(t * 1.1) * 0.06, Math.sin(t * 0.7) * 0.25, Math.sin(t * 1.3) * 0.05);
-    if (k > 0.14) this.una('cabeza', () => this.salpicar(v.x, v.z, 1.7, 30));
+    boca.visible = sale > 0.01;
+    boca.position.y = -1.2 + sale * 1.3 + Math.sin(t * 1.6) * 0.05;
+    // Apenas inclinada hacia quien juega, para que se vean la garganta y los dientes.
+    boca.rotation.set(0.2 + Math.sin(t * 1.1) * 0.05, Math.sin(t * 0.5) * 0.3, Math.sin(t * 1.3) * 0.05);
+    // Mordisco: abre despacio y cierra de golpe.
+    const m = (t * 0.55) % 1, cierra = m < 0.62 ? 0.12 + 0.1 * Math.sin(t * 5) : Math.sin(((m - 0.62) / 0.38) * Math.PI);
+    coronas.forEach(({ dientes, cierre }, i) => { for (const d of dientes) d.rotation.x = -cierre * (0.25 + 0.85 * Math.max(0, cierra)) - i * 0.08; });
+    if (k > 0.14) this.una('boca', () => this.salpicar(v.x, v.z, 1.7, 30));
     if (k > 0.86) this.una('chau', () => this.salpicar(v.x, v.z, 1.9, 34));
     tentaculos.forEach(({ base, huesos, fase }, i) => {
       const s = tramo(k, i * 0.018, 0.13 + i * 0.018) - tramo(k, 0.84 + i * 0.012, 0.95 + i * 0.006);

@@ -288,7 +288,7 @@ export const VIAJEROS = {
   roma: [{ id: 'gladiador', nombre: 'Gladiador', talla: 1.25, crear: gladiador }, { id: 'leon', nombre: 'León del coliseo', talla: 1.1, crear: leon }],
   china: [{ id: 'dragon', nombre: 'Danza del dragón', talla: 1.05, crear: dragonDanza }, { id: 'panda', nombre: 'Panda', talla: 1.15, crear: col => panda({ col }) }],
   maya: [{ id: 'jaguar', nombre: 'Jaguar', talla: 1.15, crear: jaguar }, { id: 'pelotero', nombre: 'Jugador de pelota', talla: 1.25, crear: pelotero }],
-  india: [{ id: 'tigre', nombre: 'Tigre de Bengala', talla: 1.1, crear: tigre }, { id: 'encantador', nombre: 'Encantador de serpientes', talla: 1.2, crear: encantador }],
+  india: [{ id: 'tigre', nombre: 'Tigre', talla: 1.1, crear: tigre }, { id: 'encantador', nombre: 'Encantador de serpientes', talla: 1.2, crear: encantador }],
   orcos: [{ id: 'huargo', nombre: 'Goblin en huargo', talla: 1, crear: huargo }, { id: 'trol', nombre: 'Trol con garrote', talla: 1.1, crear: trol }],
   muertos: [{ id: 'parca', nombre: 'La Parca', talla: 1.05, crear: parca }, { id: 'huesos', nombre: 'Marcha de esqueletos', talla: 1.1, crear: marchaHuesos }],
   elfos: [{ id: 'unicornio', nombre: 'Unicornio', talla: 1.05, crear: unicornio }, { id: 'ent', nombre: 'Ent con un hada', talla: 1.05, crear: ent }],

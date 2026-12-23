@@ -293,7 +293,7 @@ export const sonido = {
     tono(95, 0, 1.3, { vol: 0.6, hasta: 26 });
     golpe(0, 0.9, { vol: 0.5, f: 1800, q: 0.5, filtro: 'lowpass', hasta: 90 });
   }),
-  // Mudanza de los bandidos: cada tipo suena distinto al salir, viajar y llegar.
+  // Mudanza de la amenaza: cada tipo suena distinto al salir, viajar y llegar.
   mudanza: con((id, fase) => {
     const r = Math.random, sale = fase === 'sale', viaja = fase === 'viaja';
     const pasos = (n, sep, f, vol) => { for (let i = 0; i < n; i++) golpe(i * sep + r() * 0.03, 0.06, { vol, f: f + r() * 120, q: 1.2, filtro: 'lowpass' }); };
@@ -323,6 +323,12 @@ export const sonido = {
     } else if (id === 'tormenta') {
       if (!sale && !viaja) golpe(0, 0.12, { vol: 0.45, f: 3500, q: 0.5, filtro: 'highpass' });
       golpe(0, viaja ? 2 : 1.3, { vol: viaja ? 0.2 : 0.4, f: 240, q: 0.7, filtro: 'lowpass', hasta: 50 });
+    } else if (id === 'tornado') {
+      // Viento que sube y baja, con maderas que crujen.
+      golpe(0, viaja ? 2.3 : 1.2, { vol: viaja ? 0.34 : 0.26, f: 260, q: 1.1, hasta: viaja ? 720 : 180 });
+      golpe(0, viaja ? 2.3 : 1, { vol: 0.09, f: 900, q: 4, hasta: viaja ? 1900 : 500 });
+      for (let i = 0; i < (viaja ? 9 : 4); i++) golpe(0.2 + i * 0.22 + r() * 0.1, 0.05, { vol: 0.13, f: 700 + r() * 700, q: 2.5 });
+      if (!sale && !viaja) llegada();
     } else if (id === 'selva') {
       if (viaja) golpe(0, 1.4, { vol: 0.3, f: 160, q: 1, filtro: 'lowpass', hasta: 90 });
       else { if (!sale) llegada(); for (let i = 0; i < 12; i++) golpe(i * 0.08, 0.05, { vol: 0.12, f: 900 + r() * 900, q: 2.5 }); }

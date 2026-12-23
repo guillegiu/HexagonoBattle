@@ -2,6 +2,7 @@
 // Cada variante: { id, nombre, nota, color (del suelo), crear(g, rnd) }. Lo que se mueve va en g.userData.animar(t, dt).
 
 import * as THREE from 'three';
+import { correrEntero, despejar } from './despejar.js';
 import { M, poner, caja, cil, cono, cupula, tejado } from './modelos.js';
 import { lugares, FICHA_Z } from './piezas.js';
 import { fundir, aligerar } from './construcciones.js';
@@ -746,10 +747,13 @@ export const FUTUROS = {
   desierto: DESIERTOS,
 };
 
-export function crearFuturo(v, rnd = Math.random) {
+export function crearFuturo(v, rnd = Math.random, zonas = [], caidos = null) {
   const g = new THREE.Group();
   v.crear(g, rnd);
+  const entera = FUTUROS.desierto.includes(v);
+  if (!entera) despejar(g, zonas, caidos);
   aligerar(g);
+  if (entera) correrEntero(g, zonas);
   // Lo muy chico no proyecta sombra: no se nota y alivia bastante el dibujo.
   g.traverse(o => {
     if (!o.isMesh) return;

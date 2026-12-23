@@ -3,6 +3,7 @@
 // Las esquinas quedan libres para los pueblos y la ficha del número, a la vista.
 
 import * as THREE from 'three';
+import { despejar } from './despejar.js';
 import { M, poner, caja, cil, cono } from './modelos.js';
 import { FICHA_Z, lugares } from './piezas.js';
 import { conMando } from './mando.js';
@@ -41,7 +42,7 @@ function copias(k, g, geo, m, n, mover) {
   im.frustumCulled = false;
   s.add(im);
   const paso = t => {
-    for (let i = 0; i < n; i++) { o.rotation.set(0, 0, 0); mover(o, i, t); if (k.nivel && conNivel) o.scale.multiplyScalar(k.nivel(parte, o.position.x, o.position.z)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
+    for (let i = 0; i < n; i++) { o.rotation.set(0, 0, 0); mover(o, i, t); if (conNivel && k.zonas && o.position.y < 0.45 && k.zonas.some(w => Math.hypot(o.position.x - w.x, o.position.z - w.z) < w.r)) o.scale.setScalar(0.0001); if (k.nivel && conNivel) o.scale.multiplyScalar(k.nivel(parte, o.position.x, o.position.z)); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
     im.instanceMatrix.needsUpdate = true;
   };
   paso(0);
@@ -220,6 +221,7 @@ function dragon(k, g) {
   const sopla = t => Math.max(0, Math.min(1, Math.sin(t * 1.1) * 3 - 1.2));
   [[0xff5a14, 1], [0xffc83a, 0.6]].forEach(([c, e]) => copias(k, boca, new THREE.IcosahedronGeometry(1, 0), brasaMat(c, 0.9), 16, (o, i, t) => { const u = (t * 1.6 + i / 16) % 1; o.position.set(Math.sin(i * 5) * u * 0.07, -u * 0.36, u * 0.17 + Math.cos(i * 3) * u * 0.05); o.scale.setScalar(sopla(t) * e * (0.012 + u * 0.055) * (1 - u * u * 0.6) + 0.0001); }));
   k.vivos.push(t => { for (const { a, s } of alas) a.rotation.z = s * (0.1 + Math.sin(t * 2.4) * 0.28); cu.rotation.set(Math.sin(t * 1.1) * 0.12, Math.sin(t * 0.7) * 0.28 * (1 - sopla(t)), 0); });
+  for (const o of g.children) if (o.userData.parte !== 'manto') o.userData.entero = true;
   llamas(k, g, [[-0.62, 0, 0.18, 0.15], [0.64, 0, 0.14, 0.17], [0.5, 0, -0.5, 0.15], [-0.3, 0, 0.66, 0.11], [0.33, 0, 0.64, 0.12]]);
   sube(k, g, 16, { color: 0xffa02a, tam: 0.011, alto: 0.7, vel: 0.4 });
   senal(k, g, 0x2a120a, s => { const q = en(s, 0, 0.035, 0, 1.75, -0.005); q.rotation.x = 0.25; cabezaDragon(q, M(0xd23a28), osc); });
@@ -342,9 +344,79 @@ function tormenta(k, g) {
   // Rayos que se turnan, con su fogonazo en el suelo.
   [[-0.32, -0.12], [0.36, -0.2], [0.05, 0.02], [-0.1, -0.5]].forEach(([x, z], i) => { const r = suelto(g, x, 0.33, z); rayo(r, 0.62, brasaMat(0xfff3a0, 1)); const h = suelto(g, x, 0.02, z); sinSombra(poner(h, new THREE.CircleGeometry(0.17, 18).rotateX(-Math.PI / 2), brasaMat(0xfff0a0, 0.5))); r.userData.parte = h.userData.parte = 'rayo'; k.vivos.push(t => { const u = (t * 0.8 + i * 0.25) % 1, on = u < 0.1 || (u > 0.14 && u < 0.2); r.visible = h.visible = on; r.scale.x = i % 2 ? -1 : 1; }); });
   for (const [x, z, r] of [[-0.42, 0.32, 0.1], [0.45, 0.25, 0.12], [0.2, -0.05, 0.09], [-0.5, -0.25, 0.1]]) cil(g, r, r, 0.014, 14, mat(0x4f7fa8, { roughness: 0.1, metalness: 0.2 }), x, 0, z).scale.z = 0.7;
-  // Remolinos en los bordes, como barrera.
-  lados(1, (x, z, rot, i) => { const s = suelto(g, x * 0.96, 0, z * 0.96), m = mat(0xa8b8cc, { transparent: true, opacity: 0.6, side: THREE.DoubleSide }); for (let j = 0; j < 5; j++) { const a = poner(s, new THREE.TorusGeometry(0.022 + j * 0.018, 0.0085, 4, 14, 5.2).rotateX(Math.PI / 2), m, Math.sin(j) * 0.01, 0.025 + j * 0.05, 0); a.rotation.y = j; a.receiveShadow = false; } fundir(s); s.userData.parte = 'remolino'; k.vivos.push(t => { s.rotation.y = -t * 5 + i; s.position.x = x * 0.96 + Math.sin(t * 0.9 + i) * 0.06 * Math.cos(rot); s.position.z = z * 0.96 - Math.sin(t * 0.9 + i) * 0.06 * Math.sin(rot); }); });
   senal(k, g, 0x1c2638, s => { for (const [x, y, r] of [[-0.08, 0.085, 0.065], [0.0, 0.11, 0.08], [0.085, 0.085, 0.062]]) bola(s, r, nube[2], x, y, 0.02, 0.8); const q = en(s, 0, 0.075, 0, 1, -0.045); rayo(q, 0.26, luz(0xffd83a, 0.9)); }, 1.32);
+}
+
+// ---------- Tornado
+
+// Centro del embudo a cada altura (u de 0 a 1): se tuerce como una soga.
+const eje = (u, t) => [Math.sin(t * 1.5 + u * 3.6) * 0.075 * (0.25 + u), Math.cos(t * 1.15 + u * 2.9) * 0.055 * (0.25 + u)];
+const anchoEmbudo = u => 0.05 + 0.4 * Math.pow(u, 1.55);
+function tornado(k, g) {
+  manto(g, 0x2a2118, 0.5);
+  const tierra = M(0x5a4630), madera = M(0x7a5a38), T = 1.02;
+  // El surco en espiral que fue dejando y cercos arrancados en los bordes.
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) {
+    const a = j * 2.09 + i * 0.3, r = 0.2 + i * 0.075, p = bola(g, 0.05 - i * 0.004, tierra, Math.cos(a) * r, 0.004, -0.12 + Math.sin(a) * r, 0.35);
+    p.scale.x = 1.9; p.rotation.y = -a - 0.9;
+  }
+  lados(3, (x, z, rot, i) => { const p = caja(g, 0.05, 0.13 + (i % 3) * 0.03, 0.022, madera, x, -0.01, z); p.rotation.set(Math.sin(i * 2.3) * 0.55, rot, Math.cos(i * 3.1) * 0.6); if (i % 2) barra(g, [x, 0.02, z], [x * 0.86 + Math.sin(i) * 0.09, 0.012, z * 0.86 + Math.cos(i) * 0.09], 0.014, 0.011, madera, 4); });
+  const n = suelto(g, 0, 0, -0.13);
+  n.userData.parte = 'tornado';
+  // El embudo: aros abiertos apilados que giran, más rápido cuanto más abajo.
+  const piel = (color, opacidad) => mat(color, { transparent: true, opacity: opacidad, side: THREE.DoubleSide, depthWrite: false });
+  const capa = (color, opacidad, copiasN, grosor, extra, vuelta) => copias(k, n, new THREE.TorusGeometry(1, grosor, 5, 20, 5.1).rotateX(Math.PI / 2), piel(color, opacidad), copiasN, (o, i, t) => {
+    const u = (i + 0.5) / copiasN, [x, z] = eje(u, t), r = anchoEmbudo(u) * extra * (1 + Math.sin(t * 4 + i * 1.3) * 0.04);
+    o.position.set(x, 0.03 + u * T, z);
+    o.rotation.set(Math.sin(t * 2 + i) * 0.09, -t * (9 - u * 5) * vuelta + i * 0.8, Math.cos(t * 1.7 + i) * 0.09);
+    o.scale.set(r, r * 0.55 + 0.035, r);
+  });
+  capa(0x7d858e, 0.72, 17, 0.17, 1, 1);
+  capa(0xcdd3d8, 0.5, 12, 0.1, 1.13, 1.25);
+  capa(0x3a4048, 0.8, 14, 0.2, 0.72, 0.8);
+  // Jirones de nube que giran en la boca, sin taparla: el tablero se mira desde arriba.
+  const nube = suelto(n, 0, T + 0.05, 0), gris = [M(0x69717a), M(0x858d96), M(0x555c65)];
+  for (let i = 0; i < 17; i++) { const a = i * TAU / 17, r = 0.47 + (i % 3) * 0.035, p = bola(nube, 0.12 - (i % 4) * 0.014, gris[i % 3], Math.cos(a) * r, (i % 2) * 0.04, Math.sin(a) * r, 0.5); p.scale.x = 1.45; p.rotation.y = Math.PI / 2 - a; }
+  fundir(nube);
+  k.vivos.push(t => { const [x, z] = eje(1, t); nube.position.set(x, T + 0.02, z); nube.rotation.y = -t * 2.2; });
+  // Polvo que se levanta alrededor del pie.
+  copias(k, n, new THREE.IcosahedronGeometry(1, 1), piel(0xb09a78, 0.5), 22, (o, i, t) => {
+    const u = (t * 0.75 + i * 0.618) % 1, a = i * 2.4 - t * 3.4, r = 0.13 + u * 0.3;
+    o.position.set(Math.cos(a) * r, 0.04 + u * 0.16, Math.sin(a) * r);
+    o.scale.setScalar((0.03 + u * 0.06) * Math.sin(u * Math.PI) + 0.0001);
+  });
+  // Lo que se lleva: tablones y hojas que suben girando y salen despedidos arriba.
+  const vuela = (geo, m, cuantos, vel, lejos, f) => copias(k, n, geo, m, cuantos, (o, i, t) => {
+    const u = (t * vel + i / cuantos + f) % 1, a = -t * (4.6 - u * 2) + i * 2.4, [x, z] = eje(u, t), r = anchoEmbudo(u) * 1.12 + lejos + Math.sin(i * 5) * 0.03;
+    o.position.set(x + Math.cos(a) * r, 0.06 + u * T * 0.94, z + Math.sin(a) * r);
+    o.rotation.set(t * 5 + i, a, t * 3.7 + i * 2);
+    o.scale.setScalar(Math.min(1, u * 9, (1 - u) * 6) + 0.0001);
+  });
+  vuela(new THREE.BoxGeometry(0.11, 0.012, 0.028), madera, 12, 0.21, 0.02, 0);
+  vuela(new THREE.BoxGeometry(0.035, 0.004, 0.022), M(0x6fa23c), 20, 0.3, 0.05, 0.37);
+  vuela(new THREE.DodecahedronGeometry(0.022, 0), M(0x8a8078), 9, 0.26, 0, 0.7);
+  // Un techo entero y una vaca dando vueltas.
+  const gira = (q, alto, vel, f) => k.vivos.push(t => {
+    const u = alto + Math.sin(t * 0.9 + f) * 0.1, a = -t * vel + f, [x, z] = eje(u, t), r = anchoEmbudo(u) + 0.13;
+    q.position.set(x + Math.cos(a) * r, 0.04 + u * T, z + Math.sin(a) * r);
+    q.rotation.set(Math.sin(t * 1.9 + f) * 0.7, -a + t * 0.6, Math.cos(t * 1.4 + f) * 0.6);
+  });
+  const techo = suelto(n), teja = M(0xb5482e);
+  for (const s of [-1, 1]) caja(techo, 0.16, 0.012, 0.075, teja, 0, 0, s * 0.03).rotation.x = s * 0.75;
+  caja(techo, 0.166, 0.014, 0.014, M(0x7a2c1a), 0, 0.018, 0);
+  fundir(techo); gira(techo, 0.66, 2.1, 2.2);
+  const vaca = suelto(n), blanco = M(0xf4efe6), negro = M(0x2a2420);
+  caja(vaca, 0.105, 0.055, 0.052, blanco); caja(vaca, 0.04, 0.03, 0.054, negro, -0.02, 0.027, 0); caja(vaca, 0.022, 0.02, 0.054, negro, 0.035, 0.012, 0);
+  caja(vaca, 0.042, 0.038, 0.036, blanco, 0.068, 0.035, 0); caja(vaca, 0.014, 0.022, 0.03, M(0xe8a0a0), 0.093, 0.035, 0);
+  for (const s of [-1, 1]) { cono(vaca, 0.006, 0.02, 4, HUESO(), 0.064, 0.072, s * 0.015); caja(vaca, 0.01, 0.01, 0.016, negro, 0.056, 0.06, s * 0.024); bola(vaca, 0.005, negro, 0.084, 0.06, s * 0.0185); for (const x of [-0.04, 0.036]) cil(vaca, 0.007, 0.006, 0.045, 5, x > 0 ? blanco : negro, x, -0.042, s * 0.018); }
+  barra(vaca, [-0.052, 0.045, 0], [-0.085, 0.03, 0.012], 0.004, 0.003, blanco, 4);
+  vaca.scale.setScalar(1.35); fundir(vaca); gira(vaca, 0.36, 2.6, 0);
+  // Todo el tornado se pasea un poco, sin pararse sobre el número.
+  k.vivos.push(t => { n.rotation.set(Math.sin(t * 0.8) * 0.05, 0, Math.sin(t * 0.6) * 0.07); });
+  senal(k, g, 0x2b333c, s => {
+    const claro = M(0xe4e8ec), osc = M(0x9aa4ae);
+    for (let i = 0; i < 6; i++) { const w = 0.05 + i * 0.024, a = poner(s, new THREE.TorusGeometry(w, 0.017, 6, 16), i % 2 ? osc : claro, Math.sin(i * 1.3) * 0.022, -0.125 + i * 0.05, 0.03); a.rotation.x = Math.PI / 2 - 0.25; }
+  }, 1.78);
 }
 
 // ---------- Selva viva
@@ -507,17 +579,25 @@ export const BLOQUEOS = [
   { id: 'toxica', nombre: 'Nube tóxica', nota: 'Gas venenoso con cara de calavera, gotas de ácido, charcos que burbujean y barriles que pierden.', crear: nubeToxica },
   { id: 'aranas', nombre: 'Arañas', nota: 'Una reina colgada de su tela, crías y presas envueltas.', crear: aranas },
   { id: 'lobos', nombre: 'Lobos', nota: 'La manada ronda el número mientras el jefe aúlla desde la roca.', crear: lobos },
-  { id: 'tormenta', nombre: 'Tormenta', nota: 'Nubarrón con lluvia, rayos que caen de a uno y remolinos en los bordes.', crear: tormenta },
+  { id: 'tormenta', nombre: 'Tormenta', nota: 'Nubarrón con lluvia, charcos y rayos que caen de a uno.', crear: tormenta },
+  { id: 'tornado', nombre: 'Tornado', nota: 'Un embudo enorme que gira sobre la casilla y se lleva tablones, hojas, un techo y hasta una vaca.', crear: tornado },
   { id: 'selva', nombre: 'Plantas carnívoras', nota: 'Enredaderas que trepan, cruzan en arco y cubren toda la casilla, con bocas que muerden.', crear: selva },
   { id: 'helada', nombre: 'Témpano de hielo', nota: 'Un témpano enorme que flota en agua helada, pierde pedazos y tiene pingüinos alrededor.', crear: hielos },
 ];
 
-export function crearBloqueoNuevo(v) {
+// zonas: círculos de las ciudades vecinas y del número, que quedan libres.
+export function crearBloqueoNuevo(v, zonas = []) {
   const g = new THREE.Group();
   let s = 7;
   for (const c of v.id) s = (s * 31 + c.charCodeAt(0)) >>> 0;
-  const k = { raiz: g, vivos: [], rnd: () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; } };
+  const k = { raiz: g, zonas, vivos: [], rnd: () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; } };
   v.crear(k, g);
+  if (zonas.length) {
+    const mover = k.vivos;
+    g.userData.animar = t => { for (const f of mover) f(t); };
+    despejar(g, zonas);
+    k.vivos = [g.userData.animar];
+  }
   fundir(g);
   conMando(g, t => { for (const f of k.vivos) f(t); }, k);
   g.userData.animar(0);

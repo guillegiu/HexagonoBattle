@@ -1764,3 +1764,5 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
   #panel .manofila { position: static; }
   #panel .manofila .mispv { bottom: auto; top: 6px; left: calc(8px + env(safe-area-inset-left)); height: 29px; }
 }
+
+.dosfilas { display: flex; flex-wrap: wrap; gap: 8px 22px; }

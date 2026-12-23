@@ -255,10 +255,10 @@ function ajustarAdornos(g, a, b) {
 export function crearCaminoNuevo(civ, color, conAnimal) {
   const c = CAMINOS[civ], g = new THREE.Group(), tramo = { centro: 0, alcance: 0.19 };
   let calzada = null, clave = null;
-  g.userData.recortar = (n1, n2) => {
+  g.userData.recortar = (n1, n2, punta = PUNTA) => {
     if (clave === n1 + ':' + n2) return;
     clave = n1 + ':' + n2;
-    const a = -PUNTA[n1], b = PUNTA[n2];
+    const a = -punta[n1], b = punta[n2];
     if (calzada) { g.remove(calzada.g); calzada.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     calzada = armar(color, (k, q) => {
       const ad = en(q, 0, 0);
@@ -267,8 +267,10 @@ export function crearCaminoNuevo(civ, color, conAnimal) {
       c.piso(k, q, a, b); c.borde(k, q, a, b);
     });
     g.add(calzada.g);
-    tramo.centro = (a + b) / 2;
-    tramo.alcance = Math.max(0.03, (b - a) / 2 - 0.11);
+    // Con ciudades grandes el tramo es corto: el viajero aprovecha también el cruce de la otra punta.
+    const corto = punta !== PUNTA && b - a < 0.45, a2 = corto && !n1 ? a - 0.14 : a, b2 = corto && !n2 ? b + 0.14 : b;
+    tramo.centro = (a2 + b2) / 2;
+    tramo.alcance = Math.max(0.03, (b2 - a2) / 2 - 0.11);
   };
   g.userData.recortar(0, 0);
   const viaje = ponerViajero(g, civ, calzada.k.col, conAnimal, tramo);

@@ -19,12 +19,13 @@ export const TERRENOS = {
   desierto: { nombre: 'Desierto', res: null, color: 0xe3cf95 },
 };
 
+// nombre es el corto, el que entra en las fichas; titulo, el completo. Tres son imperios inventados: la clave es solo interna.
 export const CIVS = {
   egipto: { nombre: 'Egipto', color: '#e0b040' },
   roma: { nombre: 'Roma', color: '#c8362e' },
-  china: { nombre: 'China', color: '#1e9e7a' },
-  maya: { nombre: 'Maya', color: '#2d7dd2' },
-  india: { nombre: 'India', color: '#b0409a' },
+  china: { nombre: 'Confusia', titulo: 'Dinastía Confusia', color: '#1e9e7a' },
+  maya: { nombre: 'Ixara', titulo: 'Reino de Ixara', color: '#2d7dd2' },
+  india: { nombre: 'Nerión', titulo: 'Imperio Nerión', color: '#b0409a' },
   // Imperios de fantasía: como los demás, cambian solo el aspecto.
   orcos: { nombre: 'Orcos', color: '#e2772a' },
   muertos: { nombre: 'No-muertos', color: '#e6e2d6' },
@@ -36,7 +37,7 @@ export const CIVS_RESERVADAS = ['orcos', 'muertos', 'elfos'];
 
 // Mazo de cartas de evolución (25 en total): n es cuántas hay de cada una.
 export const CARTAS = {
-  explorador: { nombre: 'Caballero', n: 14, texto: 'Mové a los bandidos a otra casilla y saqueá a un rival.' },
+  explorador: { nombre: 'Caballero', n: 14, texto: 'Mové la amenaza a otra casilla y saqueá a un rival.' },
   monumento: { nombre: 'Monumento', n: 5, texto: 'Vale 1 punto. Queda oculto y cuenta sin jugarlo.' },
   carreteras: { nombre: 'Carreteras', n: 2, texto: 'Colocá 2 caminos sin costo, en el momento.' },
   invento: { nombre: 'Invento', n: 2, texto: 'Tomá de la reserva 2 materias primas a tu elección.' },

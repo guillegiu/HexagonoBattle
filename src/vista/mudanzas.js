@@ -1,4 +1,4 @@
-// Mudanzas: cómo se va cada tipo de bandidos de una casilla y cómo llega a la otra. Se usan en las partidas y se pueden ver en Assets.
+// Mudanzas: cómo se va cada tipo de amenaza de una casilla y cómo llega a la otra. Se usan en las partidas y se pueden ver en Assets.
 // Cada una tiene tres tramos (sale, viaja, entra) que van de 0 a 1.
 
 import * as THREE from 'three';
@@ -222,7 +222,7 @@ const MUDANZAS = {
   },
   tormenta: {
     nombre: 'Tormenta', tiempos: [0.8, 2, 1.2],
-    nota: 'El nubarrón avanza lloviendo, con rayos que caen por el camino y los remolinos girando debajo. Anuncia la llegada con un rayo enorme.',
+    nota: 'El nubarrón avanza lloviendo, con rayos que caen por el camino. Anuncia la llegada con un rayo enorme.',
     armar(x) {
       const rayo = lote(x, new THREE.CylinderGeometry(1, 1, 1, 5), plano(0xfff6c0), 9), halo = lote(x, new THREE.CylinderGeometry(1, 1, 1, 6), plano(0x9ad0ff, 0.35), 9);
       const luz = lote(x, new THREE.CircleGeometry(1, 32).rotateX(-PI / 2), plano(0xfff6c8, 0.75), 1);
@@ -232,7 +232,7 @@ const MUDANZAS = {
         basico(x, s, e);
         const w = suave(v), p = x.c.partes, flota = tramo(s, 0.3, 1) * (1 - tramo(e, 0, 0.4));
         p.manto = 1 - flota * 0.45;
-        p.nube = 1; p.rayo = 1; p.remolino = 1 - flota * 0.25;
+        p.nube = 1; p.rayo = 1;
         x.c.ola = () => 1;
         x.b.position.set(x.de.x + x.dx * w, ALTO, x.de.z + x.dz * w);
         x.c.tras = () => { for (const n of x.b.userData.partes('nube')) if (!n.userData.copias) { n.position.y += flota * 0.22; n.rotation.z = -Math.sign(x.dx || 1) * Math.sin(v * PI) * 0.12; } };
@@ -240,6 +240,38 @@ const MUDANZAS = {
         const tira = grosor => (o, i) => { if (!on) return; const a = nudo(i), b = nudo(i + 1); o.position.lerpVectors(a, b, 0.5); o.quaternion.setFromUnitVectors(eje, b.clone().sub(a).normalize()); o.scale.set(grosor * g, a.distanceTo(b) * 1.04, grosor * g); };
         rayo(tira(0.035)); halo(tira(0.1));
         luz(o => { if (!on) return; o.position.set(x.a.x, ALTO + 0.03, x.a.z); o.scale.setScalar(0.92 * g); });
+      };
+    },
+  },
+  tornado: {
+    nombre: 'Tornado', tiempos: [0.7, 2.2, 1.1],
+    nota: 'El embudo se despega, crece y cruza la isla en zigzag levantando tierra y tablones, hasta clavarse en la otra casilla.',
+    armar(x) {
+      const tierra = lote(x, new THREE.DodecahedronGeometry(1), mate(0x7a6446), 60), tablas = lote(x, new THREE.BoxGeometry(0.16, 0.016, 0.04), mate(0x7a5a38), 18);
+      const polvo = lote(x, esfera(1), plano(0xc2ac88, 0.38), 34), l = x.largo || 1, nx = -x.dz / l, nz = x.dx / l;
+      const donde = v => { const w = suave(v), c = Math.sin(w * PI * 3) * 0.42 * Math.sin(w * PI); return [x.de.x + x.dx * w + nx * c, x.de.z + x.dz * w + nz * c]; };
+      return (s, v, e, t) => {
+        basico(x, s, e);
+        const [px, pz] = donde(v), fuerza = tramo(s, 0.2, 1) * (1 - tramo(e, 0.1, 0.8));
+        x.c.partes.tornado = 1;
+        x.b.position.set(px, ALTO, pz);
+        x.c.tras = () => { for (const n of x.b.userData.partes('tornado')) n.scale.multiplyScalar(1 + fuerza * 0.32); };
+        // La tierra salta por donde va pasando y queda desparramada hasta que llega.
+        tierra((o, i) => {
+          const u = (i + 0.5) / 60, k = (v - u) * 6; if (k <= 0) return;
+          const [cx, cz] = donde(u), a = i * 2.4, r = 0.1 + Math.min(1, k) * (0.18 + azar(i) * 0.26);
+          o.position.set(cx + Math.cos(a - k) * r, ALTO + (k < 1 ? Math.sin(k * PI) * (0.35 + azar(i + 5) * 0.4) : 0.012), cz + Math.sin(a - k) * r);
+          o.rotation.set(i + Math.min(1, k) * 6, i * 2, 0); o.scale.setScalar((0.022 + azar(i + 9) * 0.03) * (1 - tramo(e, 0.2, 0.8)) + 0.0001);
+        });
+        tablas((o, i) => {
+          if (fuerza < 0.02) return;
+          const a = -t * 5 + i * 2.4, h = (t * 0.5 + i / 18) % 1, r = 0.22 + h * 0.55;
+          o.position.set(px + Math.cos(a) * r, ALTO + 0.1 + h * 1.25, pz + Math.sin(a) * r); o.rotation.set(t * 6 + i, a, t * 4); o.scale.setScalar(fuerza * Math.sin(h * PI));
+        });
+        polvo((o, i) => {
+          const h = (t * 0.9 + i / 34) % 1, a = i * 2.4 - t * 2.5, r = 0.2 + h * 0.55, f = Math.max(fuerza, e > 0 ? Math.sin(tramo(e, 0, 0.6) * PI) : 0);
+          o.position.set(px + Math.cos(a) * r, ALTO + 0.05 + h * 0.2, pz + Math.sin(a) * r); o.scale.setScalar(0.13 * f * Math.sin(h * PI) + 0.0001);
+        });
       };
     },
   },

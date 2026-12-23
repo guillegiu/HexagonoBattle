@@ -16,6 +16,7 @@ import { CONSTRUCCIONES } from './vista/construcciones.js';
 import { CAMINOS } from './vista/caminos.js';
 import { BLOQUEOS } from './vista/bloqueos.js';
 import { LISTA_MUDANZAS } from './vista/mudanzas.js';
+import { MARES } from './vista/mares.js';
 import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { notaConquista } from './vista/conquista.js';
@@ -134,11 +135,11 @@ export function crearUI(h) {
   let manoPrevia = {}, ultimoTiro = -1;
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', talla: 'lado', tallaciv: 'egipto', prop: 'todas' };
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'espacio', talla: 'prop', tallamodo: 'nueva', tallafoco: 'bosque', tallaciv: 'maya', prop: 'todas' };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
   // Tamaños: 'lado' los compara juntos; con uno elegido, se ve en una isla con partida empezada.
-  const verTallas = nueva => (as.talla === 'lado' ? h.muestra('tallas', as.tallaciv) : h.muestra('tallaisla', { civ: as.tallaciv, talla: as.talla, nueva }));
+  const verTallas = (nueva, armar = true) => (as.talla === 'prop' ? h.muestra('talladem', { civ: as.tallaciv, modo: as.tallamodo, foco: as.tallafoco, nueva, armar }) : as.talla === 'lado' ? h.muestra('tallas', as.tallaciv) : h.muestra('tallaisla', { civ: as.tallaciv, talla: as.talla, nueva }));
   function elegirMuestra(id) {
     if (enAssets && as.pag === 'tallas') { if (as.talla === 'lado') { as.talla = id; sonido.clic(); verTallas(true); pintarCapa(); } return; }
     // En "Mover bandidos", tocar una casilla los manda ahí.
@@ -289,7 +290,7 @@ export function crearUI(h) {
     const para = imponiendo();
     const tilde = (que, si, titulo, nota) => `<button class="tilde${si ? ' on' : ''}" role="checkbox" aria-checked="${si}" data-a="impone" data-v="${que}"><i></i><span><b>${titulo}</b><small>${nota}</small></span></button>`;
     const barraImpone = soyAnfitrion() ? `<div class="ajustes resumen skinsbar">
-      ${tilde('si', para, 'Superponer como admin', 'Todos ven tus hexágonos, bandidos y dados')}
+      ${tilde('si', para, 'Superponer como admin', 'Todos ven tus hexágonos, tu amenaza y tus dados')}
     </div>` : '';
     const n = botsVestibles();
     if (skinDuenio !== 'yo' && skinDuenio >= n) skinDuenio = 'yo';
@@ -409,7 +410,8 @@ export function crearUI(h) {
         else if (v === 'conquista') { as.conq = null; h.muestra('conquista', 'egipto'); }
         else if (v === 'mudanza') h.muestra('mudanza', as.mud);
         else if (v === 'tallas') verTallas(true);
-        else if (['futuros', 'conquista', 'mudanza', 'tallas'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (v === 'mares') h.muestra('mar', { id: as.mar, nueva: true });
+        else if (['futuros', 'conquista', 'mudanza', 'tallas', 'mares'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
@@ -426,8 +428,11 @@ export function crearUI(h) {
     else if (a === 'conqver') { sonido.clic(); h.muestra(v === 'si' ? 'conquistar' : 'conquista', as.conq); }
     else if (a === 'mudtipo') { as.mud = v; sonido.clic(); pintarCapa(); h.muestra('mudanza', v); }
     else if (a === 'mudver') { sonido.clic(); h.muestra('mudar'); }
-    else if (a === 'tallaver') { const deLado = as.talla === 'lado'; as.talla = v; sonido.clic(); verTallas(deLado); pintarCapa(); }
+    else if (a === 'tallaver') { const deLado = as.talla === 'lado' || as.talla === 'prop'; as.talla = v; sonido.clic(); verTallas(v === 'prop' ? false : deLado); pintarCapa(); }
+    else if (a === 'tallamodo') { as.tallamodo = v; sonido.clic(); verTallas(false); pintarCapa(); }
+    else if (a === 'tallafoco') { as.tallafoco = v; sonido.clic(); verTallas(false, false); pintarCapa(); }
     else if (a === 'tallaciv') { as.tallaciv = v; sonido.clic(); verTallas(true); pintarCapa(); }
+    else if (a === 'marver') { as.mar = v; sonido.clic(); h.muestra('mar', { id: v }); pintarCapa(); }
     else if (a === 'propver') { as.prop = v; sonido.clic(); pintarCapa(); }
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
     else if (a === 'assets') { enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
@@ -687,14 +692,14 @@ export function crearUI(h) {
     }).join('');
     return `<em>${t.nombre}${c.num ? ` <strong>${c.num}</strong> · sale ${pips(c.num)} de 36` : ' · no produce'}</em>
       <span class="frenados">${gente || '<em>No hay construcciones: no frena a nadie.</em>'}</span>
-      ${tocada ? `<button class="principal" data-a="mandar" data-v="${id}"><b>Mandar los bandidos acá</b></button>` : ''}`;
+      ${tocada ? `<button class="principal" data-a="mandar" data-v="${id}"><b>Mandar la amenaza acá</b></button>` : ''}`;
   }
 
   function avisarColocar() {
     let texto = null, clave = null, sub = 'Tocá uno de los lugares marcados en el mapa';
     const mio = e.actual === YO && e.fase !== 'fin';
     if (mio && e.fase === 'preparacion') { texto = e.prep.paso === 'aldea' ? 'Colocá tu pueblo' : 'Colocá tu camino'; clave = 'p' + e.prep.idx + e.prep.paso; }
-    else if (mio && e.fase === 'barbaros') { texto = 'Mové a los bandidos'; clave = 'b' + e.turno; sub = subBandidos(null); }
+    else if (mio && e.fase === 'barbaros') { texto = 'Mové la amenaza'; clave = 'b' + e.turno; sub = subBandidos(null); }
     else if (mio && ctx.modo) { texto = `Colocá tu ${{ camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' }[ctx.modo] || ctx.modo}`; clave = 'm' + ctx.modo + e.turno; }
     if (!texto) { colocarEl.className = ''; claveColocar = null; return; }
     if (clave === claveColocar) return;
@@ -770,7 +775,7 @@ export function crearUI(h) {
       <div class="cuerpo">
         ${t.res ? `<p>${mini(t.res)} Da <b>${RES_INFO[t.res].nombre.toLowerCase()}</b> cuando sale el <b class="num${c.num === 6 || c.num === 8 ? ' fuerte' : ''}">${c.num}</b></p>
         <p class="tenue">Sale ${pips(c.num)} de cada 36 tiradas (${Math.round((pips(c.num) / 36) * 100)} %).</p>` : '<p>No produce nada.</p>'}
-        ${cercada ? '<p class="alerta">Cercada por los bandidos: no produce.</p>' : ''}
+        ${cercada ? '<p class="alerta">Cercada por la amenaza: no produce.</p>' : ''}
         <h4>Quién cosecha acá</h4>
         ${filas ? `<table>${filas}</table>` : '<p class="tenue">Nadie todavía.</p>'}
         <p class="tenue">${libres ? `${libres} ${libres > 1 ? 'esquinas libres' : 'esquina libre'} para fundar.` : 'Sin esquinas libres para fundar.'}${puertos.length ? ` Puerto: ${puertos.join(', ')}.` : ''}</p>
@@ -827,7 +832,7 @@ export function crearUI(h) {
     if (!ver) { el.innerHTML = ''; return; }
     const yo = e.jugadores[YO], prod = produccion(yo), dado = yo.cosechado || {};
     const filas = RES.map(r => {
-      const nums = [...prod[r].nums].sort((a, b) => a[0] - b[0]).map(([num, n]) => `<i class="ch${prod[r].frenados.has(num) ? ' fren' : ''}"${prod[r].frenados.has(num) ? ' title="Frenado por los bandidos"' : ''}>${num}${n > 1 ? `<sup>×${n}</sup>` : ''}</i>`).join('');
+      const nums = [...prod[r].nums].sort((a, b) => a[0] - b[0]).map(([num, n]) => `<i class="ch${prod[r].frenados.has(num) ? ' fren' : ''}"${prod[r].frenados.has(num) ? ' title="Frenado por la amenaza"' : ''}>${num}${n > 1 ? `<sup>×${n}</sup>` : ''}</i>`).join('');
       return `<tr><td>${icono(r)}</td><td>${nums || '<span class="tenue">nada</span>'}</td><td>${prod[r].esperado ? (prod[r].esperado * 10).toFixed(1).replace('.', ',') : '0'}</td><td>${dado[r] || 0}</td></tr>`;
     }).join('');
     const nP = cuenta(e, YO, 1), nC = cuenta(e, YO, 2), nM = yo.cartas.filter(c => c.tipo === 'monumento').length;
@@ -836,7 +841,7 @@ export function crearUI(h) {
     el.innerHTML = `<section class="bloque"><header style="--c:${colorDe(yo)}"><b>Ayudamemoria</b><button class="x" data-a="memo" title="Esconder. Se vuelve a abrir con el botón Ayuda, sobre tu panel.">×</button></header>
       <div class="cuerpo">
         <h4>Lo que cosechás</h4>
-        <table><tr><th></th><th>sale con</th><th title="Promedio cada 10 tiradas de dados, sin contar lo que frenan los bandidos">cada 10 tiradas</th><th title="Lo que ya cosechaste en esta partida">llevás</th></tr>${filas}</table>
+        <table><tr><th></th><th>sale con</th><th title="Promedio cada 10 tiradas de dados, sin contar lo que frena la amenaza">cada 10 tiradas</th><th title="Lo que ya cosechaste en esta partida">llevás</th></tr>${filas}</table>
         <h4>Cómo sumar puntos <em>${puntos(e, YO, true)} de ${metaJ()}</em></h4>
         <ul>${li(1, 'Fundar un pueblo', `Tenés ${nP}. Te quedan ${LIMITES.aldea - nP}.`)}${li(1, 'Pasar un pueblo a ciudad', `Vale 2 y cosecha doble. Tenés ${nC}.`)}
           ${bonosActivos().map(memoBono).join('')}
@@ -967,7 +972,7 @@ export function crearUI(h) {
         <h4>Quién lo usa</h4>
         ${filas ? `<table>${filas}</table>` : '<p class="tenue">Nadie todavía.</p>'}
         <p class="${mio ? 'ok' : 'tenue'}">${mio ? 'Es tuyo: ya lo podés usar desde Comerciar.' : libres ? `Se consigue fundando un pueblo en una de sus dos esquinas (${libres} ${libres > 1 ? 'libres' : 'libre'}): son las que tienen pasarela al muelle.` : 'Sus esquinas ya no están libres para fundar.'}</p>
-        <p class="tenue">Los bandidos no frenan los puertos: solo cortan la cosecha de la casilla que cercan.</p>
+        <p class="tenue">La amenaza no frena los puertos: solo corta la cosecha de la casilla que ocupa.</p>
       </div>`;
   }
 
@@ -1175,7 +1180,7 @@ export function crearUI(h) {
       <div class="imperio" style="--c:${COLORES[color].color}" data-civ="${elegida}" data-color="${COLORES[color].color}">
         ${foto(`/facciones/${elegida}.jpeg`, 'faccion')}
         <div class="datos">
-          <h2>${c.nombre}</h2>
+          <h2>${c.titulo || c.nombre}</h2>
           <p>Todos los imperios juegan con las mismas reglas y los mismos costos: solo cambia el aspecto de sus piezas y sus cartas.</p>
           <div class="colores"><span>Tu color</span>${muestras}<b>${COLORES[color].nombre}</b></div>
           <div class="obras3">${obras}</div>
@@ -1258,7 +1263,7 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover bandidos'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['propuestas', 'Propuestas']];
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover la amenaza'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['propuestas', 'Propuestas']];
     const barra = `<div class="barra abarra">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
@@ -1292,9 +1297,15 @@ export function crearUI(h) {
     }
     if (as.pag === 'tallas') {
       const t = TALLAS[as.talla];
-      return barra + panel('Tamaño de pueblos y ciudades', `${chips('tallaver', [['lado', 'Lado a lado'], ...Object.entries(TALLAS).map(([k, x]) => [k, x.corto || x.nombre])], as.talla)}
+      return barra + panel('Tamaño de pueblos y ciudades', `${chips('tallaver', [['prop', 'En la partida'], ['lado', 'Lado a lado'], ...Object.entries(TALLAS).map(([k, x]) => [k, x.corto || x.nombre])], as.talla)}
         ${chips('tallaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.tallaciv)}
-        <p class="anota">${t ? `<b>${t.nombre}.</b> ${t.nota} Cambiá de tamaño para comparar sobre la misma isla.` : 'Los cuatro tamaños sobre casillas de verdad. Tocá uno para verlo en una isla entera.'}</p>`, { clase: 'fijo' });
+        ${as.talla === 'prop' ? `<div class="dosfilas">${chips('tallamodo', [['hoy', 'Antes'], ['nueva', 'Después']], as.tallamodo)}${chips('tallafoco', [['bosque', 'Bosque'], ['puerto', 'Puerto'], ['numero', 'Número'], ['isla', 'Isla entera']], as.tallafoco)}</div>` : ''}
+        <p class="anota">${as.talla === 'prop' && as.tallamodo === 'hoy' ? 'Así era antes, sobre la misma isla.' : as.talla === 'prop' ? { bosque: 'La ciudad tiene prioridad: árboles, cerros y la amenaza le dejan su círculo libre.', puerto: 'Un malecón de piedra baja hasta el mar, el muelle se corre y la pasarela sale de la ciudad.', numero: 'El número se corre hacia el centro para que la ciudad de abajo no lo tape.', isla: 'Pueblos un 35 % y ciudades un 30 % más grandes, todo junto.' }[as.tallafoco] : t ? `<b>${t.nombre}.</b> ${t.nota} Cambiá de tamaño para comparar sobre la misma isla.` : 'Los cuatro tamaños sobre casillas de verdad. Tocá uno para verlo en una isla entera.'}</p>`, { clase: 'fijo' });
+    }
+    if (as.pag === 'mares') {
+      const d = MARES.find(x => x.id === as.mar);
+      return barra + panel('Mares alternativos', `${chips('marver', [['actual', 'El de siempre'], ...MARES.map(x => [x.id, x.nombre])], as.mar)}
+        <p class="anota">${d ? `<b>${d.nombre}.</b> ${d.nota}` : 'El mar que se usa hoy en las partidas, para comparar.'} Girá y acercate para ver las naves de los puertos.</p>`);
     }
     if (as.pag === 'propuestas') {
       const lista = PROPUESTAS.filter(g => as.prop === 'todas' || g.id === as.prop);
@@ -1304,9 +1315,9 @@ export function crearUI(h) {
     }
     if (as.pag === 'mudanza') {
       const d = LISTA_MUDANZAS.find(x => x.id === as.mud);
-      return barra + panel('Mover bandidos', `${chips('mudtipo', LISTA_MUDANZAS.map(x => [x.id, x.nombre]), as.mud)}
-        <p class="anota"><b>${d.nombre}.</b> ${d.nota} Tocá cualquier casilla para mandarlos ahí.</p>
-        <div class="achips"><button data-a="mudver"><b>Moverlos otra vez</b></button></div>`);
+      return barra + panel('Mover la amenaza', `${chips('mudtipo', LISTA_MUDANZAS.map(x => [x.id, x.nombre]), as.mud)}
+        <p class="anota"><b>${d.nombre}.</b> ${d.nota} Tocá cualquier casilla para mandarla ahí.</p>
+        <div class="achips"><button data-a="mudver"><b>Mover otra vez</b></button></div>`);
     }
     if (as.pag === 'escenas') {
       return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}
@@ -1358,7 +1369,7 @@ export function crearUI(h) {
       return barra + panel('Cartas y logros', cuerpo, { clase: 'alto', extra: `<button data-a="assetstodas" data-v="${todas[0]}">${todas[1]}</button>` });
     }
     if (as.pag === 'futuros') {
-      const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones'], ['cam', 'Caminos'], ['via', 'Caminantes'], ['bloq', 'Bandidos'], ['pue', 'Puertos']], as.tipo);
+      const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones'], ['cam', 'Caminos'], ['via', 'Caminantes'], ['bloq', 'Amenazas'], ['pue', 'Puertos']], as.tipo);
       if (as.tipo === 'via') {
         return barra + panel('Agregados futuros', `${chips('futciv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.civ)}
           <p class="anota">${as.civ === 'todos' ? 'Los que pasan por los caminos de cada imperio. Tocá uno para verlos en su camino.' : 'En la partida se van turnando: al llegar a una punta, cada tanto uno se va y aparece otro.'}</p>`, { extra: tipos });
@@ -1399,7 +1410,7 @@ export function crearUI(h) {
       <ul>
         <li>Gana quien llega primero a <b>${metaJ()} puntos</b>: pueblo 1, ciudad 2, cada Monumento 1, y +2 por cada logro en juego: ${bonosActivos().map(k => ({ ruta: `Mayor Ruta Comercial (la ruta más larga, desde ${RUTA_MIN} caminos)`, ejercito: `Mayor Ejército (quien más Caballeros jugó, desde ${EJERCITO_MIN})`, puerto: `Mayor Puerto (quien más puntos en puertos suma, desde ${PUERTO_MIN}: pueblo en un puerto 1, ciudad 2)` }[k])).join('; ')}.</li>
         <li>Cada turno se tiran dos dados: las casillas con ese número dan su recurso a quien tenga un edificio en sus esquinas (pueblo 1, ciudad 2).</li>
-        <li>Con un 7, todo jugador con más de ${LIMITE_MANO} recursos descarta la mitad, a su elección. Después quien tiró mueve a los bandidos: cercan una casilla, que deja de producir, y saquea un recurso a un rival que esté en ella.</li>
+        <li>Con un 7, todo jugador con más de ${LIMITE_MANO} recursos descarta la mitad, a su elección. Después quien tiró mueve la amenaza: ocupa una casilla, que deja de producir, y saquea un recurso a un rival que esté en ella.</li>
         <li>Tocá una casilla del mapa para ver su número y quién cosecha ahí. Tocá un edificio o un camino para ver todo lo de ese jugador.</li>
         <li>Los pueblos van unidos a tus caminos y nunca pegados a otro edificio. La ciudad mejora un pueblo.</li>
         <li>El banco cambia ${TASA_BANCO} iguales por 1. Con un pueblo o ciudad en un puerto mejora: 3 a 1 en un puerto general, 2 a 1 en el puerto de ese recurso.</li>
@@ -1717,7 +1728,7 @@ export function crearUI(h) {
     const v = victimaActual();
     if (v === null || v === undefined) {
       return `<div class="caja">
-        <h2>¿A quién saquean los bandidos?</h2>
+        <h2>¿A quién saquea la amenaza?</h2>
         <div class="linea">${ctx.elegirVictima.map(id => {
           const p = e.jugadores[id];
           return `<button data-a="victima" data-v="${id}" style="--c:${colorDe(p)}" class="civ"><b>${p.nombre}</b><span>${totalRes(p)} recursos</span></button>`;
@@ -1978,7 +1989,7 @@ export function crearUI(h) {
       if (enInicio || !e) return;
       const p = e.jugadores[j.pid];
       let efecto = '';
-      if (j.tipo === 'explorador') efecto = 'mueve a los bandidos';
+      if (j.tipo === 'explorador') efecto = 'mueve la amenaza';
       else if (j.tipo === 'carreteras') efecto = '2 caminos sin costo';
       else if (j.tipo === 'invento') efecto = `toma de la reserva ${loteHtml(j.lote)}`;
       else if (j.tipo === 'monopolio') efecto = `todos le entregan ${icono(j.recurso)} <b>×${j.total}</b>`;

@@ -9,7 +9,9 @@ import { FUTUROS, crearFuturo } from './futuros.js';
 import { TEMAS_DADO, crearDado } from './dadostema.js';
 import { crearConstruccion } from './construcciones.js';
 import { TALLAS, tallar } from './tallas.js';
+import { ESCALA, PUNTA_GRANDE, radioDe, azarFijo, baseCostera, puertaCiudad } from './despejar.js';
 import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
+import { ponerMar } from './mares.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
 import { mudar } from './mudanzas.js';
 import { skinDe } from './skins.js';
@@ -212,13 +214,20 @@ export class Mundo {
     // En pantallas angostas (un celular parado) la cámara se aleja para que entre el tablero a lo ancho.
     const lejos = this.lejania();
     this.ctl.maxDistance = this.muestra ? 55 : 22 * (1 + lejos * 0.55);
-    this.escena.fog.near = this.muestra ? 50 : 22 + lejos * 9;
-    this.escena.fog.far = this.muestra ? 95 : 48 + lejos * 12;
+    this.ponerNiebla();
     // Forma de la pantalla: parada, acostada y baja (un celular de costado) o normal. Si cambia, la vista se vuelve a centrar.
     const forma = lejos > 0.5 ? 'parada' : h < 520 ? 'baja' : 'normal';
     const antes = this.forma;
     this.forma = forma;
     if (this.muestra) { if (this.marcoMuestra) this.encuadrar(...this.marcoMuestra, true); } else if (antes !== undefined && antes !== forma) this.camaraInicial();
+  }
+
+  // En una pantalla angosta la vista se aleja, y la niebla con ella.
+  ponerNiebla() {
+    const lejos = this.lejania(), [cerca, fin] = this.otroMar ? this.otroMar.niebla : [22, 48], f = this.escena.fog;
+    f.near = this.muestra ? 50 : cerca + lejos * 9;
+    f.far = this.muestra ? 95 : fin + lejos * 12;
+    if (this.otroMar) this.otroMar.alcance(f.near, f.far);
   }
 
   // Cuánto hay que alejar la vista según la forma de la pantalla: 0 en una ancha, 1 en un celular parado.
@@ -309,7 +318,8 @@ export class Mundo {
     this.moverResalte(dt);
     this.moverTurno(dt);
     this.conquista.cuadro(this.tiempo, dt);
-    this.oceano.cuadro(this.tiempo, dt, this.cam, !this.muestra);
+    this.oceano.cuadro(this.tiempo, dt, this.cam, !this.muestra && !this.otroMar);
+    if (this.otroMar) this.otroMar.cuadro(this.tiempo);
     const pulso = 1 + Math.sin(this.tiempo * 5) * 0.14;
     for (const m of this.marcas.children) {
       const s = m === this.sobre ? 1.45 : pulso;
@@ -366,7 +376,18 @@ export class Mundo {
   }
 
   // skins: hexágonos y bandidos elegidos por quien mira; sin ellos, todo original.
-  construir(e, skins = null) {
+  // muestra: { grande, semilla } arma una isla repetible para Assets; con grande en false, como era antes.
+  construir(e, skins = null, muestra = null) {
+    this.grande = !muestra || muestra.grande;
+    // Cada casilla se puede volver a armar con los mismos adornos cuando alguien construye al lado.
+    this.semilla = muestra ? muestra.semilla : 1 + Math.floor(Math.random() * 1e6);
+    this.skins = skins;
+    this.pendientes = new Set();
+    this.sacarMar();
+    this.reserva = null;
+    this.terrenos = new Map();
+    this.muelles = [];
+    this.malecones = new Map();
     this.paseando = false;
     this.cortarMudanza();
     this.conquista.quitar();
@@ -398,7 +419,7 @@ export class Mundo {
     // Espuma: un borde blanco que avanza y retrocede alrededor de la costa.
     const hexEspuma = new THREE.CylinderGeometry(1.36, 1.36, 0.012, 6);
     const matEspuma = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false });
-    const espumas = [];
+    const espumas = this.espumas = [];
     for (const c of e.casillas) {
       const g = new THREE.Group();
       g.position.set(c.x, 0, c.z);
@@ -411,15 +432,11 @@ export class Mundo {
       tapa.receiveShadow = true;
       base.userData.piso = 'base'; tapa.userData.piso = 'tapa';
       g.add(base, tapa);
-      const adornos = skin ? crearFuturo(skin) : crearAdornos(c.terreno, Math.random);
-      adornos.position.y = ALTO;
-      adornos.visible = !this.esPlano;
-      vivo(adornos);
-      g.add(adornos);
-      this.adornos.push(adornos);
+      const lugar = { g, skin, adornos: null, numero: [], clave: null, zonas: [] };
+      this.terrenos.set(c.id, lugar);
       // Para la vista simple: qué material da, y el piso del color de siempre aunque la casilla tenga skin.
       const res = TERRENOS[c.terreno].res, color = tapa.material.color.getHex();
-      const cartel = res ? crearCartel(res, 0.78) : new THREE.Group();
+      const cartel = res ? crearCartel(res, 0.64) : new THREE.Group();
       cartel.position.set(0, ALTO + 0.42, -0.2);
       cartel.visible = !!this.esPlano;
       g.add(cartel);
@@ -433,6 +450,7 @@ export class Mundo {
         const cara = new THREE.Mesh(new THREE.CircleGeometry(0.25, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texturaNumero(c.num) }));
         cara.position.set(0, ALTO + 0.042, FICHA_Z);
         g.add(ficha, cara);
+        lugar.numero = [ficha, cara];
         this.fichas.set(c.id, cara.material);
       }
       this.tablero.add(g);
@@ -448,38 +466,210 @@ export class Mundo {
       matEspuma.opacity = 0.3 + Math.sin(t * 0.9 + 1.2) * 0.14;
     });
 
-    const tabla = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.9 });
+    this.tabla = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.9 });
     this.puertos = [];
     for (const p of e.puertos) {
       const g = crearPuerto(p.tipo, this.alcanceMar(e, p));
       g.userData.puerto = this.puertos.length;
       this.puertos.push(g);
       g.position.set(p.x, 0, p.z);
-      g.rotation.y = -Math.atan2(p.nz, p.nx);
       vivo(g);
       this.tablero.add(g);
-      // Pasarelas desde las dos esquinas que dan acceso al puerto.
-      const bx = p.x + p.nx * 0.24, bz = p.z + p.nz * 0.24;
-      for (const vid of [p.a, p.b]) {
-        const v = e.vertices[vid];
-        const dx = bx - v.x, dz = bz - v.z;
-        const m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(dx, dz), 0.02, 0.06), tabla);
-        m.position.set((v.x + bx) / 2, 0.125, (v.z + bz) / 2);
-        m.rotation.y = -Math.atan2(dz, dx);
-        m.castShadow = true;
-        this.tablero.add(m);
-      }
+      this.muelles.push({ g, tablas: [], clave: null });
     }
 
     if (!this.barbaros) this.camaraInicial();
     const banda = skinDe(skins, 'bandidos');
     this.bandaId = banda ? banda.id : null;
-    this.barbaros = banda ? crearBloqueoNuevo(banda) : crearBloqueo();
-    vivo(this.barbaros);
-    this.piezas.add(this.barbaros);
+    this.barbaros = null;
     this.barbarosEn = null;
     this.ponerBloqueo(e, false);
     this.sincronizar(e, false);
+  }
+
+  talla(nivel) { return this.grande ? ESCALA[nivel] : 1.15; }
+
+  // Lo que tiene que quedar libre en una casilla, en sus coordenadas: el círculo de cada pueblo y ciudad,
+  // la puerta de cada camino y, si la ficha del número se corrió, su lugar nuevo.
+  zonasDe(c, conFicha = true) {
+    const e = this.estado;
+    if (!this.grande) return [];
+    const zonas = [];
+    for (const id of c.vertices) {
+      const v = e.vertices[id], ed = v.edificio;
+      if (!ed) continue;
+      zonas.push({ x: v.x - c.x, z: v.z - c.z, r: radioDe(ed.nivel) + 0.02 });
+      if (ed.nivel === 2) for (const i of v.aristas) {
+        const a = e.aristas[i];
+        if (a.dueno === null) continue;
+        const w = e.vertices[a.a === v.id ? a.b : a.a], d = Math.hypot(w.x - v.x, w.z - v.z), r = radioDe(2) + 0.08;
+        zonas.push({ x: v.x + (w.x - v.x) / d * r - c.x, z: v.z + (w.z - v.z) / d * r - c.z, r: 0.17 });
+      }
+    }
+    const z = this.fichaZ(c);
+    if (conFicha && c.num && z < FICHA_Z) zonas.push({ x: 0, z, r: 0.27 });
+    return zonas;
+  }
+  // La ficha del número se corre hacia el centro cuando la construcción de abajo la taparía.
+  fichaZ(c) {
+    const v = this.grande && c.vertices.map(id => this.estado.vertices[id]).find(q => q.z - c.z > 0.9);
+    return v && v.edificio ? Math.min(FICHA_Z, v.z - c.z - radioDe(v.edificio.nivel) - 0.29) : FICHA_Z;
+  }
+
+  // Los cambios del terreno esperan a que la pieza toque el mapa (o a que la victoria suelte la última).
+  luego(hacer) {
+    this.pendientes.add(hacer);
+    if (!this.reserva) this.animar(0.48, k => { if (k >= 1 && this.pendientes.delete(hacer)) hacer(); });
+  }
+  cumplir() { for (const f of [...this.pendientes]) { this.pendientes.delete(f); f(); } }
+
+  // Deja el terreno, los muelles y la costa de acuerdo con lo que hay construido. Solo rehace lo que cambió.
+  acomodar(e, animado) {
+    this.cumplir();
+    const hacer = f => (animado ? this.luego(f) : f());
+    const firma = zonas => zonas.map(w => [w.x, w.z, w.r].map(n => n.toFixed(2)).join()).join('|');
+    let turno = 0;
+    for (const c of e.casillas) {
+      const q = this.terrenos.get(c.id), zonas = this.zonasDe(c), clave = firma(zonas);
+      if (q.clave === clave) continue;
+      const caidos = { antes: q.zonas, lista: [] }, rnd = azarFijo(this.semilla + c.id);
+      let nuevos = null;
+      const armar = () => {
+        if (nuevos) return;
+        nuevos = q.skin ? crearFuturo(q.skin, rnd, zonas, caidos) : crearAdornos(c.terreno, rnd, zonas, caidos);
+        nuevos.position.y = ALTO;
+      };
+      // Mientras la pieza cae se arma una casilla por vez, para que el juego no se trabe.
+      if (animado) this.animar(0.08 + 0.09 * turno++, k => { if (k >= 1) armar(); });
+      q.clave = clave;
+      q.zonas = zonas;
+      hacer(() => {
+        armar();
+        const viejos = q.adornos;
+        nuevos.visible = !this.esPlano;
+        if (viejos) {
+          q.g.remove(viejos);
+          this.vivos = this.vivos.filter(f => f !== viejos.userData.animar);
+          viejos.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        }
+        q.adornos = nuevos;
+        q.g.add(nuevos);
+        if (nuevos.userData.animar) this.vivos.push(nuevos.userData.animar);
+        this.adornos = [...this.terrenos.values()].map(l => l.adornos).filter(Boolean);
+        if (animado && !this.esPlano) this.hundir(q.g, caidos.lista);
+        const z = this.fichaZ(c);
+        for (const o of q.numero) {
+          const z0 = o.position.z;
+          if (z0 === z) continue;
+          if (animado) this.animar(0.4, k => { o.position.z = z0 + (z - z0) * k * k * (3 - 2 * k); }); else o.position.z = z;
+        }
+        // El cerco de los bandidos también le deja lugar.
+        if (this.barbaros && this.barbarosEn === c.id && e.barbaros === c.id) { this.cortarMudanza(); this.armarBloqueo(c); }
+      });
+    }
+    e.puertos.forEach((p, i) => {
+      const q = this.muelles[i], vecina = this.grande ? [p.a, p.b].map(id => e.vertices[id]).find(v => v.edificio) : null;
+      const clave = vecina ? vecina.id + ':' + vecina.edificio.nivel : '';
+      if (q.clave === clave) return;
+      q.clave = clave;
+      hacer(() => this.ponerMuelle(e, p, q, vecina, animado));
+    });
+    // Donde una construcción se asoma al mar, un malecón la sostiene hasta el agua.
+    if (this.grande) for (const v of e.vertices) {
+      if (!v.edificio || v.casillas.length === 3) continue;
+      const nivel = v.edificio.nivel, previo = this.malecones.get(v.id);
+      if (previo && previo.nivel === nivel) continue;
+      const obj = baseCostera(radioDe(nivel), ALTO, (x, z) => e.casillas.some(c => Math.hypot(c.x - v.x - x, c.z - v.z - z) < 0.9), azarFijo(this.semilla + 500 + v.id), this.playa);
+      obj.position.set(v.x, 0, v.z);
+      this.malecones.set(v.id, { nivel, obj });
+      hacer(() => {
+        if (previo) {
+          this.tablero.remove(previo.obj);
+          this.vivos = this.vivos.filter(f => f !== previo.obj.userData.animar);
+          previo.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        }
+        this.tablero.add(obj);
+        this.vivos.push(obj.userData.animar);
+        if (animado) this.animar(0.45, k => { obj.position.y = -0.24 * (1 - k) * (1 - k); });
+      });
+    }
+  }
+
+  // Los adornos que quedaron debajo de una construcción nueva se hunden en el suelo.
+  hundir(g, lista) {
+    if (!lista.length) return;
+    const capa = new THREE.Group(), pose = lista.map(o => [o.position.y, o.scale.y]);
+    capa.position.y = ALTO;
+    capa.add(...lista);
+    g.add(capa);
+    this.animar(0.45, k => {
+      lista.forEach((o, i) => { o.position.y = pose[i][0] - k * k * 0.35; o.scale.y = pose[i][1] * (1 - k * 0.75); });
+      if (k >= 1) { g.remove(capa); capa.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    });
+  }
+
+  // Muelle y pasarelas. Con una construcción al lado, el muelle se corre a lo largo de la costa y mar adentro,
+  // el barco queda del otro lado y la pasarela sale del borde de la construcción.
+  ponerMuelle(e, p, q, vecina, animado) {
+    const g = q.g;
+    const lado = vecina ? Math.sign((p.x - vecina.x) * -p.nz + (p.z - vecina.z) * p.nx) : 0, corre = vecina ? (vecina.edificio.nivel === 2 ? 0.22 : 0.1) : 0, sale = vecina ? 0.1 : 0;
+    const px = p.x - p.nz * lado * corre + p.nx * sale, pz = p.z + p.nx * lado * corre + p.nz * sale;
+    const x0 = g.position.x, z0 = g.position.z;
+    if (animado) this.animar(0.4, k => { const s = k * k * (3 - 2 * k); g.position.set(x0 + (px - x0) * s, 0, z0 + (pz - z0) * s); }); else g.position.set(px, 0, pz);
+    g.rotation.y = -Math.atan2(p.nz, p.nx);
+    g.scale.z = lado < 0 ? -1 : 1;
+    for (const m of q.tablas) { this.tablero.remove(m); m.geometry.dispose(); }
+    q.tablas = [];
+    const bx = px + p.nx * 0.24, bz = pz + p.nz * 0.24;
+    for (const vid of [p.a, p.b]) {
+      const v = e.vertices[vid], dx = bx - v.x, dz = bz - v.z, d = Math.hypot(dx, dz);
+      let m;
+      if (v === vecina) {
+        const r = radioDe(v.edificio.nivel) - 0.03, largo = d - r + 0.05, baja = ALTO + 0.035 - 0.13;
+        m = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(largo, baja), 0.022, 0.12), this.tabla);
+        m.position.set(v.x + dx / d * (r + largo / 2), 0.13 + baja / 2, v.z + dz / d * (r + largo / 2));
+        m.rotation.set(0, -Math.atan2(dz, dx), -Math.atan2(baja, largo), 'YXZ');
+      } else {
+        m = new THREE.Mesh(new THREE.BoxGeometry(d, 0.02, 0.06), this.tabla);
+        m.position.set((v.x + bx) / 2, 0.125, (v.z + bz) / 2);
+        m.rotation.y = -Math.atan2(dz, dx);
+      }
+      m.castShadow = true;
+      this.tablero.add(m);
+      q.tablas.push(m);
+    }
+  }
+
+  // Una puerta donde el camino m (de la arista a) llega a la muralla de una ciudad. Va pegada al camino y se mueve con él.
+  ponerPuertas(m, a, e, color, animado) {
+    if (!this.grande) return;
+    const hechas = m.userData.puertas || (m.userData.puertas = {});
+    [a.a, a.b].forEach((id, i) => {
+      const ed = e.vertices[id].edificio;
+      if (hechas[id] || !ed || ed.nivel !== 2) return;
+      const p = hechas[id] = puertaCiudad(color);
+      p.position.x = (i ? 1 : -1) * (0.5 - radioDe(2) + 0.012);
+      p.rotation.y = i ? Math.PI : 0;
+      const sumar = () => { m.add(p); this.aparecer(p, animado); };
+      if (animado) this.luego(sumar); else sumar();
+    });
+  }
+
+  // Arma el cerco de los bandidos para esa casilla, dejando libres las ciudades que la tocan.
+  armarBloqueo(c) {
+    const zonas = this.zonasDe(c), clave = JSON.stringify(zonas), previo = this.barbaros;
+    if (previo && previo.userData.clave === clave) return previo;
+    const banda = skinDe(this.skins, 'bandidos');
+    const b = this.barbaros = banda ? crearBloqueoNuevo(banda, zonas) : crearBloqueo(zonas, this.fichaZ(c));
+    b.userData.clave = clave;
+    if (previo) {
+      b.position.copy(previo.position);
+      if (b.userData.senal && previo.userData.senal) b.userData.senal.visible = previo.userData.senal.visible;
+      this.sacarPieza(previo);
+    }
+    if (b.userData.animar) this.vivos.push(b.userData.animar);
+    this.piezas.add(b);
+    return b;
   }
 
   camaraInicial() {
@@ -493,6 +683,7 @@ export class Mundo {
 
   // Muestrario para revisar todas las piezas: terrenos, edificios y caminos de cada civilización, puertos y bandidos.
   mesaMuestra() {
+    this.sacarMar();
     this.cortarMudanza();
     this.conquista.quitar();
     this.victoria.cortar();
@@ -567,7 +758,7 @@ export class Mundo {
     });
     hexBase('pradera', 6.9, -5);
     poner(crearBloqueo(), 6.9, -5);
-    cartel('Bandidos', 6.9, -5, 1.75);
+    cartel('Amenaza', 6.9, -5, 1.75);
 
     // Mesa con las piezas de cada civilización.
     const mesa = new THREE.Mesh(new THREE.BoxGeometry(10.6, ALTO, 0.85 + Object.keys(CIVS).length * 1.55), new THREE.MeshStandardMaterial({ color: 0x9cc46a, roughness: 1 }));
@@ -797,10 +988,18 @@ export class Mundo {
     for (const u of this.edificios.values()) tallar(u.obj, id, u.clave.endsWith(':2') ? 2 : 1);
   }
 
+  // Acerca la vista a un punto del tablero, dejando lugar para el panel de abajo.
+  // desde: hacia dónde queda la cámara (por defecto, al sur).
+  mirarPunto(p, dist = 3.7, desde = { x: 0.19, z: 0.98 }) {
+    const k = dist * (1 + this.lejania() * 0.35), sube = this.cam.aspect < 1 ? 0.95 : 0.12, x = p.x + desde.x * sube, z = p.z + desde.z * sube;
+    this.cam.position.set(x + desde.x * k * 0.66, k * 0.86, z + desde.z * k * 0.66);
+    this.ctl.target.set(x, 0.1, z);
+  }
+
   // Bandidos de prueba sobre casillas reales, con los actuales primero para comparar.
   galeriaBloqueos() {
     const { poner, cartel, hex } = this.mesaMuestra();
-    const lista = [null, ...BLOQUEOS], col = 5, filas = Math.ceil(lista.length / col);
+    const lista = [null, ...BLOQUEOS], col = 6, filas = Math.ceil(lista.length / col);
     const suelos = ['pradera', 'pradera', 'bosque', 'montana', 'barrial', 'bosque', 'pradera', 'campos', 'barrial', 'montana'];
     lista.forEach((v, i) => {
       const t = suelos[i % suelos.length], x = ((i % col) - (col - 1) / 2) * 2.7, z = (Math.floor(i / col) - (filas - 1) / 2) * 3.5;
@@ -811,10 +1010,23 @@ export class Mundo {
       cara.position.set(x, ALTO + 0.042, z + FICHA_Z);
       this.tablero.add(num, cara);
       poner(v ? crearBloqueoNuevo(v) : crearBloqueo(), x, z);
-      cartel(v ? v.nombre : 'Bandidos actuales', x, z + 1.42, 0.12, 2);
+      cartel(v ? v.nombre : 'Bandidos', x, z + 1.42, 0.12, 2);
       this.muestra.push({ id: v ? v.id : 'actual', x, z, r: 1 });
     });
     this.encuadrar(-col * 1.35, col * 1.35, -filas * 1.9, filas * 1.75, true);
+  }
+
+  // Mares alternativos, sobre la isla que esté armada. Sin id vuelve el de siempre.
+  cambiarMar(id) {
+    this.sacarMar();
+    if (id) this.otroMar = ponerMar(this, id);
+    this.ponerNiebla();
+  }
+  sacarMar() {
+    if (!this.otroMar) return;
+    this.otroMar.quitar();
+    this.otroMar = null;
+    this.ponerNiebla();
   }
 
   // Mudanzas de los bandidos: una isla chica donde el cerco elegido viaja de una casilla a otra.
@@ -1001,7 +1213,7 @@ export class Mundo {
     }
     // Donde hay un pueblo o una ciudad, el camino termina en su borde.
     const nivel = id => (e.vertices[id].edificio ? e.vertices[id].edificio.nivel : 0);
-    for (const [id, m] of this.caminos) m.userData.recortar(nivel(e.aristas[id].a), nivel(e.aristas[id].b));
+    for (const [id, m] of this.caminos) m.userData.recortar(nivel(e.aristas[id].a), nivel(e.aristas[id].b), this.grande ? PUNTA_GRANDE : undefined);
     for (const v of e.vertices) {
       const ed = v.edificio;
       const clave = ed ? ed.dueno + ':' + ed.nivel : null;
@@ -1016,16 +1228,19 @@ export class Mundo {
           this.vivos.push(obj.userData.animar);
           obj.userData.dueno = ed.dueno;
           obj.position.set(v.x, ALTO, v.z);
-          obj.scale.setScalar(1.15);
+          const talla = this.talla(ed.nivel);
+          obj.scale.setScalar(talla);
           this.piezas.add(obj);
           this.edificios.set(v.id, { clave, obj });
           // El pueblo que se vuelve ciudad sigue a la vista hasta que la ciudad le cae encima.
-          if (ultima) this.reserva = { obj, previo: previo ? previo.obj : null, escala: 1.15 };
-          else if (animado) this.caer(obj, 1.15, ed.nivel === 2 ? 4.2 : 3.4);
+          if (ultima) this.reserva = { obj, previo: previo ? previo.obj : null, escala: talla };
+          else if (animado) this.caer(obj, talla, ed.nivel === 2 ? 4.2 : 3.4);
         }
       }
       this.empalmar(e, v, animado);
     }
+    this.acomodar(e, animado);
+    for (const [id, m] of this.caminos) this.ponerPuertas(m, e.aristas[id], e, colorDe(e.jugadores[m.userData.dueno]), animado);
     if (this.barbarosEn !== e.barbaros) this.ponerBloqueo(e, animado);
     this.auraTurno(e);
   }
@@ -1039,6 +1254,7 @@ export class Mundo {
     r.obj.visible = true;
     r.obj.position.y = ALTO;
     r.obj.scale.setScalar(r.escala);
+    this.cumplir();
   }
 
   // Dónde mira la cámara en la victoria: la última pieza o, si fue una carta o un logro, la mejor construcción de quien ganó.
@@ -1073,11 +1289,12 @@ export class Mundo {
 
   // Mientras dura el turno de un jugador, sus pueblos, ciudades y caminos laten con un aura de su color.
   // Las ciudades llevan más: halo doble, ondas que se abren y una luz que sube. Fuera de turno les queda un halo suave.
+  halo(u, ciudad, pueblo = ciudad) { return u.clave.endsWith(':2') ? ciudad * this.talla(2) / 1.15 : pueblo * this.talla(1) / 1.15; }
   auraTurno(e) {
     const pid = e.fase === 'sorteo' ? null : e.fase === 'fin' ? e.ganador : e.actual;
     const suyos = [];
     if (pid !== null && pid !== undefined) {
-      for (const [id, u] of this.edificios) if (u.obj.userData.dueno === pid) suyos.push({ k: 'e' + id + u.clave, obj: u.obj, ancho: u.clave.endsWith(':2') ? 1.75 : 1.45, fondo: u.clave.endsWith(':2') ? 1.75 : 1.45, giro: 0 });
+      for (const [id, u] of this.edificios) if (u.obj.userData.dueno === pid) suyos.push({ k: 'e' + id + u.clave, obj: u.obj, ancho: this.halo(u, 1.75, 1.45), fondo: this.halo(u, 1.75, 1.45), giro: 0 });
       for (const [id, m] of this.caminos) if (m.userData.dueno === pid) suyos.push({ k: 'c' + id, obj: m, ancho: 1.2, fondo: 0.56, giro: m.rotation.y });
     }
     const ciudades = [...this.edificios].filter(([, u]) => u.clave.endsWith(':2'));
@@ -1097,10 +1314,10 @@ export class Mundo {
     const piso = t => new THREE.PlaneGeometry(t, t).rotateX(-Math.PI / 2);
     for (const [, u] of ciudades) {
       const de = u.obj.userData.dueno, tono = new THREE.Color(colorDe(e.jugadores[de])), donde = u.obj.position;
-      if (de !== pid) { sumar('calma', tono, piso(1.6), donde, { map: this.texturaAura() }); continue; }
-      sumar('halo', tono, piso(2.5), donde, { map: this.texturaAura() });
-      for (const f of [0, 0.5]) sumar('onda', tono, new THREE.RingGeometry(0.88, 1, 40).rotateX(-Math.PI / 2), donde, { side: THREE.DoubleSide }, f).position.y = ALTO + 0.05;
-      const luz = sumar('luz', tono, new THREE.CylinderGeometry(0.6, 0.46, 1.1, 28, 1, true), donde, { map: texturaLuz(), side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      if (de !== pid) { sumar('calma', tono, piso(this.halo(u, 1.6)), donde, { map: this.texturaAura() }); continue; }
+      sumar('halo', tono, piso(this.halo(u, 2.3)), donde, { map: this.texturaAura() });
+      for (const f of [0, 0.5]) sumar('onda', tono, new THREE.RingGeometry(this.halo(u, 0.88), this.halo(u, 1), 40).rotateX(-Math.PI / 2), donde, { side: THREE.DoubleSide }, f).position.y = ALTO + 0.05;
+      const luz = sumar('luz', tono, new THREE.CylinderGeometry(this.halo(u, 0.6), this.halo(u, 0.46), 1.1, 28, 1, true), donde, { map: texturaLuz(), side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
       luz.position.y = ALTO + 0.55;
     }
     const color = suyos.length ? new THREE.Color(colorDe(e.jugadores[pid])) : null;
@@ -1175,7 +1392,7 @@ export class Mundo {
   ponerBloqueo(e, animado) {
     // Si todavía venían en viaje, llegan de golpe y salen de nuevo desde ahí.
     this.cortarMudanza();
-    const antes = this.barbarosEn, b = this.barbaros, c = e.casillas[e.barbaros], id = this.bandaId || 'actual';
+    const antes = this.barbarosEn, c = e.casillas[e.barbaros], b = this.armarBloqueo(c), id = this.bandaId || 'actual';
     this.barbarosEn = e.barbaros;
     const tinte = (cual, color) => { if (cual !== null && this.fichas.has(cual)) this.fichas.get(cual).color.set(color); };
     if (!animado || antes === null) {
@@ -1261,7 +1478,7 @@ export class Mundo {
     };
     // Además del aura, las piezas se elevan del mapa mientras el jugador siga elegido.
     const objs = [];
-    for (const u of this.edificios.values()) if (u.obj.userData.dueno === sel.id) { sumar(u.obj, 1.7, 1.7, 0); objs.push(u.obj); }
+    for (const u of this.edificios.values()) if (u.obj.userData.dueno === sel.id) { const t = this.halo(u, 1.7); sumar(u.obj, t, t, 0); objs.push(u.obj); }
     for (const m of this.caminos.values()) if (m.userData.dueno === sel.id) { sumar(m, 1.25, 0.62, m.rotation.y); objs.push(m); }
     for (const u of this.uniones.values()) if (u.obj.userData.dueno === sel.id) objs.push(u.obj);
     this.resalte = { tipo: 'jugador', objs, t: 0 };
@@ -1396,7 +1613,7 @@ export class Mundo {
       const m = plano(new THREE.CircleGeometry(0.97, 6).rotateZ(Math.PI / 6), 0xffffff, ALTO + 0.03);
       m.position.set(c.x, ALTO + 0.03, c.z);
       m.material.opacity = 0;
-      const aro = plano(new THREE.RingGeometry(0.265, 0.34, 40), 0xff2a18, 0.02, FICHA_Z);
+      const aro = plano(new THREE.RingGeometry(0.265, 0.34, 40), 0xff2a18, 0.02, this.fichaZ(c));
       const borde = plano(new THREE.RingGeometry(0.86, 0.985, 6).rotateZ(Math.PI / 6), 0xff2a18, 0.012);
       borde.visible = false;
       m.add(aro, borde);
@@ -1406,7 +1623,7 @@ export class Mundo {
     if (casillas.length) {
       for (const [vid, u] of this.edificios) {
         const v = e.vertices[vid];
-        const h = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.texturaAura(), color: colorDe(e.jugadores[u.obj.userData.dueno]), transparent: true, opacity: 0.8, depthWrite: false }));
+        const h = new THREE.Mesh(new THREE.PlaneGeometry(this.halo(u, 1.25), this.halo(u, 1.25)).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.texturaAura(), color: colorDe(e.jugadores[u.obj.userData.dueno]), transparent: true, opacity: 0.8, depthWrite: false }));
         h.position.set(v.x, ALTO + 0.025, v.z);
         h.renderOrder = 2;
         this.pistas.add(h);

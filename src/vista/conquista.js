@@ -13,6 +13,7 @@ import {
   casaEgipto, casaRomana, casaChina, choza, casaIndia, carpa, cripta, casaArbol, torreElfa, aguja, crearConstruccion,
 } from './construcciones.js';
 import { crearCaminoNuevo } from './caminos.js';
+import { PUNTA_GRANDE, claro, despejar } from './despejar.js';
 
 const ALTO = 0.2;
 const TAU = Math.PI * 2;
@@ -150,14 +151,16 @@ function gentio(k, civ, terreno, n) {
   paseo(k, 0.01, 0.5, Math.PI / 2 + 0.1, 'gente', 2.5, 0.09);
 }
 
-function crearLoseta(civ, color, terreno, n) {
+function crearLoseta(civ, color, terreno, n, zonas = []) {
   const p = PAISAJES[civ], g = new THREE.Group();
   const vida = new THREE.Group();
   const k = { col: mat(color, { roughness: 0.6 }), tela: mat(color, { roughness: 0.7, side: THREE.DoubleSide }), vivos: [], gente: [] };
   if (terreno === 'desierto') {
     // En el desierto se levanta la capital: la ciudad del imperio, enorme.
     const capital = crearConstruccion(civ, 2, color);
-    capital.scale.setScalar(2.25);
+    const sitio = claro(zonas);
+    capital.position.set(sitio.x, 0, sitio.z);
+    capital.scale.setScalar(Math.min(2.25, sitio.r / 0.375));
     k.vivos.push(capital.userData.animar);
     g.add(capital);
   } else {
@@ -166,6 +169,13 @@ function crearLoseta(civ, color, terreno, n) {
     CASERIO[civ](k, q);
     gentio(k, civ, terreno, n);
     bandera(k, en(q, 0.5, 0.42, 0, 2.6), 0, 0, 0, 0.17, 0.085);
+    if (zonas.length) {
+      const mover = k.vivos;
+      q.userData.animar = t => { for (const f of mover) f(t); };
+      despejar(q, zonas);
+      k.vivos = [q.userData.animar];
+      k.gente = k.gente.filter(o => !zonas.some(w => Math.hypot(o.x - w.x, o.z - w.z) < w.r + 0.1));
+    }
     fundir(q);
     q.traverse(o => { if (!o.isMesh) return; o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 0.05) o.castShadow = false; });
     g.add(q);
@@ -229,7 +239,7 @@ export class Conquista {
     const yo = (this.activa = { e, civ, dueno, p, pasos: [], cola: [], t: 0, aire: null, tonos: null, mezcla: 0, corre: false, giros: [] });
     // Cada encargo se arma una sola vez: por turno en la cola o en el momento en que hace falta.
     const encargo = crear => { let obj = null; const dar = () => obj || (obj = crear()); yo.cola.push(dar); return dar; };
-    yo.losetas = e.casillas.map((c, n) => ({ c, dar: encargo(() => crearLoseta(civ, color, c.terreno, n)) }));
+    yo.losetas = e.casillas.map((c, n) => ({ c, dar: encargo(() => crearLoseta(civ, color, c.terreno, n, m.zonasDe(c, false))) }));
     yo.edificios = e.vertices.filter(v => v.edificio && v.edificio.dueno !== dueno).map(v => ({ v, dar: encargo(() => crearConstruccion(civ, v.edificio.nivel, color)) }));
     yo.caminos = e.aristas.filter(a => a.dueno !== null && a.dueno !== dueno).map(a => ({ a, dar: encargo(() => crearCaminoNuevo(civ, color)) }));
     yo.puertos = e.puertos.map((q, i) => ({ q, i, dar: encargo(() => crearPuerto(q.tipo, m.alcanceMar(e, q), { civ, color })) }));
@@ -276,12 +286,12 @@ export class Conquista {
     };
     for (const { v, dar } of yo.edificios) {
       const u = m.edificios.get(v.id);
-      reemplazo(0.55 + lejos(v) * OLA, u && u.obj, dar, v, 1.15, obj => m.edificios.set(v.id, { clave: yo.dueno + ':' + v.edificio.nivel, obj }));
+      reemplazo(0.55 + lejos(v) * OLA, u && u.obj, dar, v, m.talla(v.edificio.nivel), obj => m.edificios.set(v.id, { clave: yo.dueno + ':' + v.edificio.nivel, obj }));
     }
     const nivel = id => (e.vertices[id].edificio ? e.vertices[id].edificio.nivel : 0);
     for (const { a, dar } of yo.caminos) {
       const va = e.vertices[a.a], vb = e.vertices[a.b], medio = { x: (va.x + vb.x) / 2, z: (va.z + vb.z) / 2 };
-      reemplazo(0.6 + lejos(medio) * OLA, m.caminos.get(a.id), dar, medio, 1, obj => m.caminos.set(a.id, obj), obj => { obj.rotation.y = -Math.atan2(vb.z - va.z, vb.x - va.x); obj.userData.recortar(nivel(a.a), nivel(a.b)); });
+      reemplazo(0.6 + lejos(medio) * OLA, m.caminos.get(a.id), dar, medio, 1, obj => m.caminos.set(a.id, obj), obj => { obj.rotation.y = -Math.atan2(vb.z - va.z, vb.x - va.x); obj.userData.recortar(nivel(a.a), nivel(a.b), m.grande ? PUNTA_GRANDE : undefined); m.ponerPuertas(obj, a, e, colorDe(e.jugadores[yo.dueno]), false); });
     }
     for (const v of e.vertices) paso(1.35 + lejos(v) * OLA, seco => m.empalmar(yo.todo, v, !seco));
     for (const { q, i, dar } of yo.puertos) paso(0.8 + lejos(q) * OLA, seco => {
@@ -289,12 +299,13 @@ export class Conquista {
       nuevo.userData.puerto = i;
       nuevo.position.copy(viejo.position);
       nuevo.rotation.copy(viejo.rotation);
+      nuevo.scale.z = viejo.scale.z;
       m.vivos = m.vivos.filter(f => f !== viejo.userData.animar);
       viejo.visible = false;
       m.tablero.add(nuevo);
       m.puertos[i] = nuevo;
       if (nuevo.userData.animar) m.vivos.push(nuevo.userData.animar);
-      if (!seco) m.animar(0.5, k => { if (this.activa === yo) nuevo.scale.set(1, Math.max(0.01, suave(k)), 1); });
+      if (!seco) m.animar(0.5, k => { if (this.activa === yo) nuevo.scale.y = Math.max(0.01, suave(k)); });
     });
     // Los bandidos huyen: su cerco se hunde.
     m.cortarMudanza();

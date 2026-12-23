@@ -215,7 +215,7 @@ export function tirarDados(e) {
       if (totalRes(p) > LIMITE_MANO) e.descartes[p.id] = Math.floor(totalRes(p) / 2);
     }
     e.fase = Object.keys(e.descartes).length ? 'descartar' : 'barbaros';
-    anotar(e, e.actual, `${quien.nombre} saca 7: se mueven los bandidos.`);
+    anotar(e, e.actual, `${quien.nombre} saca 7: se mueve la amenaza.`);
     return { suma, ganancias, casillas };
   }
   for (const c of e.casillas) {
@@ -300,7 +300,7 @@ export function robar(e, pid, victima) {
   e.victimas = [];
   e.fase = trasBandidos(e);
   e.ultimoRobo = { n: (e.ultimoRobo ? e.ultimoRobo.n : 0) + 1, ladron: pid, victima, recurso: r };
-  anotar(e, pid, `Los bandidos saquean a ${v.nombre} para ${e.jugadores[pid].nombre}.`);
+  anotar(e, pid, `La amenaza saquea a ${v.nombre} para ${e.jugadores[pid].nombre}.`);
   return r;
 }
 
@@ -481,7 +481,7 @@ export function jugarCarta(e, pid, tipo, opcion = null) {
     e.sinTirar = e.fase === 'tirar';
     e.fase = 'barbaros';
     p.exploradores++;
-    anotar(e, pid, `${p.nombre} juega un Caballero: se mueven los bandidos.`);
+    anotar(e, pid, `${p.nombre} juega un Caballero: se mueve la amenaza.`);
     actualizarEjercito(e);
   } else if (tipo === 'invento') {
     const lote = {};

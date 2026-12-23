@@ -13,7 +13,7 @@ import { TEMAS_DADO, crearDado } from './dadostema.js';
 export const GRUPOS = [
   ...Object.keys(TERRENOS).map(t => ({ id: t, nombre: TERRENOS[t].nombre, lista: FUTUROS[t] })),
   { id: 'dado', nombre: 'Dados', lista: TEMAS_DADO.filter(d => d.id !== 'clasico') },
-  { id: 'bandidos', nombre: 'Bandidos', lista: BLOQUEOS },
+  { id: 'bandidos', nombre: 'Amenaza', lista: BLOQUEOS },
 ];
 const lista = que => (GRUPOS.find(g => g.id === que) || { lista: [] }).lista;
 const idDe = (skins, que) => (!skins ? null : TERRENOS[que] ? skins.hex && skins.hex[que] : skins[que]) || null;

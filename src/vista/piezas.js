@@ -8,6 +8,7 @@ import { M, poner, caja, cil, cono, cupula, tejado, EDIFICIOS as EDIFICIOS_BASE 
 import { EDIFICIOS_FANTASIA, VIAS_FANTASIA, SUELOS, PIELES_FANTASIA, GENTE, MONTURAS } from './fantasia.js';
 import { fundir, aligerar } from './construcciones.js';
 import { VIAJEROS } from './viajeros.js';
+import { despejar } from './despejar.js';
 
 const EDIFICIOS = { ...EDIFICIOS_BASE, ...EDIFICIOS_FANTASIA };
 
@@ -769,6 +770,9 @@ export function crearPuerto(tipo, alcance = 2.4, tema = null) {
   cartel.position.set(0.84, 0.82, 0);
   g.add(cartel);
 
+  // Lo que hace falta para cambiar el barco por otra nave (mares.js).
+  const barca = g.userData.barca = { barco, casco, rizo, estela, color: new THREE.Color(color).getHex(), vel: 0 };
+
   const f = Math.random() * 6;
   const periodo = 20 + Math.random() * 14, desfase = Math.random(), AMARRADO = 0.16;
   g.userData.animar = t => {
@@ -780,6 +784,7 @@ export function crearPuerto(tipo, alcance = 2.4, tema = null) {
       ang = k * k * (3 - 2 * k) * Math.PI * 2;
       vel = 6 * k * (1 - k);
     }
+    barca.vel = vel;
     barco.position.set(X0 + ((1 - Math.cos(ang)) / 2) * alcance, 0.045 + Math.sin(t * 1.8 + f) * 0.014, Z0 + Math.sin(ang) * ANCHO);
     if (vel > 0.01) barco.rotation.y = -Math.atan2(Math.cos(ang) * ANCHO, (Math.sin(ang) / 2) * alcance);
     casco.rotation.z = Math.sin(t * 1.3 + f) * 0.07;
@@ -799,7 +804,7 @@ export function crearPuerto(tipo, alcance = 2.4, tema = null) {
 }
 
 // Bandidos: cierran la casilla con una empalizada, la oscurecen y se paran sobre su número.
-export function crearBloqueo() {
+export function crearBloqueo(zonas = [], fichaZ = FICHA_Z) {
   const g = new THREE.Group();
   const sombra = new THREE.Mesh(
     new THREE.CylinderGeometry(0.955, 0.955, 0.012, 6),
@@ -827,12 +832,13 @@ export function crearBloqueo() {
     rail.rotation.y = -Math.atan2(bz - az, bx - ax);
   }
 
+  despejar(g, zonas);
   for (const o of g.children) if (o !== sombra) { o.userData.parte = 'cerco'; o.userData.hunde = true; }
 
   // Cada bandido va en su grupo, para poder moverlo; el último lleva el estandarte.
   const capa = M(0x2b2230), piel = M(0xc9a27a);
   let q;
-  for (const [x, z, s] of [[-0.11, FICHA_Z + 0.03, 1], [0.1, FICHA_Z + 0.05, 0.9], [0, FICHA_Z - 0.1, 1.1]]) {
+  for (const [x, z, s] of [[-0.11, fichaZ + 0.03, 1], [0.1, fichaZ + 0.05, 0.9], [0, fichaZ - 0.1, 1.1]]) {
     q = new THREE.Group();
     q.position.set(x, 0, z);
     q.userData.parte = 'bandido';
@@ -1175,8 +1181,10 @@ function desierto(g, rnd) {
 
 const ADORNOS = { bosque, pradera, montana, barrial, campos, desierto };
 
-export function crearAdornos(terreno, rnd) {
+// zonas: círculos que tienen que quedar libres (ver despejar.js).
+export function crearAdornos(terreno, rnd, zonas = [], caidos = null) {
   const g = new THREE.Group();
   ADORNOS[terreno](g, rnd);
+  despejar(g, zonas, caidos);
   return aligerar(g);
 }
