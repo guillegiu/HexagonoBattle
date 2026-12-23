@@ -1341,9 +1341,9 @@ export function crearUI(h) {
     }
     if (as.pag === 'nacer') {
       const n = APARICIONES[as.nace].nota, hoy = as.nacemodo === 'hoy';
-      return barra + panel('Cómo aparece lo que se construye', `<div class="dosfilas">${chips('naceciv', Object.keys(APARICIONES).map(k => [k, CIVS[k].nombre]), as.nace)}${chips('nacemodo', [['nueva', 'Propuesta'], ['hoy', 'Como hoy']], as.nacemodo)}</div>
+      return barra + panel('Cómo aparece lo que se construye', `<div class="dosfilas">${chips('naceciv', Object.keys(APARICIONES).map(k => [k, CIVS[k].nombre]), as.nace)}${chips('nacemodo', [['nueva', 'En la partida'], ['hoy', 'Como antes']], as.nacemodo)}</div>
         ${chips('nacetipo', [...TIPOS, ['todo', 'Los tres seguidos']], as.nacetipo)}
-        <p class="anota"><b>${CIVS[as.nace].nombre}.</b> ${hoy ? 'Así es hoy: la pieza cae desde lo alto, igual para todos los imperios.' : as.nacetipo === 'todo' ? 'Pueblo, camino y ciudad, uno detrás del otro.' : n[as.nacetipo]}</p>
+        <p class="anota"><b>${CIVS[as.nace].nombre}.</b> ${hoy ? 'Así era antes: la pieza cae desde lo alto, igual para todos los imperios.' : as.nacetipo === 'todo' ? 'Pueblo, camino y ciudad, uno detrás del otro.' : n[as.nacetipo]}</p>
         <div class="achips"><button data-a="nacever"><b>Ver otra vez</b></button></div>`);
     }
     if (as.pag === 'escenas') {

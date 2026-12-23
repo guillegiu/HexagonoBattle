@@ -1,5 +1,5 @@
 // Apariciones: cómo nace una pieza nueva (camino, pueblo o ciudad) según el imperio, en lugar de caer desde lo alto.
-// Prueba de concepto: por ahora solo se ven en Assets. Cada una es una función de k, que va de 0 a 1.
+// Se usan en las partidas y se pueden repasar en Assets. Cada una es una función de k, que va de 0 a 1.
 
 import * as THREE from 'three';
 import { M, caja, cil } from './modelos.js';

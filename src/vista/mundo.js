@@ -396,7 +396,7 @@ export class Mundo {
     this.semilla = muestra ? muestra.semilla : 1 + Math.floor(Math.random() * 1e6);
     this.skins = skins;
     this.pendientes = new Set();
-    // Con esto prendido las piezas nuevas nacen con la aparición de su imperio (prueba, solo en Assets).
+    // Con esto prendido las piezas nuevas nacen con la aparición de su imperio; si no, caen desde lo alto.
     this.tematico = false;
     this.naciendo = 0;
     this.sacarMar();
@@ -1171,10 +1171,17 @@ export class Mundo {
     });
   }
 
-  // Cómo llega una pieza nueva al mapa: con la aparición de su imperio o cayendo.
-  entrar(obj, tipo, civ, { escala = 1, alto, r, color, previo }) {
-    if (this.tematico && nacer(this, civ, tipo, obj, { escala, r, color, previo, alTerminar: () => { this.naciendo--; if (tipo !== 'camino') this.polvo(obj.position.x, obj.position.z, escala); } })) { this.naciendo++; return; }
-    this.caer(obj, escala, alto);
+  // Con la pestaña oculta o con muchas a la vez no hay aparición: la pieza cae, que es más liviano.
+  puedeNacer(civ) { return this.tematico && !!APARICIONES[civ] && this.naciendo < 3 && !document.hidden; }
+
+  // Cómo llega una pieza nueva al mapa: con la aparición de su imperio o cayendo. Avisa cuánto dura (0 si cae), para el sonido.
+  entrar(obj, tipo, civ, { nace, escala = 1, alto, r, color, previo }) {
+    let dura = 0;
+    if (nace) {
+      this.naciendo++;
+      dura = nacer(this, civ, tipo, obj, { escala, r, color, previo, alTerminar: () => { this.naciendo--; if (tipo !== 'camino') this.polvo(obj.position.x, obj.position.z, escala); } });
+    } else this.caer(obj, escala, alto);
+    if (this.alNacer) this.alNacer(civ, tipo, dura);
   }
 
   // Una pieza nueva cae desde lo alto, se aplasta al tocar el mapa y rebota.
@@ -1233,7 +1240,7 @@ export class Mundo {
       this.piezas.add(m);
       this.caminos.set(a.id, m);
       if (final && final.tipo === 'camino' && final.id === a.id) this.reserva = { obj: m, previo: null, escala: 1 };
-      else if (animado) this.entrar(m, 'camino', civ, { color: colorDe(e.jugadores[a.dueno]), alto: 2.6 });
+      else if (animado) this.entrar(m, 'camino', civ, { nace: this.puedeNacer(civ), color: colorDe(e.jugadores[a.dueno]), alto: 2.6 });
     }
     // Donde hay un pueblo o una ciudad, el camino termina en su borde.
     const nivel = id => (e.vertices[id].edificio ? e.vertices[id].edificio.nivel : 0);
@@ -1244,7 +1251,7 @@ export class Mundo {
       const previo = this.edificios.get(v.id);
       if ((previo ? previo.clave : null) !== clave) {
         const ultima = final && ed && (final.tipo === 'aldea' || final.tipo === 'ciudad') && final.id === v.id;
-        const nace = animado && ed && this.tematico && !!APARICIONES[e.jugadores[ed.dueno].civ];
+        const nace = animado && ed && this.puedeNacer(e.jugadores[ed.dueno].civ);
         if (previo && !ultima && !nace) this.sacarPieza(previo.obj);
         if (!ed) this.edificios.delete(v.id);
         else {
@@ -1259,7 +1266,7 @@ export class Mundo {
           this.edificios.set(v.id, { clave, obj });
           // El pueblo que se vuelve ciudad sigue a la vista hasta que la ciudad le cae encima.
           if (ultima) this.reserva = { obj, previo: previo ? previo.obj : null, escala: talla };
-          else if (animado) this.entrar(obj, ed.nivel === 2 ? 'ciudad' : 'aldea', civ, { escala: talla, r: radioDe(ed.nivel), color: colorDe(e.jugadores[ed.dueno]), alto: ed.nivel === 2 ? 4.2 : 3.4, previo: previo && nace ? previo.obj : null });
+          else if (animado) this.entrar(obj, ed.nivel === 2 ? 'ciudad' : 'aldea', civ, { nace, escala: talla, r: radioDe(ed.nivel), color: colorDe(e.jugadores[ed.dueno]), alto: ed.nivel === 2 ? 4.2 : 3.4, previo: previo && nace ? previo.obj : null });
         }
       }
       this.empalmar(e, v, animado);

@@ -12,19 +12,20 @@ import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta
 import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
-import { APARICIONES } from './vista/apariciones.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
 import { CIVS, TERRENOS, colorDe } from './juego/consts.js';
 
 const TIPOS = ['camino', 'aldea', 'ciudad'];
 const NOMBRE = { camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' };
-const SONIDO_DE = { camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad', carta: 'jugarCarta', compra: 'carta' };
+const SONIDO_DE = { carta: 'jugarCarta', compra: 'carta' };
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
 const mundo = new Mundo(document.getElementById('escena'));
 // Cuando el cerco de los bandidos cambia de casilla, suenan los bandidos en todos los navegadores.
 mundo.alBandidos = id => { if (id === 'actual') sonido.material('ladron'); };
 mundo.alMudar = (id, fase) => sonido.mudanza(id, fase);
+// Cada navegador hace sonar lo que ve construirse: la aparición de su imperio o, si cae, el golpe.
+mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dura); else sonido[tipo === 'aldea' ? 'pueblo' : tipo](); };
 // En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
 mundo.oceano.alSonar = que => { const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
 let e = null;
@@ -214,8 +215,6 @@ async function probarAparicion({ civ, tipo, modo }) {
     if (yo !== pruebaNace || mundo.estado !== d) return;
     poner(que);
     mundo.sincronizar(d, true);
-    if (modo === 'hoy') sonido[SONIDO_DE[que]]();
-    else sonido.aparicion(civ, que, APARICIONES[civ].dura[que]);
     // Se espera a que termine en pantalla: en un equipo lento tarda más que lo previsto.
     if (modo === 'hoy') await espera(1100);
     while (yo === pruebaNace && mundo.estado === d && mundo.naciendo) await espera(60);
@@ -311,7 +310,7 @@ function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBo
 }
 
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
-function armarMapa() { mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); }
+function armarMapa() { mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !matchMedia('(prefers-reduced-motion: reduce)').matches; }
 
 function nueva() {
   reiniciar();
@@ -448,8 +447,6 @@ function alIrse(asiento) {
 const difundir = msg => { if (rol === 'anfitrion' && red) red.enviar(msg); };
 // Suena acá y en los demás navegadores de la sala.
 function son(n) {
-  // La pieza que gana la partida cae en cámara lenta: su golpe suena en la secuencia de victoria.
-  if (e && e.fase === 'fin' && ['camino', 'pueblo', 'ciudad'].includes(n)) return;
   sonido[n]();
   difundir({ t: 'ev', ev: 'son', n });
 }
@@ -501,7 +498,6 @@ function aplicar(pid, a) {
     }
     case 'construir': {
       const ok = R.construir(e, pid, a.tipo, a.id);
-      if (ok) son(SONIDO_DE[a.tipo]);
       refrescar();
       return ok;
     }
@@ -910,6 +906,11 @@ async function turnoBot() {
   try { await jugarBots(); } finally { botCorriendo = false; }
 }
 
+// Los bots esperan un poco si hay más de una pieza apareciendo, así se puede ver cada una.
+async function obras() {
+  for (const tope = Date.now() + 3000; mundo.naciendo > 1 && !document.hidden && Date.now() < tope;) await espera(60);
+}
+
 async function jugarBots() {
   const id = partida;
   const sigue = () => id === partida && e && e.fase !== 'fin';
@@ -918,9 +919,9 @@ async function jugarBots() {
     if (e.fase === 'preparacion') {
       await espera(520);
       if (!sigue()) return;
-      const hecho = botPreparar(e);
-      son(SONIDO_DE[hecho.tipo]);
+      botPreparar(e);
       refrescar();
+      await obras();
       continue;
     }
     if (e.fase === 'tirar') {
@@ -952,6 +953,7 @@ async function jugarBots() {
       if (!hecho) break;
       if (SONIDO_DE[hecho.tipo]) son(SONIDO_DE[hecho.tipo]);
       refrescar();
+      await obras();
       await pausa();
     }
     if (!sigue() || e.fase !== 'principal') break;
