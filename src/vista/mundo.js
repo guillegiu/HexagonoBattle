@@ -391,6 +391,9 @@ export class Mundo {
   // skins: hexágonos y bandidos elegidos por quien mira; sin ellos, todo original.
   // muestra: { grande, semilla } arma una isla repetible para Assets; con grande en false, como era antes.
   construir(e, skins = null, muestra = null) {
+    // El paseo del final deja la mira un poco alta: el tablero nuevo arranca con la de siempre.
+    this.paseando = false;
+    this.ctl.target.y = 0;
     this.grande = !muestra || muestra.grande;
     // Cada casilla se puede volver a armar con los mismos adornos cuando alguien construye al lado.
     this.semilla = muestra ? muestra.semilla : 1 + Math.floor(Math.random() * 1e6);
@@ -1184,6 +1187,24 @@ export class Mundo {
     if (this.alNacer) this.alNacer(civ, tipo, dura);
   }
 
+  // Cuánto tarda en aparecer la pieza que ganó la partida, o 0 si va a caer.
+  duraReserva() {
+    const q = this.reserva;
+    return q && this.tematico && !document.hidden && APARICIONES[q.civ] ? APARICIONES[q.civ].dura[q.tipo] : 0;
+  }
+  // La pieza que ganó la partida nace con la aparición de su imperio, en plena secuencia de victoria.
+  nacerReserva() {
+    const q = this.reserva;
+    if (!this.duraReserva()) return 0;
+    this.naciendo++;
+    const dura = nacer(this, q.civ, q.tipo, q.obj, { escala: q.escala, r: q.r, color: q.color, previo: q.previo, alTerminar: () => { this.naciendo--; } });
+    // El pueblo que reemplaza lo saca la aparición. El terreno se acomoda enseguida, como en cualquier jugada.
+    q.previo = null;
+    this.animar(0.48, k => { if (k >= 1) this.cumplir(); });
+    if (this.alNacer) this.alNacer(q.civ, q.tipo, dura);
+    return dura;
+  }
+
   // Una pieza nueva cae desde lo alto, se aplasta al tocar el mapa y rebota.
   caer(obj, escala = 1, alto = 3.4) {
     const y = obj.position.y, T = 0.48;
@@ -1223,7 +1244,7 @@ export class Mundo {
     obj.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
 
-  // final: la jugada que terminó la partida ({ tipo, id }). Esa pieza no cae: queda en reserva para la secuencia de victoria.
+  // final: la jugada que terminó la partida ({ tipo, id }). Esa pieza no aparece todavía: queda en reserva para la secuencia de victoria.
   sincronizar(e, animado = true, final = null) {
     this.estado = e;
     // Con la isla conquistada el tablero ya no muestra de quién era cada cosa.
@@ -1239,7 +1260,7 @@ export class Mundo {
       m.rotation.y = -Math.atan2(vb.z - va.z, vb.x - va.x);
       this.piezas.add(m);
       this.caminos.set(a.id, m);
-      if (final && final.tipo === 'camino' && final.id === a.id) this.reserva = { obj: m, previo: null, escala: 1 };
+      if (final && final.tipo === 'camino' && final.id === a.id) this.reserva = { obj: m, previo: null, escala: 1, tipo: 'camino', civ, color: colorDe(e.jugadores[a.dueno]) };
       else if (animado) this.entrar(m, 'camino', civ, { nace: this.puedeNacer(civ), color: colorDe(e.jugadores[a.dueno]), alto: 2.6 });
     }
     // Donde hay un pueblo o una ciudad, el camino termina en su borde.
@@ -1265,7 +1286,7 @@ export class Mundo {
           this.piezas.add(obj);
           this.edificios.set(v.id, { clave, obj });
           // El pueblo que se vuelve ciudad sigue a la vista hasta que la ciudad le cae encima.
-          if (ultima) this.reserva = { obj, previo: previo ? previo.obj : null, escala: talla };
+          if (ultima) this.reserva = { obj, previo: previo ? previo.obj : null, escala: talla, tipo: ed.nivel === 2 ? 'ciudad' : 'aldea', civ, r: radioDe(ed.nivel), color: colorDe(e.jugadores[ed.dueno]) };
           else if (animado) this.entrar(obj, ed.nivel === 2 ? 'ciudad' : 'aldea', civ, { nace, escala: talla, r: radioDe(ed.nivel), color: colorDe(e.jugadores[ed.dueno]), alto: ed.nivel === 2 ? 4.2 : 3.4, previo: previo && nace ? previo.obj : null });
         }
       }
@@ -1683,14 +1704,26 @@ export class Mundo {
   }
 
   // Paseo por la isla al terminar la partida: gira sola y despacio hasta que alguien mueve la vista.
-  pasear(si) {
-    if (si) {
-      const k = this.lejania();
-      this.cam.position.set(0, 8.6 + 12.4 * k, 10.2 + 2.2 * k);
-      this.ctl.target.set(0, 0, 0.4);
-    }
+  // Con desdeAca la cámara se acomoda de a poco desde donde quedó, sin saltar.
+  pasear(si, desdeAca = false) {
     this.paseando = si;
     this.girarSolo(si);
+    if (!si) return;
+    // Se mira un poco por encima de la isla: así baja en la pantalla y deja lugar al título.
+    const k = this.lejania(), meta = new THREE.Vector3(0, 0.9, 0), ojo = new THREE.Vector3(0, 9.6 + 12.8 * k, 11.2 + 2.6 * k);
+    if (!desdeAca) { this.cam.position.copy(ojo); this.ctl.target.copy(meta); return; }
+    const { cam, ctl } = this, hasta = new THREE.Spherical().setFromVector3(ojo.sub(meta)), t0 = ctl.target.clone();
+    const de = new THREE.Spherical().setFromVector3(cam.position.clone().sub(t0)), v = new THREE.Vector3(), s = new THREE.Spherical();
+    this.animar(2, u => {
+      if (!this.paseando) return;
+      const q = u * u * (3 - 2 * u);
+      // El giro sigue por su cuenta: acá solo cambian la distancia, la altura y el centro.
+      s.setFromVector3(v.copy(cam.position).sub(ctl.target));
+      s.radius = de.radius + (hasta.radius - de.radius) * q;
+      s.phi = de.phi + (hasta.phi - de.phi) * q;
+      ctl.target.lerpVectors(t0, meta, q);
+      cam.position.copy(ctl.target).add(v.setFromSpherical(s));
+    });
   }
   tomarVista() { if (this.paseando) this.pasear(false); }
 }

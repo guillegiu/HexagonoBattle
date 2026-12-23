@@ -1,5 +1,5 @@
-// Final de partida en la escena: la cámara baja hasta la última jugada, la pieza cae en cámara lenta,
-// golpea y estalla la victoria. Si lo que dio los puntos fue una carta o un logro, la cámara va a la mejor
+// Final de partida en la escena: la cámara baja hasta la última jugada, la pieza aparece con la
+// animación de su imperio (o cae en cámara lenta) y estalla la victoria. Si lo que dio los puntos fue una carta o un logro, la cámara va a la mejor
 // construcción de quien ganó y la lámina la hace caer ui.js al mismo tiempo.
 
 import * as THREE from 'three';
@@ -47,12 +47,15 @@ export class Victoria {
     this.activa = null;
   }
 
+  // Segundos entre que la cámara llega y el golpe.
+  espera() { const d = this.m.duraReserva(); return d ? d + 0.3 : TRAMOS.cae; }
+
   // que: { x, z, color, alImpacto, alFuego, conquista, alLoseta }. Con conquista (el imperio ganador) el festejo dura más
   // y la isla entera se transforma. La pieza que falta caer está en mundo.reserva.
   // Devuelve una promesa que se cumple cuando termina el festejo.
   lanzar({ x, z, color, alImpacto, alFuego, conquista = null, alLoseta }) {
     this.cortar();
-    const m = this.m, { cam, ctl } = m, yo = (this.activa = {});
+    const m = this.m, { cam, ctl } = m, yo = (this.activa = { x, z });
     const col = new THREE.Color(color);
     ctl.enabled = false;
     m.cine = true;
@@ -97,10 +100,10 @@ export class Victoria {
         ctl.target.lerpVectors(t0, foco, s);
         poner(r0 + (cerca - r0) * s, alt0 + (alt1 - alt0) * s, giro0 + s * 0.25);
         if (k < 1) return;
-        const giro = pieza ? pieza.obj.rotation.y : 0;
-        animar(TRAMOS.cae, j => {
+        const giro = pieza ? pieza.obj.rotation.y : 0, seg = this.espera(), nace = m.nacerReserva();
+        animar(seg, j => {
           poner(cerca + (muyCerca - cerca) * j, alt1, giro0 + 0.25 + j * 0.5);
-          if (pieza) {
+          if (pieza && !nace) {
             pieza.obj.visible = true;
             pieza.obj.position.y = ALTO + 1.9 * (1 - Math.pow(j, 2.4));
             pieza.obj.rotation.y = giro + (1 - j) * 0.9;
@@ -190,8 +193,10 @@ export class Victoria {
   // Termina (o interrumpe) la secuencia: deja la pieza en su lugar y devuelve el control de la cámara.
   cortar() {
     if (!this.activa) return;
+    const m = this.m, { x, z } = this.activa, isla = m.conquista.activa;
     this.activa = null;
-    const m = this.m;
+    // Si se corta antes del golpe (la pestaña estaba oculta), la isla igual queda conquistada.
+    if (isla && !isla.corre) m.conquista.lanzar(x, z);
     m.conquista.terminar();
     this.senal(true);
     m.soltarReserva();

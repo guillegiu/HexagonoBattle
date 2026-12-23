@@ -3,7 +3,7 @@
 import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, META_MIN, META_MAX, SEGUNDOS, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, colorDe, CARITAS } from './juego/consts.js';
 import { puntosPuerto, puntos, totalRes, rutaMasLarga, tasa, puertosDe, cuenta, caminosDe, valeBanco, limpiarLote, puedePagar } from './juego/reglas.js';
 import { REPARTO, SECUENCIA } from './juego/tablero.js';
-import { sonido, SONIDOS_SKIN } from './sonido.js';
+import { sonido, SONIDOS_SKIN, SONIDOS_PROPUESTOS } from './sonido.js';
 import { fuente, sinImagen } from './laminas.js';
 import { vitrina } from './vista/vitrina.js';
 import { MARCOS3D, ponerMarcos3d } from './vista/marcos3d.js';
@@ -440,6 +440,8 @@ export function crearUI(h) {
     else if (a === 'krakenver') { sonido.clic(); if (innerWidth < 760) { as.min = true; pintarCapa(); } h.muestra('kraken', +v); }
     else if (a === 'marver') { as.mar = v; sonido.clic(); h.muestra('mar', { id: v }); pintarCapa(); }
     else if (a === 'sonprobar') sonido.probar(v || null);
+    // Siempre la misma ventana: si el editor ya está abierto, cambia de sonido sin recargar.
+    else if (a === 'soneditar') { sonido.probar(null); const w = window.open(`/revision/editor-sonidos.html#${v}`, 'editor-sonidos'); if (w) w.focus(); }
     else if (a === 'propver') { as.prop = v; sonido.clic(); pintarCapa(); }
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
     else if (a === 'assets') { sonido.probar(null); enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
@@ -1282,17 +1284,19 @@ export function crearUI(h) {
       </div>`;
     const chips = (accion, lista, on) => `<div class="achips">${lista.map(([k, n]) => `<button class="${on === k ? 'on' : ''}" data-a="${accion}" data-v="${k}">${n}</button>`).join('')}</div>`;
     if (as.pag === 'sonidos') {
-      // Cada skin con su sonido nuevo, si ya lo tiene, y el que suena hoy en la partida para comparar.
+      // Cada skin con su sonido nuevo, si ya lo tiene, y el original para comparar.
       const grupos = GRUPOS.filter(g => g.id !== 'dado');
       const hoy = g => (g.id === 'bandidos' ? 'res-ladron' : `res-${TERRENOS[g.id].res || 'desierto'}`);
-      let hechos = 0, total = 0;
+      // El editor es una herramienta local: en internet no está.
+      const editar = n => (import.meta.env.DEV ? `<button data-a="soneditar" data-v="${n}" title="Abre ${n} en el editor de pistas">Editar</button>` : '');
+      let hechos = 0, propuestos = 0, total = 0;
       const cuerpo = grupos.map(g => `<section class="songrupo"><h4>${g.nombre}</h4><div class="sonlista">${g.lista.map(v => {
-        const n = (SONIDOS_SKIN[g.id] || {})[v.id];
-        total++; if (n) hechos++;
-        return `<article class="${n ? '' : 'falta'}">${fotoSkin(g.id, v)}<b>${v.nombre}</b>
-          <div class="achips">${n ? `<button class="on" data-a="sonprobar" data-v="${n}" title="${n}.mp3">Nuevo</button>` : '<span>Falta</span>'}<button data-a="sonprobar" data-v="${hoy(g)}" title="El que suena hoy en la partida">Actual</button></div></article>`;
+        const listo = (SONIDOS_SKIN[g.id] || {})[v.id], n = listo || (SONIDOS_PROPUESTOS[g.id] || {})[v.id];
+        total++; if (listo) hechos++; else if (n) propuestos++;
+        return `<article class="${listo ? '' : n ? 'propuesto' : 'falta'}">${fotoSkin(g.id, v)}<b>${v.nombre}</b>
+          <div class="achips">${n ? `<button class="on" data-a="sonprobar" data-v="${n}" title="${n}.mp3">${listo ? 'En la partida' : 'Propuesta'}</button>` : '<span>Falta</span>'}<button data-a="sonprobar" data-v="${hoy(g)}" title="El del material, sin skin">Original</button>${n ? editar(n) : ''}</div></article>`;
       }).join('')}</div></section>`).join('');
-      return barra + panel('Sonidos de las skins', `<p class="anota">${hechos} de ${total} con sonido propio. "Nuevo" es el archivo entero, sin recortes; "Actual" es el que suena hoy en la partida. Tocar el mismo otra vez lo corta.</p>${cuerpo}`, { clase: 'alto', extra: '<button data-a="sonprobar" data-v="">Cortar</button>' });
+      return barra + panel('Sonidos de las skins', `<p class="anota">${hechos} de ${total} con sonido propio${propuestos ? ` y ${propuestos} con una propuesta para revisar (borde punteado)` : ''}. En la partida suenan al tocar la casilla o la amenaza. "Original" es el que suena sin skin. Tocar el mismo otra vez lo corta.${import.meta.env.DEV ? ' "Editar" lo abre en el editor de pistas.' : ''}</p>${cuerpo}`, { clase: 'alto', extra: '<button data-a="sonprobar" data-v="">Cortar</button>' });
     }
     if (as.pag === 'marcos') {
       // Marcos propuestos, puestos alrededor de un panel y un recuadro de muestra con los materiales reales.
@@ -1742,7 +1746,7 @@ export function crearUI(h) {
         <h1>${gane ? 'Ganaste' : 'Ganó ' + g.nombre}</h1>
         <p class="sub">${CIVS[g.civ].nombre} llega a <b>${puntos(e, g.id)} puntos</b>. Jugada final: <b>${jugadaFinal().titulo}</b>. ${gane ? 'Tu imperio domina la isla.' : 'Tu imperio quedó a la sombra esta vez.'}</p>
         <div class="chips grandes">${dato(GL.aldea, cuenta(e, g.id, 1), 'Pueblos')}${dato(GL.ciudad, cuenta(e, g.id, 2), 'Ciudades')}${dato(GL.ruta, rutaMasLarga(e, g.id), 'Cadena de caminos más larga')}${dato(GL.espada, g.exploradores, 'Caballeros jugados')}${dato(GL.carta, mon, 'Monumentos')}</div>
-        <div class="linea"><button data-a="paseo" data-v="si"><b>Ver el mapa</b></button><button class="principal" data-a="nueva"><b>Nueva partida</b></button></div>
+        <div class="linea"><button data-a="paseo" data-v="si"><b>Volver al mapa</b></button><button class="principal" data-a="nueva"><b>Nueva partida</b></button></div>
       </div>
       <div class="resto"><h3>El resto de los imperios</h3>${resto}</div>
     </div>`;
@@ -1784,12 +1788,12 @@ export function crearUI(h) {
     </div>`;
   }
 
-  // Paseo por la isla conquistada: sin interfaz, solo esta barra para volver al resultado.
+  // Final de la partida: el mapa del ganador con el resultado escrito encima y dos botones.
   let paseo = false;
   function htmlPaseo() {
     const g = e.jugadores[e.ganador];
-    return `<div class="barrafin" style="--c:${colorDe(g)}"><span>${cara(g.civ, 'cara')}<b>La isla de ${CIVS[g.civ].nombre}</b></span>
-      <div class="linea"><button data-a="paseo" data-v="no"><b>Volver al resultado</b></button><button class="principal" data-a="nueva"><b>Nueva partida</b></button></div></div>`;
+    return `<div class="titulofin" style="--c:${colorDe(g)}">${cara(g.civ, 'cara')}<h1>${g.id === YO ? '¡Ganaste!' : `¡Ganó ${g.nombre}!`}</h1><p>La isla es de ${CIVS[g.civ].nombre} · ${puntos(e, g.id)} puntos · ${jugadaFinal().titulo}</p></div>
+      <div class="barrafin" style="--c:${colorDe(g)}"><div class="linea"><button data-a="paseo" data-v="no"><b>Ver puntajes</b></button><button class="principal" data-a="nueva"><b>Nueva partida</b></button></div></div>`;
   }
 
   function pintarCapa() {
@@ -2170,6 +2174,8 @@ export function crearUI(h) {
       el.className = 'visible';
       return new Promise(ok => { el.onclick = () => { if (el.classList.contains('golpe')) ok(); }; });
     },
+    // Al terminar la secuencia se ve el mapa; los puntajes quedan a un toque.
+    verMapa() { paseo = true; },
     victoriaGolpe() { $('victoria').classList.add('golpe'); },
     // Cartel de la tirada: quién tira y cuánto sumó. Los dados los dibuja la escena 3D.
     dados(vals, titulo, color, ms = 2150) {

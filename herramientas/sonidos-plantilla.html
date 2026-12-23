@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor de sonidos</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { color-scheme: dark; --panel: 290px; --borde: #343a47; --tenue: #9aa0ad; --acento: #f0b94a; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: #15171c; color: #e9e9ec; font: 14px/1.4 system-ui, sans-serif; }
+  button, select, input { font: inherit; color: inherit; }
+  button, select { background: #2a2e38; border: 1px solid #434957; border-radius: 6px; padding: 6px 11px; cursor: pointer; }
+  button:hover:not(:disabled) { background: #363b48; }
+  button:disabled { opacity: .4; cursor: default; }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 1px; }
+  header, .barra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 16px; background: #1d2027; border-bottom: 1px solid var(--borde); }
+  header h1 { font-size: 17px; margin: 0 8px 0 0; }
+  .aire { margin-left: auto; }
+  .grande { background: var(--acento); border-color: var(--acento); color: #221a06; font-weight: 700; min-width: 112px; }
+  .grande:hover:not(:disabled) { background: #ffcb62; }
+  .on { background: #6b4f14 !important; border-color: var(--acento) !important; }
+  #reloj { font-variant-numeric: tabular-nums; min-width: 118px; text-align: center; }
+  #nivel, .tenue { color: var(--tenue); font-size: 13px; }
+  #zoom { accent-color: var(--acento); }
+  label.lin { display: flex; align-items: center; gap: 6px; color: var(--tenue); font-size: 13px; }
+  #area { flex: 1; overflow: auto; position: relative; }
+  #lienzo { position: relative; min-width: 100%; }
+  #regla { position: sticky; top: 0; z-index: 6; height: 28px; display: flex; background: #1a1d23; border-bottom: 1px solid var(--borde); }
+  #regla .esq { position: sticky; left: 0; z-index: 2; width: var(--panel); flex: none; background: #1a1d23; border-right: 1px solid var(--borde); padding: 4px 12px; font-size: 12px; color: var(--tenue); }
+  #marcas { position: relative; flex: 1; cursor: pointer; touch-action: none; }
+  #marcas span { position: absolute; top: 0; bottom: 0; border-left: 1px solid #434957; padding: 5px 4px; font-size: 11px; color: var(--tenue); pointer-events: none; }
+  .fila { display: flex; border-bottom: 1px solid var(--borde); height: 210px; }
+  .ctl { position: sticky; left: 0; z-index: 4; width: var(--panel); flex: none; background: #1d2027; border-right: 1px solid var(--borde); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .ctl .r { display: flex; align-items: center; gap: 5px; }
+  .ctl .r > span:first-child { width: 58px; color: var(--tenue); font-size: 12px; flex: none; }
+  .ctl b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctl button { padding: 2px 7px; font-size: 12px; }
+  .ctl input[type=range] { flex: 1; min-width: 0; accent-color: var(--acento); }
+  .ctl output { width: 54px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .ctl input[type=number] { width: 58px; background: #15171c; border: 1px solid #434957; border-radius: 5px; padding: 2px 5px; }
+  .carril { position: relative; flex: 1; background: #181a20; touch-action: pan-x pan-y; }
+  .clip { position: absolute; top: 14px; bottom: 14px; border-radius: 6px; background: color-mix(in srgb, var(--c) 26%, #15171c); border: 1px solid var(--c); overflow: hidden; cursor: grab; touch-action: none; }
+  .clip:active { cursor: grabbing; }
+  .clip canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .clip.eco { opacity: .5; pointer-events: none; border-style: dashed; }
+  .clip i { position: absolute; top: 0; bottom: 0; width: 9px; background: var(--c); opacity: .55; cursor: ew-resize; touch-action: none; }
+  .clip i:hover { opacity: 1; } .clip i.iz { left: 0; } .clip i.de { right: 0; }
+  .fila.mudo .carril { opacity: .35; }
+  #aguja { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff6257; z-index: 3; pointer-events: none; }
+  #vacio { padding: 50px; text-align: center; color: var(--tenue); }
+  body.suelta #area { outline: 3px dashed var(--acento); outline-offset: -6px; }
+  #aviso { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #2f7d49; padding: 9px 16px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  #aviso.ver { opacity: 1; } #aviso.mal { background: #a8463a; }
+  @media (max-width: 800px) { :root { --panel: 232px; } .aire { margin-left: 0; } }
+</style>
+<header>
+  <h1>Editor de sonidos</h1>
+  <select id="cual" aria-label="Sonido"></select>
+  <button id="nuevo">Sonido nuevo</button>
+  <span class="tenue" id="estado"></span>
+  <span class="aire"></span>
+  <button id="receta" title="Copia la mezcla en texto para pegarla en el chat">Copiar receta</button>
+  <button id="bajar">Descargar WAV</button>
+</header>
+<div class="barra">
+  <button class="grande" id="tocar">Escuchar</button>
+  <button id="bucle" aria-pressed="false">Repetir todo</button>
+  <button id="juego">Escuchar el del juego</button>
+  <span id="reloj"></span><span id="nivel"></span>
+  <span class="aire"></span>
+  <select id="biblio" aria-label="Agregar pista"></select>
+  <button id="archivo">Subir audio</button><input id="fArchivo" type="file" accept="audio/*" multiple hidden>
+  <button id="deshacer">Deshacer</button>
+  <button id="volver">Volver al original</button>
+  <label class="lin">Zoom <input id="zoom" type="range" min="0" max="100"></label>
+  <button id="todo">Ver todo</button>
+</div>
+<div id="area"><div id="lienzo"><div id="regla"><div class="esq">Pistas</div><div id="marcas"></div></div><div id="filas"></div><div id="aguja"></div></div></div>
+<div id="aviso" role="status"></div>
+<script>
+/*DATOS*/
+const $ = id => document.getElementById(id), COLORES = ['#5fb0f0', '#f08c5f', '#7fd08a', '#c98cf0', '#f0d15f', '#f07f9f'];
+const TASA = 48000, TECHO = 0.9, MAXIMO = 60;
+const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: TASA });
+const guarda = { leer(k) { try { return JSON.parse(localStorage.getItem('editor-sonidos-' + k)); } catch { return null; } }, poner(k, v) { try { localStorage.setItem('editor-sonidos-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } } };
+const lim = (x, a, b) => Math.min(b, Math.max(a, x)), red = (x, n = 3) => +x.toFixed(n);
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const buffers = {};          // audios ya decodificados
+let propios = guarda.leer('propios') || [];   // sonidos creados acá: { id, nombre }
+let id = null, pistas = [], historia = [], pps = 300, aguja = 0, bucle = false, mezcla = null, sonando = null, nPista = 0;
+
+// Los audios subidos se guardan en el navegador (IndexedDB) para que sigan al volver a abrir.
+const base = new Promise(ok => { try { const r = indexedDB.open('editor-sonidos', 1); r.onupgradeneeded = () => r.result.createObjectStore('audios'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
+const subidos = {};
+async function cargarSubidos() {
+  const db = await base; if (!db) return;
+  await new Promise(ok => { const q = db.transaction('audios').objectStore('audios').openCursor(); q.onsuccess = () => { const c = q.result; if (!c) return ok(); subidos[c.key] = c.value; c.continue(); }; q.onerror = () => ok(); });
+}
+async function buffer(a) {
+  if (buffers[a]) return buffers[a];
+  let datos;
+  if (AUDIOS[a]) datos = Uint8Array.from(atob(AUDIOS[a].b64), c => c.charCodeAt(0)).buffer;
+  else if (subidos[a]) datos = subidos[a].slice(0);
+  else throw new Error('No está el audio ' + a);
+  return buffers[a] = await ctx.decodeAudioData(datos);
+}
+
+let tAviso; function avisar(t, mal) { $('aviso').textContent = t; $('aviso').className = 'ver' + (mal ? ' mal' : ''); clearTimeout(tAviso); tAviso = setTimeout(() => { $('aviso').className = ''; }, 2600); }
+const largo = p => (p.hasta - p.de) / p.vel;
+const fin = p => p.ini + largo(p) + (p.rep - 1) * p.cada;
+const total = () => Math.min(MAXIMO, Math.max(0.1, ...pistas.map(fin)));
+const suena = p => !p.mudo && (!pistas.some(x => x.solo) || p.solo);
+
+async function pistaDe(a, mas = {}) {
+  const b = await buffer(a), d = b.duration;
+  const p = { a, ini: 0, de: 0, hasta: d, vol: 0, rep: 1, ent: 0, sal: 0, vel: 1, tono: 0, mudo: false, solo: false, ...mas, n: ++nPista };
+  p.cada = mas.cada || red(largo(p) + 0.05, 2);
+  return p;
+}
+
+// ---------- Tono sin cambiar el largo ----------
+// Estira o encoge el audio k veces sin tocar el tono: superpone pedacitos de 50 ms, cada uno corrido hasta donde mejor
+// empalma con el anterior. Tocado después a velocidad k, queda del largo original y con el tono cambiado.
+const estirados = new Map(), razon = p => 2 ** ((p.tono || 0) / 12);
+function conTono(p) {
+  const k = razon(p), b = buffers[p.a]; if (k === 1) return b;
+  const clave = p.a + '|' + p.tono; if (estirados.has(clave)) return estirados.get(clave);
+  const V = Math.round(b.sampleRate * 0.05) & ~1, S = V / 2, B = Math.round(b.sampleRate * 0.012), n = b.length, largoSal = Math.max(V, Math.round(n * k));
+  const ent = Array.from({ length: b.numberOfChannels }, (_, c) => b.getChannelData(c)), suma = new Float32Array(n + V * 2 + B);
+  for (const c of ent) for (let i = 0; i < n; i++) suma[i] += c[i];
+  const sal = ctx.createBuffer(ent.length, largoSal, b.sampleRate), out = ent.map((_, c) => sal.getChannelData(c));
+  const vent = Float32Array.from({ length: V }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / V));
+  let antes = 0;
+  for (let o = 0; o < largoSal; o += S) {
+    let pos = Math.round(o / k);
+    if (o) {
+      const sigue = antes + S; let mejor = -Infinity, elegido = pos;
+      for (let d = -B; d <= B; d += 3) {
+        const q = pos + d; if (q < 0 || q >= n) continue; let x = 0, e = 1e-9;
+        for (let i = 0; i < S; i += 6) { const y = suma[q + i] || 0; x += y * (suma[sigue + i] || 0); e += y * y; }
+        const nota = x / Math.sqrt(e); if (nota > mejor) { mejor = nota; elegido = q; }
+      }
+      pos = elegido;
+    }
+    for (let c = 0; c < out.length; c++) for (let i = 0; i < V && o + i < largoSal; i++) out[c][o + i] += (ent[c][pos + i] || 0) * (o === 0 && i < S ? 1 : vent[i]);
+    antes = pos;
+  }
+  if (estirados.size > 24) estirados.delete(estirados.keys().next().value);
+  estirados.set(clave, sal); return sal;
+}
+
+// ---------- Mezcla: se arma igual para escuchar y para descargar ----------
+let turno = 0;
+async function mezclar() {
+  const yo = ++turno, vivas = pistas.filter(suena);
+  if (!vivas.length) { mezcla = null; $('nivel').textContent = ''; return; }
+  const of = new OfflineAudioContext(2, Math.ceil((total() + 0.02) * TASA), TASA);
+  for (const p of vivas) for (let r = 0; r < p.rep; r++) {
+    const t = p.ini + r * p.cada, d = largo(p); if (t >= MAXIMO) break;
+    const s = of.createBufferSource(), g = of.createGain(), v = 10 ** (p.vol / 20), k = razon(p);
+    s.buffer = conTono(p); s.playbackRate.value = p.vel * k;
+    const e = Math.min(p.ent, d), q = Math.min(p.sal, d - e);
+    g.gain.setValueAtTime(e ? 0 : v, t); if (e) g.gain.linearRampToValueAtTime(v, t + e);
+    if (q) { g.gain.setValueAtTime(v, t + d - q); g.gain.linearRampToValueAtTime(0, t + d); }
+    s.connect(g).connect(of.destination); s.start(t, p.de * k, (p.hasta - p.de) * k);
+  }
+  const b = await of.startRendering(); if (yo !== turno) return;
+  let pico = 0; const cs = [0, 1].map(c => b.getChannelData(c));
+  for (const c of cs) for (let i = 0; i < c.length; i++) { const x = Math.abs(c[i]); if (x > pico) pico = x; }
+  // Si la suma se pasa, se baja todo parejo para que no sature.
+  const k = pico > TECHO ? TECHO / pico : 1;
+  if (k < 1) for (const c of cs) for (let i = 0; i < c.length; i++) c[i] *= k;
+  mezcla = b;
+  const db = x => (20 * Math.log10(Math.max(x, 1e-5))).toFixed(1);
+  $('nivel').textContent = `Pico ${db(pico * k)} dB` + (k < 1 ? `, bajado ${(-20 * Math.log10(k)).toFixed(1)} dB para no saturar` : '');
+}
+
+function parar() { if (sonando) { sonando.s.onended = null; try { sonando.s.stop(); } catch { /* ya paró */ } sonando = null; } $('tocar').textContent = 'Escuchar'; $('juego').textContent = 'Escuchar el del juego'; }
+const ahora = () => { if (!sonando || sonando.juego) return aguja; const t = ctx.currentTime - sonando.t0 + sonando.desde; return bucle && mezcla ? t % mezcla.duration : t; };
+async function tocar(desde = aguja) {
+  parar(); ctx.resume(); await mezclar(); if (!mezcla) return avisar('No hay pistas para escuchar', true);
+  if (desde >= mezcla.duration - 0.03) desde = 0;
+  const s = ctx.createBufferSource(); s.buffer = mezcla; s.loop = bucle; s.connect(ctx.destination); s.start(0, desde);
+  const este = sonando = { s, t0: ctx.currentTime, desde };
+  s.onended = () => { if (sonando === este) { parar(); aguja = 0; moverAguja(); } };
+  $('tocar').textContent = 'Parar'; cuadro();
+}
+async function tocarJuego() {
+  if (sonando && sonando.juego) return parar();
+  parar(); ctx.resume();
+  const s = ctx.createBufferSource(); s.buffer = await buffer(id); s.connect(ctx.destination); s.start();
+  const este = sonando = { s, juego: true }; s.onended = () => { if (sonando === este) parar(); };
+  $('juego').textContent = 'Parar el del juego';
+}
+function cuadro() { if (!sonando || sonando.juego) return; moverAguja(ahora()); requestAnimationFrame(cuadro); }
+const panel = () => document.querySelector('.esq').offsetWidth;
+function moverAguja(t = aguja) {
+  $('aguja').style.left = panel() + t * pps + 'px';
+  $('reloj').textContent = `${t.toFixed(2)} / ${pistas.length ? total().toFixed(2) : '0.00'} s`;
+}
+
+// ---------- Cambios ----------
+let tSigue;
+const nuevas = cual => (SONIDOS.find(s => s.id === cual)?.pistas || []).filter(p => p.nueva);
+function guardar() { guarda.poner('n-' + id, nuevas(id).map(p => p.a)); guarda.poner('p-' + id, pistas.map(({ n, ...p }) => p)); $('estado').textContent = 'Guardado en este navegador'; }
+// Antes de cada cambio se anota cómo estaba, para deshacer.
+function anotar() { const f = JSON.stringify(pistas); if (historia[historia.length - 1] !== f) historia.push(f); if (historia.length > 80) historia.shift(); $('deshacer').disabled = false; }
+function cambio(redibuja = true) {
+  guardar(); if (redibuja) dibujar(); else moverAguja(ahora());
+  clearTimeout(tSigue);
+  // Si está sonando, sigue desde el mismo lugar con el cambio hecho.
+  tSigue = setTimeout(() => { if (sonando && !sonando.juego) tocar(ahora()); else mezclar(); }, 90);
+}
+
+// ---------- Dibujo ----------
+function onda(cv, p, w) {
+  const h = 120, W = cv.width = lim(Math.round(w), 2, 3000); cv.height = h;
+  const b = buffers[p.a], d = b.getChannelData(0), x = cv.getContext('2d'), i0 = p.de * b.sampleRate, paso = (p.hasta - p.de) * b.sampleRate / W;
+  const v = 10 ** (p.vol / 20), dur = largo(p); x.fillStyle = getComputedStyle(cv.parentNode).getPropertyValue('--c');
+  for (let i = 0; i < W; i++) {
+    let m = 0; const a = Math.floor(i0 + i * paso), z = Math.min(d.length, Math.ceil(a + paso)), salto = Math.max(1, Math.floor(paso / 60));
+    for (let j = a; j < z; j += salto) m = Math.max(m, Math.abs(d[j]));
+    const t = i / W * dur; let g = v; if (p.ent && t < p.ent) g *= t / p.ent; if (p.sal && t > dur - p.sal) g *= (dur - t) / p.sal;
+    const y = Math.max(1, Math.min(1, m * g) * (h - 6)); x.fillRect(i, (h - y) / 2, 1, y);
+  }
+}
+const verTono = p => (p.tono ? `${Math.abs(p.tono)} ${p.tono < 0 ? 'grave' : 'agudo'}` : 'normal');
+function dibujar() {
+  const dur = Math.max(pistas.length ? total() : 1, 0.5), W = Math.max($('area').clientWidth - panel(), (dur + 1) * pps);
+  $('lienzo').style.width = panel() + W + 'px';
+  const paso = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10].find(s => s * pps >= 55) || 10;
+  let m = ''; for (let i = 0; i * paso * pps < W; i++) m += `<span style="left:${i * paso * pps}px">${red(i * paso, 2)}</span>`;
+  $('marcas').innerHTML = m;
+  $('filas').innerHTML = pistas.length ? pistas.map((p, i) => `<div class="fila${suena(p) ? '' : ' mudo'}" data-i="${i}" style="--c:${COLORES[i % COLORES.length]}">
+    <div class="ctl">
+      <div class="r"><b title="${esc(p.a)}">${esc(p.a)}</b></div>
+      <div class="r"><button data-b="solo" class="${p.solo ? 'on' : ''}" title="Escuchar solo esta">Solo</button><button data-b="mudo" class="${p.mudo ? 'on' : ''}">Silenciar</button><button data-b="copia">Duplicar</button><button data-b="quita">Quitar</button></div>
+      <div class="r"><span>Volumen</span><button data-b="menos" aria-label="Bajar volumen">-</button><input type="range" data-c="vol" aria-label="Volumen" min="-30" max="18" step="0.5" value="${p.vol}"><button data-b="mas" aria-label="Subir volumen">+</button><output>${p.vol > 0 ? '+' : ''}${p.vol} dB</output></div>
+      <div class="r"><span>Tono</span><input type="range" data-c="tono" aria-label="Tono" min="-12" max="12" step="1" value="${p.tono || 0}" title="Más grave o más agudo, sin cambiar cuánto dura"><output>${verTono(p)}</output></div>
+      <div class="r"><span title="Velocidad">Velocidad</span><input type="range" data-c="vel" aria-label="Velocidad" min="0.5" max="2" step="0.01" value="${p.vel}" title="Más lento, largo y grave, o más rápido, corto y agudo"><output>${Math.round(p.vel * 100)} %</output></div>
+      <div class="r"><span>Repetir</span><input type="number" data-c="rep" aria-label="Veces" min="1" max="30" value="${p.rep}"> <small class="tenue">veces, cada</small> <input type="number" data-c="cada" aria-label="Cada cuántos segundos" min="0.02" max="20" step="0.05" value="${red(p.cada, 2)}"${p.rep < 2 ? ' disabled' : ''}> <small class="tenue">s</small></div>
+      <div class="r"><span>Suavizar</span><small class="tenue">inicio</small><input type="number" data-c="ent" aria-label="Entrada" title="Segundos de entrada suave" min="0" max="10" step="0.05" value="${p.ent}"><small class="tenue">final</small><input type="number" data-c="sal" aria-label="Salida" title="Segundos de salida suave" min="0" max="10" step="0.05" value="${p.sal}"></div>
+    </div>
+    <div class="carril"><div class="clip" data-r="0" title="Arrastrá para mover; los bordes recortan"><canvas></canvas><i class="iz"></i><i class="de"></i></div>${Array.from({ length: p.rep - 1 }, () => '<div class="clip eco"><canvas></canvas></div>').join('')}</div></div>`).join('') : '<div id="vacio">Sin pistas. Elegí una en "Agregar pista" o arrastrá un audio hasta acá.</div>';
+  pistas.forEach((_, i) => ubicar(i, true)); moverAguja(ahora());
+}
+const fila = i => $('filas').children[i];
+function ubicar(i, conOnda) {
+  const p = pistas[i], w = largo(p) * pps, cl = fila(i).querySelectorAll('.clip');
+  cl.forEach((c, r) => { c.style.left = (p.ini + r * p.cada) * pps + 'px'; c.style.width = Math.max(4, w) + 'px'; });
+  if (conOnda) { const c0 = cl[0].querySelector('canvas'); onda(c0, p, w); cl.forEach((c, r) => { if (r) { const c1 = c.querySelector('canvas'); c1.width = c0.width; c1.height = c0.height; c1.getContext('2d').drawImage(c0, 0, 0); } }); }
+}
+const Z = v => 12 * (1500 / 12) ** (v / 100), deZ = p => 100 * Math.log(p / 12) / Math.log(1500 / 12);
+function ajustar() { pps = lim(($('area').clientWidth - panel()) / (total() * 1.25 + 0.1), 12, 1500); $('zoom').value = deZ(pps); }
+
+// ---------- Pistas: controles, arrastre y recorte ----------
+const cual = e => +e.target.closest('.fila').dataset.i;
+let tocando = false;
+$('filas').addEventListener('input', e => {
+  const c = e.target.dataset.c; if (!c || e.target.type !== 'range') return;
+  if (!tocando) { anotar(); tocando = true; }
+  const i = cual(e), p = pistas[i]; p[c] = +e.target.value;
+  e.target.closest('.r').querySelector('output').textContent = c === 'vol' ? `${p.vol > 0 ? '+' : ''}${p.vol} dB` : c === 'tono' ? verTono(p) : Math.round(p.vel * 100) + ' %';
+  ubicar(i, true); cambio(false);
+});
+$('filas').addEventListener('change', e => {
+  tocando = false; const c = e.target.dataset.c; if (!c) return;
+  if (e.target.type === 'range') return dibujar();
+  const p = pistas[cual(e)], v = parseFloat(e.target.value); if (!isFinite(v)) return dibujar();
+  anotar(); const [a, b] = { rep: [1, 30], cada: [0.02, 20], ent: [0, 10], sal: [0, 10] }[c];
+  p[c] = lim(c === 'rep' ? Math.round(v) : v, a, b); cambio();
+});
+$('filas').addEventListener('click', e => {
+  const b = e.target.dataset.b; if (!b) return; const i = cual(e), p = pistas[i]; anotar();
+  if (b === 'solo' || b === 'mudo') p[b] = !p[b];
+  else if (b === 'menos' || b === 'mas') p.vol = lim(p.vol + (b === 'mas' ? 1.5 : -1.5), -30, 18);
+  else if (b === 'copia') pistas.splice(i + 1, 0, { ...p, n: ++nPista, ini: red(p.ini + 0.1) });
+  else if (b === 'quita') pistas.splice(i, 1);
+  cambio();
+});
+$('filas').addEventListener('pointerdown', e => {
+  const c = e.target.closest('.clip'); if (!c || e.button) return; e.preventDefault();
+  const i = cual(e), p = pistas[i], p0 = { ...p }, x0 = e.clientX, borde = e.target.className; let movio = false;
+  c.setPointerCapture(e.pointerId);
+  c.onpointermove = ev => {
+    const d = (ev.clientX - x0) / pps; if (!movio && Math.abs(ev.clientX - x0) < 3) return;
+    if (!movio) { anotar(); movio = true; }
+    const dura = buffers[p.a].duration;
+    if (borde === 'iz') { const k = lim(d, Math.max(-p0.de / p.vel, -p0.ini), largo(p0) - 0.03); p.de = p0.de + k * p.vel; p.ini = red(p0.ini + k); }
+    else if (borde === 'de') p.hasta = lim(p0.hasta + d * p.vel, p.de + 0.03 * p.vel, dura);
+    else p.ini = red(lim(p0.ini + d, 0, MAXIMO - 1));
+    ubicar(i, borde === 'iz' || borde === 'de'); moverAguja(ahora());
+  };
+  c.onpointerup = c.onpointercancel = () => { c.onpointermove = c.onpointerup = c.onpointercancel = null; if (movio) cambio(); };
+});
+$('marcas').addEventListener('pointerdown', e => {
+  $('marcas').setPointerCapture(e.pointerId);
+  const ir = ev => { aguja = lim((ev.clientX - $('marcas').getBoundingClientRect().left) / pps, 0, total()); moverAguja(aguja); };
+  const seguia = sonando && !sonando.juego; if (seguia) parar(); ir(e); $('marcas').onpointermove = ir;
+  $('marcas').onpointerup = $('marcas').onpointercancel = () => { $('marcas').onpointermove = $('marcas').onpointerup = $('marcas').onpointercancel = null; if (seguia) tocar(aguja); };
+});
+
+// ---------- Barra ----------
+const alternar = () => { if (sonando && !sonando.juego) { aguja = ahora(); parar(); moverAguja(); } else tocar(); };
+$('tocar').onclick = alternar; $('juego').onclick = tocarJuego;
+$('bucle').onclick = () => { const t = ahora(); bucle = !bucle; $('bucle').classList.toggle('on', bucle); $('bucle').setAttribute('aria-pressed', bucle); if (sonando && !sonando.juego) tocar(t); };
+$('zoom').oninput = () => { pps = Z(+$('zoom').value); dibujar(); };
+$('todo').onclick = () => { ajustar(); dibujar(); $('area').scrollLeft = 0; };
+function deshacer() { if (!historia.length) return; pistas = JSON.parse(historia.pop()); $('deshacer').disabled = !historia.length; cambio(); }
+$('deshacer').onclick = deshacer;
+$('volver').onclick = async () => { anotar(); pistas = await originales(id); ajustar(); cambio(); avisar('Volvió a las pistas originales. Podés deshacerlo.'); };
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); deshacer(); return; }
+  if (e.code === 'Space' && !/^(BUTTON|SELECT)$/.test(e.target.tagName) && e.target.type !== 'number') { e.preventDefault(); alternar(); }
+});
+addEventListener('resize', () => { if (id) dibujar(); });
+
+async function agregar(a) { try { const p = await pistaDe(a, { ini: red(sonando ? 0 : aguja) }); const vacio = !pistas.length; anotar(); pistas.push(p); if (vacio) ajustar(); cambio(); $('area').scrollTop = 1e6; } catch { avisar(`No pude leer ${a}`, true); } }
+$('biblio').onchange = () => { const a = $('biblio').value; $('biblio').value = ''; if (a) agregar(a); };
+async function subir(fs) {
+  for (const f of fs) {
+    let a = f.name.replace(/\.[^.]+$/, ''); while (AUDIOS[a] || subidos[a]) a += ' (2)';
+    try {
+      const datos = await f.arrayBuffer(); buffers[a] = await ctx.decodeAudioData(datos.slice(0)); subidos[a] = datos;
+      const db = await base; if (db) db.transaction('audios', 'readwrite').objectStore('audios').put(datos, a);
+      await agregar(a);
+    } catch { avisar(`${f.name} no es un audio que pueda leer`, true); }
+  }
+  biblioteca();
+}
+$('archivo').onclick = () => $('fArchivo').click();
+$('fArchivo').onchange = () => { subir([...$('fArchivo').files]); $('fArchivo').value = ''; };
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('suelta'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('suelta'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('suelta'); subir([...e.dataTransfer.files]); });
+
+function wav(b) {
+  const n = b.length, v = new DataView(new ArrayBuffer(44 + n * 4)), t = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  t(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); t(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+  v.setUint32(24, TASA, true); v.setUint32(28, TASA * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); t(36, 'data'); v.setUint32(40, n * 4, true);
+  const cs = [b.getChannelData(0), b.getChannelData(1)];
+  for (let i = 0, o = 44; i < n; i++) for (const c of cs) { v.setInt16(o, lim(c[i], -1, 1) * 32767, true); o += 2; }
+  return new Blob([v], { type: 'audio/wav' });
+}
+$('bajar').onclick = async () => {
+  await mezclar(); if (!mezcla) return avisar('No hay pistas para descargar', true);
+  const l = document.createElement('a'); l.href = URL.createObjectURL(wav(mezcla)); l.download = id + '.wav'; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000); avisar(`Descargado ${id}.wav`);
+};
+function receta() {
+  const f = x => String(red(x, 2)).replace('.', ',');
+  return `Receta de sonido: ${id} (${total().toFixed(2).replace('.', ',')} s)\n` + pistas.filter(suena).map((p, i) => `${i + 1}. ${p.a}${subidos[p.a] ? ' [subido]' : ''}: entra en ${f(p.ini)} s, usa de ${f(p.de)} a ${f(p.hasta)} s, volumen ${p.vol > 0 ? '+' : ''}${f(p.vol)} dB, tono ${p.tono || 0} semitonos, velocidad ${Math.round(p.vel * 100)} %`
+    + (p.rep > 1 ? `, ${p.rep} veces cada ${f(p.cada)} s` : '') + (p.ent ? `, entrada suave ${f(p.ent)} s` : '') + (p.sal ? `, salida suave ${f(p.sal)} s` : '')).join('\n');
+}
+$('receta').onclick = async () => {
+  const t = receta(); let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); ok = document.execCommand('copy'); a.remove(); }
+  avisar(ok ? 'Receta copiada: pegala en el chat' : 'No pude copiar la receta', !ok);
+};
+
+// ---------- Elegir sonido ----------
+async function originales(cual) { const s = SONIDOS.find(x => x.id === cual); return s ? Promise.all(s.pistas.map(p => pistaDe(p.a, { ini: p.ini }))) : []; }
+function menu() { const op = l => l.map(s => `<option value="${s.id}">${s.nombre}</option>`).join(''); $('cual').innerHTML = `<optgroup label="Ya elegidos">${op(SONIDOS.filter(s => !s.propuesta))}</optgroup>${SONIDOS.some(s => s.propuesta) ? `<optgroup label="Propuestas">${op(SONIDOS.filter(s => s.propuesta))}</optgroup>` : ''}` + (propios.length ? `<optgroup label="Creados acá">${propios.map(s => `<option value="${esc(s.id)}">${esc(s.nombre)}</option>`).join('')}</optgroup>` : ''); $('cual').value = id; }
+function biblioteca() {
+  const g = {}; for (const [a, x] of Object.entries(AUDIOS)) (g[x.grupo] ||= []).push(a); if (Object.keys(subidos).length) g['Subidos por vos'] = Object.keys(subidos);
+  $('biblio').innerHTML = '<option value="">Agregar pista...</option>' + Object.entries(g).map(([n, l]) => `<optgroup label="${n}">${l.sort().map(a => `<option>${esc(a)}</option>`).join('')}</optgroup>`).join('');
+}
+async function abrir(cual) {
+  parar(); const de = guarda.leer('p-' + cual); let l = null;
+  if (de) { l = []; for (const p of de) { try { await buffer(p.a); l.push({ ...p, n: ++nPista }); } catch { avisar(`Falta el audio ${p.a}`, true); } } }
+  // Una pista agregada después de la última edición se suma sin tocar lo ya editado.
+  if (l) { const vistas = guarda.leer('n-' + cual) || []; for (const p of nuevas(cual)) if (!vistas.includes(p.a)) l.push(await pistaDe(p.a, { ini: p.ini })); }
+  pistas = l || await originales(cual); id = cual; guarda.poner('ultimo', id);
+  historia = []; $('deshacer').disabled = true; aguja = 0; menu();
+  $('juego').disabled = !AUDIOS[id]; $('volver').disabled = !SONIDOS.some(s => s.id === id);
+  $('estado').textContent = de ? 'Guardado en este navegador' : nuevas(id).length ? 'Con una pista nueva para probar' : 'Pistas originales';
+  ajustar(); dibujar(); mezclar();
+}
+$('cual').onchange = () => { const c = $('cual').value; history.replaceState(null, '', '#' + c); abrir(c); };
+$('nuevo').onclick = () => {
+  const n = (prompt('Nombre del sonido nuevo, por ejemplo: bandido-dragon') || '').trim(); if (!n) return;
+  const nid = n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); if (!nid) return;
+  if (!SONIDOS.some(s => s.id === nid) && !propios.some(s => s.id === nid)) { propios.push({ id: nid, nombre: n }); guarda.poner('propios', propios); }
+  abrir(nid);
+};
+// Desde Assets se llega con el sonido en la dirección: editor-sonidos.html#hex-oasis
+const existe = c => [...SONIDOS, ...propios].some(s => s.id === c), pedido = () => decodeURIComponent(location.hash.slice(1));
+onhashchange = () => { if (existe(pedido()) && pedido() !== id) abrir(pedido()); };
+(async () => { await cargarSubidos(); biblioteca(); const u = guarda.leer('ultimo'); abrir(existe(pedido()) ? pedido() : existe(u) ? u : SONIDOS[0].id); })();
+</script>
+</html>

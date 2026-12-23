@@ -5,7 +5,7 @@
 import './estilo.css';
 import { Mundo } from './vista/mundo.js';
 import { crearUI } from './ui.js';
-import { sonido } from './sonido.js';
+import { sonido, SONIDOS_SKIN } from './sonido.js';
 import { conectar } from './red.js';
 import * as R from './juego/reglas.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta, botContra } from './juego/bot.js';
@@ -23,7 +23,14 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
 const mundo = new Mundo(document.getElementById('escena'));
 // Cuando el cerco de los bandidos cambia de casilla, suenan los bandidos en todos los navegadores.
 mundo.alBandidos = id => { if (id === 'actual') sonido.material('ladron'); };
-mundo.alMudar = (id, fase) => sonido.mudanza(id, fase);
+// Las amenazas con skin hacen su propio ruido al mudarse y, al llegar, suena además su grabación.
+mundo.alMudar = (id, fase) => { sonido.mudanza(id, fase); if (fase === 'entra' && SONIDOS_SKIN.bandidos[id]) sonido.material('ladron', SONIDOS_SKIN.bandidos[id]); };
+// Suena una casilla o la amenaza ('bandidos') con la skin que se ve en esta pantalla.
+function sonarSkin(grupo) {
+  const v = skinDe(mundo.skins, grupo);
+  sonido.material(grupo === 'bandidos' ? 'ladron' : TERRENOS[grupo].res || 'desierto', v && (SONIDOS_SKIN[grupo] || {})[v.id]);
+}
+const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 // Cada navegador hace sonar lo que ve construirse: la aparición de su imperio o, si cae, el golpe.
 mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dura); else sonido[tipo === 'aldea' ? 'pueblo' : tipo](); };
 // En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
@@ -229,14 +236,14 @@ async function probarConquista(civ, ver) {
   mundo.girarSolo(false);
   mundo.victoria.cortar();
   mundo.construir(d.e);
+  mundo.tematico = !calmo.matches;
   mundo.camaraInicial();
   if (!ver) return;
   const g = d.e.jugadores[0];
   R.construir(d.e, 0, 'ciudad', d.ultima);
   mundo.sincronizar(d.e, true, d.e.final);
   const saltar = ui.victoria(d.e, 'Conquistó la isla'), foco = mundo.focoFinal(d.e);
-  sonido.suspenso(TRAMOS.acerca + TRAMOS.cae);
-  const total = (TRAMOS.acerca + TRAMOS.cae + TRAMOS.conquista) * 1000;
+  const total = previa() * 1000 + TRAMOS.conquista * 1000;
   const como = await Promise.race([mundo.victoria.lanzar({
     x: foco.x, z: foco.z, color: colorDe(g), conquista: civ,
     alImpacto: () => { if (yo !== prueba) return; sonido.golpeFinal(); sonido.victoria(civ); ui.victoriaGolpe(); },
@@ -247,6 +254,14 @@ async function probarConquista(civ, ver) {
   // Si se saltea, la cámara quedó encima de la ciudad: se vuelve a ver la isla entera.
   if (como === 'salto') mundo.camaraInicial();
   ui.victoria(null);
+}
+
+// Tensión antes del golpe final. Si la pieza aparece con su animación, el suspenso termina ahí para dejar oír su sonido.
+// Devuelve cuántos segundos faltan para el golpe.
+function previa() {
+  const seg = TRAMOS.acerca + mundo.victoria.espera();
+  sonido.suspenso(mundo.duraReserva() ? TRAMOS.acerca + 0.4 : seg);
+  return seg;
 }
 
 // Tablero avanzado de muestra: cuatro imperios con piezas repartidas, y el elegido a una ciudad de ganar.
@@ -310,7 +325,7 @@ function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBo
 }
 
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
-function armarMapa() { mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !matchMedia('(prefers-reduced-motion: reduce)').matches; }
+function armarMapa() { mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; }
 
 function nueva() {
   reiniciar();
@@ -409,7 +424,7 @@ function recibirEstado(nuevo) {
 function recibirEvento(m) {
   if (rol !== 'invitado' || !e) return;
   if (m.ev === 'son') sonido[m.n]();
-  else if (m.ev === 'destacar') { if (mundo.destacarCasillas(m.ids)) sonido.material('ladron'); }
+  else if (m.ev === 'destacar') { if (mundo.destacarCasillas(m.ids)) sonarSkin('bandidos'); }
   else if (m.ev === 'dados') {
     const p = e.jugadores[m.pid];
     ocupado = true;
@@ -709,7 +724,7 @@ function pintar() {
   if (gana) festejar();
 }
 
-// Final en todas las pantallas: la cámara va a la jugada que dio la victoria, cae en cámara lenta y el imperio ganador conquista la isla.
+// Final en todas las pantallas: la cámara va a la jugada que dio la victoria, la pieza aparece y el imperio ganador conquista la isla.
 async function festejar() {
   const id = partida, g = e.jugadores[e.ganador], foco = mundo.focoFinal(e);
   let golpeo = false;
@@ -720,19 +735,20 @@ async function festejar() {
     sonido.victoria(g.civ);
     ui.victoriaGolpe();
   };
-  sonido.suspenso(TRAMOS.acerca + TRAMOS.cae);
+  const total = (previa() + TRAMOS.conquista) * 1000;
   const saltar = ui.victoria(e);
-  // Si la pestaña está oculta la escena no avanza: el tope hace que igual se llegue a la tarjeta final.
-  const total = (TRAMOS.acerca + TRAMOS.cae + TRAMOS.conquista) * 1000;
+  // Si la pestaña está oculta la escena no avanza: el tope hace que igual se llegue al mapa final.
   const como = await Promise.race([mundo.victoria.lanzar({
     x: foco.x, z: foco.z, color: colorDe(g), conquista: g.civ, alImpacto: golpe, alFuego: () => sonido.fuego(), alLoseta: () => sonido.loseta(),
   }), saltar.then(() => 'salto'), espera(total * 1.7)]);
   if (id !== partida || !e) return;
   golpe();
   mundo.victoria.cortar();
-  if (como === 'salto') mundo.camaraInicial();
   cine = false;
   ui.victoria(null);
+  // Queda el mapa del ganador girando despacio, con el resultado escrito encima.
+  ui.verMapa();
+  mundo.pasear(true, como !== 'salto' && !document.hidden);
   pintar();
 }
 
@@ -887,7 +903,7 @@ async function lanzar() {
   if (t.suma === 7) son('bandidos');
   else if (Object.values(t.ganancias[YO]).some(n => n > 0)) sonido.recurso();
   // Si salió el número de la casilla cercada, se levanta con el cerco encima y suenan los bandidos.
-  if (mundo.destacarCasillas(t.casillas)) sonido.material('ladron');
+  if (mundo.destacarCasillas(t.casillas)) sonarSkin('bandidos');
   difundir({ t: 'ev', ev: 'destacar', ids: t.casillas });
   if (e.fase === 'descartar') {
     await resolverDescartes();
@@ -1007,7 +1023,7 @@ function inspeccionar(sel) {
   if (!e || e.fase === 'fin') return;
   if (!sel && visto) sonido.clic();
   visto = sel;
-  // Una casilla suena a su material; lo demás, con el aviso corto de siempre.
+  // Una casilla suena a su material, o a su skin; lo demás, con el aviso corto de siempre.
   // Con los bandidos encima suena el ladrón; el desierto tiene su propio viento.
   if (sel && sel.clase === 'puerto') {
     sonido.puerto();
@@ -1015,9 +1031,7 @@ function inspeccionar(sel) {
     ui.detalle(sel);
     return;
   }
-  const material = sel && sel.clase === 'casilla'
-    ? (e.barbaros === sel.id ? 'ladron' : TERRENOS[e.casillas[sel.id].terreno].res || 'desierto') : null;
-  if (material) sonido.material(material); else if (sel) sonido.ver();
+  if (sel && sel.clase === 'casilla') sonarSkin(e.barbaros === sel.id ? 'bandidos' : e.casillas[sel.id].terreno); else if (sel) sonido.ver();
   mundo.resaltar(e, sel);
   ui.detalle(sel);
 }

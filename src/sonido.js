@@ -176,17 +176,18 @@ function puerto() {
     }, 60);
   }, 5000);
 }
-function material(r) {
+// propio: el sonido de la skin que tiene puesta esa casilla o amenaza, si tiene uno.
+function material(r, propio = null) {
   if (callado) return;
   const turno = ++turnoAmbiente;
   if (ambiente) ambiente.pause();
   for (const a of delPuerto) a.pause();
-  const a = ambiente = new Audio(`/sonidos/res-${r}.mp3`);
+  const a = ambiente = new Audio(`/sonidos/${propio || 'res-' + r}.mp3`);
   // La arcilla está grabada más baja que el resto: suena al doble.
-  a.volume = r === 'arcilla' ? 1 : 0.5;
+  a.volume = propio ? (FUERTES.has(propio) ? 0.5 : 0.9) : r === 'arcilla' ? 1 : 0.5;
   a.play().catch(() => {});
   // El del trigo es muy corto (menos de un segundo): suena dos veces seguidas.
-  if (r === 'grano') {
+  if (r === 'grano' && !propio) {
     a.addEventListener('ended', () => {
       if (turno !== turnoAmbiente || callado) return;
       a.currentTime = 0;
@@ -198,7 +199,7 @@ function material(r) {
       if (turno !== turnoAmbiente || a.volume <= 0.05) { a.pause(); clearInterval(baja); return; }
       a.volume = Math.max(0, a.volume - 0.05);
     }, 60);
-  }, 3000);
+  }, propio ? 3600 : 3000);
 }
 // Baja la música un rato para que se luzca un efecto largo.
 function bajarMusica(seg) {
@@ -236,11 +237,21 @@ const TEMAS = {
 const tema = con(civ => TEMAS[civ]());
 
 // Sonidos propios de las skins, por grupo (terreno o 'bandidos') y variante: archivos de public/sonidos.
-// Por ahora solo se escuchan en Assets > Sonidos; en la partida siguen sonando los originales.
+// En la partida reemplazan al del material. Una skin que no esté acá usa el original.
+const hexes = ids => Object.fromEntries(ids.split(' ').map(id => [id, 'hex-' + id]));
 export const SONIDOS_SKIN = {
-  bandidos: { goblins: 'bandido-goblins', incendio: 'bandido-incendio', toxica: 'bandido-toxica', aranas: 'bandido-aranas', lobos: 'bandido-lobos', selva: 'bandido-selva' },
-  pradera: { corral: 'hex-corral', zombis: 'hex-zombis' },
+  bosque: hexes('cerezos halloween nevado otono'),
+  barrial: hexes('alfareria canon volcanico pantano'),
+  campos: hexes('maiz bambu girasoles calabazar arrozal'),
+  pradera: hexes('corral zombis chanchos unicornios llamas'),
+  montana: hexes('cristales volcan mina glaciar'),
+  desierto: hexes('agujero movedizas oasis ovni gusano'),
+  bandidos: { dragon: 'bandido-dragon', tormenta: 'bandido-tormenta', tornado: 'bandido-tornado', helada: 'bandido-helada', goblins: 'bandido-goblins', incendio: 'bandido-incendio', toxica: 'bandido-toxica', aranas: 'bandido-aranas', lobos: 'bandido-lobos', selva: 'bandido-selva' },
 };
+// Las que esperan revisión en Assets, con la misma forma. La aprobada pasa a la lista de arriba.
+export const SONIDOS_PROPUESTOS = {};
+// Grabados más fuerte que el resto: suenan a la mitad para quedar parejos.
+const FUERTES = new Set(['hex-corral', 'hex-zombis', 'hex-volcan', 'hex-ovni', 'hex-gusano', 'bandido-tormenta', 'bandido-helada']);
 // Prueba de un archivo entero, sin recortes. Tocar el mismo otra vez lo corta; con null se corta el que suene.
 let enPrueba = null;
 function probar(nombre) {
