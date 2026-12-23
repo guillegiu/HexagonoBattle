@@ -124,6 +124,12 @@ function muestra(que, v) {
   else if (que === 'via') mundo.galeriaCaminantes(v);
   else if (que === 'cons') mundo.galeriaConstrucciones(v);
   else if (que === 'pieza') mundo.verPieza(v);
+  else if (que === 'tallas') mundo.galeriaTallas(v);
+  else if (que === 'tallaisla') {
+    // La misma isla sirve para todos los tamaños; se arma de nuevo solo al cambiar de imperio.
+    if (v.nueva) { mundo.girarSolo(false); mundo.construir(partidaPorGanar(v.civ).e); mundo.camaraInicial(); }
+    mundo.probarTalla(v.talla);
+  }
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);
 }

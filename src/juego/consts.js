@@ -7,7 +7,7 @@ export const RES_INFO = {
   arcilla: { nombre: 'Arcilla', color: '#c9603a' },
   grano: { nombre: 'Trigo', color: '#e8c648' },
   carne: { nombre: 'Carne', color: '#e58a9a' },
-  piedra: { nombre: 'Piedra', color: '#9aa3ad' },
+  piedra: { nombre: 'Mineral', color: '#9aa3ad' },
 };
 
 export const TERRENOS = {

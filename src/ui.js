@@ -19,6 +19,9 @@ import { LISTA_MUDANZAS } from './vista/mudanzas.js';
 import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { notaConquista } from './vista/conquista.js';
+import { TALLAS } from './vista/tallas.js';
+import { caritaDe, IMPERIOS_CARITAS } from './caritas.js';
+import { PROPUESTAS, TAMANOS_PROPUESTA } from './propuestas.js';
 
 const CANDADO = `<svg class="candado" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
@@ -131,10 +134,13 @@ export function crearUI(h) {
   let manoPrevia = {}, ultimoTiro = -1;
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio' };
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', talla: 'lado', tallaciv: 'egipto', prop: 'todas' };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
+  // Tamaños: 'lado' los compara juntos; con uno elegido, se ve en una isla con partida empezada.
+  const verTallas = nueva => (as.talla === 'lado' ? h.muestra('tallas', as.tallaciv) : h.muestra('tallaisla', { civ: as.tallaciv, talla: as.talla, nueva }));
   function elegirMuestra(id) {
+    if (enAssets && as.pag === 'tallas') { if (as.talla === 'lado') { as.talla = id; sonido.clic(); verTallas(true); pintarCapa(); } return; }
     // En "Mover bandidos", tocar una casilla los manda ahí.
     if (enAssets && as.pag === 'mudanza') { h.muestra('mudar', Number(id.replace('casilla-', ''))); return; }
     if (!enAssets || as.pag !== 'futuros') return;
@@ -402,7 +408,8 @@ export function crearUI(h) {
         if (v === 'futuros') verFuturos();
         else if (v === 'conquista') { as.conq = null; h.muestra('conquista', 'egipto'); }
         else if (v === 'mudanza') h.muestra('mudanza', as.mud);
-        else if (['futuros', 'conquista', 'mudanza'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (v === 'tallas') verTallas(true);
+        else if (['futuros', 'conquista', 'mudanza', 'tallas'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
@@ -419,6 +426,9 @@ export function crearUI(h) {
     else if (a === 'conqver') { sonido.clic(); h.muestra(v === 'si' ? 'conquistar' : 'conquista', as.conq); }
     else if (a === 'mudtipo') { as.mud = v; sonido.clic(); pintarCapa(); h.muestra('mudanza', v); }
     else if (a === 'mudver') { sonido.clic(); h.muestra('mudar'); }
+    else if (a === 'tallaver') { const deLado = as.talla === 'lado'; as.talla = v; sonido.clic(); verTallas(deLado); pintarCapa(); }
+    else if (a === 'tallaciv') { as.tallaciv = v; sonido.clic(); verTallas(true); pintarCapa(); }
+    else if (a === 'propver') { as.prop = v; sonido.clic(); pintarCapa(); }
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
     else if (a === 'assets') { enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
     else if (a === 'probardados') h.probarDados();
@@ -1107,11 +1117,11 @@ export function crearUI(h) {
         </div>` : ''}<div class="esquina">
         <button data-a="gestos" class="${gestosAbierto ? 'on' : ''}" title="Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una carita. Aparece al lado de tu tarjeta."><b>Avisar</b></button>
         <button data-a="memo" class="${memo ? 'on' : ''}" title="Ayudamemoria: qué recursos cosechás y de qué formas podés sumar puntos."><b>Ayuda</b></button>
-        <button data-a="centrar" title="Arrastrar mueve el mapa, el botón derecho lo gira y la rueda acerca. Con el teclado: W A S D o las flechas mueven, Q y E giran. Este botón vuelve a centrar la vista."><b>Vista</b></button>
+        <button data-a="centrar" title="Arrastrar mueve el mapa, el botón derecho lo gira y la rueda acerca. Con el teclado: W A S D o las flechas mueven, Q y E giran. Este botón vuelve a centrar el mapa."><b>Centrar</b></button>
         <button data-a="sonido" class="${sonido.callado ? '' : 'on'}" title="Activar o silenciar los efectos de sonido"><b>Sonido</b><span>${sonido.callado ? 'no' : 'sí'}</span></button>
         <button data-a="ubicar" class="foco" title="¿Dónde estoy? Ilumina tus pueblos, ciudades y caminos y lleva la vista ahí.">${FOCO}</button>
         <button data-a="plano" class="foco capas" title="Vista plana: mantené apretado para esconder árboles, cerros y demás adornos, y ver de un vistazo las construcciones de todos.">${PLANO}</button>
-        <button data-a="minimizar" title="${panelMin ? 'Mostrar tus cartas y acciones' : 'Minimizar para ver mejor el mapa'}"><b>${panelMin ? 'Mostrar ▴' : 'Minimizar ▾'}</b></button>
+        <button data-a="minimizar" class="flechita" title="${panelMin ? 'Mostrar tus cartas y acciones' : 'Minimizar para ver mejor el mapa'}" aria-label="${panelMin ? 'Mostrar el panel' : 'Minimizar el panel'}"><b>${panelMin ? '▴' : '▾'}</b></button>
       </div>`;
     const panel = $('panel');
     panel.classList.toggle('min', panelMin);
@@ -1247,7 +1257,7 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover bandidos']];
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover bandidos'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['propuestas', 'Propuestas']];
     const barra = `<div class="barra abarra">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
@@ -1271,6 +1281,25 @@ export function crearUI(h) {
       return barra + panel('Conquista del mapa', `${chips('conqciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.conq)}
         <p class="anota">${as.conq ? `<b>${CIVS[as.conq].nombre}.</b> ${notaConquista(as.conq)}` : 'Así terminan las partidas: al ganar, la isla entera se transforma en la del imperio ganador. Elegí uno para verlo.'}</p>
         ${as.conq ? `<div class="achips"><button data-a="conqver" data-v="si">Ver de nuevo</button><button data-a="conqver" data-v="no">Ver la isla antes</button></div>` : ''}`);
+    }
+    if (as.pag === 'caritas') {
+      const caras = Object.keys(CARITAS), fila = (nombre, cual, color) => `<section class="ficaritas" style="--c:${color}"><h4>${nombre}</h4>
+          <div class="grandes">${caras.map(k => `<figure>${cual(k)}<figcaption>${CARITAS[k]}</figcaption></figure>`).join('')}</div>
+          <div class="chicas" title="Así de grandes se ven en la partida">${caras.map(cual).join('')}</div></section>`;
+      return barra + panel('Caritas de cada imperio', `<p class="anota">Las tres de "Avisar", con la cara de cada imperio. Abajo de cada una, el tamaño del menú de la partida. En el juego siguen las actuales hasta que las apruebes.</p>
+        <div class="muestracaritas">${fila('Actuales, iguales para todos', carita, '#c9a85a')}${IMPERIOS_CARITAS.map(c => fila(CIVS[c].nombre, k => caritaDe(c, k), CIVS[c].color)).join('')}</div>`, { clase: 'alto' });
+    }
+    if (as.pag === 'tallas') {
+      const t = TALLAS[as.talla];
+      return barra + panel('Tamaño de pueblos y ciudades', `${chips('tallaver', [['lado', 'Lado a lado'], ...Object.entries(TALLAS).map(([k, x]) => [k, x.corto || x.nombre])], as.talla)}
+        ${chips('tallaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.tallaciv)}
+        <p class="anota">${t ? `<b>${t.nombre}.</b> ${t.nota} Cambiá de tamaño para comparar sobre la misma isla.` : 'Los cuatro tamaños sobre casillas de verdad. Tocá uno para verlo en una isla entera.'}</p>`, { clase: 'fijo' });
+    }
+    if (as.pag === 'propuestas') {
+      const lista = PROPUESTAS.filter(g => as.prop === 'todas' || g.id === as.prop);
+      return barra + panel('Propuestas para el futuro', `${chips('propver', [['todas', 'Todas'], ...PROPUESTAS.map(g => [g.id, `${g.nombre} <small>${g.ideas.length}</small>`])], as.prop)}
+        <p class="anota">Ideas para elegir, nada de esto está hecho. La etiqueta dice cuánto trabajo lleva cada una.</p>
+        ${lista.map(g => `<section class="propgrupo"><h4>${g.nombre}</h4><div class="propuestas">${g.ideas.map(([n, tam, txt]) => `<article><header><b>${n}</b><i class="t${tam}">${TAMANOS_PROPUESTA[tam]}</i></header><p>${txt}</p></article>`).join('')}</div></section>`).join('')}`, { clase: 'alto' });
     }
     if (as.pag === 'mudanza') {
       const d = LISTA_MUDANZAS.find(x => x.id === as.mud);
@@ -1529,7 +1558,7 @@ export function crearUI(h) {
       <p class="msg">${alcanza ? 'Si aceptás, el trato se hace solo si te elige a vos.' : 'No tenés lo que te pide.'}</p>
       <div class="mano">${manoHtml(yo, false)}</div>
       <div class="linea fin">
-        <button class="izq" data-a="ofertamin" title="Esconde la propuesta un momento para mirar el mapa o tus cartas. Queda un botón para volver a abrirla."><b>Minimizar ▾</b></button>
+        <button class="izq flechita" data-a="ofertamin" aria-label="Minimizar la propuesta" title="Esconde la propuesta un momento para mirar el mapa o tus cartas. Queda un botón para volver a abrirla."><b>▾</b></button>
         <button data-a="responder" data-v="no"><b>Rechazar</b></button>
         <button data-a="contraabrir" title="Proponele otras cantidades u otros recursos"><b>Contraofertar</b></button>
         <button class="principal" data-a="responder" data-v="si" ${alcanza ? '' : 'disabled'}><b>Aceptar</b></button>
@@ -1737,8 +1766,12 @@ export function crearUI(h) {
       const esc = $('capa').querySelector('canvas[data-escena]');
       if (esc) ponerEscena(esc, esc.dataset.escena, esc.offsetWidth);
       const nuevo = $('capa').querySelector('.apanel .rollo');
-      if (nuevo) nuevo.scrollTop = alto;
+      // Se conserva lo bajado solo si sigue la misma página, y la pestaña elegida queda siempre a la vista.
+      if (nuevo && as.vista === as.pag + as.prop) nuevo.scrollTop = alto;
+      as.vista = as.pag + as.prop;
       $('capa').className = 'visible libre';
+      const tira = $('capa').querySelector('.apags'), on = tira.querySelector('.on');
+      if (on) tira.scrollLeft = on.offsetLeft - tira.offsetLeft - (tira.clientWidth - on.offsetWidth) / 2;
       raiz.classList.add('en-inicio');
       return;
     }
