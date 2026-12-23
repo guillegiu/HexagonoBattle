@@ -14,6 +14,7 @@ import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
 import { ponerMar } from './mares.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
 import { mudar } from './mudanzas.js';
+import { APARICIONES, nacer } from './apariciones.js';
 import { skinDe } from './skins.js';
 import { crearCartel, crearMarcoMaterial } from './materiales.js';
 import { Victoria, texturaLuz } from './victoria.js';
@@ -383,6 +384,9 @@ export class Mundo {
     this.semilla = muestra ? muestra.semilla : 1 + Math.floor(Math.random() * 1e6);
     this.skins = skins;
     this.pendientes = new Set();
+    // Con esto prendido las piezas nuevas nacen con la aparición de su imperio (prueba, solo en Assets).
+    this.tematico = false;
+    this.naciendo = 0;
     this.sacarMar();
     this.reserva = null;
     this.terrenos = new Map();
@@ -399,6 +403,7 @@ export class Mundo {
     this.vaciar(this.piezas);
     this.vaciar(this.marcas);
     this.vaciar(this.pistas);
+    this.vaciar(this.senalesFx);
     this.caminos.clear();
     this.edificios.clear();
     this.uniones.clear();
@@ -693,6 +698,7 @@ export class Mundo {
     this.vaciar(this.piezas);
     this.vaciar(this.marcas);
     this.vaciar(this.pistas);
+    this.vaciar(this.senalesFx);
     this.caminos.clear();
     this.edificios.clear();
     this.uniones.clear();
@@ -1153,6 +1159,12 @@ export class Mundo {
     });
   }
 
+  // Cómo llega una pieza nueva al mapa: con la aparición de su imperio o cayendo.
+  entrar(obj, tipo, civ, { escala = 1, alto, r, color, previo }) {
+    if (this.tematico && nacer(this, civ, tipo, obj, { escala, r, color, previo, alTerminar: () => { this.naciendo--; if (tipo !== 'camino') this.polvo(obj.position.x, obj.position.z, escala); } })) { this.naciendo++; return; }
+    this.caer(obj, escala, alto);
+  }
+
   // Una pieza nueva cae desde lo alto, se aplasta al tocar el mapa y rebota.
   caer(obj, escala = 1, alto = 3.4) {
     const y = obj.position.y, T = 0.48;
@@ -1209,7 +1221,7 @@ export class Mundo {
       this.piezas.add(m);
       this.caminos.set(a.id, m);
       if (final && final.tipo === 'camino' && final.id === a.id) this.reserva = { obj: m, previo: null, escala: 1 };
-      else if (animado) this.caer(m, 1, 2.6);
+      else if (animado) this.entrar(m, 'camino', civ, { color: colorDe(e.jugadores[a.dueno]), alto: 2.6 });
     }
     // Donde hay un pueblo o una ciudad, el camino termina en su borde.
     const nivel = id => (e.vertices[id].edificio ? e.vertices[id].edificio.nivel : 0);
@@ -1220,7 +1232,8 @@ export class Mundo {
       const previo = this.edificios.get(v.id);
       if ((previo ? previo.clave : null) !== clave) {
         const ultima = final && ed && (final.tipo === 'aldea' || final.tipo === 'ciudad') && final.id === v.id;
-        if (previo && !ultima) this.sacarPieza(previo.obj);
+        const nace = animado && ed && this.tematico && !!APARICIONES[e.jugadores[ed.dueno].civ];
+        if (previo && !ultima && !nace) this.sacarPieza(previo.obj);
         if (!ed) this.edificios.delete(v.id);
         else {
           const civ = e.jugadores[ed.dueno].civ;
@@ -1234,7 +1247,7 @@ export class Mundo {
           this.edificios.set(v.id, { clave, obj });
           // El pueblo que se vuelve ciudad sigue a la vista hasta que la ciudad le cae encima.
           if (ultima) this.reserva = { obj, previo: previo ? previo.obj : null, escala: talla };
-          else if (animado) this.caer(obj, talla, ed.nivel === 2 ? 4.2 : 3.4);
+          else if (animado) this.entrar(obj, ed.nivel === 2 ? 'ciudad' : 'aldea', civ, { escala: talla, r: radioDe(ed.nivel), color: colorDe(e.jugadores[ed.dueno]), alto: ed.nivel === 2 ? 4.2 : 3.4, previo: previo && nace ? previo.obj : null });
         }
       }
       this.empalmar(e, v, animado);
@@ -1579,6 +1592,7 @@ export class Mundo {
   marcar(e, { vertices = [], aristas = [], casillas = [] }, alElegir) {
     this.vaciar(this.marcas);
     this.vaciar(this.pistas);
+    this.vaciar(this.senalesFx);
     this.sobre = null;
     this.alElegir = alElegir || null;
     const mat = () => new THREE.MeshBasicMaterial({ color: 0xfff3a8, transparent: true, opacity: 0.85, depthTest: false });

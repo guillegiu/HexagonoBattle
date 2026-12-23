@@ -60,6 +60,8 @@ function rastro(poner, x, v, e, y0, tam = 1) {
   });
 }
 
+export { lote, lim, suave, tramo, rebote, azar, plano, mate, esfera };
+
 const MUDANZAS = {
   actual: {
     nombre: 'Bandidos', tiempos: [0.8, 1.5, 1.1],

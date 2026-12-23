@@ -17,6 +17,7 @@ import { CAMINOS } from './vista/caminos.js';
 import { BLOQUEOS } from './vista/bloqueos.js';
 import { LISTA_MUDANZAS } from './vista/mudanzas.js';
 import { MARES } from './vista/mares.js';
+import { APARICIONES } from './vista/apariciones.js';
 import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { notaConquista } from './vista/conquista.js';
@@ -135,10 +136,11 @@ export function crearUI(h) {
   let manoPrevia = {}, ultimoTiro = -1;
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'espacio', talla: 'prop', tallamodo: 'nueva', tallafoco: 'bosque', tallaciv: 'maya', prop: 'todas' };
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'espacio', nace: 'muertos', nacetipo: 'ciudad', nacemodo: 'nueva', talla: 'prop', tallamodo: 'nueva', tallafoco: 'bosque', tallaciv: 'maya', prop: 'todas' };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
   // Tamaños: 'lado' los compara juntos; con uno elegido, se ve en una isla con partida empezada.
+  const verNacer = () => h.muestra('aparicion', { civ: as.nace, tipo: as.nacetipo, modo: as.nacemodo });
   const verTallas = (nueva, armar = true) => (as.talla === 'prop' ? h.muestra('talladem', { civ: as.tallaciv, modo: as.tallamodo, foco: as.tallafoco, nueva, armar }) : as.talla === 'lado' ? h.muestra('tallas', as.tallaciv) : h.muestra('tallaisla', { civ: as.tallaciv, talla: as.talla, nueva }));
   function elegirMuestra(id) {
     if (enAssets && as.pag === 'tallas') { if (as.talla === 'lado') { as.talla = id; sonido.clic(); verTallas(true); pintarCapa(); } return; }
@@ -409,9 +411,10 @@ export function crearUI(h) {
         if (v === 'futuros') verFuturos();
         else if (v === 'conquista') { as.conq = null; h.muestra('conquista', 'egipto'); }
         else if (v === 'mudanza') h.muestra('mudanza', as.mud);
+        else if (v === 'nacer') verNacer();
         else if (v === 'tallas') verTallas(true);
         else if (v === 'mares') h.muestra('mar', { id: as.mar, nueva: true });
-        else if (['futuros', 'conquista', 'mudanza', 'tallas', 'mares'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (['futuros', 'conquista', 'mudanza', 'nacer', 'tallas', 'mares'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
@@ -427,6 +430,8 @@ export function crearUI(h) {
     else if (a === 'conqciv') { as.conq = v; pintarCapa(); h.muestra('conquistar', v); }
     else if (a === 'conqver') { sonido.clic(); h.muestra(v === 'si' ? 'conquistar' : 'conquista', as.conq); }
     else if (a === 'mudtipo') { as.mud = v; sonido.clic(); pintarCapa(); h.muestra('mudanza', v); }
+    else if (a === 'naceciv' || a === 'nacetipo' || a === 'nacemodo') { as[a === 'naceciv' ? 'nace' : a] = v; sonido.clic(); pintarCapa(); verNacer(); }
+    else if (a === 'nacever') { sonido.clic(); verNacer(); }
     else if (a === 'mudver') { sonido.clic(); h.muestra('mudar'); }
     else if (a === 'tallaver') { const deLado = as.talla === 'lado' || as.talla === 'prop'; as.talla = v; sonido.clic(); verTallas(v === 'prop' ? false : deLado); pintarCapa(); }
     else if (a === 'tallamodo') { as.tallamodo = v; sonido.clic(); verTallas(false); pintarCapa(); }
@@ -1263,7 +1268,7 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover la amenaza'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['propuestas', 'Propuestas']];
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['propuestas', 'Propuestas']];
     const barra = `<div class="barra abarra">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
@@ -1318,6 +1323,13 @@ export function crearUI(h) {
       return barra + panel('Mover la amenaza', `${chips('mudtipo', LISTA_MUDANZAS.map(x => [x.id, x.nombre]), as.mud)}
         <p class="anota"><b>${d.nombre}.</b> ${d.nota} Tocá cualquier casilla para mandarla ahí.</p>
         <div class="achips"><button data-a="mudver"><b>Mover otra vez</b></button></div>`);
+    }
+    if (as.pag === 'nacer') {
+      const n = APARICIONES[as.nace].nota, hoy = as.nacemodo === 'hoy';
+      return barra + panel('Cómo aparece lo que se construye', `<div class="dosfilas">${chips('naceciv', ['muertos', 'roma', 'egipto'].map(k => [k, CIVS[k].nombre]), as.nace)}${chips('nacemodo', [['nueva', 'Propuesta'], ['hoy', 'Como hoy']], as.nacemodo)}</div>
+        ${chips('nacetipo', [...TIPOS, ['todo', 'Los tres seguidos']], as.nacetipo)}
+        <p class="anota"><b>${CIVS[as.nace].nombre}.</b> ${hoy ? 'Así es hoy: la pieza cae desde lo alto, igual para todos los imperios.' : as.nacetipo === 'todo' ? 'Pueblo, camino y ciudad, uno detrás del otro.' : n[as.nacetipo]}</p>
+        <div class="achips"><button data-a="nacever"><b>Ver otra vez</b></button></div>`);
     }
     if (as.pag === 'escenas') {
       return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}

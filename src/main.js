@@ -12,6 +12,7 @@ import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta
 import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
+import { APARICIONES } from './vista/apariciones.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
 import { CIVS, TERRENOS, colorDe } from './juego/consts.js';
 
@@ -147,6 +148,7 @@ function muestra(que, v) {
     if (v.nueva) { mundo.girarSolo(false); mundo.construir(partidaPorGanar('egipto').e); mundo.camaraInicial(); }
     mundo.cambiarMar(v.id === 'actual' ? null : v.id);
   }
+  else if (que === 'aparicion') probarAparicion(v);
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);
 }
@@ -180,6 +182,40 @@ function islaDeCiudades(civ) {
     }
     Object.assign(d, { fase: 'principal', actual: 1 });
     return { e: d, semilla: 1 + Math.floor(Math.random() * 1e6), focos: { bosque, puerto, numero } };
+  }
+}
+
+// Muestra de las apariciones: una esquina libre en el medio de la isla donde se construye lo elegido.
+let pruebaNace = 0;
+async function probarAparicion({ civ, tipo, modo }) {
+  const yo = ++pruebaNace, d = R.crearPartida({ civ, bots: 2, todosBots: true });
+  // Una esquina con bosque, lejos de la costa y de la amenaza, y un camino que sale hacia el costado.
+  const T = v => v.casillas.map(c => d.casillas[c]), dentro = v => v.casillas.length === 3 && v.vecinos.every(n => d.vertices[n].casillas.length === 3);
+  const llano = c => c.terreno === 'pradera' || c.terreno === 'barrial' || c.terreno === 'campos';
+  // Delante de la esquina no puede haber árboles ni cerros que tapen la vista.
+  const bien = v => dentro(v) && T(v).every(c => c.terreno !== 'desierto' && (c.z < v.z - 0.1 || llano(c)));
+  const v = d.vertices.find(q => bien(q) && T(q).some(c => c.terreno === 'bosque')) || d.vertices.find(bien) || d.vertices.find(dentro);
+  const via = v.aristas.map(i => d.aristas[i]).sort((a, b) => Math.abs(d.vertices[a.a].z - d.vertices[a.b].z) - Math.abs(d.vertices[b.a].z - d.vertices[b.b].z))[0];
+  const w = d.vertices[via.a === v.id ? via.b : via.a];
+  Object.assign(d, { fase: 'principal', actual: 1 });
+  const poner = que => { if (que === 'camino') via.dueno = 0; else v.edificio = { dueno: 0, nivel: que === 'ciudad' ? 2 : 1 }; };
+  // Lo que ya tiene que estar para que la jugada sea válida.
+  if (tipo === 'camino' || tipo === 'ciudad') poner('aldea');
+  if (tipo === 'ciudad') poner('camino');
+  mundo.girarSolo(false);
+  mundo.construir(d, null, { grande: true, semilla: 7 });
+  mundo.tematico = modo !== 'hoy';
+  mundo.mirarPunto(tipo === 'aldea' || tipo === 'ciudad' ? v : { x: (v.x * 2 + w.x) / 3, z: (v.z * 2 + w.z) / 3 }, (tipo === 'camino' ? 2.5 : 3.5) * (innerWidth < innerHeight ? 1.25 : 1));
+  for (const que of tipo === 'todo' ? ['aldea', 'camino', 'ciudad'] : [tipo]) {
+    await espera(700);
+    if (yo !== pruebaNace || mundo.estado !== d) return;
+    poner(que);
+    mundo.sincronizar(d, true);
+    if (modo === 'hoy') sonido[SONIDO_DE[que]]();
+    else sonido.aparicion(civ, que, APARICIONES[civ].dura[que]);
+    // Se espera a que termine en pantalla: en un equipo lento tarda más que lo previsto.
+    if (modo === 'hoy') await espera(1100);
+    while (yo === pruebaNace && mundo.estado === d && mundo.naciendo) await espera(60);
   }
 }
 

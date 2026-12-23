@@ -339,6 +339,36 @@ export const sonido = {
     } else if (viaja) pasos(12, 0.13, 300, 0.24);
     else { pasos(9, 0.07, 800, 0.2); if (!sale) llegada(); }
   }),
+  // Aparición temática de una pieza nueva. d es cuánto dura; los golpes van a la par de apariciones.js.
+  aparicion: con((civ, tipo, d) => {
+    const r = Math.random, camino = tipo === 'camino', toque = (t, vol) => setTimeout(() => archivo('impacto', vol), t * 1000);
+    const asienta = tipo === 'ciudad' ? 0.9 : 0.6;
+    if (civ === 'muertos') {
+      // Tierra que se rompe, huesos que crujen y un lamento grave.
+      golpe(0, d * 0.7, { vol: 0.3, f: 90, q: 0.8, filtro: 'lowpass', hasta: 170 });
+      for (const f of [98, 116.5, 147]) tono(f, d * 0.1, d * 0.75, { tipo: 'triangle', vol: 0.06, hasta: f * 1.06 });
+      for (let i = 0; i < (camino ? 14 : 20); i++) golpe(d * 0.03 + (i / 20) * d * 0.72 + r() * 0.05, 0.035, { vol: 0.17, f: 1300 + r() * 1700, q: 5 });
+      if (!camino) { golpe(d * 0.37, 0.6, { vol: 0.4, f: 240, q: 0.7, filtro: 'lowpass', hasta: 60 }); toque(d * 0.83, asienta); }
+    } else if (civ === 'roma') {
+      if (camino) {
+        // Paso de marcha y losas que caen.
+        for (let t = 0.1; t < d * 0.88; t += 0.3) golpe(t, 0.09, { vol: 0.3, f: 210, q: 1, filtro: 'lowpass', hasta: 90 });
+        for (let i = 0; i < 16; i++) golpe(d * (0.14 + (i / 16) * 0.68), 0.05, { vol: 0.16, f: 700 + r() * 500, q: 2.5 });
+      } else {
+        for (let i = 0; i < 10; i++) golpe(d * (0.02 + i * 0.013), 0.06, { vol: 0.18, f: 420 + r() * 250, q: 2.5 });
+        for (let i = 0; i < 24; i++) { const t = d * (0.17 + (i / 24) * 0.6) + r() * 0.03; tono(1500 + r() * 700, t, 0.07, { tipo: 'triangle', vol: 0.05 }); golpe(t, 0.03, { vol: 0.12, f: 2600, q: 3 }); }
+        for (let i = 0; i < 6; i++) golpe(d * (0.82 + i * 0.016), 0.1, { vol: 0.22, f: 500 + r() * 300, q: 1.5, hasta: 200 });
+        metal([392, 494, 587], d * 0.84, 0.18, 0.03); metal([523, 659, 784], d * 0.84 + 0.2, 0.6, 0.035);
+      }
+    } else {
+      // Viento con arena, y campanitas cuando brilla el sol.
+      golpe(0, d * 0.5, { vol: 0.14, f: 1200, q: 0.9, hasta: 3200 });
+      golpe(d * 0.42, d * 0.45, { vol: 0.16, f: 3600, q: 0.6, filtro: 'highpass', hasta: 1800 });
+      if (camino) for (let i = 0; i < 18; i++) golpe(d * (0.14 + i * 0.036), 0.02, { vol: 0.07, f: 3400 + r() * 900, q: 4 });
+      else tono(110, d * 0.1, d * 0.75, { tipo: 'triangle', vol: 0.09, hasta: 165 });
+      [587, 622, 740, 880, 1175].forEach((f, i) => tono(f, d * 0.8 + i * 0.07, 0.6, { tipo: 'triangle', vol: 0.09 }));
+    }
+  }),
   // Una loseta que cae al dar la vuelta, en la conquista de la isla.
   loseta: con(() => golpe(0, 0.13, { vol: 0.2, f: 240 + Math.random() * 160, q: 0.8, filtro: 'lowpass', hasta: 90 })),
   fuego: con(() => { golpe(0, 0.35, { vol: 0.13, f: 500 + Math.random() * 500, q: 0.8, hasta: 160 }); for (let i = 0; i < 4; i++) golpe(0.12 + Math.random() * 0.4, 0.04, { vol: 0.05, f: 3500, q: 2 }); }),
