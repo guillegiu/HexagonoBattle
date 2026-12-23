@@ -309,6 +309,16 @@ export class Mundo {
     this.animaciones.push({ t: 0, dur, fn });
   }
 
+  // Deja armados y compilados los dados que se van a usar, de a uno, para que la primera tirada no se trabe.
+  async prepararDados(temas) {
+    for (const tema of new Set(temas)) {
+      await new Promise(ok => setTimeout(ok, 400));
+      if (this.dados.pares[tema]) continue;
+      this.dados.par(tema);
+      await this.r.compileAsync(this.dados.escena, this.dados.cam);
+    }
+  }
+
   tirarDados(vals, tema) {
     return this.dados.lanzar(vals, tema);
   }
@@ -1513,17 +1523,18 @@ export class Mundo {
   cortarMudanza() { if (this.mudando) this.mudando(); }
 
   // Marca en el mapa la ruta más larga de un jugador, camino por camino. Devuelve en cuántos milisegundos termina.
-  verRuta(e, pid, espera = 0) {
+  // entrega: la criatura trae el logro hasta la pantalla.
+  verRuta(e, pid, espera = 0, entrega = false) {
     this.cortarRuta();
     const camino = caminoMasLargo(e, pid), n = camino.aristas.length, p = e.jugadores[pid];
     if (!n) return 0;
     // Si el último camino se está construyendo, se lo deja terminar.
     const demora = espera + (this.naciendo ? 1500 : 300);
     this.ruta = recorrerRuta(this, e, {
-      civ: p.civ, color: colorDe(p), camino, espera: demora,
-      alEmpezar: () => { if (this.alRuta) this.alRuta(p, n); }, alPaso: (i, de) => { if (this.alPasoRuta) this.alPasoRuta(i, de); },
+      civ: p.civ, color: colorDe(p), camino, espera: demora, entrega,
+      alEmpezar: () => { if (this.alRuta) this.alRuta(p, n, entrega); }, alPaso: (i, de) => { if (this.alPasoRuta) this.alPasoRuta(i, de); }, alVolar: () => { if (entrega && this.alVueloRuta) this.alVueloRuta(p); },
     });
-    return demora + duraRuta(n);
+    return demora + duraRuta(n, entrega);
   }
   cortarRuta() { if (this.ruta) this.ruta.quitar(); }
 
@@ -1689,6 +1700,23 @@ export class Mundo {
     for (const m of this.senales.children) { m.material.opacity = brillo; m.scale.set(s, 1, s); }
     const k = sube * sube * (3 - 2 * sube);
     r.objs.forEach((o, i) => { o.position.y = ALTO + k * (0.3 + Math.sin(r.t * 3 + i * 0.7) * 0.05); });
+  }
+
+  // Un aro que late en cada marca, para encontrarla de lejos cuando es una sola.
+  latirMarcas() {
+    for (const m of this.marcas.children) {
+      const aro = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, depthTest: false, side: THREE.DoubleSide }));
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.texturaAura(), color: 0xffd21e, transparent: true, depthTest: false, depthWrite: false }));
+      aro.renderOrder = halo.renderOrder = 4;
+      m.material.color.set(0xffe14a);
+      m.add(halo, aro);
+      const latir = () => this.animar(1.2, k => {
+        if (!m.parent) return;
+        aro.scale.setScalar(0.7 + k * 0.8); aro.material.opacity = 1 - k * k;
+        if (k >= 1) latir();
+      });
+      latir();
+    }
   }
 
   marcar(e, { vertices = [], aristas = [], casillas = [] }, alElegir) {

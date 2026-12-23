@@ -1,0 +1,41 @@
+/* Logro conseguido: la lámina entera como una placa, el sello de los puntos y el relevo entre quien lo tenía y quien se lo queda. */
+#logro.visible:not(.perdido) { background: radial-gradient(circle at 50% 46%, rgba(12, 8, 5, 0.78), rgba(12, 8, 5, 0.42) 55%, rgba(12, 8, 5, 0.12)); overflow: hidden; animation: gavelo 4.2s both; }
+.galardon { position: relative; display: grid; justify-items: center; width: min(600px, 92vw, 88vh); font-family: var(--texto); color: var(--papel); }
+.galardon .rayos { position: absolute; left: 50%; top: 42%; width: 130vmax; aspect-ratio: 1; translate: -50% -50%; background: repeating-conic-gradient(color-mix(in srgb, var(--c) 45%, #f6d98a 25%) 0 5deg, transparent 5deg 15deg); -webkit-mask: radial-gradient(circle, rgba(0, 0, 0, 0.75), transparent 68%); mask: radial-gradient(circle, rgba(0, 0, 0, 0.75), transparent 68%); animation: garayos 24s linear infinite; }
+.galardon .fogonazo { position: absolute; left: 50%; top: 42%; width: 110vmax; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #fffbe8, #ffe08a 18%, transparent 55%); animation: gafogon 0.6s ease-out both; }
+.galardon .placa { position: relative; width: 100%; box-sizing: border-box; padding: 6px; border-radius: 10px; background: linear-gradient(135deg, #fff0b8, #d79a34 28%, #8a5416 50%, #f0c659 72%, #fff3c4); box-shadow: 0 0 0 2px #2a1808, 0 0 54px 6px color-mix(in srgb, var(--c) 75%, transparent), 0 26px 60px rgba(0, 0, 0, 0.7); animation: gacae 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.galardon .cuadro { position: relative; aspect-ratio: 1280 / 930; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 2px #2a1808; background: #2c241a; }
+.galardon .cuadro .lam { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; border-radius: 0; animation: gaacerca 4.2s ease-out both; }
+.galardon .cuadro::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 44%, rgba(16, 9, 4, 0.72) 72%, rgba(16, 9, 4, 0.95)); box-shadow: inset 0 0 40px rgba(16, 9, 4, 0.5); }
+.galardon .cuadro .brillo { position: absolute; z-index: 1; inset: -20% auto -20% 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(255, 250, 225, 0.75), transparent); transform: translateX(-160%) skewX(-18deg); animation: gabrillo 1.1s 0.45s ease-in-out both; }
+.galardon .titulo { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 0 18px 16px; text-align: center; }
+.galardon .titulo small { display: block; margin: 0; color: #fff; font: 700 18px/1.2 var(--texto); letter-spacing: 0; text-transform: none; text-shadow: 0 1px 6px #000; }
+.galardon .titulo h2 { margin: 2px 0 4px; font: 700 clamp(33px, 8.2vw, 56px)/0.95 var(--titulo); letter-spacing: 0; color: #ffdf8c; text-shadow: 0 2px 0 #6b3a0c, 0 4px 18px #000; animation: gasube 0.5s 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.galardon .titulo b { font: 700 19px/1.2 var(--texto); text-shadow: 0 1px 6px #000; }
+/* Sello: un hexágono de oro, como las casillas, que cae estampado. */
+.galardon .sello { position: absolute; z-index: 3; top: -26px; right: -22px; width: 112px; height: 124px; display: grid; place-content: center; justify-items: center; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: linear-gradient(150deg, #fff0b8, #e0a53c 45%, #9a5f1a); color: #4a1408; animation: gasello 0.4s 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.galardon .sello::before { content: ''; position: absolute; inset: 7px; clip-path: inherit; background: linear-gradient(150deg, #b8392a, #7a1a12); }
+.galardon .sello > * { position: relative; } .galardon .sello strong { font: 700 48px/0.9 var(--titulo); color: #ffe9a8; } .galardon .sello span { font: 700 16px/1 var(--texto); color: #fff; }
+.galardon .relevo { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; margin-top: -4px; padding: 10px 20px; border-radius: 0 0 10px 10px; background: #1a110a; box-shadow: 0 0 0 2px #d79a34, 0 14px 30px rgba(0, 0, 0, 0.6); max-width: calc(100% - 24px); box-sizing: border-box; animation: gabaja 0.45s 0.85s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+.galardon .relevo > span { display: flex; align-items: center; gap: 9px; min-width: 0; } .galardon .relevo b { font: 700 21px/1.1 var(--texto); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.galardon .relevo .cara { width: 50px; height: 50px; flex: none; border: 3px solid var(--c); box-sizing: border-box; }
+.galardon .relevo .deja .cara { width: 42px; height: 42px; filter: grayscale(0.85) brightness(0.75); } .galardon .relevo .deja b { font-size: 18px; color: #cdbfa6; }
+.galardon .relevo em { font: 700 18px/1 var(--texto); color: #ffa79a; }
+.galardon .relevo svg { width: 30px; height: 22px; flex: none; color: #f0c659; }
+@keyframes gavelo { 0% { opacity: 0; } 4%, 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes garayos { to { rotate: 360deg; } }
+@keyframes gafogon { from { opacity: 1; transform: scale(0.25); } to { opacity: 0; transform: scale(1.1); } }
+@keyframes gacae { from { transform: scale(1.22); } 45% { transform: scale(0.96); } to { transform: none; } }
+@keyframes gaacerca { from { scale: 1.16; } to { scale: 1; } }
+@keyframes gabrillo { to { transform: translateX(420%) skewX(-18deg); } }
+@keyframes gasube { from { opacity: 0; transform: translateY(26px) scale(0.9); } }
+@keyframes gasello { from { opacity: 0; transform: scale(3) rotate(-24deg); } to { opacity: 1; transform: rotate(8deg); } }
+@keyframes gabaja { from { opacity: 0; transform: translateY(-34px); } }
+@media (max-width: 840px) {
+  .galardon .sello { top: -34px; right: -6px; width: 84px; height: 94px; } .galardon .sello strong { font-size: 35px; } .galardon .sello span { font-size: 14px; }
+  .galardon .titulo { padding: 0 10px 11px; } .galardon .titulo small, .galardon .titulo b { font-size: 16px; }
+  .galardon .relevo { padding: 9px 13px; gap: 9px; } .galardon .relevo b { font-size: 18px; } .galardon .relevo .deja b { font-size: 16px; } .galardon .relevo .cara { width: 42px; height: 42px; } .galardon .relevo .deja .cara { width: 34px; height: 34px; }
+}
+@media (max-height: 520px) { .galardon { width: min(92vw, 84vh); } .galardon .titulo h2 { font-size: 30px; } }
+@media (prefers-reduced-motion: reduce) { .galardon .rayos, .galardon .fogonazo, .galardon .brillo { display: none; animation: none; } .galardon .placa, .galardon .lam, .galardon h2, .galardon .sello, .galardon .relevo { animation: none !important; } .galardon .sello { transform: rotate(8deg); } }
+.entibia { position: fixed; inset: 0; z-index: 0; display: grid; place-items: center; overflow: hidden; opacity: 0.01; pointer-events: none; }

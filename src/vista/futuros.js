@@ -7,6 +7,7 @@ import { M, poner, caja, cil, cono, cupula, tejado } from './modelos.js';
 import { lugares, FICHA_Z } from './piezas.js';
 import { fundir, aligerar } from './construcciones.js';
 import { brilloLava, charcoLava, coladaLava, relojLava } from './lavaviva.js';
+import { astillaCristal, racimoCristal, relojCristal, vetasCristal } from './cristalvivo.js';
 import { DESIERTOS } from './desiertos.js';
 import { panda } from './viajeros.js';
 
@@ -646,13 +647,27 @@ function llamas(g, rnd) {
 const pico = (g, x, z, r, h, color, gorro, rnd) => { const rot = rnd() * 3; cono(g, r, h, 6, M(color), x, 0, z, rot); if (gorro) cono(g, r * 0.38, h * 0.37, 6, gorro, x, h * 0.64, z, rot); };
 
 function cristales(g, rnd) {
-  const cols = [0xb06af0, 0x6a8af8, 0x4ad8e8, 0xf06ad0], mats = cols.map(c => M(c, { emissive: c, emissiveIntensity: 0.6, roughness: 0.15, transparent: true, opacity: 0.9 }));
-  pico(g, -0.36, -0.42, 0.24, 0.36, 0x4a4660, null, rnd); pico(g, 0.42, -0.36, 0.22, 0.3, 0x57526e, null, rnd);
-  const racimo = (x, z, s, mat) => { const c = grupo(g, x, z, rnd() * 3); [[0, 0, 0.5, 0, 0], [0.075, 0.02, 0.32, -0.35, 0.1], [-0.07, 0.03, 0.34, 0.32, 0.15], [0.02, 0.08, 0.26, -0.05, 0.45], [-0.01, -0.07, 0.28, 0.05, -0.4]].forEach(([a, b, h, rz, rx]) => { const p = grupo(c, a * s, b * s); p.rotation.set(rx, 0, rz); cil(p, 0.045 * s, 0.032 * s, h * s * 0.75, 6, mat); cono(p, 0.045 * s, h * s * 0.3, 6, mat, 0, h * s * 0.75, 0); }); };
-  racimo(0.02, -0.3, 1.35, mats[0]); racimo(-0.5, -0.02, 0.85, mats[2]); racimo(0.46, 0.04, 0.8, mats[1]);
-  for (const [x, z] of lugares(5, rnd, { sep: 0.2, rmax: 0.7, evitar: [[0.02, -0.3, 0.25], [-0.5, 0, 0.18], [0.46, 0.04, 0.18]] })) racimo(x, z, 0.42, uno(mats, rnd));
-  for (const [x, z] of lugares(9, rnd, { sep: 0.12, rmax: 0.74 })) bola(g, 0.03 + rnd() * 0.025, M(uno([0x57526e, 0x6a6580, 0x45415a], rnd)), x, 0.015, z);
-  vida(g, t => mats.forEach((m, i) => { m.emissiveIntensity = 0.55 + Math.sin(t * 1.5 + i * 1.6) * 0.35; }), lluvia(g, 18, cols, rnd, { sube: true, brilla: true, tam: 0.012, vel: 0.09, alto: 0.8 }));
+  const u = relojCristal(), O = [0, -0.3], VI = [0xa24df5, 0xc98aff, 0x7a4af0], AZ = [0x4a7cff, 0x8ab8ff, 0x6a5af8], CE = [0x2cc8ea, 0x8af0ff, 0x3a9af5], RO = [0xf04cc0, 0xff9ae0, 0xb05af8], PIEDRA = [0x57526e, 0x6a6580, 0x45415a];
+  const chicos = [[-0.54, -0.02, 0.32, 8, CE], [0.53, 0.02, 0.3, 8, AZ], [-0.5, -0.5, 0.2, 6, RO], [0.5, -0.47, 0.22, 6, CE], [-0.36, 0.42, 0.15, 5, AZ], [0.4, 0.45, 0.16, 5, RO]];
+  const vetas = vetasCristal(u, O, chicos.map(([x, z]) => [x, z]), [...chicos.map(c => c[4][0])]); vetas.position.y = 0.012; g.add(vetas);
+  // El racimo grande va con su geoda: media cáscara de piedra por detrás.
+  const geoda = grupo(g, ...O); geoda.userData.entero = true;
+  geoda.add(racimoCristal(u, { alto: 0.68, n: 15, colores: VI, semilla: 1.3 }));
+  for (let i = 0; i < 15; i++) { const a = Math.PI * 0.94 + (i / 14) * Math.PI * 1.12, r = 0.3 + (i % 2) * 0.035, s = 0.055 + rnd() * 0.03 + 0.035 * Math.sin((i / 14) * Math.PI); const b = bola(geoda, s, M(uno(PIEDRA, rnd)), Math.cos(a) * r, s * 0.5, Math.sin(a) * r); b.scale.y = 1.25 + Math.sin((i / 14) * Math.PI) * 0.8; b.rotation.set(rnd() * 0.5, rnd() * 3, 0); }
+  for (let i = 0; i < 7; i++) { const a = 0.25 + (i / 6) * 2.6; bola(geoda, 0.025 + rnd() * 0.02, M(uno(PIEDRA, rnd)), Math.cos(a) * 0.3, 0.012, Math.sin(a) * 0.3).rotation.set(rnd() * 3, rnd() * 3, 0); }
+  const racimos = chicos.map(([x, z, alto, n, colores], j) => {
+    const c = grupo(g, x, z);
+    c.add(racimoCristal(u, { alto, n, colores, semilla: j * 2.1 + 0.7, lejos: Math.hypot(x - O[0], z - O[1]) }));
+    for (let i = 0; i < 5; i++) { const a = i * 1.3 + j; bola(c, alto * (0.08 + rnd() * 0.06), M(uno(PIEDRA, rnd)), Math.cos(a) * alto * 0.42, 0.008, Math.sin(a) * alto * 0.42).rotation.set(rnd() * 3, rnd() * 3, 0); }
+    return c;
+  });
+  for (const [x, z] of lugares(9, rnd, { sep: 0.12, rmax: 0.76, evitar: [[...O, 0.4], ...chicos.map(([x, z]) => [x, z, 0.17])] })) bola(g, 0.022 + rnd() * 0.025, M(uno(PIEDRA, rnd)), x, 0.012, z).rotation.set(rnd() * 3, rnd() * 3, 0);
+  // Astillas que giran alrededor de la punta más alta.
+  const astillas = Array.from({ length: 7 }, (_, i) => { const m = astillaCristal(u, 0.075 + (i % 3) * 0.02, [VI, CE, RO][i % 3][1], i * 1.9); geoda.add(m); return m; });
+  vida(g, t => {
+    u.uT.value = t; vetas.userData.seguir(geoda, racimos);
+    astillas.forEach((m, i) => { const a = (i / 7) * TAU + t * 0.45, r = 0.27 + (i % 2) * 0.07; m.position.set(Math.cos(a) * r, 0.52 + (i % 3) * 0.08 + Math.sin(t * 1.3 + i * 1.7) * 0.035, Math.sin(a) * r); m.rotation.set(0.35 * Math.sin(t * 0.8 + i), t * 0.9 + i, 0.3); });
+  }, lluvia(g, 22, [VI[1], CE[1], RO[1], 0xffffff], rnd, { sube: true, brilla: true, tam: 0.01, vel: 0.1, alto: 0.85 }));
 }
 
 function volcan(todo, rnd) {
@@ -779,7 +794,7 @@ export const FUTUROS = {
     { id: 'llamas', nombre: 'Llamas andinas', nota: 'Mantas de colores, pirca de piedra e ichu.', color: 0xb8b060, crear: llamas },
   ],
   montana: [
-    { id: 'cristales', nombre: 'Cristales mágicos', nota: 'Racimos que laten en violeta, azul y celeste.', color: 0x5f5a78, crear: cristales },
+    { id: 'cristales', nombre: 'Cristales mágicos', nota: 'Una geoda partida: racimos con la luz atrapada adentro, vetas que la reparten por el suelo y astillas que flotan.', color: 0x5f5a78, crear: cristales },
     { id: 'volcan', nombre: 'Volcán en erupción', nota: 'Coladas de lava, humo y rocas que saltan.', color: 0x574a48, crear: volcan },
     { id: 'mina', nombre: 'Mina de oro', nota: 'Vetas doradas y un vagón que entra y sale.', color: 0xa8926c, crear: minaOro },
     { id: 'glaciar', nombre: 'Glaciar con pingüinos', nota: 'Picos de hielo, lago congelado y nieve.', color: 0xdcebf4, crear: glaciar },

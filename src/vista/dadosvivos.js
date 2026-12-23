@@ -1,8 +1,10 @@
-// Los dados de lava y de hielo: el cuerpo se dibuja en el shader, en 3D y sin costuras entre caras.
+// Los dados temáticos: cada uno con su cuerpo, la figura del 1 y su piso. Los imperios, la calabaza y el cerezo se describen en dadosimperios.js.
+// Acá están los de lava y de hielo: el cuerpo se dibuja en el shader, en 3D y sin costuras entre caras.
 // Lava: roca partida en placas con metal fundido corriendo por las grietas. Hielo: fracturas y burbujas adentro, a distinta hondura.
 
 import * as THREE from 'three';
 import { RUIDO, charcoLava, coladaLava } from './lavaviva.js';
+import { COMUN_CUERPO, CUERPO_IMPERIO, FIGURAS_IMPERIO, SUELO_COMUN, SUELO_IMPERIO, llamita, salto, suave } from './dadosimperios.js';
 
 const TAU = Math.PI * 2;
 const RUIDO3 = `${RUIDO}
@@ -15,7 +17,7 @@ vec2 celdas3(vec3 p){ vec3 i = floor(p), f = fract(p); float a = 9.0, b = 9.0;
   for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 g = vec3(float(x), float(y), float(z));
     float d = length(g + 0.12 + 0.76 * v3(i + g) - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
   return vec2(a, b); }
-uniform float uT, uK; varying vec3 vObj; varying vec3 vVis;
+uniform float uT, uK, uS; varying vec3 vObj; varying vec3 vVis;
 `;
 const RELIEVE = `#include <normal_fragment_maps>
   { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
@@ -23,6 +25,7 @@ const RELIEVE = `#include <normal_fragment_maps>
 
 const CUERPO = {
   lava: {
+    rug: 0.85,
     color: `vec3 marca = texture2D(map, vMapUv).rgb;
       vec3 q = vObj * 2.3 + 11.0, w = q + 0.45 * vec3(n3(q * 1.9), n3(q * 1.9 + 9.0), n3(q * 1.9 + 23.0));
       vec2 c = celdas3(w); float borde = c.y - c.x, pulso = n3(q * 0.9 + vec3(uT * 0.25, -uT * 0.6, uT * 0.15));
@@ -36,6 +39,7 @@ const CUERPO = {
     luz: `totalEmissiveRadiance = pow(calor(temp), vec3(2.2)) * max(grieta, pip) * 1.35 + vec3(0.75, 0.09, 0.008) * pow(smoothstep(0.62, 0.0, borde), 2.0) * (0.16 + 0.5 * pulso + 0.15 * uK) * (1.0 - hoyo);`,
   },
   hielo: {
+    rug: 0.12,
     color: `vec3 marca = texture2D(map, vMapUv).rgb;
       float pip = smoothstep(0.35, 0.6, marca.r), hoyo = smoothstep(0.3, 0.6, marca.g), aro = hoyo - pip;
       vec3 dir = -normalize(vVis), adentro = vec3(0.0); float fr = 0.0;
@@ -73,24 +77,29 @@ function marcas(puntos, n) {
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
   return t;
 }
-export const tieneCuerpo = id => id in CUERPO;
-// Seis materiales para el cubo. u = { uT, uK } se comparte con todo el dado.
-export function cuerpoVivo(id, caras, puntos, u) {
+for (const [id, c] of Object.entries(CUERPO_IMPERIO)) CUERPO[id] = {
+  color: `vec4 marca = texture2D(map, vMapUv); vec3 P = vObj, dir = -normalize(vVis), av = abs(P), base = vec3(1.0), emis = vec3(0.0); float alt = 0.0, menor3 = min(av.x, min(av.y, av.z));
+    float canto = av.x + av.y + av.z - max(av.x, max(av.y, av.z)) - menor3, menor = P.x * step(av.x, menor3 + 0.0001) + P.y * step(av.y, menor3 + 0.0001) * step(menor3 + 0.0001, av.x) + P.z * step(av.z, menor3 + 0.0001) * step(menor3 + 0.0001, min(av.x, av.y));
+    float lejos = length(P - vec3(0.0, 0.5, 0.0)), ola = uK * 1.75 - lejos;
+    ${c.glsl}
+    diffuseColor.rgb = mix(pow(clamp(base, 0.0, 1.0), vec3(2.2)), marca.rgb, marca.a); alt *= 0.35 * (1.0 - marca.a);`,
+  luz: `totalEmissiveRadiance = emis * (1.0 - marca.a) + marca.rgb * marca.a * ${c.pip.toFixed(2)};`, rug: c.rug, previo: COMUN_CUERPO,
+};
+export const FIGURAS = { ...FIGURAS_IMPERIO, lava: figuraLava, hielo: figuraHielo };
+// Seis materiales para el cubo. u = { uT, uK, uS } se comparte con todo el dado. pintar(n) da los puntos de los que llevan dibujo propio, sobre fondo transparente.
+export function cuerpoVivo(id, caras, puntos, u, pintar) {
   return caras.map(n => {
-    const m = new THREE.MeshStandardMaterial({ map: marcas(puntos[n], n), roughness: id === 'hielo' ? 0.12 : 0.85 });
+    const m = new THREE.MeshStandardMaterial({ map: id in CUERPO_IMPERIO ? pintar(n) : marcas(puntos[n], n), roughness: CUERPO[id].rug });
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u);
       s.vertexShader = 'varying vec3 vObj; varying vec3 vVis;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vObj = position; vVis = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - position;');
-      s.fragmentShader = s.fragmentShader.replace('void main() {', RUIDO3 + 'void main() {').replace('#include <map_fragment>', CUERPO[id].color)
+      s.fragmentShader = s.fragmentShader.replace('void main() {', RUIDO3 + (CUERPO[id].previo || '') + 'void main() {').replace('#include <map_fragment>', CUERPO[id].color)
         .replace('#include <normal_fragment_maps>', RELIEVE).replace('#include <emissivemap_fragment>', CUERPO[id].luz);
     };
     m.customProgramCacheKey = () => 'dado-' + id;
     return m;
   });
 }
-
-const salto = (s, d = 0.35) => { const x = Math.min(1, Math.max(0, s / d)); return x <= 0 ? 0 : 1 + 2.4 * (x - 1) ** 3 + 1.4 * (x - 1) ** 2; };
-const suave = (s, d) => { const x = Math.min(1, Math.max(0, s / d)); return x * x * (3 - 2 * x); };
 
 // ---------- Hielo: cristales facetados
 
@@ -179,12 +188,12 @@ export function figuraLava(g, u) {
 // ---------- Lo que le pasa al piso debajo del dado que sacó el 1
 
 export function sueloVivo(id, u) {
-  const g = new THREE.Group(), lava = id === 'lava';
+  const g = new THREE.Group(), lava = id === 'lava', imp = SUELO_IMPERIO[id];
   const m = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { ...u, uA: { value: 0 } }, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 p; void main(){ p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec2 p; uniform float uT, uK, uA; ${RUIDO}
+    fragmentShader: `varying vec2 p; uniform float uT, uK, uA; ${RUIDO} ${imp ? COMUN_CUERPO + SUELO_COMUN : ''}
       void main(){ float r = length(p), a = atan(p.y, p.x);
-      ${lava ? `vec2 c = celdas(p * 2.3 + 0.5 * n(p * 3.0) + 3.0, 0.4); float d = c.y - c.x, llega = uA * 1.75 - r - n(vec2(a * 2.5 + 9.0, 1.0)) * 0.55;
+      ${imp ? `float av = uA, o = 1.0; vec3 c = vec3(1.0); ${imp.glsl} gl_FragColor = vec4(c, o * uK * smoothstep(2.15, 1.65, r)); }` : lava ? `vec2 c = celdas(p * 2.3 + 0.5 * n(p * 3.0) + 3.0, 0.4); float d = c.y - c.x, llega = uA * 1.75 - r - n(vec2(a * 2.5 + 9.0, 1.0)) * 0.55;
         float grieta = smoothstep(0.13, 0.03, d) * smoothstep(0.0, 0.25, llega), pozo = smoothstep(0.0, 0.1, uA * 0.95 - r - 0.3 * n(vec2(a * 3.0 + 4.0, uT * 0.3)));
         float t = max(grieta * (0.55 + 0.4 * n(p * 5.0 - uT)), pozo * (0.35 + 0.6 * f3(p * 4.0 + vec2(n(p * 2.0 + uT * 0.4) * 2.0 - uT * 0.3))));
         float o = max(max(grieta, pozo), smoothstep(0.45, 0.0, d) * smoothstep(0.0, 0.5, llega) * 0.3); gl_FragColor = vec4(calor(max(t, 0.34)), o * uK * smoothstep(2.1, 1.5, r)); }`
@@ -193,9 +202,24 @@ export function sueloVivo(id, u) {
         float o = smoothstep(0.0, 0.18, llega) * (0.34 + 0.5 * aguja + 0.4 * nervio) + smoothstep(0.0, 0.05, llega) * smoothstep(0.16, 0.05, llega) * 0.5;
         gl_FragColor = vec4(mix(vec3(0.45, 0.78, 0.98), vec3(1.0), aguja * 0.7 + nervio), min(0.94, o) * uK * smoothstep(2.15, 1.5, r)); }`}` }));
   m.renderOrder = 1; g.add(m);
-  // En el hielo, además, brotan púas alrededor.
+  // Alrededor brota lo propio de cada imperio, en un solo dibujo.
+  let brotes = null;
+  if (imp) {
+    const m2 = new THREE.InstancedMesh(imp.pieza(), imp.mat(), imp.n), fuego = imp.llama ? llamita(imp.llama) : null, o = new THREE.Object3D();
+    m2.castShadow = true; m2.frustumCulled = false; g.add(m2); if (fuego) g.add(fuego);
+    brotes = (s, k, lado, t) => {
+      for (let i = 0; i < imp.n; i++) {
+        const a = ((i + 0.5) / imp.n) * TAU, x = Math.cos(a), r = imp.r + (i % 2) * 0.17, c = x * lado < -0.35 ? 0 : salto(s - 0.18 - ((i * 5) % 7) * 0.05, 0.32) * Math.min(1, k * 1.5);
+        o.position.set(x * r, imp.flota ? imp.flota * c + Math.sin(t * 2.4 + i) * 0.05 : 0, Math.sin(a) * r);
+        o.rotation.set(Math.sin(a) * 0.22, i * 1.7, -x * 0.22, 'XZY'); o.scale.setScalar(Math.max(0.0001, c * imp.alto * (0.85 + ((i * 3) % 4) * 0.1))); o.updateMatrix(); m2.setMatrixAt(i, o.matrix);
+        if (fuego) { o.position.y += 0.22 * o.scale.y; o.scale.y *= 1.1 + 0.3 * Math.sin(t * 12 + i * 2); o.scale.x *= 1.25; o.scale.z *= 1.25; o.updateMatrix(); fuego.setMatrixAt(i, o.matrix); }
+      }
+      m2.instanceMatrix.needsUpdate = true; if (fuego) { fuego.count = imp.n; fuego.instanceMatrix.needsUpdate = true; }
+    };
+  }
+  // En el hielo son púas.
   const puas = [];
-  if (!lava) {
+  if (id === 'hielo') {
     const mat = matCristal(u);
     for (let i = 0; i < 17; i++) {
       const a = (i / 17) * TAU + (i % 2) * 0.1, r = 0.86 + (i % 3) * 0.13, e = new THREE.Group(); e.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
@@ -209,12 +233,14 @@ export function sueloVivo(id, u) {
   return { grupo: g, mover(k, s, dado) {
     g.visible = k > 0.001;
     if (!g.visible) return;
+    s = Math.max(0, s - ((imp && imp.golpe) || 0));
     m.material.uniforms.uA.value = suave(s, 1);
     g.quaternion.copy(dado.quaternion).invert();
     g.position.set(0, (0.012 - dado.position.y) / dado.scale.y, 0).applyQuaternion(g.quaternion);
     g.scale.setScalar(1 / dado.scale.y);
     // Del lado del otro dado no salen púas: lo atravesarían.
     const lado = Math.sign(dado.position.x);
+    if (brotes) brotes(s, k, lado, u.uT.value);
     for (const p of puas) { const c = p.x * lado < -0.35 ? 0 : salto(s - p.d, 0.28) * Math.min(1, k * 1.5); p.e.visible = c > 0.01; p.e.scale.y = Math.max(0.001, p.h * c); }
   } };
 }

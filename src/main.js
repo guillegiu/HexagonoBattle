@@ -9,6 +9,7 @@ import '@fontsource/alegreya-sans/800.css';
 import './estilo.css';
 import './portada.css';
 import './momentos.css';
+import './galardon.css';
 import './guia.css';
 import './comercio.css';
 import { Mundo } from './vista/mundo.js';
@@ -52,11 +53,12 @@ const muestraNace = {};
 mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dura, muestraNace.estado === mundo.estado && muestraNace.tipo === tipo ? muestraNace.sonido : null); else sonido[tipo === 'aldea' ? 'pueblo' : tipo](); };
 // En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
 mundo.oceano.alSonar = que => { const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
-// La ruta más larga marcándose en el mapa: el nombre de quien la tiene y una nota por cada camino que cuenta.
-mundo.alRuta = (p, n) => {
-  sonido.aparicion(p.civ, 'camino', 2);
-  if (e) ui.cartel(`<span class="pj" style="--c:${colorDe(p)}">${p.id === YO ? 'Tu ruta' : p.nombre}</span> <b class="oro">${n} caminos seguidos</b>`, 2600 + n * 450);
+// La ruta más larga recorriéndose en el mapa. Si trae el logro, el nombre y la cantidad salen en la carta.
+mundo.alRuta = (p, n, entrega) => {
+  sonido.rutaArranca(p.civ, n);
+  if (e && !entrega) ui.cartel(`<span class="pj" style="--c:${colorDe(p)}">${p.id === YO ? 'Tu ruta' : p.nombre}</span> <b class="oro">${n} caminos seguidos</b>`, 3600);
 };
+mundo.alVueloRuta = p => sonido.rutaVuela(p.civ);
 mundo.alPasoRuta = (i, de) => sonido.pasoRuta(i, de);
 let e = null;
 let YO = 0;
@@ -150,6 +152,7 @@ function fondo() {
 
 // Muestrario de piezas para revisar cómo quedaron.
 function assets(abrir) {
+  cortarDemoRuta();
   if (!abrir) return fondo();
   mundo.girarSolo(false);
   mundo.galeria();
@@ -157,6 +160,7 @@ function assets(abrir) {
 
 // Cambia lo que se ve en 3D dentro de Assets.
 function muestra(que, v) {
+  if (que !== 'rutaponer') cortarDemoRuta();
   if (que === 'piezas') mundo.galeria();
   else if (que === 'zona') mundo.verMuestra(v);
   else if (que === 'hex') mundo.galeriaHex(v);
@@ -198,6 +202,7 @@ function muestra(que, v) {
   else if (que === 'kraken') mundo.oceano.llamar('kraken', mundo.cam, v);
   else if (que === 'aparicion') probarAparicion(v);
   else if (que === 'ruta') probarRuta(v);
+  else if (que === 'rutaponer') ponerUltimoCamino();
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);
 }
@@ -267,19 +272,81 @@ async function probarAparicion({ civ, tipo, modo, sonido: otro }) {
   }
 }
 
-// Muestra de la ruta más larga: una isla donde el imperio elegido tiene varios caminos seguidos.
+// Muestra de la ruta más larga: a un camino de sacársela a un rival. Se pone el último, tocando el mapa o desde el panel,
+// y pasa lo mismo que en una partida: la carretera se construye, la criatura recorre la ruta y sale el cartel del logro.
 let demoRuta = null;
-function probarRuta(civ) {
-  let mejor = null;
-  for (let i = 0; i < 30 && !(mejor && mejor.n >= 7); i++) {
-    const d = partidaPorGanar(civ).e, n = R.rutaMasLarga(d, 0);
-    if (!mejor || n > mejor.n) mejor = { d, n };
+function cortarDemoRuta() { if (demoRuta) { demoRuta = null; ui.limpiar(); } }
+function islaDeRuta(civ, largo = 7) {
+  const azar = l => l[Math.floor(Math.random() * l.length)];
+  for (;;) {
+    const d = R.crearPartida({ civ, bots: 3, todosBots: true }), V = d.vertices, tomadas = new Set();
+    // Una cadena de n caminos que no se pisa con otra. Los edificios van cada tres esquinas, desde la primera.
+    const cadena = (n, desde) => {
+      const vs = [desde], as = [];
+      while (as.length < n) {
+        const v = V[vs.at(-1)], van = v.aristas.map(i => d.aristas[i]).map(a => ({ a, w: a.a === v.id ? a.b : a.a })).filter(({ w }) => !tomadas.has(w) && !vs.includes(w));
+        if (!van.length) return null;
+        const { a, w } = azar(van); vs.push(w); as.push(a);
+      }
+      // Que cruce la isla en vez de enroscarse.
+      const p = V[vs[0]], q = V[vs[n]];
+      return Math.hypot(p.x - q.x, p.z - q.z) > n * 0.55 ? { vs, as } : null;
+    };
+    const poblar = (c, pid, cuantos) => {
+      c.as.slice(0, cuantos).forEach(a => { a.dueno = pid; });
+      c.vs.forEach((id, i) => { if (i % 3 === 0 && i < cuantos && !V[id].vecinos.some(n => V[n].edificio)) V[id].edificio = { dueno: pid, nivel: i ? 1 : 2 }; });
+      c.vs.forEach(id => tomadas.add(id));
+    };
+    let mia = null, suya = null;
+    for (let i = 0; i < 80 && !mia; i++) { const c = cadena(largo, azar(V).id), z = c && V[c.vs[largo]].z; if (c && z > -1.6 && z < 1.2 && c.vs.every(v => V[v].z > -2.4) && V[c.vs[largo]].casillas.length === 3) mia = c; }
+    if (!mia) continue;
+    mia.vs.forEach(id => tomadas.add(id));
+    for (let i = 0; i < 80 && !suya; i++) suya = tomadas.size && cadena(largo - 1, azar(V.filter(v => !tomadas.has(v.id))).id);
+    if (!suya) continue;
+    poblar(mia, 0, largo - 1); poblar(suya, 1, largo - 1);
+    // Los otros dos, con un pueblo y un par de caminos cada uno.
+    for (const pid of [2, 3]) {
+      const libres = V.filter(v => !tomadas.has(v.id) && !v.vecinos.some(n => V[n].edificio));
+      const c = libres.length && cadena(1, azar(libres).id);
+      if (c) poblar(c, pid, 1);
+    }
+    Object.assign(d, { fase: 'principal', actual: 0, granRuta: 1 });
+    d.jugadores[0].res = Object.fromEntries(Object.keys(d.jugadores[0].res).map(r => [r, 9]));
+    const id = mia.as[largo - 1].id;
+    if (R.sitios(d, 0, 'camino').includes(id) && R.rutaMasLarga(d, 0) === largo - 1 && R.rutaMasLarga(d, 1) === largo - 1) return { d, id };
   }
-  if (!demoRuta || demoRuta.civ !== civ) demoRuta = { civ, d: mejor.d };
+}
+function probarRuta(civ) {
+  demoRuta = { civ, puesto: false, ...islaDeRuta(civ) };
   mundo.girarSolo(false);
   mundo.construir(demoRuta.d);
+  ui.entibiar(demoRuta.d);
+  mundo.tematico = !calmo.matches;
   mundo.camaraInicial();
-  mundo.verRuta(demoRuta.d, 0, 300);
+  mundo.marcar(demoRuta.d, { aristas: [demoRuta.id] }, ponerUltimoCamino);
+  mundo.latirMarcas();
+}
+async function ponerUltimoCamino() {
+  if (!demoRuta) return;
+  // Si ya estaba puesto, se arma otra isla y se lo pone de nuevo.
+  if (demoRuta.puesto) {
+    const { civ } = demoRuta;
+    cortarDemoRuta();
+    probarRuta(civ);
+    const mia = demoRuta;
+    await espera(900);
+    if (demoRuta !== mia || mia.puesto) return;
+  }
+  const { d, id } = demoRuta, antes = d.granRuta;
+  demoRuta.puesto = true;
+  ui.despejarMuestra();
+  R.construir(d, 0, 'camino', id);
+  mundo.marcar(d, {}, null);
+  mundo.sincronizar(d, true);
+  const mia = demoRuta, demora = mundo.verRuta(d, d.granRuta, 0, true);
+  ui.logro('ruta', d.jugadores[d.granRuta], d.jugadores[antes], demora, d);
+  await espera(demora + 4300);
+  if (demoRuta === mia) ui.despejarMuestra(false);
 }
 
 // Muestra de la conquista: una partida a punto de terminar en la que gana el imperio elegido y conquista la isla.
@@ -351,6 +418,7 @@ function probarDados(tema) {
 }
 
 function reiniciar() {
+  cortarDemoRuta();
   partida++;
   visto = null;
   modo = null;
@@ -389,7 +457,7 @@ function cambiarFondo(id, paraTodos) {
   for (const p of e.jugadores) if (p.id === YO || paraTodos) p.skins = skinsDe({ ...(p.skins || {}), mar: id });
   refrescar();
 }
-function armarMapa() { sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); }
+function armarMapa() { sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); }
 
 function nueva() {
   reiniciar();
@@ -789,7 +857,7 @@ function pintar() {
   // Un logro que cambia de dueño. La ruta primero se recorre en el mapa y después se ve el cartel.
   const logro = (clave, ahora, antes) => {
     if (e.fase === 'fin' || ahora === antes) return;
-    const demora = clave === 'ruta' && ahora !== null ? mundo.verRuta(e, ahora, ui.enCola()) : 0;
+    const demora = clave === 'ruta' && ahora !== null ? mundo.verRuta(e, ahora, ui.enCola(), antes !== YO) : 0;
     ui.logro(clave, ahora === null ? null : e.jugadores[ahora], antes === null ? null : e.jugadores[antes], demora);
   };
   const [ruta, ejercito, puerto] = [e.granRuta ?? null, e.granEjercito ?? null, e.granPuerto ?? null];

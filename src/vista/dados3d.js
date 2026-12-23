@@ -81,19 +81,22 @@ export class Dados {
     this.listo = null;
   }
 
+  // El par de dados de un tema. Se arma una sola vez y queda guardado.
+  par(tema) {
+    return this.pares[tema] ||= [0, 1].map(() => {
+      const g = crearDado(tema);
+      g.userData.rueda = true;
+      g.visible = false;
+      this.escena.add(g);
+      return g;
+    });
+  }
+
   // Devuelve una promesa que se cumple cuando los dados ya se mostraron y se retiran.
   lanzar(vals, tema = 'clasico') {
     if (this.listo) this.listo();
     for (const v of this.dados) v.visible = false;
-    if (!this.pares[tema]) {
-      this.pares[tema] = [0, 1].map(() => {
-        const g = crearDado(tema);
-        g.userData.rueda = true;
-        this.escena.add(g);
-        return g;
-      });
-    }
-    this.dados = this.pares[tema];
+    this.dados = this.par(tema);
     this.tema = tema === 'clasico' ? null : TEMAS_DADO.find(x => x.id === tema);
     this.velo.visible = !!this.tema;
     this.estela.preparar(this.tema && this.tema.fx);

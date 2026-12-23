@@ -141,22 +141,6 @@ select { font: inherit; background: #2a241b; color: #f4ecd8; border: 1px solid #
 /* Logro conseguido: cartel grande en el centro. */
 #logro { position: absolute; inset: 0; display: none; place-items: center; pointer-events: none !important; z-index: 40; background: radial-gradient(circle, rgba(246, 217, 138, 0.28), transparent 55%); }
 #logro.visible { display: grid; }
-#logro .marco {
-  width: min(430px, 86vw); text-align: center; padding: 14px 16px 16px; border-radius: 16px;
-  background: linear-gradient(#2c2740, #14111f); border: 3px solid #f6d98a; box-shadow: 0 0 0 4px var(--c), 0 0 60px 10px var(--c), 0 30px 60px rgba(0, 0, 0, 0.6);
-  animation: logro 3.8s forwards;
-}
-#logro small { display: block; font: 600 14px Georgia, serif; letter-spacing: 3px; text-transform: uppercase; color: #f6d98a; margin-bottom: 8px; }
-#logro .lam { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 10px; }
-#logro h2 { font-size: 28px; margin-top: 10px; }
-#logro p { margin: 8px 0 0; font-size: 16px; display: flex; gap: 8px; align-items: center; justify-content: center; }
-#logro p b { color: var(--c); filter: brightness(1.5); font-size: 18px; }
-@keyframes logro {
-  0% { transform: scale(0.2) rotate(-8deg); opacity: 0; }
-  10% { transform: scale(1.08) rotate(1deg); opacity: 1; }
-  15%, 86% { transform: none; opacity: 1; }
-  100% { transform: translateX(-44vw) scale(0.2); opacity: 0; }
-}
 
 .cerrarx { position: absolute; top: 14px; right: 14px; padding: 5px 11px; }
 .linea.fin { justify-content: flex-end; }
@@ -504,18 +488,6 @@ table.salas td { padding: 6px 14px 6px 0; border-bottom: 1px solid rgba(107, 90,
 .filapv .pv { width: 25px; height: 25px; }
 .filapv i { width: 25px; height: 25px; display: grid; place-items: center; }
 .filapv i::after { content: ''; width: 11px; height: 11px; border-radius: 50%; border: 1.5px dashed #6b5a3c; }
-/* Traspaso de un logro. */
-#logro .traspaso { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 10px; }
-#logro .traspaso > span { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 14px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); border-bottom: 4px solid var(--c); min-width: 110px; }
-#logro .traspaso b { font: 600 16px Georgia, serif; }
-#logro .traspaso em { font: bold 17px Georgia, serif; font-style: normal; display: flex; align-items: center; gap: 3px; }
-#logro .traspaso .pierde { opacity: 0.8; }
-#logro .traspaso .pierde em { color: #ff9c90; }
-#logro .traspaso .pierde .pv { filter: grayscale(1) brightness(0.8); }
-#logro .traspaso .gana { box-shadow: 0 0 0 2px #f6d98a, 0 0 18px 2px var(--c); }
-#logro .traspaso .gana em { color: #f6d98a; }
-#logro .traspaso > i { font-size: 30px; font-style: normal; color: #f6d98a; }
-#logro p .pv { width: 26px; height: 26px; }
 /* Tus logros: repisa fija sobre el panel, a la izquierda. */
 #panel .trofeos { position: absolute; bottom: calc(100% + 6px); left: 10px; display: flex; gap: 8px; align-items: flex-end; }
 /* Si la repisa es ancha y choca con los botones de la esquina, sube un renglón. */
@@ -962,9 +934,6 @@ html, body { height: 100dvh; }
   #turno .cara { width: 56px; height: 56px; }
   #turno b { font-size: 32px; }
   #sorteo .marco { min-width: 0; width: min(360px, calc(100vw - 16px)); padding: 14px 14px 12px; }
-  #logro h2 { font-size: 22px; }
-  #logro .traspaso { gap: 8px; }
-  #logro .traspaso > span { min-width: 0; padding: 6px 10px; }
   #tirada .hueco { height: 20vh; }
   .ganancia { font-size: 14px; padding: 3px 9px; }
   .ganancia .mi { width: 21px; height: 21px; }

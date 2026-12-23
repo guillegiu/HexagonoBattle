@@ -1,5 +1,5 @@
 // La Mayor Ruta Comercial, recorrida sobre el mapa: una criatura de cada imperio pasa por todos los caminos que
-// contaron, los va encendiendo y los numera del primero al último. No toca las piezas: se arma y se quita entera.
+// contaron y los va prendiendo fuego. Cuando se gana el logro, además vuela hasta la pantalla y lo deja ahí. No toca las piezas: se arma y se quita entera.
 
 import * as THREE from 'three';
 import { M, poner, cil, cono } from './modelos.js';
@@ -38,7 +38,7 @@ function andante(civ, id, col, talla) {
   const quien = VIAJEROS[civ].find(v => v.id === id), { g, andar } = crearCaminante(quien, M(col, { roughness: 0.6 })), caja = new THREE.Group();
   g.scale.setScalar(talla);
   caja.add(g);
-  return { grupo: caja, largo: 0, mover: (t, en) => { const [p, d] = en(0); apuntar(caja, p, d); andar(t * 1.3, 1); } };
+  return { grupo: caja, largo: 0, mover: (t, en) => { const [p, d] = en(0); apuntar(caja, p, d); andar(t * 1.5, 1); } };
 }
 
 const DRAGON = {
@@ -146,48 +146,64 @@ function aguila() {
 
 // ---------- El recorrido
 
-const numeros = new Map();
-function chapa(n) {
-  if (!numeros.has(n)) {
-    const c = document.createElement('canvas'), x = c.getContext('2d');
-    c.width = c.height = 128;
-    x.beginPath(); for (let i = 0; i < 6; i++) x.lineTo(64 + Math.sin(i * Math.PI / 3) * 58, 64 - Math.cos(i * Math.PI / 3) * 58); x.closePath();
-    x.fillStyle = '#17110b'; x.fill(); x.lineWidth = 8; x.strokeStyle = '#f6d98a'; x.stroke();
-    x.fillStyle = '#ffe9b0'; x.font = `800 ${n > 9 ? 62 : 74}px "Alegreya Sans", sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 64, 68);
-    numeros.set(n, new THREE.CanvasTexture(c));
-    numeros.get(n).colorSpace = THREE.SRGBColorSpace;
-  }
-  return numeros.get(n);
+// Llega volando, corre cada vez más rápido y, si trae el logro, viene hasta la pantalla y lo deja ahí.
+const LLEGA = 0.6, VUELA = 1.45, QUEDA = 1.1;
+const corre = n => 0.95 + n * 0.14;
+// Cuánto tarda en milisegundos, sin contar la espera, hasta dejar el logro: en ese momento sale la carta.
+export const duraRuta = (n, entrega) => (CALMO.matches ? 1800 : (LLEGA + corre(n) + (entrega ? VUELA : QUEDA)) * 1000);
+
+// Sin mezcla aditiva: sobre el mar y el pasto los colores se lavan hasta quedar blancos.
+const LUZ = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
+const UV = 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+// El camino encendido: fuego que corre en el sentido de la marcha. uF es el fogonazo al pasar.
+const FUEGO = `varying vec2 vU; uniform float uT, uK, uF, uI; uniform vec3 uA, uB;
+  float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+  float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+  void main(){ float s = abs(vU.y - 0.5) * 2.0, x = vU.x + uI, f = n(vec2(x * 7.0 - uT * 6.0, vU.y * 5.0)) * 0.6 + n(vec2(x * 15.0 - uT * 11.0, vU.y * 9.0)) * 0.4;
+    float cuerpo = smoothstep(0.98, 0.35, s + (0.5 - f) * 0.9), centro = smoothstep(0.42, 0.05, s), onda = pow(fract(x * 0.5 - uT * 1.5), 5.0);
+    vec3 c = mix(uB, uA, f) * cuerpo * (1.0 + onda * 1.1) + vec3(1.0, 0.92, 0.7) * centro * (0.6 + onda * 0.7 + uF);
+    gl_FragColor = vec4(c + uA * uF * cuerpo * 1.4, uK * min(1.0, cuerpo * 0.95 + centro * 0.5)); }`;
+// Columna de luz que salta del suelo.
+const COLUMNA = 'varying vec2 vU; uniform float uK; uniform vec3 uA; void main(){ float y = vU.y; gl_FragColor = vec4(mix(vec3(1.0, 0.96, 0.85), uA, smoothstep(0.0, 0.4, y)), pow(1.0 - y, 1.8) * uK); }';
+
+const laminas = new Map();
+function lamina(civ, r) {
+  if (!laminas.has(civ)) { const t = new THREE.TextureLoader().load(`/bonos/ruta-${civ}.jpeg`, x => r.initTexture(x)); t.colorSpace = THREE.SRGBColorSpace; laminas.set(civ, t); }
+  return laminas.get(civ);
 }
+// La carta de la pantalla usa la misma lámina: se decodifica antes para que no trabe al aparecer.
+const listas = {};
+const alistar = civ => { if (!listas[civ]) { listas[civ] = new Image(); listas[civ].src = `/bonos/ruta-${civ}.jpeg`; listas[civ].decode().catch(() => {}); } };
+const tramo = (x, a, b) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
-// Cuánto tarda en milisegundos, sin contar la espera: la usa el cartel del logro para salir después.
-const LLEGA = 1.5, QUEDA = 1.7;
-const porCamino = n => (n > 9 ? 0.4 : 0.5);
-export const duraRuta = n => (CALMO.matches ? 3000 : (LLEGA + n * porCamino(n) + QUEDA) * 1000);
-
-// camino: { aristas, vertices } en orden (caminoMasLargo de las reglas). alPaso(i) avisa cada camino que se enciende.
-export function recorrerRuta(mundo, e, { civ, color, camino, espera = 0, alEmpezar = () => {}, alPaso = () => {} }) {
-  const C = CORREDORES[civ], n = camino.aristas.length, g = new THREE.Group(), nace = performance.now() + espera, quieto = CALMO.matches;
+// camino: { aristas, vertices } en orden (caminoMasLargo de las reglas). entrega: la criatura termina frente a la cámara y deja el logro.
+// alPaso(i) avisa cada camino que se enciende; alVolar, cuando deja el suelo.
+export function recorrerRuta(mundo, e, { civ, color, camino, espera = 0, entrega = false, alEmpezar = () => {}, alPaso = () => {}, alVolar = () => {} }) {
+  const C = CORREDORES[civ], n = camino.aristas.length, g = new THREE.Group(), nace = performance.now() + espera, quieto = CALMO.matches, cam = mundo.cam;
   const mios = [];
+  if (entrega) alistar(civ);
   mundo.escena.add(g);
   g.visible = false;
   const propio = m => { mios.push(m); return m; };
+  const vivo = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.25), tintas = C.chispa.map(c => new THREE.Color(c));
 
-  // Cada camino: una franja de luz con el color del jugador y su número encima.
-  const claro = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35), barraGeo = new THREE.BoxGeometry(0.94, 0.03, 0.22), haloGeo = new THREE.PlaneGeometry(1.25, 0.62).rotateX(-Math.PI / 2);
+  // Cada camino: el fuego, su resplandor, una columna de luz y una onda que se abre.
+  const fuegoGeo = new THREE.PlaneGeometry(1.08, 0.52).rotateX(-Math.PI / 2), haloGeo = new THREE.PlaneGeometry(1.5, 0.95).rotateX(-Math.PI / 2);
+  const colGeo = new THREE.CylinderGeometry(0.26, 0.15, 1, 14, 1, true).translate(0, 0.5, 0), aroGeo = new THREE.RingGeometry(0.8, 1, 36).rotateX(-Math.PI / 2);
   const tramos = camino.aristas.map((id, i) => {
-    const a = e.aristas[id], p = e.vertices[a.a], q = e.vertices[a.b], o = new THREE.Group();
+    const p = e.vertices[camino.vertices[i]], q = e.vertices[camino.vertices[i + 1]], o = new THREE.Group(), tinta = tintas[i % tintas.length];
     o.position.set((p.x + q.x) / 2, SUELO, (p.z + q.z) / 2);
     const giro = -Math.atan2(q.z - p.z, q.x - p.x);
-    const franja = new THREE.Mesh(barraGeo, propio(new THREE.MeshBasicMaterial({ color: claro, transparent: true, opacity: 0, depthWrite: false })));
-    franja.position.y = 0.11; franja.rotation.y = giro;
-    const halo = new THREE.Mesh(haloGeo, propio(new THREE.MeshBasicMaterial({ color, map: mundo.texturaAura(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })));
+    const fuego = new THREE.Mesh(fuegoGeo, propio(new THREE.ShaderMaterial({ ...LUZ, uniforms: { uT: { value: 0 }, uK: { value: 0 }, uF: { value: 0 }, uI: { value: i }, uA: { value: tintas[0] }, uB: { value: vivo } }, vertexShader: UV, fragmentShader: FUEGO })));
+    fuego.position.y = 0.12; fuego.rotation.y = giro;
+    const halo = new THREE.Mesh(haloGeo, propio(new THREE.MeshBasicMaterial({ ...LUZ, color: vivo, map: mundo.texturaAura(), opacity: 0 })));
     halo.position.y = 0.08; halo.rotation.y = giro;
-    const num = new THREE.Sprite(propio(new THREE.SpriteMaterial({ map: chapa(i + 1), transparent: true, depthTest: false })));
-    num.position.y = 0.42; num.renderOrder = 20; num.scale.setScalar(0.001);
-    o.add(franja, halo, num);
+    const columna = new THREE.Mesh(colGeo, propio(new THREE.ShaderMaterial({ ...LUZ, uniforms: { uK: { value: 0 }, uA: { value: tinta } }, vertexShader: UV, fragmentShader: COLUMNA })));
+    const aro = new THREE.Mesh(aroGeo, propio(new THREE.MeshBasicMaterial({ ...LUZ, color: tinta, opacity: 0 })));
+    columna.position.y = 0.05; aro.position.y = 0.14;
+    o.add(fuego, halo, columna, aro);
     g.add(o);
-    return { franja, halo, num, desde: Infinity };
+    return { fuego, halo, columna, aro, lugar: o.position, desde: Infinity };
   });
 
   // Por dónde pasa: las esquinas y el medio de cada camino. Quien va por el suelo salta los edificios.
@@ -197,37 +213,73 @@ export function recorrerRuta(mundo, e, { civ, color, camino, espera = 0, alEmpez
     pts.push(V(v.x, SUELO + Math.max(alto, salta), v.z));
     if (i < n) { const w = e.vertices[camino.vertices[i + 1]]; pts.push(V((v.x + w.x) / 2, SUELO + Math.max(alto, 0.05), (v.z + w.z) / 2)); }
   });
-  const curva = new THREE.CatmullRomCurve3(pts, false, 'centripetal'), porTramo = porCamino(n);
-  // u va de 0 a n caminos; antes de 0 y después de n la criatura entra y sale en línea recta, los que vuelan desde el cielo.
+  const curva = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
   const p0 = curva.getPoint(0), d0 = curva.getTangent(0), p1 = curva.getPoint(1), d1 = curva.getTangent(1), subir = C.vuela ? 0.9 : 0.12;
+
+  // El vuelo final se calcula en cada cuadro desde la cámara, por si mueven la vista: ida termina frente a la pantalla y salida pasa por encima.
+  const der = V(), arr = V(), ade = V();
+  const ida = new THREE.CubicBezierCurve3(V(), V(), V(), V()), salida = new THREE.QuadraticBezierCurve3(V(), V(), V());
+  ida.arcLengthDivisions = 36; salida.arcLengthDivisions = 12;
+  const LEJOS = 2.5, CERCA = 2;
+  let largoIda = 1, largoSalida = 1;
+  const alto2 = d => 2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+  const apuntarCamara = () => {
+    cam.matrixWorld.extractBasis(der, arr, ade); ade.negate();
+    const desde = (a, r, u) => cam.position.clone().addScaledVector(ade, a).addScaledVector(der, r).addScaledVector(arr, u);
+    ida.v0.copy(p1); ida.v1.copy(p1).addScaledVector(d1, 1.3).add(V(0, 0.7, 0));
+    ida.v3.copy(desde(LEJOS, 0, -alto2(LEJOS) * 0.06)); ida.v2.copy(desde(LEJOS + 2.6, -0.6, -0.2));
+    salida.v0.copy(ida.v3); salida.v1.copy(desde(LEJOS * 0.5, 0.05, alto2(LEJOS) * 0.1)); salida.v2.copy(desde(-1.2, 0.5, 1.7));
+    for (const c of [ida, salida]) c.updateArcLengths();
+    largoIda = ida.getLength(); largoSalida = salida.getLength();
+  };
+  // u va de 0 a n por los caminos; después es la distancia recorrida en el vuelo.
   const punto = u => {
     if (u < 0) return p0.clone().addScaledVector(d0, u).add(V(0, u * u * 0.35 * subir - u * 0.25 * subir, 0));
-    if (u > n) { const x = u - n; return p1.clone().addScaledVector(d1, x).add(V(0, x * x * 0.35 * subir + x * 0.25 * subir, 0)); }
-    return curva.getPoint(u / n);
+    if (u <= n) return curva.getPoint(u / n);
+    const x = u - n;
+    if (!entrega) return p1.clone().addScaledVector(d1, x).add(V(0, x * x * 0.35 * subir + x * 0.25 * subir, 0));
+    return x <= largoIda ? ida.getPointAt(x / largoIda) : salida.getPointAt(Math.min(1, (x - largoIda) / largoSalida));
   };
-  const lugar = u => { const p = punto(u), d = punto(u + 0.04).sub(p); return [p, d.normalize()]; };
+  const lugar = u => { const p = punto(u), d = punto(u + 0.04).sub(p); if (d.lengthSq() < 1e-9) d.copy(punto(u).sub(punto(u - 0.04))); return [p, d.normalize()]; };
 
   const bicho = quieto ? null : C.crear(color);
-  if (bicho) { bicho.grupo.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(bicho.grupo); }
+  if (bicho) { bicho.grupo.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); g.add(bicho.grupo); }
+
+  // La lámina del logro que trae: se forma con la luz de los caminos y mira siempre a la pantalla.
+  let carta = null, luces = null;
+  if (entrega && !quieto) {
+    carta = new THREE.Group();
+    const placa = (w, h, o, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), propio(new THREE.MeshBasicMaterial({ fog: false, toneMapped: false, ...o }))); m.position.z = z; carta.add(m); return m; };
+    placa(1.7, 1.4, { ...LUZ, map: mundo.texturaAura(), color: 0xffd86a, opacity: 0.75 }, -0.03);
+    placa(1.06, 0.8, { color: 0xf0c659 }, -0.01); placa(1.025, 0.765, { color: 0x1c1208 }, -0.005); placa(1, 0.7266, { map: lamina(civ, mundo.r) }, 0);
+    carta.visible = false; g.add(carta);
+    luces = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.05), propio(new THREE.MeshBasicMaterial({ ...LUZ, fog: false })), n * 5);
+    luces.frustumCulled = false; for (let i = 0; i < n * 5; i++) luces.setColorAt(i, tintas[i % tintas.length]);
+    luces.visible = false; g.add(luces);
+  }
 
   // Estela.
-  const CANT = 150, hoja = C.forma === 'hoja', estela = quieto ? null : new THREE.InstancedMesh(hoja ? new THREE.CircleGeometry(0.045, 5) : new THREE.OctahedronGeometry(0.032), propio(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: hoja ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false })), CANT);
+  const CANT = 420, hojas = C.forma === 'hoja', estela = quieto ? null : new THREE.InstancedMesh(hojas ? new THREE.CircleGeometry(0.045, 5) : new THREE.OctahedronGeometry(0.032), propio(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false })), CANT);
   const motas = Array.from({ length: CANT }, () => ({ vida: 0 })), tmp = new THREE.Object3D(), tinta = new THREE.Color();
   if (estela) { estela.frustumCulled = false; for (let i = 0; i < CANT; i++) estela.setColorAt(i, tinta.set(C.chispa[i % C.chispa.length])); g.add(estela); }
   let turno = 0;
-  const soltar = (p, fuerza) => {
+  const soltar = (p, fuerza, sube = 0.8) => {
     const m = motas[turno++ % CANT];
-    m.vida = m.total = 0.7 + Math.random() * 0.8;
+    m.vida = m.total = 0.6 + Math.random() * 0.8;
     m.p = p.clone().add(V((Math.random() - 0.5) * 0.22, (Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.22));
-    m.v = V((Math.random() - 0.5) * fuerza, Math.random() * fuerza * 0.8, (Math.random() - 0.5) * fuerza);
+    m.v = V((Math.random() - 0.5) * fuerza, Math.random() * fuerza * sube, (Math.random() - 0.5) * fuerza);
     m.g = Math.random() * 6;
   };
 
-  let arranco = false, resto = 0, hecho = false;
-  const fin = duraRuta(n) / 1000;
+  // Los materiales se compilan mientras espera, para que no se trabe al salir.
+  mundo.r.compileAsync(g, cam, mundo.escena).catch(() => {});
+
+  let arranco = false, volo = false, resto = 0, hecho = false, temblor = 0;
+  const CORRE = corre(n), fin = duraRuta(n, entrega) / 1000, SALE = 0.38;
   const quitar = () => {
     if (hecho) return;
     hecho = true;
+    cam.clearViewOffset();
     mundo.escena.remove(g);
     g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
     for (const m of mios) m.dispose();
@@ -237,31 +289,76 @@ export function recorrerRuta(mundo, e, { civ, color, camino, espera = 0, alEmpez
     const t = (performance.now() - nace) / 1000;
     if (t < 0) return;
     if (!arranco) { arranco = true; g.visible = true; alEmpezar(); }
-    const u = quieto ? n + 1 : (t - LLEGA) / porTramo, sale = Math.max(0, 1 - Math.max(0, t - fin) / 0.6);
-    if (t > fin + 0.6) return quitar();
+    if (t > fin + 1.5) return quitar();
+    if (entrega) apuntarCamara();
+    const tr = (t - LLEGA) / CORRE, tv = (t - LLEGA - CORRE) / VUELA, sale = 1 - tramo(t, fin + 0.7, fin + 1.5);
+    // Entra en picada, acelera sobre los caminos, frena al llegar a la pantalla y se va por encima.
+    let u;
+    if (quieto) u = n + 1;
+    else if (tr < 0) u = -2.4 * (1 - t / LLEGA) ** 1.4;
+    else if (tr < 1) u = n * tr ** 1.3;
+    else if (!entrega) u = n + (t - LLEGA - CORRE) * 5;
+    else if (tv < 0.7) u = n + largoIda * (1 - (1 - tv / 0.7) ** 1.7);
+    else u = n + largoIda + largoSalida * Math.min(1, (tv - 0.7) / SALE) ** 1.9;
+
     tramos.forEach((x, i) => {
-      if (x.desde === Infinity && u >= i + 0.45) { x.desde = t; if (!quieto || i === 0) alPaso(i, n); }
+      if (x.desde === Infinity && u >= i + 0.4) {
+        x.desde = t; temblor = Math.max(temblor, 2.5 + 2 * i / n);
+        if (!quieto || i === 0) alPaso(i, n);
+        if (!quieto) for (let j = 0; j < 16; j++) soltar(x.lugar, 2.1, 1.5);
+      }
       if (x.desde === Infinity) return;
-      const k = Math.min(1, (t - x.desde) / 0.35), brillo = quieto ? 0 : Math.max(0, 1 - (t - x.desde) / 0.7), late = u > n && !quieto ? 0.5 + Math.sin(t * 7 - i * 0.7) * 0.5 : 0.4;
-      x.franja.material.opacity = (0.72 + late * 0.28) * k * sale;
-      x.halo.material.opacity = (0.45 + brillo * 0.55 + late * 0.2) * k * sale;
-      x.halo.scale.set(1 + brillo * 0.35, 1, 1 + brillo * 0.9);
-      // El número entra con un rebote.
-      x.num.scale.setScalar(0.38 * (1 + Math.sin(k * Math.PI) * 0.45) * k * Math.max(0.001, sale));
+      const v = t - x.desde, golpe = quieto ? 0 : Math.max(0, 1 - v / 0.45);
+      const w = x.fuego.material.uniforms; w.uT.value = t; w.uK.value = Math.min(1, v / 0.12) * sale; w.uF.value = golpe * golpe;
+      x.halo.material.opacity = (0.4 + golpe * 0.6) * sale; x.halo.scale.setScalar(1 + golpe * 0.7);
+      const c = quieto ? 1 : Math.min(1, v / 0.65);
+      x.columna.visible = x.aro.visible = c < 1;
+      x.columna.scale.set(1 - c * 0.6, 0.3 + 2.1 * Math.sin(Math.min(1, c * 1.6) * Math.PI / 2), 1 - c * 0.6); x.columna.material.uniforms.uK.value = (1 - c) * 0.85;
+      x.aro.scale.setScalar(0.15 + 0.95 * (1 - (1 - c) ** 3)); x.aro.material.opacity = (1 - c) * 0.9;
     });
     if (!bicho) return;
-    const sigue = u < n ? u : n + (u - n) * 0.8, entra = Math.min(1, t / 0.6), idas = Math.max(0, 1 - Math.max(0, u - n - 1.3) / 1.6), talla = Math.max(0.001, entra * idas);
-    bicho.mover(t, atras => lugar(sigue - atras));
-    bicho.grupo.visible = idas > 0;
+    if (tr >= 1 && !volo) { volo = true; temblor = 6; alVolar(); for (let j = 0; j < 50; j++) soltar(p1, 3, 1.4); }
+    if (entrega && t >= fin && t - dt < fin) temblor = 9;
+    // El temblor va en el encuadre y no en la cámara, así no molesta a quien la esté moviendo.
+    temblor *= Math.exp(-dt * 8);
+    if (temblor > 0.2) cam.setViewOffset(1000 * cam.aspect, 1000, (Math.random() - 0.5) * temblor * 2, (Math.random() - 0.5) * temblor * 2, 1000 * cam.aspect, 1000);
+    else if (cam.view && cam.view.enabled) cam.clearViewOffset();
+
+    const seVa = entrega ? (tv > 0.7 + SALE ? 0 : 1) : 1 - tramo(t, fin - 0.6, fin + 0.2), talla = Math.max(0.001, Math.min(1, t / 0.35) * seVa);
+    bicho.mover(t * 1.7, atras => lugar(u - atras));
+    bicho.grupo.visible = seVa > 0;
     if (bicho.largo > 1) bicho.grupo.children.forEach(o => o.scale.setScalar(talla)); else bicho.grupo.scale.setScalar(talla);
-    resto += dt * (idas > 0.3 ? 62 : 0);
-    while (resto > 1) { resto--; soltar(lugar(sigue - 0.15 - Math.random() * bicho.largo)[0], hoja ? 0.7 : 0.5); }
+    const [pb] = lugar(u);
+    resto += dt * (seVa > 0.3 && t < fin ? 190 : 0);
+    while (resto > 1) { resto--; soltar(lugar(u - 0.15 - Math.random() * (bicho.largo + 0.5))[0], (hojas ? 0.7 : 0.5) * (tv > 0.4 ? 0.6 : 1.3)); }
+
+    if (carta) {
+      carta.visible = tv > 0 && t < fin + 0.14;
+      luces.visible = tv > 0 && tv < 0.7;
+      if (carta.visible) {
+        // Cuelga detrás y debajo de quien la trae; al soltarla ocupa el mismo lugar que la carta de la pantalla.
+        const k = tramo(tv, 0.6, 1), nace2 = Math.min(1, tv / 0.22), v = alto2(CERCA), cuelga = tramo(tv, 0.12, 0.5);
+        const final = v * Math.min(600, innerWidth * 0.92, innerHeight * 0.88) / innerHeight / 1.06;
+        const llevada = lugar(Math.min(u, n + largoIda))[0].addScaledVector(ade, cuelga * 0.8).addScaledVector(arr, 0.5 - cuelga * 1.05);
+        carta.position.lerpVectors(llevada, cam.position.clone().addScaledVector(ade, CERCA).addScaledVector(arr, v * 33 / innerHeight), k);
+        carta.quaternion.copy(cam.quaternion); carta.rotateY(Math.sin(t * 7) * 0.35 * (1 - k)); carta.rotateZ(Math.sin(t * 5) * 0.1 * (1 - k));
+        carta.scale.setScalar(Math.max(0.001, (0.95 + (final - 0.95) * k) * nace2 * (1 + 0.35 * Math.sin(nace2 * Math.PI))));
+      }
+      if (luces.visible) {
+        for (let i = 0; i < n * 5; i++) {
+          const a = tramos[i % n].lugar, w = tramo(tv, (i % 5) * 0.05, 0.4 + (i % 5) * 0.06), arco = Math.sin(w * Math.PI);
+          tmp.position.lerpVectors(a, carta.position, w); tmp.position.y += arco * (0.7 + (i % 3) * 0.3); tmp.position.x += Math.sin(i * 2.4 + w * 5) * arco * 0.4;
+          tmp.rotation.set(t * 6 + i, t * 5, 0); tmp.scale.setScalar(w >= 1 ? 0.0001 : 0.5 + arco * 1.3); tmp.updateMatrix(); luces.setMatrixAt(i, tmp.matrix);
+        }
+        luces.instanceMatrix.needsUpdate = true;
+      }
+    }
     motas.forEach((m, i) => {
       if (m.vida > 0) {
         m.vida -= dt;
-        m.v.y -= dt * (hoja ? 0.35 : 0.9);
+        m.v.y -= dt * (hojas ? 0.6 : 2);
         m.p.addScaledVector(m.v, dt);
-        tmp.position.copy(m.p); tmp.rotation.set(m.g + m.vida * 5, m.g * 2 + m.vida * 3, 0); tmp.scale.setScalar(Math.max(0.001, m.vida / m.total) * 1.3);
+        tmp.position.copy(m.p); tmp.rotation.set(m.g + m.vida * 5, m.g * 2 + m.vida * 3, 0); tmp.scale.setScalar(Math.max(0.001, m.vida / m.total) * 1.4);
       } else tmp.scale.setScalar(0.0001);
       tmp.updateMatrix();
       estela.setMatrixAt(i, tmp.matrix);

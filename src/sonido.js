@@ -597,17 +597,38 @@ export const sonido = {
     for (let i = 0; i < 34; i++) golpe(0.8 + Math.random() * 2.4, 0.02 + Math.random() * 0.03, { vol: 0.05 + Math.random() * 0.09, f: 1800 + Math.random() * 3600, q: 3 });
     [392, 330, 262, 196].forEach((f, i) => tono(f, 0.9 + i * 0.42, 0.7, { tipo: 'triangle', vol: 0.07 }));
   }),
-  // Cada camino que cuenta en la ruta más larga: una nota más aguda que la anterior, y un acorde en el último.
-  pasoRuta: con((i, de) => {
-    const escala = [0, 2, 4, 7, 9], f = 262 * 2 ** ((escala[i % 5] + 12 * Math.floor(i / 5)) / 12);
-    tono(f, 0, 0.35, { tipo: 'triangle', vol: 0.12 }); tono(f * 2, 0, 0.2, { vol: 0.04 });
-    if (i === de - 1) [1, 1.26, 1.5, 2].forEach((k, j) => tono(f * k, 0.12 + j * 0.05, 0.9, { tipo: 'triangle', vol: 0.07 }));
+  // La ruta más larga: la criatura entra en picada y corre, con tambores que se aprietan. Las que pisan el suelo galopan; las otras baten el aire.
+  rutaArranca: con((civ, n) => {
+    const corre = 0.95 + n * 0.14, r = Math.random, pisa = ['india', 'orcos', 'elfos', 'egipto'].includes(civ);
+    bajarMusica(corre + 5.5, 0.12);
+    golpe(0, 0.65, { vol: 0.34, f: 3200, q: 0.8, hasta: 260 });
+    golpe(0.55, corre, { vol: 0.16, f: 240, q: 1.6, hasta: 4200 }); tono(55, 0.55, corre, { tipo: 'sawtooth', vol: 0.09, hasta: 165 });
+    for (let t = 0.6, paso = 0.26; t < 0.6 + corre; t += paso, paso = Math.max(0.1, paso * 0.9)) {
+      tono(92, t, 0.24, { vol: 0.42, hasta: 38 }); golpe(t, 0.12, { vol: 0.2, f: 420, q: 0.7, filtro: 'lowpass' });
+      if (pisa) for (const d of [0.05, 0.1]) golpe(t + d + r() * 0.01, 0.05, { vol: 0.26, f: 620 + r() * 260, q: 1.4 });
+      else golpe(t, paso * 1.1, { vol: 0.17, f: 900, q: 0.9, hasta: 320 });
+    }
   }),
-  // Final de partida: el que gana oye el tema de su imperio con la gente festejando; los demás, su derrota y después el tema del ganador, más bajo.
+  // Cada camino que se enciende: un fogonazo y una nota más aguda que la anterior.
+  pasoRuta: con((i, de) => {
+    const escala = [0, 3, 5, 7, 10], f = 196 * 2 ** ((escala[i % 5] + 12 * Math.floor(i / 5)) / 12);
+    tono(f, 0, 0.5, { tipo: 'sawtooth', vol: 0.07 }); tono(f * 2, 0, 0.4, { tipo: 'triangle', vol: 0.12 }); tono(f * 3, 0.02, 0.25, { vol: 0.04 });
+    golpe(0, 0.32, { vol: 0.24, f: 2600, q: 0.6, hasta: 380 });
+    if (i === de - 1) [1, 1.5, 2, 3].forEach(k => tono(f * k, 0.05, 1.3, { tipo: 'sawtooth', vol: 0.05 }));
+  }),
+  // Despega y viene hacia la pantalla: la voz grabada de su imperio y un zumbido que crece hasta el golpe final.
+  rutaVuela: con(civ => {
+    archivo(`dado-${civ}`, 0.75);
+    golpe(0, 1.4, { vol: 0.12, f: 260, q: 1.1, hasta: 1500 }); golpe(0.7, 0.75, { vol: 0.42, f: 420, q: 0.8, hasta: 5200 });
+    tono(70, 0.1, 1.35, { tipo: 'sawtooth', vol: 0.12, hasta: 280 });
+    setTimeout(() => archivo('impacto', 0.95), 1450); tono(82, 1.45, 1.4, { vol: 0.6, hasta: 26 }); golpe(1.45, 0.8, { vol: 0.5, f: 2400, q: 0.5, filtro: 'lowpass', hasta: 80 });
+    [1, 1.25, 1.5, 2, 2.5].forEach((k, j) => tono(392 * k, 1.5 + j * 0.05, 1.6, { tipo: 'triangle', vol: 0.09 }));
+  }),
+  // Final de partida: todos oyen lo mismo, el tema del imperio que ganó con la gente festejando. Al que no ganó le llega un poco más bajo.
   victoria(civ, gano = true) {
-    const soltar = bajarMusica(gano ? 7 : 10, 0.08);
-    archivo(gano ? 'vitoreo' : 'derrota', gano ? 0.5 : 0.7);
-    const al = cantar(civ, gano ? 0.85 : 0.4, 6.5, gano ? 0 : 3.8);
+    const soltar = bajarMusica(7, 0.08);
+    archivo('vitoreo', gano ? 0.5 : 0.35);
+    const al = cantar(civ, gano ? 0.85 : 0.6, 6.5);
     if (al) al(soltar);
   },
   // Al elegir un imperio en el menú suena su tema. Suave es para la ficha de un jugador: dos segundos y bajito.

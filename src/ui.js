@@ -230,6 +230,38 @@ export function crearUI(h) {
   }
   const colaLogros = [];
   // La lámina de un logro perdido arde y se deshace. quien: a manos de quién pasó, o null si quedó vacante.
+  const comoVos = j => (j.id === YO ? 'Vos' : j.nombre);
+  // La carta de un logro conseguido.
+  function tarjetaLogro(est, k, quien, previo) {
+    // Si el logro ya era de otro, se muestra el relevo: quién lo pierde y quién se lo queda.
+    const cambia = previo && previo.id !== quien.id;
+    const cuanto = k === 'ruta' ? `${rutaMasLarga(est, quien.id)} caminos seguidos` : k === 'puerto' ? `${puntosPuerto(est, quien.id)} puntos en puertos` : `${quien.exploradores} caballeros jugados`;
+    return `<div class="galardon" role="status" style="--c:${colorDe(quien)}">
+      <i class="rayos"></i>
+      <div class="placa">
+        <div class="cuadro">${foto(`/bonos/${k}-${quien.civ}.jpeg`, 'lam')}<i class="brillo"></i>
+          <div class="titulo"><small>${cambia ? 'Cambia de manos' : 'Logro conseguido'}</small><h2>${BONOS[k].nombre}</h2><b>${cuanto}</b></div>
+        </div>
+        <div class="sello"><strong>+2</strong><span>puntos</span></div>
+      </div>
+      <div class="relevo">
+        ${cambia ? `<span class="deja" style="--c:${colorDe(previo)}">${cara(previo.civ, 'cara')}<b>${comoVos(previo)}</b><em>−2</em></span><svg viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h23M18 3l8 8-8 8"/></svg>` : ''}
+        <span class="toma">${cara(quien.civ, 'cara')}<b>${comoVos(quien)}</b></span>
+      </div>
+      <i class="fogonazo"></i>
+    </div>`;
+  }
+  // La primera carta tarda en dibujarse: se arma una casi invisible antes de que haga falta.
+  let tibia = false;
+  function entibiar(est) {
+    if (tibia) return;
+    tibia = true;
+    const el = document.createElement('div'), [x, y] = est.jugadores;
+    el.className = 'entibia'; el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = tarjetaLogro(est, 'ruta', x, y).replace(' role="status"', '');
+    document.body.append(el);
+    setTimeout(() => el.remove(), 2500);
+  }
   function perder(el, k, civ, quien) {
     const b = BONOS[k];
     el.innerHTML = `<div class="quema" role="status"><canvas width="640" height="560"></canvas><h2>Perdiste ${b.masc ? 'el' : 'la'} ${b.nombre}</h2><p>${quien ? `${cara(quien.civ, 'cara chica')}Ahora es de ${quien.nombre}` : 'Por ahora no es de nadie'}</p></div>`;
@@ -519,6 +551,7 @@ export function crearUI(h) {
     else if (a === 'guiano') { ofrecer = false; guiaDescartada(); sonido.clic(); pintarCapa(); }
     else if (a === 'ayudajuego') { sonido.clic(); verAyuda(v === 'si'); }
     else if (a === 'rutaciv') { as.ruta = v; sonido.clic(); pintarCapa(); h.muestra('ruta', v); }
+    else if (a === 'rutaponer') { sonido.clic(); h.muestra('rutaponer'); }
     else if (a === 'quemaver') { sonido.clic(); api.verQuema(v, as.ruta); }
     else if (a === 'verruta') { info = null; bonoModal = null; sonido.clic(); pintarCapa(); h.verRuta(); }
     else if (a === 'mudtipo') { as.mud = v; sonido.clic(); pintarCapa(); h.muestra('mudanza', v); }
@@ -1471,7 +1504,7 @@ export function crearUI(h) {
           <div class="achips">${n ? `<button class="on" data-a="sonprobar" data-v="${n}" title="${n}.mp3">En la partida</button>` : g.id === 'dado' ? '' : '<span>Falta</span>'}${hoy(g) ? `<button data-a="sonprobar" data-v="${hoy(g)}" title="El del material, sin skin">Original</button>` : ''}${n ? editar(n) : ''}</div>${nuevos.map(([a, nombre], i) => `<div class="achips"><button data-a="sonprobar" data-v="${a}" title="${a}.mp3">${i + 1}. ${nombre}</button>${editar(a)}</div>`).join('')}</article>`;
       }).join('')}</div></section>`).join('');
       const alConstruir = Object.entries(CIVS).map(([k, c]) => `<div class="sonciv"><b style="--c:${c.color}">${c.nombre}</b>${chips('sonprobar', TIPOS.map(([t, n]) => [`nacer-${k}-${t}`, n]), null)}</div>${TIPOS.filter(([t]) => NACER_PROPUESTOS[`${k}-${t}`]).map(([t, n]) => `<div class="sonciv otros"><b>${n}: opciones</b>${chips('sonprobar', NACER_PROPUESTOS[`${k}-${t}`].map(([a, nombre], i) => [a, `${i + 1}. ${nombre}`]), null)}</div>`).join('')}`).join('');
-      const nuevos = [['musica/menu', 'Música del menú'], ['musica/fondo', 'Partida 1'], ['musica/partida2', 'Partida 2'], ['musica/final', 'Alguien por ganar'], ['inicio', 'Empieza la partida'], ['saqueo', 'Saqueo'], ['alerta', 'A un punto de ganar'], ['vitoreo', 'Festejo al ganar'], ['derrota', 'Al perder'], ['descubrir', 'Descubrir una carta'], ['monumento', 'Descubrir un monumento']];
+      const nuevos = [['musica/menu', 'Música del menú'], ['musica/fondo', 'Partida 1'], ['musica/partida2', 'Partida 2'], ['musica/final', 'Alguien por ganar'], ['inicio', 'Empieza la partida'], ['saqueo', 'Saqueo'], ['alerta', 'A un punto de ganar'], ['vitoreo', 'Festejo al ganar'], ['descubrir', 'Descubrir una carta'], ['monumento', 'Descubrir un monumento']];
       return barra + panel('Sonidos', `<section class="songrupo"><h4>Música y momentos</h4>${chips('sonprobar', nuevos, null)}</section><section class="songrupo"><h4>Al construir</h4><p class="anota">Para oírlos junto con la animación, andá a la pestaña "Construir".</p>${alConstruir}</section><h4>Skins</h4><p class="anota">${hechos} de ${total} con sonido propio${propuestos ? `. Hay ${propuestos} opciones nuevas para elegir (borde punteado)` : ''}. En la partida suenan al tocar la casilla o la amenaza. "Original" es el que suena sin skin. Tocar el mismo otra vez lo corta.${import.meta.env.DEV ? ' "Editar" lo abre en el editor de pistas.' : ''}</p>${cuerpo}`, { clase: 'alto', extra: '<button data-a="sonprobar" data-v="">Cortar</button>' });
     }
     if (as.pag === 'marcos') {
@@ -1516,8 +1549,9 @@ export function crearUI(h) {
     if (as.pag === 'logros') {
       const d = CORREDORES[as.ruta];
       return barra + panel('Logros animados', `${chips('rutaciv', Object.keys(CORREDORES).map(k => [k, CIVS[k].nombre]), as.ruta)}
-        <p class="anota"><b>${d.nombre}.</b> ${d.nota} Pasa cuando alguien consigue la Mayor Ruta Comercial.</p>
-        <div class="achips"><button data-a="rutaciv" data-v="${as.ruta}"><b>Ver otra vez</b></button></div>
+        <p class="anota"><b>${d.nombre}.</b> ${d.nota}</p>
+        <p class="anota">Un rival tiene la Mayor Ruta Comercial con 6 caminos y vos también llegaste a 6. Tocá la marca amarilla del mapa para poner el que falta y quedártela.</p>
+        <div class="achips"><button data-a="rutaponer"><b>Poner la última carretera</b></button><button data-a="rutaciv" data-v="${as.ruta}">Armar otro mapa</button></div>
         <p class="anota"><b>Logro perdido.</b> Si te sacan uno, tu lámina se quema delante tuyo.</p>
         <div class="achips">${LOGROS.map(k => `<button data-a="quemaver" data-v="${k}">Quemar ${BONOS[k].nombre}</button>`).join('')}</div>`);
     }
@@ -2214,7 +2248,7 @@ export function crearUI(h) {
     faltaEscena: () => momentos.falta(),
     enCola: () => momentos.enCola(),
     // Al arrancar otra partida no queda nada de la anterior.
-    limpiar() { momentos.limpiar(); colaLogros.length = 0; turnoLogro++; $('logro').className = ''; $('logro').innerHTML = ''; desdeRobo = null; },
+    limpiar() { momentos.limpiar(); colaLogros.length = 0; turnoLogro++; $('logro').className = ''; $('logro').innerHTML = ''; $('avisos').innerHTML = ''; desdeRobo = null; },
     // Robo: todos ven quién a quién. Qué carta es, solo quien roba y quien la pierde.
     // practica: el estado del tutorial, donde quien mira es siempre el primero.
     robo(r, practica = null) {
@@ -2401,32 +2435,19 @@ export function crearUI(h) {
       });
     },
     // Logro conseguido: cartel grande en el centro, para todos. Si era de quien mira, antes se ve su lámina quemarse.
-    // p en null: nadie lo tiene ahora. demora: lo que tarda en verse la ruta marcada en el mapa.
-    logro(clave, p, antes = null, demora = 0) {
+    // p en null: nadie lo tiene ahora. demora: lo que tarda en verse la ruta marcada en el mapa. muestra: la partida de ejemplo, cuando se ve desde Assets.
+    logro(clave, p, antes = null, demora = 0, muestra = null) {
       const mio = antes && antes.id === YO && (!p || p.id !== YO);
-      if (enInicio || (!p && !mio)) return;
-      const FIN = 3800, QUEMA = 4000, inicio = performance.now() + momentos.enCola() + demora;
+      if ((enInicio && !muestra) || (!p && !mio)) return;
+      const FIN = 4200, QUEMA = 4000, inicio = performance.now() + momentos.enCola() + demora;
       colaLogros.push([clave, p, antes, mio, inicio]);
       momentos.esperar(momentos.enCola() + demora + (mio ? QUEMA : 0) + (p ? FIN : 0));
       if (colaLogros.length > 1) return;
-      const el = $('logro'), nom = j => (j.id === YO ? 'Vos' : j.nombre);
+      const el = $('logro');
       const luego = (ms, fn) => { const turno = ++turnoLogro; setTimeout(() => { if (turno === turnoLogro) fn(); }, ms); };
       const siguiente = () => { el.className = ''; el.innerHTML = ''; colaLogros.shift(); if (colaLogros.length) mostrar(); };
       const cartel = (k, quien, previo) => {
-        // Si el logro ya era de otro, se muestra el traspaso: quién lo pierde y quién se lo queda.
-        const traspaso = previo && previo.id !== quien.id
-          ? `<div class="traspaso">
-              <span class="pierde" style="--c:${colorDe(previo)}">${cara(previo.civ, 'cara chica')}<b>${nom(previo)}</b><em>−2 ${PV}</em></span>
-              <i>→</i>
-              <span class="gana" style="--c:${colorDe(quien)}">${cara(quien.civ, 'cara chica')}<b>${nom(quien)}</b><em>+2 ${PV}</em></span>
-            </div>`
-          : `<p>${cara(quien.civ, 'cara chica')}<b>${nom(quien)}</b> suma 2 puntos ${PV}</p>`;
-        el.innerHTML = `<div class="marco" style="--c:${colorDe(quien)}">
-          <small>${traspaso.includes('traspaso') ? 'Cambia de manos' : 'Logro conseguido'}</small>
-          ${foto(`/bonos/${k}-${quien.civ}.jpeg`, 'lam')}
-          <h2>${BONOS[k].nombre}</h2>
-          ${traspaso}
-        </div>`;
+        el.innerHTML = tarjetaLogro(muestra || e, k, quien, previo);
         el.className = 'visible';
         sonido.logro();
         luego(FIN, siguiente);
@@ -2441,6 +2462,9 @@ export function crearUI(h) {
       };
       mostrar();
     },
+    entibiar,
+    // El panel de Assets se achica para dejar ver el mapa, y vuelve cuando la muestra termina.
+    despejarMuestra(si = true) { if (enAssets && as.min !== si) { as.min = si; pintarCapa(); } },
     // Desde Assets: la lámina de un logro quemándose, sin partida.
     verQuema(k, civ) {
       const el = $('logro'), turno = ++turnoLogro;
