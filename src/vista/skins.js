@@ -58,7 +58,9 @@ function sacar(clave) {
     cosa.position.y = ALTO;
     if (cosa.userData.animar) for (let i = 0; i < 8; i++) cosa.userData.animar(2 + i * 0.05, 0.05);
     g.add(pie, tapa, cosa);
-    cam.position.set(0, 3.1, 3.9); cam.lookAt(0, que === 'bandidos' ? 0.42 : 0.24, 0);
+    // Los que vuelan llevan su símbolo más arriba: la foto se toma desde más lejos.
+    const alta = que === 'bandidos' && ['dragon', 'tornado'].includes(id);
+    cam.position.set(0, alta ? 3.4 : 3.1, alta ? 4.9 : 3.9); cam.lookAt(0, alta ? 0.78 : que === 'bandidos' ? 0.42 : 0.24, 0);
   }
   escena.add(g);
   r.render(escena, cam);

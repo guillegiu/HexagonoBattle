@@ -128,25 +128,29 @@ const MUDANZAS = {
     },
   },
   dragon: {
-    nombre: 'Dragón', tiempos: [1, 1.5, 1.4],
-    nota: 'Despega batiendo las alas, cruza la isla dejando caer oro y aterriza con un anillo de fuego. El tesoro se junta después.',
+    nombre: 'Dragón', tiempos: [0.9, 1.6, 1.5],
+    nota: 'Deja de dar vueltas, toma altura y cruza la isla tirando chispas. Al llegar baja en picada con un anillo de fuego y vuelve a sobrevolar.',
     armar(x) {
-      const alas = x.b.userData.partes('ala'), monedas = lote(x, moneda(), dorado(), 22);
+      const chispas = lote(x, esfera(0), plano(0xff8a1a), 26);
       const anillo = lote(x, new THREE.ConeGeometry(0.5, 1, 6).translate(0, 0.5, 0), plano(0xff7a1a), 26), centro = lote(x, new THREE.ConeGeometry(0.3, 0.65, 6).translate(0, 0.32, 0), plano(0xffe06a), 26);
       return (s, v, e, t) => {
         basico(x, s, e);
-        const p = x.c.partes, sube = tramo(s, 0.35, 1), baja = tramo(e, 0, 0.28), w = suave(v), gira = tramo(s, 0.2, 0.8) * (1 - tramo(e, 0.25, 0.7));
-        p.quieto = p.ala = p.cuello = 1;
-        p.oro = e > 0 ? tramo(e, 0.35, 0.8) : 1 - tramo(s, 0.4, 0.95);
+        const p = x.c.partes, sube = tramo(s, 0.35, 1), baja = tramo(e, 0, 0.32), w = suave(v), recto = tramo(s, 0, 0.75) * (1 - tramo(e, 0.3, 1));
+        p.dragon = 1;
         x.c.ola = () => (e > 0 ? tramo(e, 0.35, 0.8) : 1 - tramo(s, 0, 0.5));
-        const enAire = sube * (1 - baja), golpe = e > 0.28 && e < 0.5 ? Math.sin(((e - 0.28) / 0.22) * PI) : 0;
-        x.b.position.set(x.de.x + x.dx * w, ALTO + enAire * (1.15 + Math.sin(t * 7) * 0.05) + Math.sin(v * PI) * 0.4, x.de.z + x.dz * w);
-        x.b.rotation.set(0, x.rumbo * gira, 0);
-        x.b.rotateX(Math.sin(v * PI) * 0.18);
-        x.b.scale.set(1 + golpe * 0.08, 1 - golpe * 0.14, 1 + golpe * 0.08);
-        x.c.tras = () => { const f = Math.max(enAire, tramo(s, 0, 0.3) * (e > 0 ? 0 : 1)); alas.forEach(a => { a.rotation.z += (a.userData.lado * (0.15 + Math.sin(t * 13) * 0.75) - a.rotation.z) * f; }); };
-        rastro(monedas, x, v, e, 1.1);
-        const k = (e - 0.24) / 0.4, fuego = (alto) => (o, i) => { if (k <= 0 || k >= 1) return; const a = (i / 26) * PI * 2, r = 0.25 + k * 0.72; o.position.set(x.a.x + Math.cos(a) * r, ALTO, x.a.z + Math.sin(a) * r); o.rotation.y = i; o.scale.set(0.22, alto * Math.sin(k * PI) * (0.8 + azar(i + Math.floor(t * 14)) * 0.5), 0.22); };
+        x.b.userData.recto = recto;
+        // Al viajar va solo el dragón: lo demás ya se hundió en su casilla.
+        x.c.tras = () => {
+          for (const d of x.b.userData.partes('dragon')) {
+            d.position.x += x.de.x + x.dx * w - x.b.position.x;
+            d.position.z += x.de.z + x.dz * w - x.b.position.z;
+            d.position.y += sube * (1 - baja) * 0.35 + Math.sin(v * PI) * 0.35 - Math.sin(lim(e / 0.5) * PI) * 0.3;
+            d.rotation.y += Math.atan2(Math.sin(x.rumbo), Math.cos(x.rumbo)) * recto;
+            d.scale.multiplyScalar(1 + Math.sin(v * PI) * 0.35);
+          }
+        };
+        rastro(chispas, x, v, e, 1.1, 0.03);
+        const k = (e - 0.2) / 0.4, fuego = (alto) => (o, i) => { if (k <= 0 || k >= 1) return; const a = (i / 26) * PI * 2, r = 0.25 + k * 0.6; o.position.set(x.a.x + Math.cos(a) * r, ALTO, x.a.z + Math.sin(a) * r); o.rotation.y = i; o.scale.set(0.22, alto * Math.sin(k * PI) * (0.8 + azar(i + Math.floor(t * 14)) * 0.5), 0.22); };
         anillo(fuego(0.42)); centro(fuego(0.42));
       };
     },

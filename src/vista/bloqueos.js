@@ -188,43 +188,96 @@ function cabezaDragon(q, piel, osc) {
 function dragon(k, g) {
   manto(g, 0x1a0804, 0.45);
   const piel = M(0xb52a1e), osc = M(0x6e1512), panza = M(0xf0b85a), tela = mat(0xe0632a, { side: THREE.DoubleSide });
-  const cz = -0.16;
-  // Montaña de oro donde duerme y cola que rodea la casilla.
-  const pila = suelto(g);
-  pila.userData.parte = 'oro';
-  for (let i = 0; i < 70; i++) { const a = i * 2.4, r = 0.055 * Math.sqrt(i) * 0.85; const c = cil(pila, 0.02, 0.02, 0.007, 8, oro(), Math.cos(a) * r, Math.max(0, 0.075 - r * 0.16) + (i % 3) * 0.004, cz + Math.sin(a) * r * 0.75); c.rotation.set((i % 5) * 0.15 - 0.3, 0, (i % 4) * 0.15 - 0.2); }
-  for (const [x, z, c] of [[0.3, -0.02, 0x3ad0ff], [-0.3, 0.0, 0x4aff9a], [0.12, 0.13, 0xff4a8a]]) poner(pila, new THREE.OctahedronGeometry(0.024), luz(c, 0.5), x, 0.05, z);
-  const cola = []; for (let i = 0; i <= 13; i++) { const u = i / 13, a = -1.5 - u * 2.25, r = 0.26 + u * 0.36; cola.push([Math.cos(a) * r, 0.085 - u * 0.055 + (u > 0.85 ? (u - 0.85) * 0.5 : 0), cz + 0.03 + Math.sin(a) * r * 0.86 + u * 0.12]); }
-  for (let i = 0; i < 13; i++) { const u = i / 13, r = 0.074 * (1 - u) + 0.013; barra(g, cola[i], cola[i + 1], r, r * 0.92, piel, 8); bola(g, r, piel, ...cola[i]); if (i < 12) cono(g, r * 0.4, r * 0.9 + 0.012, 4, osc, cola[i][0], cola[i][1] + r * 0.8, cola[i][2]); }
-  cono(g, 0.04, 0.075, 4, osc, cola[13][0], cola[13][1] - 0.02, cola[13][2]);
-  // Cuerpo y patas.
-  const lomo = bola(g, 0.15, piel, 0, 0.17, cz, 0.85); lomo.scale.z = 1.25; const p2 = bola(g, 0.115, panza, 0, 0.17, cz + 0.085, 0.95); p2.scale.z = 1.0;
-  for (const s of [-1, 1]) { const m = bola(g, 0.07, piel, s * 0.13, 0.1, cz - 0.02, 1.15); m.scale.z = 1.2; barra(g, [s * 0.1, 0.16, cz + 0.12], [s * 0.13, 0.03, cz + 0.2], 0.036, 0.024, piel, 7); for (const z of [cz + 0.21, cz + 0.06]) for (const d of [-0.02, 0, 0.02]) barra(g, [s * 0.135 + d, 0.02, z], [s * 0.135 + d * 1.5, 0.006, z + 0.05], 0.011, 0.001, HUESO()); }
-  for (let i = 0; i < 5; i++) cono(g, 0.022, 0.06, 4, osc, 0, 0.27 - Math.abs(i - 2) * 0.012, cz - 0.13 + i * 0.05);
-  // Alas que baten.
+  const nudo = (q, r, m, x, y, z, sx, sy, sz) => { const b = bola(q, r, m, x, y, z); b.scale.set(sx, sy, sz); return b; };
+  // Todo el bicho en un grupo: da vueltas sobre la casilla mirando a +z.
+  const d = suelto(g);
+  d.userData.parte = 'dragon';
+  nudo(d, 0.12, piel, 0, 0, 0, 0.95, 0.85, 1.75); nudo(d, 0.095, panza, 0, -0.035, 0.03, 0.9, 0.8, 1.75);
+  for (let i = 0; i < 6; i++) cono(d, 0.02, 0.06, 4, osc, 0, 0.105 - Math.abs(i - 2.5) * 0.011, -0.15 + i * 0.06);
+  // Patas recogidas hacia atrás.
+  for (const s of [-1, 1]) for (const [z, r] of [[0.11, 0.026], [-0.1, 0.036]]) {
+    barra(d, [s * 0.07, -0.05, z], [s * 0.095, -0.115, z - 0.05], r, r * 0.7, piel, 6); barra(d, [s * 0.095, -0.115, z - 0.05], [s * 0.09, -0.12, z - 0.13], r * 0.7, r * 0.5, piel, 6);
+    for (const e of [-0.018, 0, 0.018]) barra(d, [s * 0.09 + e, -0.12, z - 0.13], [s * 0.09 + e * 1.5, -0.14, z - 0.17], 0.009, 0.001, HUESO(), 4);
+  }
+  // Cola en tramos encadenados, para que ondule.
+  const cola = [];
+  let padre = d, zc = -0.17;
+  for (let i = 0; i < 6; i++) {
+    const q = suelto(padre, 0, 0, zc), r = 0.072 * (1 - i / 6.6);
+    barra(q, [0, 0, 0.012], [0, 0, -0.105], r, r * 0.8, piel, 8); cono(q, r * 0.4, r * 0.8 + 0.015, 4, osc, 0, r * 0.85, -0.05);
+    if (i === 5) { const p = cono(q, 0.045, 0.1, 4, osc, 0, 0, -0.14); p.rotation.x = -Math.PI / 2; p.scale.z = 0.35; }
+    cola.push(q); padre = q; zc = -0.1;
+  }
+  // Alas: hombro y punta por separado, así se doblan al subir.
   const alas = [-1, 1].map(s => {
-    const a = suelto(g, s * 0.075, 0.25, cz - 0.02), dedos = [[0.42, 0.13, -0.02], [0.44, 0.02, 0.14], [0.33, -0.03, 0.24], [0.17, -0.02, 0.24]].map(([x, y, z]) => [s * x, y, z - 0.08]), codo = [s * 0.17, 0.13, -0.09];
-    barra(a, [0, 0, 0], codo, 0.022, 0.014, piel, 6); for (const d of dedos) barra(a, codo, d, 0.009, 0.003, osc, 5); cono(a, 0.01, 0.05, 5, HUESO(), codo[0], codo[1], codo[2]);
-    const v = [], pts = [...dedos, [0, 0, 0.1], [0, 0, 0]]; for (let i = 0; i < pts.length - 1; i++) { const m = [0, 1, 2].map(j => (pts[i][j] + pts[i + 1][j]) / 2 * 0.9 + codo[j] * 0.1); v.push(...codo, ...pts[i], ...m, ...codo, ...m, ...pts[i + 1]); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.computeVertexNormals(); geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((v.length / 3) * 2), 2)); poner(a, geo, tela);
-    fundir(a);
-    a.userData.parte = 'ala'; a.userData.lado = s;
-    return { a, s };
+    const a = suelto(d, s * 0.075, 0.05, 0.05), codo = [s * 0.24, 0.02, 0.06], cuerpo = [0, 0, -0.17];
+    const tela2 = (q, puntas, desde) => {
+      const v = [];
+      for (let i = 0; i < puntas.length - 1; i++) { const m = [0, 1, 2].map(j => (puntas[i][j] + puntas[i + 1][j]) / 2 * 0.86 + desde[j] * 0.14); v.push(...desde, ...puntas[i], ...m, ...desde, ...m, ...puntas[i + 1]); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); geo.computeVertexNormals(); geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((v.length / 3) * 2), 2)); poner(q, geo, tela);
+    };
+    const filo = [s * 0.2, -0.01, -0.24];
+    barra(a, [0, 0, 0], codo, 0.026, 0.017, piel, 6); barra(a, codo, filo, 0.01, 0.003, osc, 5); cono(a, 0.011, 0.055, 5, HUESO(), codo[0], codo[1] + 0.02, codo[2]);
+    tela2(a, [filo, cuerpo, [0, 0, 0]], codo);
+    const punta = suelto(a, ...codo), dedos = [[0.34, 0.0, -0.05], [0.31, -0.01, -0.19], [0.17, -0.02, -0.29]].map(([x, y, z]) => [s * x, y, z]);
+    for (const q of dedos) barra(punta, [0, 0, 0], q, 0.013, 0.003, osc, 5);
+    tela2(punta, [...dedos, [filo[0] - codo[0], filo[1] - codo[1], filo[2] - codo[2]]], [0, 0, 0]);
+    fundir(punta); fundir(a);
+    return { a, punta, s };
   });
-  // Cuello y cabeza, que cada tanto escupe fuego sobre el número.
-  const cu = suelto(g, 0, 0.22, cz + 0.12); cu.userData.parte = 'cuello';
-  const tramos = [[0, 0, 0], [0, 0.09, 0.035], [0, 0.18, 0.04], [0, 0.26, 0.065], [0, 0.31, 0.12]];
-  for (let i = 0; i < 4; i++) { const r = 0.07 - i * 0.011; barra(cu, tramos[i], tramos[i + 1], r, r - 0.011, piel, 8); bola(cu, r, piel, ...tramos[i]); cono(cu, 0.014, 0.045, 4, osc, 0, tramos[i][1] + 0.03, tramos[i][2] - r).rotation.x = -0.6; caja(cu, 0.04, 0.05, 0.012, panza, 0, tramos[i][1] + 0.01, tramos[i][2] + r * 0.82); }
-  const cab = en(cu, 0, 0.14, 0, 1.25, 0.325); cab.rotation.x = 0.35; cabezaDragon(cab, piel, osc);
-  fundir(cu);
-  const boca = suelto(cu, 0, 0.28, 0.27);
-  const sopla = t => Math.max(0, Math.min(1, Math.sin(t * 1.1) * 3 - 1.2));
-  [[0xff5a14, 1], [0xffc83a, 0.6]].forEach(([c, e]) => copias(k, boca, new THREE.IcosahedronGeometry(1, 0), brasaMat(c, 0.9), 16, (o, i, t) => { const u = (t * 1.6 + i / 16) % 1; o.position.set(Math.sin(i * 5) * u * 0.07, -u * 0.36, u * 0.17 + Math.cos(i * 3) * u * 0.05); o.scale.setScalar(sopla(t) * e * (0.012 + u * 0.055) * (1 - u * u * 0.6) + 0.0001); }));
-  k.vivos.push(t => { for (const { a, s } of alas) a.rotation.z = s * (0.1 + Math.sin(t * 2.4) * 0.28); cu.rotation.set(Math.sin(t * 1.1) * 0.12, Math.sin(t * 0.7) * 0.28 * (1 - sopla(t)), 0); });
-  for (const o of g.children) if (o.userData.parte !== 'manto') o.userData.entero = true;
-  llamas(k, g, [[-0.62, 0, 0.18, 0.15], [0.64, 0, 0.14, 0.17], [0.5, 0, -0.5, 0.15], [-0.3, 0, 0.66, 0.11], [0.33, 0, 0.64, 0.12]]);
+  const cu = suelto(d, 0, 0.02, 0.17), tramos = [[0, 0, 0], [0, 0.055, 0.075], [0, 0.085, 0.155], [0, 0.09, 0.235]];
+  for (let i = 0; i < 3; i++) { const r = 0.068 - i * 0.012; barra(cu, tramos[i], tramos[i + 1], r, r - 0.012, piel, 8); bola(cu, r, piel, ...tramos[i]); cono(cu, 0.014, 0.045, 4, osc, 0, tramos[i][1] + r + 0.012, tramos[i][2]); }
+  const cab = suelto(cu, 0, 0.095, 0.255); cab.scale.setScalar(1.3); cabezaDragon(cab, piel, osc);
+  fundir(cab); fundir(cu);
+  for (const q of cola) fundir(q);
+  const boca = suelto(cab, 0, -0.03, 0.13);
+  fundir(d);
+
+  // Vuelo: vueltas sobre la casilla, y cada tanto baja la cabeza y larga una llamarada.
+  const R = 0.36, GIRO = 0.62, CADA = 5, DURA = 1.5, hocico = new THREE.Vector3(), blanco = new THREE.Vector3();
+  const pega = t => { const a = t * GIRO + 1.15; return blanco.set(Math.cos(a) * 0.45, 0.02, Math.sin(a) * 0.45); };
+  let aliento = 0;
+  const volar = t => {
+    // recto: 1 cuando cruza el tablero, así deja de girar y mira hacia adelante.
+    const recto = g.userData.mando ? g.userData.recto || 0 : 0, u = t % CADA, a = t * GIRO, bate = t * 4.2 + Math.sin(t * 0.8) * 0.8;
+    aliento = Math.min(1, u / 0.25, Math.max(0, (DURA - u) / 0.3)) * (1 - recto);
+    const baja = Math.min(1, Math.max(0, u < DURA ? 1 : 1 - (u - DURA) / 0.6)) * Math.min(1, u / 0.25) * (1 - recto);
+    d.position.set(Math.cos(a) * R * (1 - recto), 1 + Math.sin(bate) * 0.035, Math.sin(a) * R * (1 - recto));
+    const giro = Math.atan2(Math.sin(-a), Math.cos(-a)) * (1 - recto);
+    d.rotation.set(0.05 + recto * 0.1, giro, 0.2 * (1 - recto), 'YXZ');
+    for (const { a: ala, punta, s } of alas) { ala.rotation.z = s * (0.14 - Math.sin(bate) * 0.42); punta.rotation.z = s * (-0.1 - Math.sin(bate - 0.9) * 0.45); }
+    cola.forEach((q, i) => q.rotation.set(Math.sin(t * 2.1 - i * 0.7) * 0.07, Math.sin(t * 1.6 - i * 0.6) * 0.16 + 0.07 * (1 - recto), 0));
+    cu.rotation.set(Math.sin(t * 1.3) * 0.06 + baja * 0.55, -0.3 * baja + Math.sin(t * 0.9) * 0.15 * (1 - baja), 0);
+    cab.rotation.set(0.1 + baja * 0.5, 0, 0);
+    boca.updateWorldMatrix(true, false); g.worldToLocal(boca.getWorldPosition(hocico)); pega(t);
+  };
+  volar(0);
+  k.vivos.push(volar);
+  const chorro = suelto(g);
+  chorro.userData.copias = true;
+  [[0xe8380c, 0.8], [0xff8a1a, 0.85], [0xffe06a, 0.6]].forEach(([c, e], j) => copias(k, chorro, new THREE.IcosahedronGeometry(1, 0), brasaMat(c, 1), 22, (o, i, t) => {
+    const u = (t * 1.9 + i / 22 + j * 0.015) % 1, ab = u * (0.1 - j * 0.03);
+    o.position.lerpVectors(hocico, blanco, u);
+    o.position.x += Math.sin(i * 5.1 + t * 3) * ab; o.position.z += Math.cos(i * 3.7) * ab; o.position.y += Math.sin(i * 2.3) * ab * 0.4 + 0.01 + j * u * 0.03;
+    o.rotation.set(t * 6 + i, i, 0);
+    o.scale.setScalar(aliento * e * (0.034 + u * 0.075) * (1 - u * u * 0.35) + 0.0001);
+  }));
+  // Donde pega queda un reguero de fuego que se apaga solo.
+  [[0xe8380c, 1], [0xff8a1a, 0.7], [0xffe06a, 0.42]].forEach(([c, e], j) => copias(k, g, gota(), brasaMat(c, 1), 20, (o, i, t) => {
+    const nace = 0.35 + (i / 20) * (DURA - 0.3), vuelta = Math.floor((t - nace) / CADA) * CADA, edad = t - nace - vuelta;
+    if (vuelta < 0 || edad > 2.6) { o.scale.setScalar(0.0001); return; }
+    pega(vuelta + nace);
+    const h = Math.min(1, edad / 0.18) * Math.min(1, (2.6 - edad) / 1.4) * (0.13 + (i % 4) * 0.025);
+    o.position.set(blanco.x + Math.sin(i * 4.1) * 0.07, 0, blanco.z + Math.cos(i * 2.9) * 0.07 + j * h * 0.13);
+    o.rotation.set(Math.sin(t * 5 + i) * 0.12, i, Math.sin(t * 6 + i) * 0.16);
+    o.scale.set(h * 0.62 * e + 0.0001, h * e * (1 + Math.sin(t * 11 + i + j) * 0.2) + 0.0001, h * 0.62 * e + 0.0001);
+  }));
+  // La casilla chamuscada: árboles quemados, rocas negras y algún foco prendido.
+  for (const [x, z, h, r] of [[-0.6, 0.16, 0.24, 0.4], [0.62, 0.1, 0.27, 2], [0.42, -0.52, 0.22, 4], [-0.42, -0.5, 0.26, 1]]) secoArbol(g, x, z, h, r);
+  for (const [x, z, r] of [[-0.5, 0.42, 0.05], [0.52, 0.36, 0.045], [-0.05, -0.68, 0.055], [-0.7, -0.12, 0.04]]) poner(g, new THREE.DodecahedronGeometry(r, 0), M(0x241c1a), x, r * 0.5, z);
+  llamas(k, g, [[-0.62, 0, 0.3, 0.12], [0.68, 0, -0.06, 0.13], [0.24, 0, -0.62, 0.12], [-0.3, 0, 0.66, 0.09]]);
   sube(k, g, 16, { color: 0xffa02a, tam: 0.011, alto: 0.7, vel: 0.4 });
-  senal(k, g, 0x2a120a, s => { const q = en(s, 0, 0.035, 0, 1.75, -0.005); q.rotation.x = 0.25; cabezaDragon(q, M(0xd23a28), osc); });
+  senal(k, g, 0x2a120a, s => { const q = en(s, 0, 0.035, 0, 1.75, -0.005); q.rotation.x = 0.25; cabezaDragon(q, M(0xd23a28), osc); }, 1.6);
 }
 
 // ---------- Nube tóxica
@@ -575,7 +628,7 @@ function hielos(k, g) {
 export const BLOQUEOS = [
   { id: 'goblins', nombre: 'Goblins', nota: 'Seis goblins saltando con dagas, antorchas y el botín. El símbolo es una cara de goblin.', crear: goblins },
   { id: 'incendio', nombre: 'Incendio', nota: 'La casilla entera prendida fuego, con grietas al rojo, brasas y humo. El símbolo es una llama.', crear: incendio },
-  { id: 'dragon', nombre: 'Dragón', nota: 'Un dragón sobre su montaña de oro, que cada tanto escupe fuego sobre el número.', crear: dragon },
+  { id: 'dragon', nombre: 'Dragón', nota: 'Un dragón sobrevuela la casilla en círculos y cada tanto larga una llamarada que deja un reguero de fuego.', crear: dragon },
   { id: 'toxica', nombre: 'Nube tóxica', nota: 'Gas venenoso con cara de calavera, gotas de ácido, charcos que burbujean y barriles que pierden.', crear: nubeToxica },
   { id: 'aranas', nombre: 'Arañas', nota: 'Una reina colgada de su tela, crías y presas envueltas.', crear: aranas },
   { id: 'lobos', nombre: 'Lobos', nota: 'La manada ronda el número mientras el jefe aúlla desde la roca.', crear: lobos },
