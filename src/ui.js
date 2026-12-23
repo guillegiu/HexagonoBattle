@@ -443,7 +443,7 @@ export function crearUI(h) {
     else if (a === 'verjug') h.inspeccionar(detalle && detalle.clase === 'jugador' && detalle.id === Number(v) ? null : { clase: 'jugador', id: Number(v) });
     else if (a === 'cerrardet') h.inspeccionar(null);
     else if (a === 'musica') { sonido.musica.alternar(); sonido.clic(); pintarAudio(); }
-    else if (a === 'sonido') { sonido.alternar(); sonido.clic(); pintarPanel(); }
+    else if (a === 'sonido') { sonido.alternar(); sonido.clic(); pintarPanel(); if (info) pintarCapa(); }
     else if (a === 'desc') {
       const [r, d] = v.split(':');
       descarte[r] += Number(d);
@@ -661,7 +661,7 @@ export function crearUI(h) {
     if (!g || Date.now() >= g.hasta) return '';
     const nuevo = g.nuevo;
     g.nuevo = false;
-    const dentro = g.tipo === 'cara' ? carita(g.r) : `${icono(g.r)}<span><em>${g.tipo === 'quiero' ? 'Quiero' : 'Doy'}</em> ${RES_INFO[g.r].nombre.toLowerCase()}</span>`;
+    const dentro = g.tipo === 'cara' ? carita(g.r) : `${icono(g.r)}<span><em>${g.tipo === 'quiero' ? 'Quiero' : 'Doy'}</em> <i>${RES_INFO[g.r].nombre.toLowerCase()}</i></span>`;
     return `<div class="globoancla" style="--c:${colorDe(p)}"><div class="globo ${g.tipo === 'cara' ? 'concarita' : g.tipo}${nuevo ? ' nuevo' : ''}">${dentro}</div></div>`;
   }
   // Aviso de que te toca colocar algo en el mapa: entra grande y queda latiendo arriba mientras dure.
@@ -708,6 +708,7 @@ export function crearUI(h) {
 
   function pintarJugadores() {
     const fin = e.fase === 'fin';
+    $('jugadores').style.setProperty('--n', e.jugadores.length);
     $('jugadores').innerHTML = e.jugadores.map(p => {
       const civ = { ...CIVS[p.civ], color: colorDe(p) };
       const activo = e.actual === p.id && !fin;
@@ -988,7 +989,7 @@ export function crearUI(h) {
       <h2>Información</h2>
       <div class="pestanas">${PESTANAS.map(([k, n]) => `<button class="${info === k ? 'on' : ''}" data-a="info" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
       <div class="infocuerpo">${cuerpo}</div>
-      <div class="linea fin">${salir}</div>
+      <div class="linea fin"><button class="solocel${sonido.callado ? '' : ' on'}" data-a="sonido"><b>Efectos: ${sonido.callado ? 'no' : 'sí'}</b></button>${salir}</div>
     </div>`;
   }
 

@@ -1490,8 +1490,10 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
   [data-tema] #panel::before, [data-tema] #panel::after, [data-tema] .jug.yo::before, [data-tema] .jug.yo::after { display: none; }
   [data-tema] #jugadores .jug.yo { padding: 4px 4px 3px; }
   #jugadores .jug .juega { display: none; }
-  #jugadores .jug:has(.secreto) .cara { width: 22px; height: 22px; }
-  #jugadores .jug:has(.secreto) { grid-template-columns: 22px 1fr; }
+  #jugadores .jug:has(.secreto) .cara { width: 24px; height: 24px; }
+  #jugadores .jug:has(.secreto) { grid-template-columns: 24px 1fr; }
+  #ui #jugadores .jug:has(.secreto) .pts { gap: 1px; padding: 0 3px; min-width: 0; }
+  #ui #jugadores .jug:has(.secreto) .pts .secreto { margin: 0; padding: 0; font-size: 10px; }
   #panel .pista { text-align: center; }
   /* Ficha de jugador, casilla o puerto: sube como una hoja por encima del panel. */
   html #ui #lateral { max-height: calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
@@ -1702,3 +1704,63 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 }
 .apanel.fijo { width: min(740px, calc(100vw - 24px)); }
 .apanel.fijo.min { width: max-content; }
+
+/* ---- Celular más simple: menos cosas en el panel, y las reacciones ordenadas debajo de cada jugador. */
+.solocel { display: none; }
+.globo > span i { font-style: normal; }
+@media (max-width: 840px), (max-height: 520px) {
+  .solocel { display: inline-block; margin-right: auto; }
+  /* Cada reacción ocupa justo el ancho de la tarjeta de quien la manda: nunca se enciman. */
+  #jugadores { --ancho: min(150px, calc((100vw - 74px - env(safe-area-inset-left) - env(safe-area-inset-right) - (var(--n) - 1) * 5px) / var(--n))); }
+  #jugadores .globoancla .globo { width: var(--ancho); box-sizing: border-box; top: 9px; height: 54px; padding: 3px; border-radius: 12px; flex-direction: column-reverse; justify-content: center; gap: 1px; }
+  #jugadores .globoancla .globo::before { right: calc(50% - 7px); }
+  #jugadores .globoancla .globo .carita { width: 44px; height: 44px; }
+  #jugadores .globoancla .globo .mi.g { width: 29px; height: 29px; }
+  #jugadores .globoancla .globo span { font-size: 12.5px; line-height: 1.1; }
+  #jugadores .globoancla .globo > span i { display: none; }
+  #jugadores .globoancla .globo.quiero { background: #dcefd6; }
+  #jugadores .globoancla .globo.doy { background: #fbe0c8; }
+  /* Mientras hay una reacción, los carteles bajan un poco para no taparla. */
+  #avisos, #colocar { transition: top 0.2s; }
+  #ui:has(.globoancla) #avisos, #ui:has(.globoancla) #colocar { top: calc(152px + env(safe-area-inset-top)); }
+  /* Avisar: caritas primero y grandes; los recursos, solo con su dibujo. */
+  #panel .gestos { left: 6px; right: 6px; max-width: 400px; margin-left: auto; padding: 8px; gap: 5px; }
+  #panel .gestos > div > span { width: 50px; flex: none; font-size: 13px; }
+  #panel .gestos .caras { order: -1; }
+  #panel .gestos button { flex: 1 1 0; width: auto; min-width: 0; height: 46px; }
+  #panel .gestos .caras button { height: 54px; }
+  #panel .gestos button small { display: none; }
+  #panel .trofeos.abierta::before { display: none; }
+  #panel .trofeos.abierta { padding-top: 8px; }
+  /* El sonido se prende y se apaga desde la tuerca. Los demás botones se reparten el ancho. */
+  #panel .esquina button[data-a=sonido] { display: none; }
+  #colocar b { font-size: 15px; }
+  .trueque .fichas .ficha.carta { padding-bottom: 4px; }
+}
+@media (max-width: 840px) and (min-height: 521px) {
+  #panel .esquina { gap: 4px; padding: 0 6px; }
+  #panel .esquina button, #panel .esquina .foco, #panel .esquina .flechita { flex: 1 1 auto; min-width: 42px; height: 36px; justify-content: center; font-size: 12.5px; }
+}
+@media (max-width: 840px), (max-height: 520px) {
+  /* Tus puntos y la consigna comparten renglón. La cuenta de recursos ya está en tu tarjeta. */
+  #panel > .pista { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 34px; margin: 0; padding-left: 98px; line-height: 1.2; }
+  #panel .manofila .mispv { position: absolute; left: 0; bottom: calc(100% + 1px); height: 32px; box-sizing: border-box; padding: 0 8px 0 3px; border-width: 1px; border-radius: 9px; box-shadow: none; }
+  #panel .manofila .mispv .pv { width: 24px; height: 24px; }
+  #panel .manofila .mispv b { font-size: 22px; }
+  #panel .manofila .mispv small { padding-bottom: 6px; }
+  #panel .totalmano { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #ui:has(.globoancla) #avisos, #ui:has(.globoancla) #colocar { top: calc(92px + env(safe-area-inset-top)); }
+  /* Acostado sobra ancho y falta alto: reacciones y menú, bajitos. */
+  #jugadores .globoancla .globo { width: 84px; right: calc((var(--ancho) - 84px) / 2); height: 38px; flex-direction: row-reverse; gap: 4px; }
+  #jugadores .globoancla .globo::before { right: calc(50% - 7px); }
+  #jugadores .globoancla .globo .carita { width: 32px; height: 32px; }
+  #jugadores .globoancla .globo .mi.g { width: 26px; height: 26px; }
+  #panel .gestos { right: 84px; max-width: 320px; padding: 5px 7px; gap: 3px; }
+  #panel .gestos button, #panel .gestos .caras button { height: 32px; }
+  #panel .gestos button .mi.g, #panel .gestos .carita { width: 26px; height: 26px; }
+  #panel > .pista { min-height: 28px; }
+  #panel .manofila { position: static; }
+  #panel .manofila .mispv { bottom: auto; top: 6px; left: calc(8px + env(safe-area-inset-left)); height: 29px; }
+}

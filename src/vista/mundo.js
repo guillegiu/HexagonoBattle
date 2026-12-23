@@ -486,8 +486,9 @@ export class Mundo {
     const k = this.lejania();
     // En una pantalla baja el panel de abajo tapa buena parte: la vista se aleja un poco y el tablero sube.
     const b = this.forma === 'baja' ? 1 : 0;
-    this.cam.position.set(0, 10.6 + 10.4 * k + 0.8 * b, 10.4 + 2 * k + 2.2 * b);
-    this.ctl.target.set(0, 0, 1.3 - 0.9 * k + 1.7 * b);
+    // En un celular parado el tablero sube, para quedar centrado entre los jugadores y el panel, y entra con sus puertos.
+    this.cam.position.set(0, 10.6 + 11.6 * k + 0.8 * b, 10.4 + 4.6 * k + 2.2 * b);
+    this.ctl.target.set(0, 0, 1.3 + 1.1 * k + 1.7 * b);
   }
 
   // Muestrario para revisar todas las piezas: terrenos, edificios y caminos de cada civilización, puertos y bandidos.

@@ -23,6 +23,14 @@ const esfera = (g, r, mat, x, y, z, sy = 1) => {
   return m;
 };
 
+// Vara redonda de un punto a otro: huesos, brazos, mangos. Puede afinarse hacia la punta.
+function vara(g, a, b, r, mat, r2 = r) {
+  const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A);
+  const m = poner(g, new THREE.CylinderGeometry(r2, r, d.length(), 6), mat, ...A.addScaledVector(d, 0.5).toArray());
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  return m;
+}
+
 // Suelo de la base de pueblos y ciudades (los demás imperios usan el de arena).
 export const SUELOS = { orcos: 0x8a6a48, muertos: 0x66636f, elfos: 0x86b06c };
 
@@ -274,25 +282,122 @@ export const MONTURAS = {
     return t => { cabeza.rotation.z = Math.sin(t * 5) * 0.1; cola.rotation.x = Math.sin(t * 8) * 0.5; };
   },
   muertos({ g, ponerPatas, col }) {
-    const hueso = HUESO(), negro = M(0x24222b);
-    ponerPatas(hueso, 0.042, 0, 0.026, 0.01, 0.006);
-    caja(g, 0.074, 0.006, 0.006, hueso, 0, 0.064, 0);
-    for (const x of [-0.018, -0.006, 0.006, 0.018]) caja(g, 0.004, 0.024, 0.024, hueso, x, 0.041, 0);
-    caja(g, 0.01, 0.012, 0.022, hueso, -0.03, 0.046, 0);
+    const hueso = HUESO(), sombra = M(0xb9ad8c), negro = M(0x24222b), hierro = M(0x565a68), capa = M(0x3b2f52), fuego = brillo(0x6dffa8);
+    // Caballo: patas finas con rodilla y casco, espinazo curvo, costillas y pelvis.
+    ponerPatas(hueso, 0.044, 0, 0.026, 0.009, 0.005);
+    for (const p of g.children.slice(0, 4)) {
+      esfera(p, 0.0045, sombra, 0, -0.021, 0);
+      cil(p, 0.0045, 0.0065, 0.008, 6, negro, 0.001, -0.044, 0);
+    }
+    vara(g, [-0.034, 0.063, 0], [0, 0.06, 0], 0.0042, hueso);
+    vara(g, [0, 0.06, 0], [0.034, 0.066, 0], 0.0042, hueso);
+    vara(g, [-0.012, 0.041, 0], [0.028, 0.045, 0], 0.003, sombra);
+    [[-0.013, 0.0105], [-0.002, 0.0125], [0.009, 0.013], [0.02, 0.0115]].forEach(([x, r]) => {
+      const c = poner(g, new THREE.TorusGeometry(r, 0.0019, 5, 12), hueso, x, 0.052, 0);
+      c.rotation.y = Math.PI / 2;
+    });
+    // Paletas y caderas: huesos planos que bajan del espinazo a cada pata.
+    for (const z of [-1, 1]) for (const [x, x2] of [[-0.03, -0.026], [0.031, 0.026]]) {
+      vara(g, [x, 0.063, z * 0.003], [x2, 0.044, z * 0.0095], 0.0052, hueso, 0.0036).scale.z = 0.6;
+      esfera(g, 0.0046, sombra, x2, 0.044, z * 0.0095);
+    }
+    vara(g, [0.03, 0.062, 0], [0.028, 0.045, 0], 0.0034, sombra);
+    const cola = new THREE.Group();
+    cola.position.set(-0.034, 0.063, 0);
+    vara(cola, [0, 0, 0], [-0.013, -0.008, 0], 0.0028, hueso);
+    vara(cola, [-0.013, -0.008, 0], [-0.019, -0.03, 0], 0.0036, fuego, 0.0006);
+    g.add(cola);
+    // Cuello con crin de fuego verde y calavera de caballo con testera de hierro.
     const cuello = new THREE.Group();
-    cuello.position.set(0.032, 0.062, 0);
-    cuello.rotation.z = -0.6;
-    caja(cuello, 0.007, 0.036, 0.007, hueso, 0, 0, 0);
-    caja(cuello, 0.032, 0.013, 0.013, hueso, 0.01, 0.034, 0);
-    caja(cuello, 0.005, 0.004, 0.0145, brillo(0x6dffa8), 0.006, 0.041, 0);
+    cuello.position.set(0.032, 0.064, 0);
+    vara(cuello, [0, 0, 0], [0.011, 0.018, 0], 0.0048, hueso, 0.004);
+    vara(cuello, [0.011, 0.018, 0], [0.016, 0.037, 0], 0.004, hueso, 0.0036);
+    [[-0.004, 0.012, 0.5], [0, 0.024, 0.35], [0.007, 0.036, 0.2]].forEach(([x, y, giro]) => { cono(cuello, 0.0042, 0.019, 5, fuego, x, y, 0).rotation.z = giro + 0.35; });
+    const calavera = new THREE.Group();
+    calavera.position.set(0.017, 0.04, 0);
+    calavera.rotation.z = -0.55;
+    esfera(calavera, 0.0095, hueso, 0.001, 0, 0, 0.95);
+    vara(calavera, [0.003, 0.001, 0], [0.029, -0.002, 0], 0.0075, hueso, 0.0048);
+    vara(calavera, [0.001, -0.008, 0], [0.025, -0.0115, 0], 0.0036, sombra, 0.0026);
+    vara(calavera, [0.002, 0.0072, 0], [0.024, 0.0028, 0], 0.0034, hierro, 0.0022);
+    cono(calavera, 0.0024, 0.01, 5, hierro, 0.005, 0.0085, 0).rotation.z = -0.3;
+    for (const z of [-1, 1]) {
+      esfera(calavera, 0.0032, negro, 0.007, 0.0018, z * 0.0063);
+      esfera(calavera, 0.0014, fuego, 0.0076, 0.002, z * 0.0087);
+      esfera(calavera, 0.0014, negro, 0.0285, 0, z * 0.0036);
+      cono(calavera, 0.0026, 0.01, 4, hueso, -0.004, 0.006, z * 0.0055).rotation.x = z * 0.35;
+    }
+    cuello.add(calavera);
     g.add(cuello);
-    // Jinete encapuchado, sin cara.
-    caja(g, 0.034, 0.006, 0.03, negro, -0.004, 0.068, 0);
-    caja(g, 0.016, 0.032, 0.022, col, -0.004, 0.073, 0);
-    caja(g, 0.016, 0.017, 0.017, col, -0.004, 0.104, 0);
-    caja(g, 0.002, 0.011, 0.011, negro, 0.0045, 0.106, 0);
-    const capa = caja(g, 0.004, 0.044, 0.026, col, -0.016, 0.054, 0);
-    return t => { cuello.rotation.z = -0.6 + Math.sin(t * 6) * 0.06; capa.rotation.z = -0.3 + Math.sin(t * 5) * 0.12; };
+    // Manta del color del jugador, con puntas a los costados, y montura.
+    caja(g, 0.032, 0.003, 0.027, col, -0.002, 0.065, 0);
+    for (const z of [-1, 1]) {
+      caja(g, 0.032, 0.013, 0.002, col, -0.002, 0.053, z * 0.0142);
+      for (const x of [-0.013, -0.002, 0.009]) { const p = cono(g, 0.0054, 0.009, 4, col, x, 0.044, z * 0.0142); p.rotation.x = Math.PI; p.scale.z = 0.25; }
+    }
+    caja(g, 0.02, 0.004, 0.018, negro, -0.003, 0.068, 0);
+    caja(g, 0.004, 0.009, 0.016, negro, -0.014, 0.07, 0);
+    // Jinete: caballero esqueleto. Piernas a los costados del caballo, con botas de hierro.
+    for (const z of [-1, 1]) {
+      vara(g, [-0.004, 0.074, z * 0.005], [0.011, 0.066, z * 0.0175], 0.0042, negro, 0.0036);
+      vara(g, [0.011, 0.066, z * 0.0175], [0.006, 0.046, z * 0.018], 0.0034, hierro, 0.003);
+      caja(g, 0.012, 0.005, 0.006, hierro, 0.009, 0.042, z * 0.018);
+    }
+    const cuerpo = new THREE.Group();
+    cuerpo.position.set(-0.004, 0.072, 0);
+    const pecho = cil(cuerpo, 0.0115, 0.0075, 0.022, 7, hierro, 0, 0.004, 0);
+    pecho.scale.x = 0.72;
+    const faja = cil(cuerpo, 0.0086, 0.009, 0.005, 7, col, 0, 0.003, 0);
+    faja.scale.x = 0.8;
+    caja(cuerpo, 0.003, 0.016, 0.008, col, 0.0078, 0.007, 0);
+    vara(cuerpo, [0, 0.025, 0], [0.001, 0.032, 0], 0.003, hueso);
+    for (const z of [-1, 1]) {
+      esfera(cuerpo, 0.0066, hierro, 0, 0.024, z * 0.0135, 0.85);
+      cono(cuerpo, 0.0024, 0.009, 5, hueso, 0, 0.027, z * 0.0155).rotation.x = z * 0.5;
+    }
+    // Un brazo lleva las riendas; el otro, la guadaña.
+    vara(cuerpo, [0, 0.023, 0.014], [0.006, 0.012, 0.018], 0.0026, hueso);
+    vara(cuerpo, [0.006, 0.012, 0.018], [0.018, 0.013, 0.008], 0.0024, hueso);
+    esfera(cuerpo, 0.0034, hierro, 0.018, 0.013, 0.008);
+    vara(cuerpo, [0, 0.023, -0.014], [0.003, 0.011, -0.021], 0.0026, hueso);
+    vara(cuerpo, [0.003, 0.011, -0.021], [0.015, 0.016, -0.021], 0.0024, hueso);
+    esfera(cuerpo, 0.0036, hierro, 0.015, 0.016, -0.021);
+    vara(cuerpo, [0.019, -0.026, -0.021], [0.01, 0.062, -0.021], 0.0016, M(0x4a3626));
+    [[[0.01, 0.061], [0.024, 0.064], 0.0042, 0.0036], [[0.024, 0.064], [0.036, 0.058], 0.0036, 0.0026], [[0.036, 0.058], [0.044, 0.046], 0.0026, 0.0003]].forEach(([p, q, r1, r2]) => {
+      vara(cuerpo, [...p, -0.021], [...q, -0.021], r1, M(0xc3cad6), r2).scale.z = 0.4;
+    });
+    // Calavera con capucha abierta, ojos encendidos y corona de hierro.
+    const cabeza = new THREE.Group();
+    cabeza.position.set(0.001, 0.038, 0);
+    esfera(cabeza, 0.0088, hueso, 0.001, 0.001, 0);
+    caja(cabeza, 0.008, 0.005, 0.009, hueso, 0.0035, -0.0098, 0);
+    caja(cabeza, 0.001, 0.0012, 0.007, negro, 0.0078, -0.0068, 0);
+    for (const z of [-1, 1]) {
+      esfera(cabeza, 0.0025, negro, 0.0073, 0.0008, z * 0.0035);
+      esfera(cabeza, 0.0011, fuego, 0.0093, 0.0008, z * 0.0035);
+    }
+    const capucha = poner(cabeza, new THREE.SphereGeometry(0.0118, 9, 7, 0, Math.PI * 2, 0, Math.PI * 0.62), capa, -0.0032, 0.001, 0);
+    capucha.rotation.z = 0.75;
+    cil(cabeza, 0.0094, 0.0088, 0.0034, 8, hierro, 0, 0.0058, 0);
+    for (let i = 0; i < 6; i++) cono(cabeza, 0.0018, 0.008, 4, hierro, Math.cos(i * Math.PI / 3) * 0.0084, 0.0085, Math.sin(i * Math.PI / 3) * 0.0084);
+    cuerpo.add(cabeza);
+    g.add(cuerpo);
+    // Capa rasgada: tiras de distinto largo que flamean, con una del color del jugador en el medio.
+    const manto = new THREE.Group();
+    manto.position.set(-0.012, 0.098, 0);
+    [[-0.0095, 0.036], [-0.0032, 0.045], [0.0032, 0.04], [0.0095, 0.033]].forEach(([z, largo], i) => {
+      caja(manto, 0.002, largo, 0.0064, i === 1 || i === 2 ? col : capa, 0, -largo, z);
+      const p = cono(manto, 0.0044, 0.009, 4, i === 1 || i === 2 ? col : capa, 0, -largo - 0.009, z);
+      p.rotation.x = Math.PI; p.scale.x = 0.3;
+    });
+    g.add(manto);
+    return t => {
+      cuello.rotation.z = Math.sin(t * 6) * 0.07;
+      cuerpo.rotation.z = Math.sin(t * 6 + 1) * 0.035;
+      cabeza.rotation.y = Math.sin(t * 1.3) * 0.3;
+      manto.rotation.z = -0.42 + Math.sin(t * 5) * 0.1;
+      cola.rotation.z = Math.sin(t * 4) * 0.2;
+    };
   },
   elfos({ g, ponerPatas, col }) {
     const piel = M(0xf1ece0), gris = M(0xcfc8b8), asta = M(0xd8b878);
