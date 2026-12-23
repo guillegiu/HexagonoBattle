@@ -83,40 +83,43 @@ function cabezaDragon(x) {
   return g;
 }
 function dragonFiesta(x) {
-  const grande = x.nivel === 2, S = grande ? 1.2 : 0.95, N = 84, R = x.r + 0.1, H = x.h, VUELTAS = 2.1, LARGO = 0.66;
-  const cuerpo = lote(x, esfera(1), x.recorta(mate(0xd23a26)), N); conSombra(x);
-  const cresta = lote(x, new THREE.ConeGeometry(0.5, 1, 4).translate(0, 0.5, 0), x.recorta(mate(0xf2c84b, { metalness: 0.4, roughness: 0.4 })), N / 2);
-  const cabeza = cabezaDragon(x), p = new THREE.Vector3(), q = new THREE.Vector3();
-  const farol = lote(x, new THREE.SphereGeometry(0.05, 10, 7).scale(1, 0.85, 1), mate(0xe8352a, { emissive: 0xff4a1a, emissiveIntensity: 0.7 }), 16), tapa = lote(x, new THREE.CylinderGeometry(0.026, 0.026, 0.1, 8), mate(0xf2c84b), 16);
-  const bruma = polvos(x, 16, [0xf4fbf4, 0xbfe8d8], 0.6);
-  const fuegos = [0xffd84a, 0xff5a4a, 0x7dffc8].map(c => lote(x, new THREE.OctahedronGeometry(1, 0), plano(c), 34));
+  // La ciudad trae un dragón grande; el pueblo, dos chiquitos que se persiguen, uno enfrente del otro.
+  const grande = x.nivel === 2, S = grande ? 1.2 : 0.55, DRAGONES = grande ? 1 : 2, N = grande ? 84 : 26, R = x.r + (grande ? 0.1 : 0.07), H = x.h, VUELTAS = grande ? 2.1 : 1.35, LARGO = grande ? 0.66 : 0.19;
+  const cuerpo = lote(x, esfera(1), x.recorta(mate(0xd23a26)), N * DRAGONES); conSombra(x);
+  const cresta = lote(x, new THREE.ConeGeometry(0.5, 1, 4).translate(0, 0.5, 0), x.recorta(mate(0xf2c84b, { metalness: 0.4, roughness: 0.4 })), (N / 2) * DRAGONES);
+  const cabezas = Array.from({ length: DRAGONES }, () => cabezaDragon(x)), p = new THREE.Vector3(), q = new THREE.Vector3();
+  const farol = lote(x, new THREE.SphereGeometry(0.05, 10, 7).scale(1, 0.85, 1), mate(0xe8352a, { emissive: 0xff4a1a, emissiveIntensity: 0.7 }), grande ? 16 : 4), tapa = lote(x, new THREE.CylinderGeometry(0.026, 0.026, 0.1, 8), mate(0xf2c84b), grande ? 16 : 4);
+  const bruma = polvos(x, grande ? 16 : 6, [0xf4fbf4, 0xbfe8d8], 0.6);
+  const fuegos = [0xffd84a, 0xff5a4a, 0x7dffc8].map(c => lote(x, new THREE.OctahedronGeometry(1, 0), plano(c), grande ? 34 : 0));
   // Recorrido: sale del suelo, sube en espiral alrededor de la obra y se va volando.
-  const lugar = (s, t, v) => {
-    const fuera = Math.max(0, s - 1), a = 0.6 + s * TAU * VUELTAS, rr = R * (1 + fuera * 1.6) + Math.sin(s * 34 - t * 6) * 0.014;
+  const lugar = (s, t, v, cual) => {
+    const fuera = Math.max(0, s - 1), a = 0.6 + s * TAU * VUELTAS + (cual / DRAGONES) * TAU, rr = R * (1 + fuera * 1.6) + Math.sin(s * 34 - t * 6) * 0.014;
     return v.set(Math.sin(a) * rr, s < 0 ? 0.05 + s * 2.4 : 0.05 + s * (H + 0.22) + fuera * fuera * 7, Math.cos(a) * rr);
   };
   return (k, t) => {
     const s0 = -0.12 + 1.12 * suave(lim((k - 0.02) / 0.66)) + Math.max(0, k - 0.6) ** 1.5 * 5.6, listo = s0 >= 1, chau = 1 - tramo(k, 0.9, 0.99);
-    x.obj.visible = k > 0.08;
+    x.obj.visible = s0 > 0.06;
     x.bajo(listo ? 99 : Math.max(0.003, (H + 0.03) * lim(s0 * 1.04)));
     if (x.previo) x.previo.position.y = ALTO - (H + 0.1) * tramo(k, 0.02, 0.16);
-    cuerpo((o, i) => {
-      const u = i / N, s = s0 - u * LARGO;
-      lugar(s, t, p); lugar(s + 0.004, t, q);
+    cuerpo((o, j) => {
+      const i = j % N, cual = Math.floor(j / N), u = i / N, s = s0 - u * LARGO;
+      lugar(s, t, p, cual); lugar(s + 0.004, t, q, cual);
       if (p.y < -0.1) return;
       o.position.copy(p); mirar(o, q.sub(p));
       const g = 0.062 * S * (1 - u * u * 0.8) * chau * (i % 4 === 3 ? 0.9 : 1);
       o.scale.set(g, g, g * 1.25);
     });
-    cresta((o, i) => {
-      const u = (i * 2) / N, s = s0 - u * LARGO;
-      lugar(s, t, p); lugar(s + 0.004, t, q);
+    cresta((o, j) => {
+      const i = j % (N / 2), cual = Math.floor(j / (N / 2)), u = (i * 2) / N, s = s0 - u * LARGO;
+      lugar(s, t, p, cual); lugar(s + 0.004, t, q, cual);
       if (p.y < -0.1) return;
       const g = 0.062 * S * (1 - u * u * 0.8) * chau;
       o.position.copy(p).setY(p.y + g * 0.8); mirar(o, q.sub(p)); o.scale.set(g * 0.9, g * 1.1, g * 1.1);
     });
-    lugar(s0 + 0.006, t, p); lugar(s0 + 0.03, t, q);
-    cabeza.position.copy(p); cabeza.visible = p.y > -0.02; mirar(cabeza, q.sub(p)); cabeza.scale.setScalar(1.25 * S * chau + 0.0001);
+    cabezas.forEach((cabeza, cual) => {
+      lugar(s0 + 0.006, t, p, cual); lugar(s0 + 0.03, t, q, cual);
+      cabeza.position.copy(p); cabeza.visible = p.y > -0.02; mirar(cabeza, q.sub(p)); cabeza.scale.setScalar((grande ? 1.25 : 1.45) * S * chau + 0.0001);
+    });
     const luz = (o, i) => {
       const u = (k - 0.2 - azar(i) * 0.4) / 0.42;
       if (u <= 0 || u >= 1) return null;
@@ -166,19 +169,20 @@ function pergamino(x) {
 // ---------- Ixara: el calendario de piedra
 
 function calendario(x) {
-  const r = x.r, H = x.h, AROS = [[8, 0.32], [12, 0.62], [16, 0.93]], ciudad = x.nivel === 2;
-  const pozo = lote(x, new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), plano(0x062a2c, 0.96), 1), borde = lote(x, new THREE.RingGeometry(0.93, 1.05, 40).rotateX(-PI / 2), plano(0x4af0e0, 0.95), 1);
+  // El pueblo usa un solo aro de piedra, sin pozo ni haz.
+  const ciudad = x.nivel === 2, r = x.r, H = x.h, AROS = ciudad ? [[8, 0.32], [12, 0.62], [16, 0.93]] : [[9, 0.66]], PASOS = ciudad ? 4 : 2, ANCHO = ciudad ? 0.27 : 0.46, SOL = ciudad ? 1 : 2;
+  const pozo = lote(x, new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), plano(0x062a2c, 0.96), ciudad ? 1 : 0), borde = lote(x, new THREE.RingGeometry(0.93, 1.05, 40).rotateX(-PI / 2), plano(0x4af0e0, 0.95), 1);
   x.capa.children.slice(-2).forEach(o => { o.renderOrder = 5; });
   const losas = AROS.map(([n], j) => { const p = lote(x, new THREE.BoxGeometry(1, 0.05, 1), mate([0xc9a878, 0xb0a78f, 0x98937f][j]), n); conSombra(x); return p; });
   const glifos = AROS.map(([n]) => lote(x, new THREE.BoxGeometry(1, 0.012, 1), mate(0x2ad8c8, { emissive: 0x18e0d0, emissiveIntensity: 0.9 }), n));
   const sol = lote(x, new THREE.CylinderGeometry(1, 1, 0.05, 20), mate(0xd8a040), 1), pico = lote(x, new THREE.ConeGeometry(0.03, 0.08, 3).rotateX(PI / 2), mate(0xe0603a), 8);
-  const haz = lote(x, new THREE.CylinderGeometry(1, 0.96, 1, 32, 1, true).translate(0, 0.5, 0), brillo(0x4af0e0, 0.22), 1), tierra = terrones(x, 50, 0x5a5040);
-  const pluma = caen(x, new THREE.CircleGeometry(1, 5).scale(0.28, 1, 1), doble(0x1fae7a), 34, { desde: 0.6, hasta: 0.82, r: r * 1.2, alto: H + 0.7, talla: 0.05 });
-  const chispa = lote(x, new THREE.OctahedronGeometry(1, 0), plano(0xaafff4), 40);
+  const haz = lote(x, new THREE.CylinderGeometry(1, 0.96, 1, 32, 1, true).translate(0, 0.5, 0), brillo(0x4af0e0, 0.22), ciudad ? 1 : 0), tierra = terrones(x, ciudad ? 50 : 18, 0x5a5040);
+  const pluma = caen(x, new THREE.CircleGeometry(1, 5).scale(0.28, 1, 1), doble(0x1fae7a), ciudad ? 34 : 6, { desde: 0.6, hasta: 0.82, r: r * 1.2, alto: H + 0.7, talla: 0.05 });
+  const chispa = lote(x, new THREE.OctahedronGeometry(1, 0), plano(0xaafff4), ciudad ? 40 : 8);
   return (k, t) => {
     const nace = i => rebote((k - i * 0.02) / 0.1), abre = tramo(k, 0.38, 0.5), seVa = tramo(k, 0.86, 0.97);
     // Sube de a escalones, como una pirámide.
-    const v = lim((k - 0.44) / 0.36) * 4, sube = (Math.floor(v) + suave((v % 1) * 1.8)) / 4;
+    const v = lim((k - 0.44) / 0.36) * PASOS, sube = (Math.floor(v) + suave((v % 1) * 1.8)) / PASOS;
     x.obj.visible = k > 0.42;
     x.obj.position.y = ALTO - (H + 0.05) * (1 - (k > 0.8 ? 1 : sube));
     if (x.previo) x.previo.position.y = ALTO - (H + 0.1) * tramo(k, 0.0, 0.12);
@@ -187,7 +191,7 @@ function calendario(x) {
     AROS.forEach(([n, f], j) => {
       // Los aros giran cada uno para su lado hasta que encajan; después se abren y quedan como gradas.
       const vuelta = (j % 2 ? -1 : 1) * (1 - suave(lim((k - 0.06) / (0.26 + j * 0.03)))) * (3.2 - j * 0.6), enc = tramo(k, 0.3 + j * 0.02, 0.34 + j * 0.02);
-      const final = r * 1.17 + (2 - j) * 0.012, d = r * f * (1 - abre) + final * abre, ancho = (TAU * d / n) * 0.88, hondo = r * 0.27 * (1 - abre * 0.45), y = 0.03 + abre * (2 - j) * 0.05 - seVa * 0.3;
+      const final = r * 1.17 + (2 - j) * 0.012, d = r * f * (1 - abre) + final * abre, ancho = (TAU * d / n) * 0.88, hondo = r * ANCHO * (1 - abre * 0.45), y = 0.03 + abre * (2 - j) * 0.05 - seVa * 0.3;
       const pon = extra => (o, i) => {
         const a = (i / n) * TAU + vuelta + j * 0.2, s = nace(j) * (1 - tramo(k, 0.95, 0.98));
         o.position.set(Math.sin(a) * d, y + extra, Math.cos(a) * d); o.rotation.y = a;
@@ -196,8 +200,8 @@ function calendario(x) {
       losas[j](pon(0)); glifos[j](pon(0.03));
     });
     const cen = nace(0) * (1 - tramo(k, 0.36, 0.42)) + 0.0001;
-    sol(o => { o.position.y = 0.045; o.scale.set(r * 0.17 * cen, cen, r * 0.17 * cen); });
-    pico((o, i) => { const a = (i / 8) * TAU + k * 6; o.position.set(Math.sin(a) * r * 0.2, 0.06, Math.cos(a) * r * 0.2); o.rotation.y = a; o.scale.setScalar(cen * r * 2); });
+    sol(o => { o.position.y = 0.045; o.scale.set(r * 0.17 * SOL * cen, cen, r * 0.17 * SOL * cen); });
+    pico((o, i) => { const a = (i / 8) * TAU + k * 6; o.position.set(Math.sin(a) * r * 0.2 * SOL, 0.06, Math.cos(a) * r * 0.2 * SOL); o.rotation.y = a; o.scale.setScalar(cen * r * 2); });
     haz(o => { const b = meseta(k, 0.36, 0.46, 0.78, 0.9); o.scale.set(r * 1.06 * b + 0.0001, (H + 0.8) * b + 0.0001, r * 1.06 * b + 0.0001); });
     tierra(i => { const a = i * 2.4, g = i % 5; return { x: Math.sin(a) * r * 1.15, z: Math.cos(a) * r * 1.15, k: (k - (g ? 0.44 + (g - 1) * 0.09 : 0.02)) / 0.13 }; });
     pluma(t)(k);
@@ -245,12 +249,13 @@ function petaloLoto() {
   return g;
 }
 function lotoAbre(x) {
-  const r = x.r, H = x.h, ALZA = Math.max(H + 0.3, r * 1.25);
-  const capas = [[0xffd0e2, 0.68, 0.94], [0xf48ab8, 0.78, 1], [0xd8509a, 0.88, 0.86]].map(([c, d, h], j) => { const p = lote(x, petaloLoto(), mate(c, { side: THREE.DoubleSide, roughness: 0.6, vertexColors: true, flatShading: false }), 8); conSombra(x); return { p, d, h, j }; });
+  // La ciudad abre un loto de tres vueltas de pétalos; el pueblo, una flor simple de siete.
+  const ciudad = x.nivel === 2, P = ciudad ? 8 : 7, r = x.r, H = x.h, ALZA = Math.max(H + 0.3, r * 1.25);
+  const capas = (ciudad ? [[0xffd0e2, 0.68, 0.94], [0xf48ab8, 0.78, 1], [0xd8509a, 0.88, 0.86]] : [[0xffb4d2, 0.72, 0.9]]).map(([c, d, h], j) => { const p = lote(x, petaloLoto(), mate(c, { side: THREE.DoubleSide, roughness: 0.6, vertexColors: true, flatShading: false }), P); conSombra(x); return { p, d, h, j }; });
   const agua = lote(x, new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), plano(0x5ac8e0, 0.75), 1), onda = lote(x, new THREE.RingGeometry(0.9, 1, 40).rotateX(-PI / 2), plano(0xffffff, 0.8), 3);
   x.capa.children.slice(-2).forEach(o => { o.renderOrder = 4; });
-  const holi = polvos(x, 20, [0xff4aa0, 0xffc22a, 0x3ac8f0, 0x8a4ae0], 0.7);
-  const suelto = caen(x, petalo(), doble(0xffa8cc), 46, { desde: 0.62, hasta: 0.8, r: r * 1.5, alto: H + 0.6, talla: 0.028 }), chispa = lote(x, new THREE.OctahedronGeometry(1, 0), plano(0xffe9a0), 40);
+  const holi = polvos(x, ciudad ? 20 : 0, [0xff4aa0, 0xffc22a, 0x3ac8f0, 0x8a4ae0], 0.7);
+  const suelto = caen(x, petalo(), doble(0xffa8cc), ciudad ? 46 : 12, { desde: 0.62, hasta: 0.8, r: r * 1.5, alto: H + 0.6, talla: 0.028 }), chispa = lote(x, new THREE.OctahedronGeometry(1, 0), plano(0xffe9a0), ciudad ? 40 : 10);
   return (k, t) => {
     const crece = tramo(k, 0.05, 0.34), late = 1 + Math.sin(k * 90) * 0.03 * meseta(k, 0.3, 0.36, 0.42, 0.46), seVa = tramo(k, 0.84, 0.97);
     // La pieza ya está adentro cuando el pimpollo se abre.
@@ -260,7 +265,7 @@ function lotoAbre(x) {
     agua(o => { o.position.y = 0.012; o.scale.setScalar(r * 1.35 * meseta(k, 0, 0.14, 0.8, 0.95) + 0.0001); });
     onda((o, i) => { const u = (k * 2.4 + i / 3) % 1; o.position.y = 0.016; o.scale.setScalar(r * 1.35 * u * meseta(k, 0, 0.14, 0.7, 0.85) + 0.0001); });
     for (const { p, d, h, j } of capas) p((o, i) => {
-      const a = ((i + j * 0.5) / 8) * TAU + (1 - crece) * 1.6, abre = rebote((k - 0.45 - (2 - j) * 0.045 - azar(i + j * 8) * 0.03) / 0.22);
+      const a = ((i + j * 0.5) / P) * TAU + (1 - crece) * 1.6, abre = rebote((k - 0.45 - (2 - j) * 0.045 - azar(i + j * 8) * 0.03) / 0.22);
       o.position.set(Math.sin(a) * r * d, 0.01 - seVa * 0.04, Math.cos(a) * r * d); o.rotation.y = a;
       o.rotateX(abre * (1.02 + j * 0.2) + seVa * 0.3);
       const s = Math.max(0.0001, crece * late * (1 - seVa));
@@ -294,6 +299,15 @@ function elefanteCamino(x) {
 
 // ---------- Orcos: el martillo de guerra
 
+// Maza de madera con dos zunchos, para los pueblos.
+function maza(x) {
+  const g = new THREE.Group(), madera = M(0x7a5230), hierro = M(0x4a4a50, { metalness: 0.45, roughness: 0.5 });
+  const c = cil(g, 0.085, 0.085, 0.26, 9, madera, 0, 0, 0); c.rotation.z = PI / 2; c.position.set(0, 0, 0);
+  for (const s of [-1, 1]) { const z = cil(g, 0.092, 0.092, 0.035, 9, hierro, 0, 0, 0); z.rotation.z = PI / 2; z.position.set(s * 0.09, 0, 0); }
+  const m = cil(g, 0.018, 0.022, 0.55, 6, M(0x5a3c22), 0, 0, 0); m.position.set(0, 0.2, 0.25); m.rotation.x = 0.92;
+  x.prestado.add(g);
+  return g;
+}
 function martillo(x) {
   const g = new THREE.Group(), hierro = M(0x4a4a50, { metalness: 0.45, roughness: 0.5 }), palo = M(0x5a3c22), hueso = M(0xece3ca), tela = M(x.color, { roughness: 0.7 });
   // La cabeza queda en el origen y el mango sale hacia +z, para arriba.
@@ -305,23 +319,23 @@ function martillo(x) {
   return g;
 }
 function golpesOrcos(x) {
-  const r = x.r, H = x.h, G = [0.2, 0.39, 0.58], ANG = [0.75, 2.75, -0.9], PASO = 0.19, S = x.nivel === 2 ? 1.25 : 1, m = martillo(x);
-  const raja = grietas(x, 12, r * 1.15, 1, 1, 0xff6a1a), tierra = terrones(x, 78, 0x4a3a2a);
-  const roca = lote(x, new THREE.ConeGeometry(0.3, 1, 5).translate(0, 0.5, 0), mate(0x54483e), 21); conSombra(x);
-  const colmillo = lote(x, new THREE.ConeGeometry(0.2, 1, 6).translate(0, 0.5, 0), mate(0xece3ca), 12); conSombra(x);
-  const fuego = [[0xe8380c, 1], [0xff9a1a, 0.72], [0xffe06a, 0.42]].map(([c, e]) => ({ e, p: lote(x, new THREE.ConeGeometry(0.4, 1, 6).translate(0, 0.5, 0), plano(c), 18) }));
-  const onda = lote(x, new THREE.RingGeometry(0.82, 1, 40).rotateX(-PI / 2), plano(0xffc27a, 0.75), 3), polvo = polvos(x, 30, [0xb09a7c], 0.6), brasa = lote(x, esfera(0), plano(0xffb52a), 50);
+  const ciudad = x.nivel === 2, r = x.r, H = x.h, G = ciudad ? [0.2, 0.39, 0.58] : [0.26, 0.56], NG = G.length, ANG = ciudad ? [0.75, 2.75, -0.9] : [0.75, -0.9], PASO = ciudad ? 0.19 : 0.25, S = ciudad ? 1.25 : 1, m = ciudad ? martillo(x) : maza(x);
+  const raja = grietas(x, ciudad ? 12 : 0, r * 1.15, 1, 1, 0xff6a1a), tierra = terrones(x, ciudad ? 78 : 24, 0x4a3a2a);
+  const roca = lote(x, new THREE.ConeGeometry(0.3, 1, 5).translate(0, 0.5, 0), mate(0x54483e), ciudad ? 21 : 0); conSombra(x);
+  const colmillo = lote(x, new THREE.ConeGeometry(0.2, 1, 6).translate(0, 0.5, 0), mate(0xece3ca), ciudad ? 12 : 0); conSombra(x);
+  const fuego = [[0xe8380c, 1], [0xff9a1a, 0.72], [0xffe06a, 0.42]].map(([c, e]) => ({ e, p: lote(x, new THREE.ConeGeometry(0.4, 1, 6).translate(0, 0.5, 0), plano(c), ciudad ? 18 : 0) }));
+  const onda = lote(x, new THREE.RingGeometry(0.82, 1, 40).rotateX(-PI / 2), plano(0xffc27a, 0.75), NG), polvo = polvos(x, ciudad ? 30 : 14, [0xb09a7c], 0.6), brasa = lote(x, esfera(0), plano(0xffb52a), ciudad ? 50 : 0);
   return (k, t) => {
-    // La fortaleza salta un tercio con cada martillazo.
-    const sube = G.reduce((s, g) => s + rebote((k - g) / 0.1), 0) / 3, tiembla = G.reduce((s, g) => s + (k > g && k < g + 0.07 ? 1 - (k - g) / 0.07 : 0), 0);
+    // La pieza salta una parte con cada martillazo.
+    const sube = G.reduce((s, g) => s + rebote((k - g) / 0.1), 0) / NG, tiembla = G.reduce((s, g) => s + (k > g && k < g + 0.07 ? 1 - (k - g) / 0.07 : 0), 0);
     x.obj.visible = k > G[0];
     x.obj.position.y = ALTO - (H + 0.05) * (1 - (k > 0.7 ? 1 : sube));
     x.obj.rotation.set(Math.sin(t * 70) * 0.03 * tiembla, 0, Math.cos(t * 63) * 0.03 * tiembla);
     if (x.previo) x.previo.position.y = ALTO - (H + 0.1) * rebote((k - G[0]) / 0.09);
     // Martillo: queda clavado un instante, se levanta girando hacia el próximo lado y cae de golpe.
     let n = G.findIndex(g => k < g), ang, y;
-    const cima = H * 0.5 + 0.75;
-    if (n < 0) { const w = lim((k - G[2] - 0.03) / 0.2); ang = ANG[2]; y = cima * suave(w) * 1.3; m.scale.setScalar(S * (1 - tramo(w, 0.6, 1)) + 0.0001); }
+    const cima = H * 0.5 + (ciudad ? 0.75 : 0.5);
+    if (n < 0) { const w = lim((k - G[NG - 1] - 0.03) / 0.2); ang = ANG[NG - 1]; y = cima * suave(w) * 1.3; m.scale.setScalar(S * (1 - tramo(w, 0.6, 1)) + 0.0001); }
     else {
       const w = lim((k - G[n] + PASO) / PASO), cae = lim((w - 0.7) / 0.3);
       ang = n ? ANG[n - 1] + (ANG[n] - ANG[n - 1]) * tramo(w, 0.15, 0.68) : ANG[0];
@@ -329,16 +343,16 @@ function golpesOrcos(x) {
       m.scale.setScalar(S * (n ? 1 : rebote(w / 0.35)) + 0.0001);
     }
     const alza = lim(y / cima);
-    m.position.set(Math.sin(ang) * (r + 0.13), 0.1 * S + y, Math.cos(ang) * (r + 0.13));
+    m.position.set(Math.sin(ang) * (r + 0.13), (ciudad ? 0.1 : 0.085) * S + y, Math.cos(ang) * (r + 0.13));
     m.rotation.set(-alza * 0.75, ang, 0, 'YXZ');
     raja(meseta(k, G[0], G[0] + 0.2, 0.8, 0.95));
-    tierra(i => { const g = i % 3, a = ANG[g] + (azar(i) - 0.5) * 2.4; return { x: Math.sin(a) * r * 1.12, z: Math.cos(a) * r * 1.12, k: (k - G[g]) / 0.17 }; });
+    tierra(i => { const g = i % NG, a = ANG[g] + (azar(i) - 0.5) * 2.4; return { x: Math.sin(a) * r * 1.12, z: Math.cos(a) * r * 1.12, k: (k - G[g]) / 0.17 }; });
     const brota = (i, total) => { const g = i % 3; return rebote((k - G[g] - azar(i) * 0.02) / 0.07) * (1 - tramo(k, 0.8 + azar(i) * 0.05, 0.94)); };
     roca((o, i) => { const a = (i / 21) * TAU + azar(i) * 0.2, d = r * 1.13 + azar(i + 4) * 0.08, s = brota(i); o.position.set(Math.sin(a) * d, -0.01, Math.cos(a) * d); o.rotation.y = a; o.rotateX(0.35 + azar(i + 2) * 0.25); o.scale.set(0.2 * S, (0.2 + azar(i + 7) * 0.2) * S * s + 0.0001, 0.2 * S).multiplyScalar(s > 0.01 ? 1 : 0.0001); });
     colmillo((o, i) => { const a = ((i + 0.5) / 12) * TAU, s = brota(i); o.position.set(Math.sin(a) * r * 1.24, -0.01, Math.cos(a) * r * 1.24); o.rotation.y = a; o.rotateX(0.55); o.scale.set(0.16 * S, 0.24 * S * s + 0.0001, 0.16 * S).multiplyScalar(s > 0.01 ? 1 : 0.0001); });
     fuego.forEach(({ p, e }, j) => p((o, i) => { const a = (i / 18) * TAU + 0.1, h = meseta(k, G[i % 3], G[i % 3] + 0.06, 0.74, 0.9) * (0.1 + azar(i) * 0.09); if (h <= 0.001) return; o.position.set(Math.sin(a) * r * 1.03, 0, Math.cos(a) * r * 1.03 + j * h * 0.1); o.rotation.set(Math.sin(t * 5 + i) * 0.12, i, Math.sin(t * 6 + i) * 0.15); o.scale.set(h * 0.8 * e, h * e * (1 + Math.sin(t * 13 + i + j) * 0.25), h * 0.8 * e); }));
     onda((o, i) => { const u = (k - G[i]) / 0.13; if (u <= 0 || u >= 1) return; o.position.set(Math.sin(ANG[i]) * r * 1.05 * (1 - u), 0.03, Math.cos(ANG[i]) * r * 1.05 * (1 - u)); o.scale.setScalar(r * (0.3 + u * 1.5) * (1 - Math.max(0, u - 0.85) * 5)); });
-    polvo(i => { const g = i % 3, a = i * 2.4, u = (k - G[g]) / 0.2; return { x: Math.sin(a) * r * (1.05 + lim(u) * 0.4), y: 0.05 + lim(u) * 0.1, z: Math.cos(a) * r * (1.05 + lim(u) * 0.4), k: u, talla: 0.1 }; });
+    polvo(i => { const g = i % NG, a = i * 2.4, u = (k - G[g]) / 0.2; return { x: Math.sin(a) * r * (1.05 + lim(u) * 0.4), y: 0.05 + lim(u) * 0.1, z: Math.cos(a) * r * (1.05 + lim(u) * 0.4), k: u, talla: 0.1 }; });
     brasa((o, i) => { const u = (k - G[0] - azar(i) * 0.55) / 0.2; if (u <= 0 || u >= 1) return; const a = i * 2.4 + u, q = r * (0.8 + azar(i + 5) * 0.4); o.position.set(Math.cos(a) * q, 0.05 + u * (H + 0.4), Math.sin(a) * q); o.scale.setScalar(0.013 * Math.sin(u * PI)); });
   };
 }
@@ -370,18 +384,19 @@ function troncoOrcos(x) {
 // ---------- Elfos: la semilla de luz
 
 function semillaElfa(x) {
-  const r = x.r, H = x.h, RAMAS = 7, e0 = x.obj.scale.x, TR = 40, ramas = [], hojas = [];
+  // El pueblo brota entre tres tallos finos, sin cúpula de luz.
+  const ciudad = x.nivel === 2, r = x.r, H = x.h, RAMAS = ciudad ? 7 : 3, e0 = x.obj.scale.x, TR = 40, ramas = [], hojas = [];
   for (let i = 0; i < RAMAS; i++) {
     const pts = [];
     for (let j = 0; j <= 14; j++) { const u = j / 14, a = (i / RAMAS) * TAU + u * 1.9, d = r * 1.22 * Math.pow(Math.cos(u * PI * 0.485), 0.55); pts.push(new THREE.Vector3(Math.sin(a) * d, (H + 0.3) * Math.sin(u * PI / 2) - 0.02, Math.cos(a) * d)); }
-    const curva = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curva, TR, 0.018, 6), mesh = new THREE.Mesh(geo, mate(i % 2 ? 0x7a6a42 : 0x5f7a3e));
+    const curva = new THREE.CatmullRomCurve3(pts), geo = new THREE.TubeGeometry(curva, TR, ciudad ? 0.018 : 0.012, 6), mesh = new THREE.Mesh(geo, mate(i % 2 ? 0x7a6a42 : 0x5f7a3e));
     mesh.castShadow = true; mesh.frustumCulled = false; x.propio.add(mesh); ramas.push(geo);
     for (let j = 1; j < 13; j++) hojas.push({ u: j / 13, p: curva.getPointAt(j / 13), i });
   }
   const verde = [0x6fc46a, 0x9fe08a].map(c => { const p = lote(x, new THREE.SphereGeometry(1, 6, 4).scale(0.5, 0.18, 1), mate(c, { emissive: c, emissiveIntensity: 0.15 }), hojas.length / 2); conSombra(x); return p; });
-  const semilla = lote(x, esfera(2), plano(0xf4fff0), 1), halo = lote(x, esfera(2), brillo(0x8affc8, 0.35), 1), onda = lote(x, new THREE.RingGeometry(0.88, 1, 40).rotateX(-PI / 2), brillo(0xa0ffd8, 0.9), 3);
-  const hada = lote(x, esfera(0), plano(0xeaffb0), 60), tallo = lote(x, new THREE.CylinderGeometry(0.004, 0.005, 1, 4).translate(0, 0.5, 0), mate(0x4a9a4a), 22), flor = lote(x, new THREE.ConeGeometry(1, 0.7, 6).rotateX(PI), mate(0xd8c8ff, { emissive: 0x8a7aff, emissiveIntensity: 0.4 }), 22);
-  const cae = caen(x, petalo(), doble(0xb8f0a0), 50, { desde: 0.7, hasta: 0.84, dura: 0.16, r: r * 1.4, alto: H + 0.7, talla: 0.03 });
+  const semilla = lote(x, esfera(2), plano(0xf4fff0), 1), halo = lote(x, esfera(2), brillo(0x8affc8, 0.35), ciudad ? 1 : 0), onda = lote(x, new THREE.RingGeometry(0.88, 1, 40).rotateX(-PI / 2), brillo(0xa0ffd8, 0.9), ciudad ? 3 : 1);
+  const hada = lote(x, esfera(0), plano(0xeaffb0), ciudad ? 60 : 14), tallo = lote(x, new THREE.CylinderGeometry(0.004, 0.005, 1, 4).translate(0, 0.5, 0), mate(0x4a9a4a), ciudad ? 22 : 8), flor = lote(x, new THREE.ConeGeometry(1, 0.7, 6).rotateX(PI), mate(0xd8c8ff, { emissive: 0x8a7aff, emissiveIntensity: 0.4 }), ciudad ? 22 : 8);
+  const cae = caen(x, petalo(), doble(0xb8f0a0), ciudad ? 50 : 10, { desde: 0.7, hasta: 0.84, dura: 0.16, r: r * 1.4, alto: H + 0.7, talla: 0.03 });
   return (k, t) => {
     const baja = lim(k / 0.12), crece = tramo(k, 0.2, 0.62), ramo = tramo(k, 0.12, 0.5), suelta = tramo(k, 0.74, 0.92);
     // La pieza crece desde la semilla, como una planta, girando un poco.
@@ -435,46 +450,46 @@ function hadaCamino(x) {
 
 export const MAS_APARICIONES = {
   china: {
-    dura: { camino: 2.6, aldea: 3.4, ciudad: 4 },
+    dura: { camino: 2.6, aldea: 2.5, ciudad: 4 },
     nota: {
       camino: 'Un pergamino se desenrolla sobre el suelo y deja el camino pintado, entre tinta y pétalos de cerezo.',
-      aldea: 'Un dragón de fiesta sube en espiral y el pueblo aparece a su paso, entre faroles.',
+      aldea: 'Dos dragones chiquitos se persiguen alrededor y el pueblo aparece a su paso, con unos pocos faroles.',
       ciudad: 'Un dragón rojo y dorado rodea el lugar en espiral y levanta la ciudad. Al irse, faroles y fuegos artificiales.',
     },
     camino: pergamino, pieza: dragonFiesta,
   },
   maya: {
-    dura: { camino: 2.5, aldea: 3.4, ciudad: 4 },
+    dura: { camino: 2.5, aldea: 2.5, ciudad: 4 },
     nota: {
       camino: 'La selva tapa el trazado. Un jaguar la cruza corriendo, las plantas se abren y quedan sus huellas de luz.',
-      aldea: 'Un calendario de piedra gira en el suelo hasta que encaja, se abre y el pueblo sube desde abajo.',
+      aldea: 'Un aro de piedras gira alrededor de un sol, se abre y el pueblo sube en dos escalones.',
       ciudad: 'Los tres aros de un calendario de piedra giran y encajan. Se abren en gradas y la ciudad sube de a escalones en una luz turquesa.',
     },
     camino: jaguarCamino, pieza: calendario,
   },
   india: {
-    dura: { camino: 2.7, aldea: 3.4, ciudad: 4 },
+    dura: { camino: 2.7, aldea: 2.5, ciudad: 4 },
     nota: {
       camino: 'Un elefante avanza y detrás de él queda el camino, con guirnaldas de flores y polvos de colores.',
-      aldea: 'Un pimpollo de loto crece sobre el agua, se abre y adentro está el pueblo.',
+      aldea: 'Una flor simple crece sobre el agua, abre sus siete pétalos y adentro está el pueblo.',
       ciudad: 'Un loto gigante crece sobre el agua. Al abrirse, la ciudad está adentro, entre polvos de colores.',
     },
     camino: elefanteCamino, pieza: lotoAbre,
   },
   orcos: {
-    dura: { camino: 2.5, aldea: 3.1, ciudad: 3.8 },
+    dura: { camino: 2.5, aldea: 2.3, ciudad: 3.8 },
     nota: {
       camino: 'Dos orcos empujan un tronco con púas que aplasta la tierra y va dejando el camino.',
-      aldea: 'Un martillo de guerra golpea tres veces y el pueblo salta del suelo con cada golpe.',
+      aldea: 'Una maza de madera pega dos veces y el pueblo salta del suelo con cada golpe.',
       ciudad: 'Un martillo de guerra gigante golpea tres veces. Con cada golpe la fortaleza salta un tercio, entre rocas, colmillos y fuego.',
     },
     camino: troncoOrcos, pieza: golpesOrcos,
   },
   elfos: {
-    dura: { camino: 2.5, aldea: 3.4, ciudad: 4 },
+    dura: { camino: 2.5, aldea: 2.5, ciudad: 4 },
     nota: {
       camino: 'Un hada recorre el trazado y a su paso brotan el camino, el pasto, las flores y los hongos.',
-      aldea: 'Cae una semilla de luz, las ramas se trenzan y el pueblo crece adentro como una planta.',
+      aldea: 'Cae una semilla de luz, suben tres tallos finos y el pueblo crece entre ellos.',
       ciudad: 'Cae una semilla de luz y siete ramas suben trenzándose. La ciudad crece adentro como una planta y las ramas se deshacen en hojas.',
     },
     camino: hadaCamino, pieza: semillaElfa,

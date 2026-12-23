@@ -72,13 +72,14 @@ function animas(x, n, r, desde = 0.1, hasta = 0.75, rz = r) {
     o.scale.set(1, 1.7, 1).multiplyScalar(0.026 * Math.sin(u * PI));
   });
 }
+// Los pueblos usan en todas las clases una versión corta y chica de la misma idea, para que la ciudad se sienta más importante.
 function manosTraen(x) {
-  const n = x.nivel === 2 ? 7 : 5, S = x.nivel === 2 ? 1.5 : 1.2, r = x.r;
+  const ciudad = x.nivel === 2, n = ciudad ? 7 : 2, S = ciudad ? 1.5 : 1.3, r = x.r;
   const mano = manos(x, n, x.recorta(HUESO()));
   // El fondo del pozo va por encima del aura de color que tienen las ciudades en el suelo.
   const pozo = lote(x, new THREE.CircleGeometry(1, 40).rotateX(-PI / 2), plano(0x050c09, 0.97), 1), borde = lote(x, new THREE.RingGeometry(0.95, 1.06, 40).rotateX(-PI / 2), plano(0x6dff9a, 0.9), 1);
   x.capa.children.slice(-2).forEach(o => { o.renderOrder = 5; });
-  const raja = grietas(x, 11, r), alma = animas(x, 34, r), tierra = terrones(x, 56, 0x4d4238);
+  const raja = grietas(x, ciudad ? 11 : 5, r), alma = animas(x, ciudad ? 34 : 8, r), tierra = terrones(x, ciudad ? 56 : 20, 0x4d4238);
   const hondo = -(x.h + 0.06);
   // Altura de la pieza: sube desde el fondo, queda en el aire en manos de los muertos y se apoya.
   const altura = k => (k < 0.7 ? hondo + (0.26 - hondo) * tramo(k, 0.27, 0.65) : k < 0.76 ? 0.26 : 0.26 * (1 - lim((k - 0.76) / 0.08) ** 2));
@@ -90,11 +91,11 @@ function manosTraen(x) {
     x.obj.rotation.set(Math.sin(t * 13) * 0.02 * carga, 0, Math.cos(t * 11) * 0.02 * carga);
     if (x.previo) x.previo.position.y = ALTO + hondo * tramo(k, 0.08, 0.32);
     const abre = meseta(k, 0.02, 0.2, 0.84, 0.97);
-    pozo(o => { o.position.y = 0.024; o.scale.setScalar(r * 1.1 * meseta(k, 0.12, 0.3, 0.8, 0.88) + 0.0001); });
-    borde(o => { o.position.y = 0.026; o.scale.setScalar(r * 1.1 * meseta(k, 0.12, 0.3, 0.8, 0.88) + 0.0001); });
+    pozo(o => { if (!ciudad) return; o.position.y = 0.024; o.scale.setScalar(r * 1.1 * meseta(k, 0.12, 0.3, 0.8, 0.88) + 0.0001); });
+    borde(o => { if (!ciudad) return; o.position.y = 0.026; o.scale.setScalar(r * 1.1 * meseta(k, 0.12, 0.3, 0.8, 0.88) + 0.0001); });
     raja(abre);
     alma(k);
-    tierra(i => { const j = i % n, a = ang(j), nace = i < 28 ? 0.03 + azar(j) * 0.1 : 0.37; return { x: Math.sin(a) * r * 1.08, z: Math.cos(a) * r * 1.08, k: (k - nace) / 0.16 }; });
+    tierra(i => { const j = i % n, a = ang(j), nace = i < (ciudad ? 28 : 10) ? 0.03 + azar(j) * 0.1 : 0.37; return { x: Math.sin(a) * r * 1.08, z: Math.cos(a) * r * 1.08, k: (k - nace) / 0.16 }; });
     mano(i => {
       const a = ang(i), brota = tramo(k, 0.02 + azar(i) * 0.1, 0.16 + azar(i) * 0.08), hunde = tramo(k, 0.23, 0.32), trae = tramo(k, 0.325, 0.38), suelta = tramo(k, 0.83, 0.88), seVa = tramo(k, 0.88 + azar(i + 5) * 0.03, 0.985);
       // Primero asoman abiertas, después se meten en el pozo y vuelven agarradas al borde de la pieza.
@@ -164,11 +165,11 @@ function grua(x) {
 }
 
 function obraRomana(x) {
-  const ciudad = x.nivel === 2, r = x.r + 0.07, H = x.h, N = ciudad ? 12 : 8, pisos = ciudad ? 3 : 2, cursos = ciudad ? 8 : 6;
-  const poste = lote(x, new THREE.CylinderGeometry(0.011, 0.014, 1, 6).translate(0, 0.5, 0), mate(MADERA), N), travesano = lote(x, new THREE.BoxGeometry(1, 0.016, 0.022), mate(0xb98a52), N * pisos), cruz = lote(x, new THREE.BoxGeometry(1, 0.011, 0.012), mate(0x7f5a30), N);
-  const tabla = lote(x, new THREE.BoxGeometry(1, 0.012, 1), mate(0xc79a5e), 3), bloque = lote(x, new THREE.BoxGeometry(0.1, 0.06, 0.07), mate(0xf3eee2), ciudad ? 44 : 28);
-  const polvo = lote(x, esfera(), plano(0xe9dcc0, 0.6), 30), papel = lote(x, new THREE.PlaneGeometry(0.035, 0.022), new THREE.MeshBasicMaterial({ color: 0xc8202c, side: THREE.DoubleSide }), 34), hoja = lote(x, new THREE.PlaneGeometry(0.03, 0.02), new THREE.MeshBasicMaterial({ color: 0xf2c84b, side: THREE.DoubleSide }), 34);
-  const gente = legionarios(x, ciudad ? 7 : 5), gr = ciudad ? grua(x) : null;
+  const ciudad = x.nivel === 2, r = x.r + 0.07, H = x.h, N = ciudad ? 12 : 8, pisos = ciudad ? 3 : 2, cursos = ciudad ? 8 : 3;
+  const poste = lote(x, new THREE.CylinderGeometry(0.011, 0.014, 1, 6).translate(0, 0.5, 0), mate(MADERA), ciudad ? N : 0), travesano = lote(x, new THREE.BoxGeometry(1, 0.016, 0.022), mate(0xb98a52), ciudad ? N * pisos : 0), cruz = lote(x, new THREE.BoxGeometry(1, 0.011, 0.012), mate(0x7f5a30), ciudad ? N : 0);
+  const tabla = lote(x, new THREE.BoxGeometry(1, 0.012, 1), mate(0xc79a5e), ciudad ? 3 : 0), bloque = lote(x, new THREE.BoxGeometry(0.1, 0.06, 0.07), mate(0xf3eee2), ciudad ? 44 : 12);
+  const polvo = lote(x, esfera(), plano(0xe9dcc0, 0.6), ciudad ? 30 : 16), papel = lote(x, new THREE.PlaneGeometry(0.035, 0.022), new THREE.MeshBasicMaterial({ color: 0xc8202c, side: THREE.DoubleSide }), ciudad ? 34 : 0), hoja = lote(x, new THREE.PlaneGeometry(0.03, 0.02), new THREE.MeshBasicMaterial({ color: 0xf2c84b, side: THREE.DoubleSide }), ciudad ? 34 : 0);
+  const gente = legionarios(x, ciudad ? 7 : 3), gr = ciudad ? grua(x) : null;
   const lado = 2 * r * Math.sin(PI / N), A0 = 0.16, A1 = 0.78;
   const paso = new THREE.Object3D();
   return (k, t) => {
@@ -190,7 +191,7 @@ function obraRomana(x) {
     // Unos tablones cruzan la obra y van subiendo con ella.
     tabla((o, i) => { if (k < A0 || listo) return; const z = ((i + 0.5) / 3 - 0.5) * 1.8 * r, w = 2.06 * Math.sqrt(Math.max(0, r * r - z * z)); o.position.set(0, h + 0.03, z); o.rotation.y = (azar(i) - 0.5) * 0.1; o.scale.set(w, 1, 0.062); });
     bloque((o, i) => {
-      const u = ((k - A0 + 0.06) / (A1 - A0) - (i / (ciudad ? 44 : 28)) * 0.86) / 0.14;
+      const u = ((k - A0 + 0.06) / (A1 - A0) - (i / (ciudad ? 44 : 12)) * 0.86) / 0.14;
       if (u <= 0 || u >= 1) return;
       const a = i * 2.4, r1 = x.r * (0.3 + azar(i) * 0.6), q = r + 0.35 + (r1 - r - 0.35) * u;
       o.position.set(Math.sin(a) * q, 0.05 + (h + 0.02) * u + Math.sin(u * PI) * 0.5, Math.cos(a) * q); o.rotation.set(u * 5, a, (1 - u) * 3); o.scale.setScalar(Math.min(1, u * 5, (1 - u) * 8 + 0.4) * (ciudad ? 1 : 0.85));
@@ -256,11 +257,11 @@ function medano() {
 }
 
 function arenaEgipcia(x) {
-  const r = x.r, H = x.h, cumbre = H * 1.22 + 0.1;
+  const ciudad = x.nivel === 2, r = x.r, H = x.h, cumbre = H * (ciudad ? 1.22 : 1) + (ciudad ? 0.1 : 0.03);
   const duna = lote(x, medano(), mate(ARENA, { roughness: 1, flatShading: false }), 1), grano = lote(x, new THREE.OctahedronGeometry(1, 0), mate(0xf3d999, { emissive: 0x6a4e18, emissiveIntensity: 0.4 }), 170);
-  const sol = lote(x, new THREE.CylinderGeometry(0.2, 0.2, 0.035, 28).rotateX(PI / 2), mate(0xffcf40, { metalness: 0.5, roughness: 0.3, emissive: 0xff9a10, emissiveIntensity: 0.75 }), 1), rayo = lote(x, new THREE.ConeGeometry(0.03, 0.13, 4).translate(0, 0.29, 0), mate(0xffe08a, { emissive: 0xffa820, emissiveIntensity: 0.8 }), 12);
-  const haz = lote(x, new THREE.CylinderGeometry(0.17, 1, 1, 32, 1, true).translate(0, 0.5, 0), brillo(0xffd36a, 0.2), 1), aro = lote(x, new THREE.RingGeometry(0.86, 1, 48).rotateX(-PI / 2), brillo(0xffe28a, 0.9), 2);
-  const chispa = lote(x, new THREE.OctahedronGeometry(1, 0), plano(0xfff0b0), 26);
+  const sol = lote(x, new THREE.CylinderGeometry(0.2, 0.2, 0.035, 28).rotateX(PI / 2), mate(0xffcf40, { metalness: 0.5, roughness: 0.3, emissive: 0xff9a10, emissiveIntensity: 0.75 }), ciudad ? 1 : 0), rayo = lote(x, new THREE.ConeGeometry(0.03, 0.13, 4).translate(0, 0.29, 0), mate(0xffe08a, { emissive: 0xffa820, emissiveIntensity: 0.8 }), ciudad ? 12 : 0);
+  const haz = lote(x, new THREE.CylinderGeometry(0.17, 1, 1, 32, 1, true).translate(0, 0.5, 0), brillo(0xffd36a, 0.2), ciudad ? 1 : 0), aro = lote(x, new THREE.RingGeometry(0.86, 1, 48).rotateX(-PI / 2), brillo(0xffe28a, 0.9), ciudad ? 2 : 0);
+  const chispa = lote(x, new THREE.OctahedronGeometry(1, 0), plano(0xfff0b0), ciudad ? 26 : 8);
   const alto = H + 0.75;
   return (k, t) => {
     const crece = tramo(k, 0.06, 0.36), vacia = tramo(k, 0.44, 0.84);
@@ -270,6 +271,7 @@ function arenaEgipcia(x) {
     // La arena se junta en un médano y después se escurre desde arriba: la ciudad aparece por la punta.
     duna(o => { const w = r * (0.7 + 0.75 * crece + 0.3 * vacia); o.position.y = 0.002 - vacia * 0.02; o.rotation.y = -k * 2.4; o.scale.set(w * Math.min(1, k * 14), Math.max(0.0001, cumbre * crece * (1 - vacia)), w * Math.min(1, k * 14)); });
     grano((o, i) => {
+      if (!ciudad && i % 3) return;
       const a0 = i * 2.4;
       if (i < 100) {
         // Remolino que trae la arena desde afuera.
@@ -343,28 +345,28 @@ function escarabajoCamino(x) {
 
 export const APARICIONES = {
   muertos: {
-    dura: { camino: 2.4, aldea: 3.2, ciudad: 3.8 },
+    dura: { camino: 2.4, aldea: 2.5, ciudad: 3.8 },
     nota: {
       camino: 'Manos de esqueleto rompen la tierra de a pares y tiran del camino hasta sacarlo.',
-      aldea: 'El suelo se raja con luz verde, asoman las manos, se hunden y vuelven cargando el pueblo.',
+      aldea: 'Dos manos de esqueleto asoman, se hunden y vuelven con el pueblo agarrado de los costados.',
       ciudad: 'Siete manos abren un pozo y suben la ciudad en alto. La apoyan, la sueltan y vuelven a la tumba.',
     },
     camino: manosCamino, pieza: manosTraen,
   },
   roma: {
-    dura: { camino: 2.6, aldea: 3.2, ciudad: 4 },
+    dura: { camino: 2.6, aldea: 2.4, ciudad: 4 },
     nota: {
       camino: 'Una columna de legionarios marcha y las losas van cayendo en su lugar detrás de ella.',
-      aldea: 'Los legionarios arman un andamio y levantan el pueblo hilera por hilera.',
+      aldea: 'Tres legionarios levantan el pueblo en tres tandas, pasándose los bloques.',
       ciudad: 'Andamios, bloques de mármol y una grúa. Al terminar, el andamio cae y los legionarios festejan.',
     },
     camino: marchaRomana, pieza: obraRomana,
   },
   egipto: {
-    dura: { camino: 2.6, aldea: 3.2, ciudad: 3.8 },
+    dura: { camino: 2.6, aldea: 2.4, ciudad: 3.8 },
     nota: {
       camino: 'Un escarabajo sagrado empuja una bola de sol que barre la arena y descubre el camino. Al final sale volando.',
-      aldea: 'El viento junta un médano bajo el disco del sol. La arena se escurre y el pueblo queda a la vista.',
+      aldea: 'Un remolino junta un médano bajo. La arena se escurre y el pueblo queda a la vista.',
       ciudad: 'El sol baja un haz de luz, se levanta un médano enorme y al escurrirse aparece la ciudad.',
     },
     camino: escarabajoCamino, pieza: arenaEgipcia,

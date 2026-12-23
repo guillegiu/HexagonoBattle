@@ -357,6 +357,21 @@ export const sonido = {
   aparicion: con((civ, tipo, d) => {
     const r = Math.random, camino = tipo === 'camino', toque = (t, vol) => setTimeout(() => archivo('impacto', vol), t * 1000);
     const asienta = tipo === 'ciudad' ? 0.9 : 0.6;
+    // Los pueblos suenan cortos y livianos: pocos golpes y tres notas al terminar.
+    if (tipo === 'aldea') {
+      const seco = (t, f, vol = 0.24) => golpe(d * t, 0.14, { vol, f, q: 1, filtro: 'lowpass', hasta: f * 0.35 });
+      const notas = { muertos: [147, 175, 220], roma: [392, 494, 587], egipto: [587, 740, 880], china: [784, 880, 1047], maya: [330, 392, 494], india: [740, 880, 1175], orcos: [110, 123, 165], elfos: [1047, 1319, 1568] }[civ];
+      if (civ === 'muertos') { for (let i = 0; i < 9; i++) golpe(d * (0.04 + i * 0.08), 0.035, { vol: 0.15, f: 1300 + r() * 1700, q: 5 }); seco(0.37, 240); }
+      else if (civ === 'roma') for (let i = 0; i < 9; i++) { const t = 0.18 + i * 0.065; tono(1500 + r() * 700, d * t, 0.07, { tipo: 'triangle', vol: 0.05 }); golpe(d * t, 0.03, { vol: 0.1, f: 2600, q: 3 }); }
+      else if (civ === 'egipto') { golpe(0, d * 0.45, { vol: 0.12, f: 1200, q: 0.9, hasta: 3000 }); golpe(d * 0.42, d * 0.4, { vol: 0.12, f: 3600, q: 0.6, filtro: 'highpass', hasta: 1800 }); }
+      else if (civ === 'china') for (let i = 0; i < 8; i++) { seco(0.05 + i * 0.075, 260, 0.18); if (i % 3 === 0) golpe(d * (0.05 + i * 0.075), 0.2, { vol: 0.05, f: 6200, q: 0.8, filtro: 'highpass' }); }
+      else if (civ === 'maya') { golpe(0, d * 0.32, { vol: 0.18, f: 260, q: 1.6, hasta: 380 }); for (const t of [0.31, 0.46, 0.64]) seco(t, 380); }
+      else if (civ === 'india') { tono(293.7, 0, d * 0.7, { tipo: 'triangle', vol: 0.05 }); golpe(d * 0.44, 0.5, { vol: 0.14, f: 800, q: 0.6, hasta: 2600 }); }
+      else if (civ === 'orcos') for (const t of [0.26, 0.56]) { golpe(d * t, 0.3, { vol: 0.38, f: 420, q: 0.8, filtro: 'lowpass', hasta: 90 }); tono(150, d * t, 0.16, { tipo: 'triangle', vol: 0.13, hasta: 80 }); }
+      else { tono(1568, 0, d * 0.12, { tipo: 'sine', vol: 0.06, hasta: 620 }); [523, 659, 784, 880].forEach((f, i) => tono(f, d * (0.2 + i * 0.12), 0.6, { tipo: 'triangle', vol: 0.06 })); }
+      notas.forEach((f, i) => tono(f, d * 0.8 + i * 0.08, 0.5, { tipo: 'triangle', vol: 0.09 }));
+      return;
+    }
     if (civ === 'muertos') {
       // Tierra que se rompe, huesos que crujen y un lamento grave.
       golpe(0, d * 0.7, { vol: 0.3, f: 90, q: 0.8, filtro: 'lowpass', hasta: 170 });
