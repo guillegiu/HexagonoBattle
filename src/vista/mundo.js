@@ -1017,6 +1017,16 @@ export class Mundo {
     this.ctl.target.set(x, 0.1, z);
   }
 
+  // Vista general desde una dirección (x, y, z) y a cierta distancia, más lejos en pantallas angostas.
+  // En una pantalla vertical se puede mirar desde otro costado (parado: x, z).
+  mirarDesde(x, y, z, dist, parado) {
+    if (parado && this.cam.aspect < 0.9) [x, z] = parado;
+    const lejos = dist * Math.min(2.1, Math.max(1, 1.25 / this.cam.aspect));
+    this.ctl.maxDistance = Math.max(this.ctl.maxDistance, lejos);
+    this.cam.position.set(x, y, z).setLength(lejos);
+    this.ctl.target.set(0, 0, 0);
+  }
+
   // Bandidos de prueba sobre casillas reales, con los actuales primero para comparar.
   galeriaBloqueos() {
     const { poner, cartel, hex } = this.mesaMuestra();
@@ -1044,6 +1054,7 @@ export class Mundo {
     this.ponerNiebla();
   }
   sacarMar() {
+    if (this.otroMar && this.otroMar.vista) this.ctl.maxDistance = 22 * (1 + this.lejania() * 0.55);
     if (!this.otroMar) return;
     this.otroMar.quitar();
     this.otroMar = null;

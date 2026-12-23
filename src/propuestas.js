@@ -66,7 +66,6 @@ export const PROPUESTAS = [
     ['Clima', 2, 'Lluvia sobre el bosque, nieve en la montaña y arcoíris después de un doble.'],
     ['Festejo de cosecha', 1, 'Cuando sale tu número, la casilla reacciona: caen troncos, saltan ovejas, chispea el mineral.'],
     ['Frases de cada imperio', 2, 'Una voz corta al fundar, al ganar un logro y al ser saqueado. Usa créditos de sonido.'],
-    ['Música que crece', 2, 'La canción suma instrumentos cuando alguien queda a dos puntos de ganar.'],
     ['Más caritas', 1, 'Sorpresa, aplauso, dormido y "apurate", con la cara de cada imperio.'],
   ] },
 ];

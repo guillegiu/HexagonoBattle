@@ -36,7 +36,9 @@ function sonarSkin(grupo) {
 }
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 // Cada navegador hace sonar lo que ve construirse: la aparición de su imperio o, si cae, el golpe.
-mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dura); else sonido[tipo === 'aldea' ? 'pueblo' : tipo](); };
+// En Assets se puede oír la animación con otro sonido, sin cambiar el de las partidas.
+const muestraNace = {};
+mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dura, muestraNace.estado === mundo.estado && muestraNace.tipo === tipo ? muestraNace.sonido : null); else sonido[tipo === 'aldea' ? 'pueblo' : tipo](); };
 // En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
 mundo.oceano.alSonar = que => { const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
 let e = null;
@@ -160,7 +162,10 @@ function muestra(que, v) {
   }
   else if (que === 'mar') {
     if (v.nueva) { mundo.girarSolo(false); mundo.construir(partidaPorGanar('egipto').e); mundo.camaraInicial(); }
+    const lejos = mundo.otroMar && mundo.otroMar.vista;
     mundo.cambiarMar(v.id === 'actual' ? null : v.id);
+    // Hay mares que se entienden de lejos, como la tortuga: la vista se aleja, y vuelve al salir.
+    if (mundo.otroMar && mundo.otroMar.vista) mundo.mirarDesde(...mundo.otroMar.vista); else if (lejos) mundo.camaraInicial();
   }
   else if (que === 'kraken') mundo.oceano.llamar('kraken', mundo.cam, v);
   else if (que === 'aparicion') probarAparicion(v);
@@ -202,7 +207,7 @@ function islaDeCiudades(civ) {
 
 // Muestra de las apariciones: una esquina libre en el medio de la isla donde se construye lo elegido.
 let pruebaNace = 0;
-async function probarAparicion({ civ, tipo, modo }) {
+async function probarAparicion({ civ, tipo, modo, sonido: otro }) {
   const yo = ++pruebaNace, d = R.crearPartida({ civ, bots: 2, todosBots: true });
   // Una esquina con bosque, lejos de la costa y de la amenaza, y un camino que sale hacia el costado.
   const T = v => v.casillas.map(c => d.casillas[c]), dentro = v => v.casillas.length === 3 && v.vecinos.every(n => d.vertices[n].casillas.length === 3);
@@ -218,6 +223,7 @@ async function probarAparicion({ civ, tipo, modo }) {
   if (tipo === 'camino' || tipo === 'ciudad') poner('aldea');
   if (tipo === 'ciudad') poner('camino');
   mundo.girarSolo(false);
+  Object.assign(muestraNace, { estado: d, tipo, sonido: otro });
   mundo.construir(d, null, { grande: true, semilla: 7 });
   mundo.tematico = modo !== 'hoy';
   mundo.mirarPunto(tipo === 'aldea' || tipo === 'ciudad' ? v : { x: (v.x * 2 + w.x) / 3, z: (v.z * 2 + w.z) / 3 }, (tipo === 'camino' ? 2.5 : 3.5) * (innerWidth < innerHeight ? 1.25 : 1));
@@ -329,7 +335,7 @@ function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBo
 }
 
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
-function armarMapa() { mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; }
+function armarMapa() { sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; }
 
 function nueva() {
   reiniciar();
@@ -666,19 +672,32 @@ function marcar() {
   return mundo.marcar(e, {}, null);
 }
 
+// La música acompaña: se pone tensa cuando alguien queda a dos puntos, y suena un aviso cuando queda a uno.
+// De los rivales solo cuentan los puntos a la vista, para no delatar sus monumentos.
+const avisados = new Set();
+function ambientar() {
+  if (e.fase === 'fin') { if (!cine) sonido.musica.momento('menu'); return; }
+  const falta = e.jugadores.map(p => R.puntosMeta(e) - R.puntos(e, p.id, p.id === YO));
+  sonido.musica.momento(Math.min(...falta) <= 2 ? 'final' : 'partida');
+  const nuevos = e.jugadores.filter((p, i) => falta[i] <= 1 && !avisados.has(p.id));
+  for (const p of nuevos) avisados.add(p.id);
+  if (nuevos.length) sonido.alerta();
+}
+
 // Dibuja el estado en este navegador.
 function pintar() {
   const gana = e.fase === 'fin' && !finSonado;
   if (gana) { finSonado = true; cine = true; }
   mundo.sincronizar(e, true, gana ? e.final : null);
   marcar();
+  ambientar();
   ui.pintar(e, contexto());
   // Si alguien acaba de saquearte, se muestra qué carta se llevó.
   const robo = e.ultimoRobo;
   if (robo && robo.n !== roboVisto) {
     roboVisto = robo.n;
+    sonido.saqueo(robo.victima === YO);
     if (robo.victima === YO) {
-      sonido.bandidos();
       ui.robado(e.jugadores[robo.ladron], robo.recurso);
       pausaRobo = true;
     } else if (robo.ladron !== YO) ui.saqueo(e.jugadores[robo.ladron], e.jugadores[robo.victima]);
@@ -736,7 +755,7 @@ async function festejar() {
     if (golpeo || id !== partida) return;
     golpeo = true;
     sonido.golpeFinal();
-    sonido.victoria(g.civ);
+    sonido.victoria(g.civ, g.id === YO);
     ui.victoriaGolpe();
   };
   const total = (previa() + TRAMOS.conquista) * 1000;

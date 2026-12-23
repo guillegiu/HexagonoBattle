@@ -8,30 +8,79 @@ try { callado = localStorage.getItem('imperios-sonido') === 'no'; } catch { /* s
 
 const VOLUMEN = 0.55;
 
-// Música de fondo: public/musica/fondo.mp3, en bucle. Tiene su propio volumen y su propio apagado.
-let pista = null;
-let musicaVol = 0.35;
+// Música de fondo: archivos de public/musica. Cada momento tiene su lista y las pistas se cruzan de a poco.
+// Tiene su propio volumen y su propio apagado.
+const LISTAS = { menu: ['menu'], partida: ['fondo', 'partida2'], final: ['final'] };
+const CRUCE = 3;
+// Volumen con el que se emparejaron los temas de los imperios: siguen al control de la música.
+const NORMAL = 0.35;
+let musicaVol = NORMAL;
 let musicaOff = false;
+let efectosVol = 1;
 try {
   const v = parseFloat(localStorage.getItem('imperios-musica-vol'));
   if (v >= 0 && v <= 1) musicaVol = v;
   musicaOff = localStorage.getItem('imperios-musica') === 'no';
+  const f = parseFloat(localStorage.getItem('imperios-efectos-vol'));
+  if (f >= 0 && f <= 1) efectosVol = f;
 } catch { /* sin almacenamiento */ }
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+const volEfecto = v => Math.min(1, v * efectosVol);
+const volTema = v => (musicaOff ? 0 : Math.min(1, v * musicaVol / NORMAL));
 
-function sonarMusica() {
-  if (musicaOff || musicaVol <= 0) { if (pista) pista.pause(); return; }
-  if (!pista) {
-    pista = new Audio('/musica/fondo.mp3');
-    pista.loop = true;
+let momento = 'menu', sonando = null, saliendo = [], latido = 0, antes = 0, baja = 1;
+const bajas = new Set();
+function siguiente() {
+  const lista = LISTAS[momento], i = sonando ? lista.indexOf(sonando.nombre) : -1;
+  const nombre = i >= 0 ? lista[(i + 1) % lista.length] : lista[Math.floor(Math.random() * lista.length)];
+  if (sonando) saliendo.push(sonando);
+  const a = new Audio(`/musica/${nombre}.mp3`);
+  a.addEventListener('ended', () => { if (sonando && sonando.a === a) siguiente(); });
+  // La primera arranca a su volumen; las que siguen entran mientras se va la anterior.
+  sonando = { a, nombre, momento, nivel: sonando ? 0 : 1 };
+  a.volume = musicaVol * baja * sonando.nivel;
+  a.play().catch(() => {});
+}
+function pulso() {
+  const ahora = performance.now(), dt = Math.min(1.5, (ahora - antes) / 1000);
+  antes = ahora;
+  const meta = Math.min(1, ...[...bajas].map(b => b.nivel));
+  baja += Math.max(-dt * 4, Math.min(dt * 0.8, meta - baja));
+  if (sonando) {
+    if (sonando.a.duration - sonando.a.currentTime < CRUCE) siguiente();
+    sonando.nivel = Math.min(1, sonando.nivel + dt / CRUCE);
+    sonando.a.volume = musicaVol * baja * sonando.nivel;
   }
-  pista.volume = musicaVol;
-  if (pista.paused) pista.play().catch(() => {});
+  saliendo = saliendo.filter(s => {
+    s.nivel -= dt / CRUCE;
+    if (s.nivel <= 0) { s.a.pause(); return false; }
+    s.a.volume = musicaVol * baja * s.nivel;
+    return true;
+  });
+}
+function sonarMusica() {
+  if (musicaOff || musicaVol <= 0) {
+    clearInterval(latido); latido = 0;
+    if (sonando) sonando.a.pause();
+    for (const s of saliendo) s.a.pause();
+    saliendo = [];
+    return;
+  }
+  if (!latido) { antes = performance.now(); latido = setInterval(pulso, 60); }
+  if (!sonando || sonando.momento !== momento) siguiente();
+  else if (sonando.a.paused && !sonando.a.ended) sonando.a.play().catch(() => {});
 }
 
 const musica = {
   get volumen() { return musicaVol; },
   get apagada() { return musicaOff; },
+  get pista() { return sonando && !sonando.a.paused ? sonando.nombre : null; },
+  // Qué se está viviendo: 'menu', 'partida' o 'final' (alguien está por ganar).
+  momento(m) {
+    if (m === momento) return;
+    momento = m;
+    if (latido) sonarMusica();
+  },
   fijar(v) {
     musicaVol = Math.max(0, Math.min(1, Number(v) || 0));
     guardar('imperios-musica-vol', String(musicaVol));
@@ -52,7 +101,7 @@ function activar() {
   if (!AC) return;
   ctx = new AC();
   maestro = ctx.createGain();
-  maestro.gain.value = callado ? 0 : VOLUMEN;
+  maestro.gain.value = callado ? 0 : VOLUMEN * efectosVol;
   maestro.connect(ctx.destination);
   blanco = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = blanco.getChannelData(0);
@@ -150,7 +199,7 @@ const grabados = {};
 function archivo(nombre, vol = 0.5) {
   if (callado) return;
   const a = grabados[nombre] || (grabados[nombre] = new Audio(`/sonidos/${nombre}.mp3`));
-  a.volume = vol;
+  a.volume = volEfecto(vol);
   a.currentTime = 0;
   a.play().catch(() => {});
 }
@@ -165,7 +214,7 @@ function puerto() {
   for (const a of delPuerto) a.pause();
   const audios = delPuerto = ['puerto-1', 'puerto-2'].map(n => {
     const a = new Audio(`/sonidos/${n}.mp3`);
-    a.volume = 0.6;
+    a.volume = volEfecto(0.6);
     return a;
   });
   for (const a of audios) a.play().catch(() => {});
@@ -184,7 +233,7 @@ function material(r, propio = null) {
   for (const a of delPuerto) a.pause();
   const a = ambiente = new Audio(`/sonidos/${propio || 'res-' + r}.mp3`);
   // La arcilla está grabada más baja que el resto: suena al doble.
-  a.volume = propio ? (FUERTES.has(propio) ? 0.5 : 0.9) : r === 'arcilla' ? 1 : 0.5;
+  a.volume = volEfecto(propio ? (FUERTES.has(propio) ? 0.5 : 0.9) : r === 'arcilla' ? 1 : 0.5);
   a.play().catch(() => {});
   // El del trigo es muy corto (menos de un segundo): suena dos veces seguidas.
   if (r === 'grano' && !propio) {
@@ -201,11 +250,34 @@ function material(r, propio = null) {
     }, 60);
   }, propio ? 3600 : 3000);
 }
-// Baja la música un rato para que se luzca un efecto largo.
-function bajarMusica(seg) {
-  if (!pista || pista.paused) return;
-  pista.volume = musicaVol * 0.25;
-  setTimeout(() => { if (pista) pista.volume = musicaVol; }, seg * 1000);
+// Baja la música un rato para que se luzca otro sonido. Devuelve cómo soltarla antes de tiempo.
+function bajarMusica(seg, nivel = 0.25) {
+  const b = { nivel };
+  bajas.add(b);
+  setTimeout(() => bajas.delete(b), seg * 1000);
+  return () => bajas.delete(b);
+}
+// Tema de un imperio (public/sonidos/victoria-<civ>.mp3): suena tantos segundos y se va bajando. Hay uno por vez.
+// Si falta el archivo suena el hecho por código.
+function cantar(civ, vol, seg, demora = 0) {
+  if (muestraActual) muestraActual.cortar();
+  muestraActual = null;
+  if (!civ || !volTema(vol)) return;
+  const a = new Audio(`/sonidos/victoria-${civ}.mp3`), yo = muestraActual = {};
+  a.volume = volTema(vol);
+  let soltar = () => {}, fin = 0;
+  const entrar = setTimeout(() => {
+    a.play().catch(() => { if (muestraActual === yo) (TEMAS[civ] ? tema(civ) : sonido.fanfarria()); });
+    fin = setTimeout(() => yo.cortar(), seg * 1000);
+  }, demora * 1000);
+  yo.cortar = () => {
+    clearTimeout(entrar); clearTimeout(fin); soltar();
+    if (muestraActual === yo) muestraActual = null;
+    const paso = a.volume / 8, irse = setInterval(() => {
+      if (a.volume <= paso + 0.001) { a.pause(); clearInterval(irse); } else a.volume -= paso;
+    }, 50);
+  };
+  return s => { soltar = s; };
 }
 // Acorde de metales: varias sierras apenas desafinadas.
 function metal(notas, t0, dur, vol = 0.07) {
@@ -251,18 +323,24 @@ export const SONIDOS_SKIN = {
 // Las que esperan revisión en Assets: varias por skin, cada una con su archivo y su nombre. La elegida pasa a la lista de arriba.
 // Por ejemplo: { bandidos: { tornado: [['bandido-tornado-2', 'Rugido grave']] } }.
 export const SONIDOS_PROPUESTOS = {};
+// Lo mismo para lo que suena al construir, por imperio y pieza.
+// Por ejemplo: { 'roma-ciudad': [['nacer-roma-ciudad-2', 'Bloques de mármol']] }.
+export const NACER_PROPUESTOS = {};
 // Grabados más fuerte que el resto: suenan a la mitad para quedar parejos.
 const FUERTES = new Set(['hex-corral', 'hex-zombis', 'hex-volcan', 'hex-ovni', 'hex-gusano', 'bandido-tormenta', 'bandido-helada']);
 // Prueba de un archivo entero, sin recortes. Tocar el mismo otra vez lo corta; con null se corta el que suene.
 let enPrueba = null;
 function probar(nombre) {
   const igual = enPrueba && enPrueba.nombre === nombre && !enPrueba.a.paused && !enPrueba.a.ended;
-  if (enPrueba) enPrueba.a.pause();
+  if (enPrueba) { enPrueba.a.pause(); enPrueba.soltar(); }
   enPrueba = null;
   if (!nombre || igual) return;
-  const a = new Audio(`/sonidos/${nombre}.mp3`);
+  const a = new Audio(nombre.includes('/') ? `/${nombre}.mp3` : `/sonidos/${nombre}.mp3`);
   a.volume = 0.6;
-  enPrueba = { nombre, a };
+  const b = { nivel: 0.05 };
+  bajas.add(b);
+  enPrueba = { nombre, a, soltar: () => bajas.delete(b) };
+  a.addEventListener('ended', enPrueba.soltar);
   a.play().catch(() => {});
 }
 
@@ -273,8 +351,15 @@ export const sonido = {
   alternar() {
     callado = !callado;
     try { localStorage.setItem('imperios-sonido', callado ? 'no' : 'si'); } catch { /* sin almacenamiento */ }
-    if (maestro) maestro.gain.value = callado ? 0 : VOLUMEN;
+    if (maestro) maestro.gain.value = callado ? 0 : VOLUMEN * efectosVol;
     return callado;
+  },
+  // Volumen de los efectos, de 0 a 1. Los temas de los imperios van con el de la música.
+  get volumen() { return efectosVol; },
+  fijar(v) {
+    efectosVol = Math.max(0, Math.min(1, Number(v) || 0));
+    guardar('imperios-efectos-vol', String(efectosVol));
+    if (maestro && !callado) maestro.gain.value = VOLUMEN * efectosVol;
   },
   clic: con(() => golpe(0, 0.04, { vol: 0.12, f: 2600, q: 2 })),
   // Los tiempos acompañan los rebotes de los dados en pantalla.
@@ -403,8 +488,21 @@ export const sonido = {
     else if (que === 'barco') for (let i = 0; i < 7; i++) golpe(i * 0.07 + r() * 0.05, 0.09, { vol: 0.24, f: 500 + r() * 900, q: 2.5 });
     else golpe(0, 1.2, { vol: 0.24, f: 800, q: 0.6, filtro: 'lowpass', hasta: 80 });
   }),
-  // Aparición temática de una pieza nueva. d es cuánto dura; los golpes van a la par de apariciones.js.
-  aparicion: con((civ, tipo, d) => {
+  // Aparición temática de una pieza nueva: la grabación de cada imperio, pensada para durar lo que su animación.
+  // Si falta el archivo suena la versión hecha por código, con d de duración.
+  aparicion(civ, tipo, d, otro) {
+    if (callado) return;
+    const a = new Audio(`/sonidos/${otro || `nacer-${civ}-${tipo}`}.mp3`);
+    a.volume = volEfecto(0.7);
+    a.addEventListener('error', () => sonido.aparicionCodigo(civ, tipo, d), { once: true });
+    a.play().catch(() => {});
+  },
+  // Carta recién comprada: el destello va con la vuelta, a los `vuelta` segundos. El monumento suena desde el principio.
+  descubrir(tipo, vuelta) {
+    if (tipo === 'monumento') { bajarMusica(4, 0.25); archivo('monumento', 0.75); }
+    else setTimeout(() => archivo('descubrir', 0.55), vuelta * 1000);
+  },
+  aparicionCodigo: con((civ, tipo, d) => {
     const r = Math.random, camino = tipo === 'camino', toque = (t, vol) => setTimeout(() => archivo('impacto', vol), t * 1000);
     const asienta = tipo === 'ciudad' ? 0.9 : 0.6;
     // Los pueblos suenan cortos y livianos: pocos golpes y tres notas al terminar.
@@ -489,25 +587,23 @@ export const sonido = {
   // Una loseta que cae al dar la vuelta, en la conquista de la isla.
   loseta: con(() => golpe(0, 0.13, { vol: 0.2, f: 240 + Math.random() * 160, q: 0.8, filtro: 'lowpass', hasta: 90 })),
   fuego: con(() => { golpe(0, 0.35, { vol: 0.13, f: 500 + Math.random() * 500, q: 0.8, hasta: 160 }); for (let i = 0; i < 4; i++) golpe(0.12 + Math.random() * 0.4, 0.04, { vol: 0.05, f: 3500, q: 2 }); }),
-  // Final de partida: suena la música de victoria de la civilización que ganó (public/sonidos/victoria-<civ>.mp3).
-  // Si el archivo falta, queda la fanfarria hecha por código.
-  victoria(civ) {
-    if (callado) return;
-    bajarMusica(7);
-    const a = new Audio(`/sonidos/victoria-${civ}.mp3`);
-    a.volume = 0.7;
-    a.play().catch(() => (TEMAS[civ] ? tema(civ) : sonido.fanfarria()));
+  // Final de partida: el que gana oye el tema de su imperio con la gente festejando; los demás, su derrota y después el tema del ganador, más bajo.
+  victoria(civ, gano = true) {
+    const soltar = bajarMusica(gano ? 7 : 10, 0.08);
+    archivo(gano ? 'vitoreo' : 'derrota', gano ? 0.5 : 0.7);
+    const al = cantar(civ, gano ? 0.85 : 0.4, 6.5, gano ? 0 : 3.8);
+    if (al) al(soltar);
   },
-  // Al elegir un imperio en el menú suena su música. Con null se corta la que esté sonando.
-  muestra(civ) {
-    if (muestraActual) { muestraActual.pause(); muestraActual = null; }
-    if (!civ || callado) return;
-    bajarMusica(6);
-    const a = muestraActual = new Audio(`/sonidos/victoria-${civ}.mp3`);
-    a.volume = 0.6;
-    // Si falta el archivo suena el tema hecho por código, salvo que ya se haya elegido otro imperio.
-    a.play().catch(() => { if (muestraActual === a && TEMAS[civ]) tema(civ); });
+  // Al elegir un imperio en el menú suena su tema. Suave es para la ficha de un jugador: dos segundos y bajito.
+  // Con null se corta el que esté sonando.
+  muestra(civ, suave = false) {
+    const al = cantar(civ, suave ? 0.28 : 0.55, suave ? 2 : 6.5);
+    if (al) al(suave ? bajarMusica(2, 0.45) : bajarMusica(6));
   },
+  // Momentos de la partida, con su grabación.
+  inicio() { bajarMusica(3.5, 0.3); archivo('inicio', 0.6); },
+  saqueo(mio) { archivo('saqueo', mio ? 0.85 : 0.4); },
+  alerta() { bajarMusica(3, 0.2); archivo('alerta', 0.6); },
   fanfarria: con(() => {
     const DO = [262, 330, 392, 523], FA = [349, 440, 523, 698], SOL = [392, 494, 587, 784], LAm = [220, 330, 440, 523];
     for (const t of [0, 0.3, 0.45, 0.6]) timbal(t, 0.4);
@@ -520,5 +616,4 @@ export const sonido = {
     for (const [f, t] of [[1047, 3.6], [1319, 3.85], [1568, 4.1], [2093, 4.35], [1568, 4.7], [2093, 5.05]]) tono(f, t, 0.9, { tipo: 'triangle', vol: 0.1 });
     for (let i = 0; i < 10; i++) golpe(3.55 + i * 0.05, 0.4, { vol: 0.05, f: 7000, q: 0.5, filtro: 'highpass' });
   }),
-  derrota: con(() => { for (const [f, t] of [[392, 0], [349, 0.28], [311, 0.56], [262, 0.84]]) tono(f, t, 0.5, { tipo: 'triangle', vol: 0.16 }); }),
 };
