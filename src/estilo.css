@@ -1704,6 +1704,14 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 }
 .apanel.fijo { width: min(740px, calc(100vw - 24px)); }
 .apanel.fijo.min { width: max-content; }
+.songrupo h4 { margin: 4px 0 6px; font: 600 15px Georgia, serif; color: #f6d98a; }
+.sonlista { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.sonlista article { display: grid; gap: 5px; padding: 6px; text-align: center; background: rgba(255, 255, 255, 0.05); border: 1px solid #6b5a3c; border-radius: 8px; }
+.sonlista article.falta { opacity: 0.6; }
+.sonlista img { width: 100%; aspect-ratio: 264 / 190; border-radius: 6px; background: linear-gradient(#3f86a8, #2a5d7c); }
+.sonlista b { font-size: 13.5px; }
+.sonlista .achips { justify-content: center; align-items: center; }
+.sonlista .achips span { font-size: 12.5px; opacity: 0.8; }
 
 /* ---- Celular más simple: menos cosas en el panel, y las reacciones ordenadas debajo de cada jugador. */
 .solocel { display: none; }

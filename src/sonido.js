@@ -220,6 +220,25 @@ const TEMAS = {
 };
 const tema = con(civ => TEMAS[civ]());
 
+// Sonidos propios de las skins, por grupo (terreno o 'bandidos') y variante: archivos de public/sonidos.
+// Por ahora solo se escuchan en Assets > Sonidos; en la partida siguen sonando los originales.
+export const SONIDOS_SKIN = {
+  bandidos: { goblins: 'bandido-goblins', incendio: 'bandido-incendio', toxica: 'bandido-toxica', aranas: 'bandido-aranas', lobos: 'bandido-lobos', selva: 'bandido-selva' },
+  pradera: { corral: 'hex-corral', zombis: 'hex-zombis' },
+};
+// Prueba de un archivo entero, sin recortes. Tocar el mismo otra vez lo corta; con null se corta el que suene.
+let enPrueba = null;
+function probar(nombre) {
+  const igual = enPrueba && enPrueba.nombre === nombre && !enPrueba.a.paused && !enPrueba.a.ended;
+  if (enPrueba) enPrueba.a.pause();
+  enPrueba = null;
+  if (!nombre || igual) return;
+  const a = new Audio(`/sonidos/${nombre}.mp3`);
+  a.volume = 0.6;
+  enPrueba = { nombre, a };
+  a.play().catch(() => {});
+}
+
 export const sonido = {
   activar,
   musica,
@@ -281,6 +300,7 @@ export const sonido = {
   ver: con(() => { tono(1245, 0, 0.09, { vol: 0.08 }); tono(1661, 0.05, 0.14, { vol: 0.07 }); }),
   material,
   puerto,
+  probar,
   // Suspenso de la jugada final: un grave que sube y latidos cada vez más seguidos, hasta el golpe.
   suspenso: con(seg => {
     bajarMusica(seg + 1);

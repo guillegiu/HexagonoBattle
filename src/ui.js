@@ -3,7 +3,7 @@
 import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, META_MIN, META_MAX, SEGUNDOS, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, colorDe, CARITAS } from './juego/consts.js';
 import { puntosPuerto, puntos, totalRes, rutaMasLarga, tasa, puertosDe, cuenta, caminosDe, valeBanco, limpiarLote, puedePagar } from './juego/reglas.js';
 import { REPARTO, SECUENCIA } from './juego/tablero.js';
-import { sonido } from './sonido.js';
+import { sonido, SONIDOS_SKIN } from './sonido.js';
 import { fuente, sinImagen } from './laminas.js';
 import { vitrina } from './vista/vitrina.js';
 import { MARCOS3D, ponerMarcos3d } from './vista/marcos3d.js';
@@ -439,9 +439,10 @@ export function crearUI(h) {
     else if (a === 'tallaciv') { as.tallaciv = v; sonido.clic(); verTallas(true); pintarCapa(); }
     else if (a === 'krakenver') { sonido.clic(); if (innerWidth < 760) { as.min = true; pintarCapa(); } h.muestra('kraken'); }
     else if (a === 'marver') { as.mar = v; sonido.clic(); h.muestra('mar', { id: v }); pintarCapa(); }
+    else if (a === 'sonprobar') sonido.probar(v || null);
     else if (a === 'propver') { as.prop = v; sonido.clic(); pintarCapa(); }
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
-    else if (a === 'assets') { enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
+    else if (a === 'assets') { sonido.probar(null); enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
     else if (a === 'probardados') h.probarDados();
     else if (a === 'info') { if (!e || enInicio) return; info = v; salirConf = false; pintarCapa(); }
     else if (a === 'salirpartida') { salirConf = v === 'si'; pintarCapa(); }
@@ -1269,7 +1270,7 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['propuestas', 'Propuestas']];
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['propuestas', 'Propuestas']];
     const barra = `<div class="barra abarra">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
@@ -1280,6 +1281,19 @@ export function crearUI(h) {
         ${as.min ? '' : `<div class="rollo">${cuerpo}</div>`}
       </div>`;
     const chips = (accion, lista, on) => `<div class="achips">${lista.map(([k, n]) => `<button class="${on === k ? 'on' : ''}" data-a="${accion}" data-v="${k}">${n}</button>`).join('')}</div>`;
+    if (as.pag === 'sonidos') {
+      // Cada skin con su sonido nuevo, si ya lo tiene, y el que suena hoy en la partida para comparar.
+      const grupos = GRUPOS.filter(g => g.id !== 'dado');
+      const hoy = g => (g.id === 'bandidos' ? 'res-ladron' : `res-${TERRENOS[g.id].res || 'desierto'}`);
+      let hechos = 0, total = 0;
+      const cuerpo = grupos.map(g => `<section class="songrupo"><h4>${g.nombre}</h4><div class="sonlista">${g.lista.map(v => {
+        const n = (SONIDOS_SKIN[g.id] || {})[v.id];
+        total++; if (n) hechos++;
+        return `<article class="${n ? '' : 'falta'}">${fotoSkin(g.id, v)}<b>${v.nombre}</b>
+          <div class="achips">${n ? `<button class="on" data-a="sonprobar" data-v="${n}" title="${n}.mp3">Nuevo</button>` : '<span>Falta</span>'}<button data-a="sonprobar" data-v="${hoy(g)}" title="El que suena hoy en la partida">Actual</button></div></article>`;
+      }).join('')}</div></section>`).join('');
+      return barra + panel('Sonidos de las skins', `<p class="anota">${hechos} de ${total} con sonido propio. "Nuevo" es el archivo entero, sin recortes; "Actual" es el que suena hoy en la partida. Tocar el mismo otra vez lo corta.</p>${cuerpo}`, { clase: 'alto', extra: '<button data-a="sonprobar" data-v="">Cortar</button>' });
+    }
     if (as.pag === 'marcos') {
       // Marcos propuestos, puestos alrededor de un panel y un recuadro de muestra con los materiales reales.
       const uno = (civ, solo) => `<div class="mesamarco">${solo ? `<div class="jugprueba" data-marco3d="${civ}" data-talla="0.4" style="--c:${CIVS[civ].color}">${cara(civ)}<div><b>Vos</b><span>${CIVS[civ].nombre}</span></div><strong>${PV} 7</strong></div>` : ''}
@@ -1788,6 +1802,7 @@ export function crearUI(h) {
       const rollo = $('capa').querySelector('.apanel .rollo'), alto = rollo ? rollo.scrollTop : 0;
       $('capa').innerHTML = htmlAssets();
       ponerMarcos3d($('capa'));
+      ponerFotos($('capa'));
       const esc = $('capa').querySelector('canvas[data-escena]');
       if (esc) ponerEscena(esc, esc.dataset.escena, esc.offsetWidth);
       const nuevo = $('capa').querySelector('.apanel .rollo');
