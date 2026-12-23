@@ -437,7 +437,7 @@ export function crearUI(h) {
     else if (a === 'tallamodo') { as.tallamodo = v; sonido.clic(); verTallas(false); pintarCapa(); }
     else if (a === 'tallafoco') { as.tallafoco = v; sonido.clic(); verTallas(false, false); pintarCapa(); }
     else if (a === 'tallaciv') { as.tallaciv = v; sonido.clic(); verTallas(true); pintarCapa(); }
-    else if (a === 'krakenver') { sonido.clic(); if (innerWidth < 760) { as.min = true; pintarCapa(); } h.muestra('kraken'); }
+    else if (a === 'krakenver') { sonido.clic(); if (innerWidth < 760) { as.min = true; pintarCapa(); } h.muestra('kraken', +v); }
     else if (a === 'marver') { as.mar = v; sonido.clic(); h.muestra('mar', { id: v }); pintarCapa(); }
     else if (a === 'sonprobar') sonido.probar(v || null);
     else if (a === 'propver') { as.prop = v; sonido.clic(); pintarCapa(); }
@@ -1325,7 +1325,7 @@ export function crearUI(h) {
     if (as.pag === 'mares') {
       const d = MARES.find(x => x.id === as.mar);
       return barra + panel('Mares alternativos', `${chips('marver', [['actual', 'El de siempre'], ...MARES.map(x => [x.id, x.nombre])], as.mar)}
-        <p class="anota">${d ? `<b>${d.nombre}.</b> ${d.nota}` : 'El mar que se usa hoy en las partidas, para comparar.'} Girá y acercate para ver las naves de los puertos.</p>${d ? '' : '<div class="achips"><button data-a="krakenver"><b>Llamar al kraken</b></button></div>'}`);
+        <p class="anota">${d ? `<b>${d.nombre}.</b> ${d.nota}` : 'El mar que se usa hoy en las partidas, para comparar.'} Girá y acercate para ver las naves de los puertos.</p>${d ? '' : '<p class="anota"><b>El kraken.</b> En la partida aparece cada tanto y cada vez muestra un poco más, en este orden. Tocá una para verla ya.</p><div class="achips">' + ['1. El chorro', '2. Un tentáculo', '3. Hunde un barco', '4. El kraken entero'].map((n, i) => `<button data-a="krakenver" data-v="${i}">${n}</button>`).join('') + '</div>'}`);
     }
     if (as.pag === 'propuestas') {
       const lista = PROPUESTAS.filter(g => as.prop === 'todas' || g.id === as.prop);

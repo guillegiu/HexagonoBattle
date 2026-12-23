@@ -90,6 +90,21 @@ function tono(f, t0, dur, { tipo = 'sine', vol = 0.2, hasta = null } = {}) {
   o.stop(t + dur + 0.03);
 }
 
+// Bocina de barco grande: sierras graves apenas desafinadas, tapadas por un filtro, que se sostienen y caen al final.
+function bocina(t0, dur, vol) {
+  const t = ctx.currentTime + t0, g = ctx.createGain(), fl = ctx.createBiquadFilter();
+  fl.type = 'lowpass'; fl.Q.value = 0.8;
+  fl.frequency.setValueAtTime(140, t); fl.frequency.linearRampToValueAtTime(620, t + 0.5); fl.frequency.setValueAtTime(620, t + dur - 0.6); fl.frequency.linearRampToValueAtTime(160, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.28); g.gain.setValueAtTime(vol, t + dur - 0.5); g.gain.linearRampToValueAtTime(0.0001, t + dur);
+  fl.connect(g).connect(maestro);
+  for (const [f, v] of [[65.4, 0.34], [65.9, 0.3], [98, 0.24], [98.6, 0.2], [130.8, 0.14], [155.6, 0.08]]) {
+    const o = ctx.createOscillator(), n = ctx.createGain();
+    o.type = 'sawtooth'; n.gain.value = v;
+    o.frequency.setValueAtTime(f * 0.94, t); o.frequency.linearRampToValueAtTime(f, t + 0.3); o.frequency.setValueAtTime(f, t + dur - 0.5); o.frequency.linearRampToValueAtTime(f * 0.93, t + dur);
+    o.connect(n).connect(fl); o.start(t); o.stop(t + dur + 0.05);
+  }
+}
+
 // Golpe de ruido filtrado: sirve para madera, piedra, cartas y dados.
 function golpe(t0, dur, { vol = 0.25, f = 1200, q = 1, filtro = 'bandpass', hasta = null } = {}) {
   const t = ctx.currentTime + t0;
@@ -362,16 +377,19 @@ export const sonido = {
   // Los momentos del kraken en el mar.
   kraken: con(que => {
     const r = Math.random;
+    if (que === 'bramido') {
+      // Bocina de crucero: larga y muy grave, y después su eco a lo lejos.
+      bajarMusica(6);
+      bocina(0, 3.6, 0.5); bocina(4.1, 1.7, 0.1);
+      tono(46, 0, 3.8, { tipo: 'sine', vol: 0.3, hasta: 36 });
+      golpe(0, 3.6, { vol: 0.22, f: 200, q: 0.7, filtro: 'lowpass', hasta: 60 });
+      return;
+    }
     if (que === 'chorro') { golpe(0, 0.5, { vol: 0.3, f: 300, q: 0.7, filtro: 'lowpass', hasta: 70 }); golpe(0.05, 2.3, { vol: 0.2, f: 900, q: 0.5, hasta: 2600 }); }
     else if (que === 'tentaculo') { golpe(0, 0.6, { vol: 0.2, f: 1500, q: 0.6, hasta: 350 }); tono(150, 0.05, 0.6, { tipo: 'triangle', vol: 0.09, hasta: 62 }); }
     else if (que === 'golpe') { golpe(0, 0.5, { vol: 0.32, f: 700, q: 0.6, filtro: 'lowpass', hasta: 90 }); golpe(0.05, 0.7, { vol: 0.12, f: 2600, q: 0.5, hasta: 900 }); }
     else if (que === 'barco') for (let i = 0; i < 7; i++) golpe(i * 0.07 + r() * 0.05, 0.09, { vol: 0.24, f: 500 + r() * 900, q: 2.5 });
-    else if (que === 'rugido') {
-      // Varias voces graves apenas desafinadas, que suben y caen, con aire de garganta encima.
-      for (const [f, vol] of [[58, 0.15], [61, 0.13], [87, 0.09], [118, 0.05]]) { tono(f, 0, 0.55, { tipo: 'sawtooth', vol: vol * 0.7, hasta: f * 1.7 }); tono(f * 1.7, 0.35, 1.6, { tipo: 'sawtooth', vol, hasta: f * 0.6 }); }
-      for (let i = 0; i < 12; i++) golpe(0.2 + i * 0.12, 0.13, { vol: 0.2 * (1 - i / 14), f: 420 - i * 20, q: 1.3 });
-      golpe(0, 1.9, { vol: 0.3, f: 240, q: 0.8, filtro: 'lowpass', hasta: 45 });
-    } else golpe(0, 1.2, { vol: 0.24, f: 800, q: 0.6, filtro: 'lowpass', hasta: 80 });
+    else golpe(0, 1.2, { vol: 0.24, f: 800, q: 0.6, filtro: 'lowpass', hasta: 80 });
   }),
   // Aparición temática de una pieza nueva. d es cuánto dura; los golpes van a la par de apariciones.js.
   aparicion: con((civ, tipo, d) => {

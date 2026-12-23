@@ -339,13 +339,14 @@ export class Mundo {
     this.levantadas.forEach((o, i) => { o.position.y = ALTO + 0.13 + Math.sin(this.tiempo * 4 + i) * 0.035; });
     this.moverConTeclas(dt);
     this.ctl.update();
-    // Con el rugido del kraken la vista vibra un poco: se tuerce solo para dibujar y vuelve a su lugar.
-    const vibra = CALMO.matches ? 0 : this.oceano.temblor * 0.006, T = this.tiempo;
+    // Con el bramido del kraken todo el mapa se mece y vibra: la vista se tuerce solo para dibujar y vuelve a su lugar.
+    const vibra = CALMO.matches ? 0 : this.oceano.temblor * 0.0055, T = this.tiempo;
     if (vibra) {
       const q = this.cam.quaternion.clone();
       this.cam.rotateX((Math.sin(T * 71) + Math.sin(T * 43)) * 0.5 * vibra);
       this.cam.rotateY((Math.sin(T * 59 + 1) + Math.sin(T * 37)) * 0.5 * vibra);
-      this.cam.rotateZ(Math.sin(T * 47) * vibra * 0.7);
+      this.cam.rotateZ((Math.sin(T * 47) * 0.7 + Math.sin(T * 6.5) * 2.2) * vibra);
+      this.cam.rotateX(Math.sin(T * 5.1 + 1) * 1.1 * vibra);
       this.r.render(this.escena, this.cam);
       this.cam.quaternion.copy(q);
     } else this.r.render(this.escena, this.cam);

@@ -150,7 +150,7 @@ function muestra(que, v) {
     if (v.nueva) { mundo.girarSolo(false); mundo.construir(partidaPorGanar('egipto').e); mundo.camaraInicial(); }
     mundo.cambiarMar(v.id === 'actual' ? null : v.id);
   }
-  else if (que === 'kraken') mundo.oceano.llamar('kraken', mundo.cam);
+  else if (que === 'kraken') mundo.oceano.llamar('kraken', mundo.cam, v);
   else if (que === 'aparicion') probarAparicion(v);
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);
@@ -311,7 +311,7 @@ function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBo
 }
 
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
-function armarMapa() { mundo.construir(e, e.jugadores[YO].skins); }
+function armarMapa() { mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); }
 
 function nueva() {
   reiniciar();
