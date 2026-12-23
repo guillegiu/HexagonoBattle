@@ -2,7 +2,12 @@
 // La partida corre en un solo navegador: el de quien juega solo o el del anfitrión de la sala.
 // Los invitados mandan sus acciones al anfitrión y dibujan el estado que él les devuelve.
 
+import '@fontsource-variable/grenze-gotisch';
+import '@fontsource/alegreya-sans/400.css';
+import '@fontsource/alegreya-sans/700.css';
+import '@fontsource/alegreya-sans/800.css';
 import './estilo.css';
+import './portada.css';
 import { Mundo } from './vista/mundo.js';
 import { crearUI } from './ui.js';
 import { sonido, SONIDOS_SKIN } from './sonido.js';
@@ -66,6 +71,7 @@ let visto = null;
 let rol = 'solo';
 let red = null;
 let sala = null;
+let reintento = 0, intentos = 0;
 let miAsiento = null;
 let pidDe = new Map();
 let nPedido = 0;
@@ -348,7 +354,6 @@ function nueva() {
 
 // ---- Salas.
 
-let reintento = 0, intentos = 0;
 function salas(que, dato) {
   if (que === 'abrir') {
     clearTimeout(reintento);

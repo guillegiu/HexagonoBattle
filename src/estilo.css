@@ -494,29 +494,11 @@ table.salas td { padding: 6px 14px 6px 0; border-bottom: 1px solid rgba(107, 90,
 .inicio .linea { justify-content: flex-end; }
 
 /* Elección de imperio: pestañas con todos (dos filas de cuatro) y la tarjeta ancha del elegido. */
-.imps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0; }
-.imp { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 22px; border-color: color-mix(in srgb, var(--c) 60%, #2c241a); min-width: 0; }
-.imp b { font: 600 15px Georgia, serif; overflow: hidden; text-overflow: ellipsis; }
-.imp.on { background: color-mix(in srgb, var(--c) 45%, #2c241a); border-color: #f6d98a; box-shadow: 0 0 0 2px var(--c), 0 0 14px 1px var(--c); }
-.imp:disabled .cara { filter: grayscale(1); }
-.imperio {
-  display: grid; grid-template-columns: 1.15fr 1fr; border-radius: 14px; overflow: hidden;
-  border: 2px solid var(--c); background: linear-gradient(100deg, color-mix(in srgb, var(--c) 26%, #1c1812), #1c1812 70%);
-  box-shadow: 0 0 22px -4px var(--c);
-}
-.imperio .faccion { width: 100%; height: 100%; min-height: 240px; object-fit: cover; object-position: 25% 35%; display: block; }
-.imperio .datos { padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.imperio h2 { font-size: 28px; color: #f6d98a; margin: 0; }
-.imperio p { margin: 0; font-size: 14px; line-height: 1.35; }
-.imperio small { font-size: 12px; opacity: 0.75; }
 .obras3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: auto; }
 .obras3 figure { margin: 0; text-align: center; background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.1), transparent 70%); border-radius: 10px; }
 .obras3 canvas { width: 100%; aspect-ratio: 1; display: block; object-fit: contain; }
 .obras3 figcaption { font: 600 13px Georgia, serif; color: #f6d98a; display: flex; flex-direction: column; align-items: center; gap: 1px; padding-bottom: 4px; }
 @media (max-width: 840px) {
-  .imps { grid-template-columns: repeat(3, 1fr); }
-  .imperio { grid-template-columns: 1fr; }
-  .imperio .faccion { min-height: 0; aspect-ratio: 16 / 8; }
 }
 
 /* Ficha de un jugador: lo que se sabe de él, con dibujos. */
@@ -1126,13 +1108,6 @@ html, body { height: 100dvh; }
   #ui.en-inicio #capa { place-items: end center; padding-bottom: 6px; }
   #ui.en-inicio .caja { max-height: calc(100dvh - 56px - env(safe-area-inset-top)); }
   .inicio input { font-size: 16px; width: min(180px, 100%); }
-  .imps { grid-template-columns: repeat(4, 1fr); gap: 6px; }
-  .imp { flex-direction: column; gap: 3px; padding: 6px 2px 5px; border-radius: 12px; }
-  .imp b { font-size: 11.5px; max-width: 100%; white-space: nowrap; }
-  .imperio .faccion { aspect-ratio: 16 / 7; }
-  .imperio .datos { padding: 10px 12px; }
-  .imperio h2 { font-size: 22px; }
-  .imperio p { font-size: 13px; }
   .colores .muestra { width: 30px; height: 30px; }
   .obras3 figcaption { font-size: 12px; }
   .civs { grid-template-columns: repeat(2, 1fr); gap: 7px; }
@@ -1267,8 +1242,7 @@ button.principal.vale .barco { display: block; }
 #version { position: fixed; left: 8px; bottom: 5px; z-index: 3; pointer-events: none; font: 300 10px system-ui, sans-serif; letter-spacing: 0.6px; color: rgba(255, 255, 255, 0.5); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
 
 /* ---- Contenido bloqueado: imperios reservados y Assets. */
-.imp.bloqueada, button.chico.bloqueada { opacity: 0.5; cursor: not-allowed; }
-.imp.bloqueada .cara { filter: grayscale(1) brightness(0.7); }
+button.chico.bloqueada { opacity: 0.5; cursor: not-allowed; }
 .candado { width: 15px; height: 15px; flex: none; margin-left: auto; opacity: 0.9; }
 button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 
@@ -1520,11 +1494,9 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
   /* Inicio */
   #ui.en-inicio #capa:not(.libre) { padding-bottom: 19px; }
   #ui.en-inicio #capa > .caja { max-height: calc(100dvh - 70px - env(safe-area-inset-top)); }
-  .caja.inicio > .sub, .imperio .datos > p { display: none; }
+  .caja.inicio > .sub { display: none; }
   .caja.inicio h1 { font-size: 23px; }
   .caja.inicio .pestanas { margin: 8px 0; }
-  .imperio .faccion { aspect-ratio: 16 / 6; }
-  .imperio .datos { padding: 6px 10px; gap: 2px; }
   .colores { flex-wrap: nowrap; gap: 5px; margin: 3px 0 4px; }
   .colores > span, .colores > b { display: none; }
   .colores .muestra { width: auto; height: auto; flex: 1 1 0; max-width: 34px; aspect-ratio: 1; }
@@ -1572,9 +1544,6 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 @media (min-width: 841px) and (max-width: 999px) and (min-height: 521px) { html #ui #colocar.bandidos { top: auto; bottom: 14px; } }
 /* Teléfono acostado: imperio a la izquierda y sus datos a la derecha, fichas angostas contra el borde. */
 @media (max-height: 520px) and (orientation: landscape) {
-  .imps { grid-template-columns: repeat(8, 1fr); }
-  .imperio { grid-template-columns: 1fr 1fr; }
-  .imperio .faccion { aspect-ratio: auto; height: 0; min-height: 100%; }
   html #ui #lateral { max-height: calc(100dvh - 60px); }
   .trueque { grid-template-columns: 1fr auto 1fr; gap: 10px; }
   .trueque .flecha { transform: none; }
@@ -1600,9 +1569,6 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
   #colocar.bandidos .sub1 button { grid-column: 2; grid-row: 1 / span 3; width: auto; margin: 0; padding: 8px 16px; }
 }
 @keyframes entraAbajo { from { transform: translate(-50%, 40px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
-/* Inicio y salas en notebooks bajas y tabletas: la ilustración cede lugar para que entre todo. */
-@media (max-height: 800px) and (min-width: 841px) { .imperio .faccion { aspect-ratio: auto; height: 0; min-height: 100%; } .obras3 canvas { max-height: 92px; } }
-@media (min-width: 600px) and (max-width: 840px) and (min-height: 521px) { .imperio .faccion { max-height: 20dvh; } .obras3 canvas { max-height: 130px; } }
 
 /* Caritas de "Avisar": quietas en el menú, con movimiento en el globo. */
 .carita { display: block; width: 40px; height: 40px; }
