@@ -24,7 +24,6 @@ import { notaConquista } from './vista/conquista.js';
 import { TALLAS } from './vista/tallas.js';
 import { caritaDe, IMPERIOS_CARITAS } from './caritas.js';
 import { PROPUESTAS, TAMANOS_PROPUESTA } from './propuestas.js';
-import { NOMBRES } from './nombres.js';
 
 const CANDADO = `<svg class="candado" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
@@ -141,9 +140,6 @@ export function crearUI(h) {
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
   // Tamaños: 'lado' los compara juntos; con uno elegido, se ve en una isla con partida empezada.
-  // Nombres marcados en Assets: quedan guardados en este navegador para poder pasarlos después.
-  let nombres = {};
-  try { const g = JSON.parse(localStorage.getItem('imperios-nombres') || '{}'); for (const c of Object.keys(NOMBRES)) if (NOMBRES[c].some(o => o[0] === g?.[c])) nombres[c] = g[c]; } catch { /* sin almacenamiento */ }
   const verNacer = () => h.muestra('aparicion', { civ: as.nace, tipo: as.nacetipo, modo: as.nacemodo });
   const verTallas = (nueva, armar = true) => (as.talla === 'prop' ? h.muestra('talladem', { civ: as.tallaciv, modo: as.tallamodo, foco: as.tallafoco, nueva, armar }) : as.talla === 'lado' ? h.muestra('tallas', as.tallaciv) : h.muestra('tallaisla', { civ: as.tallaciv, talla: as.talla, nueva }));
   function elegirMuestra(id) {
@@ -443,12 +439,6 @@ export function crearUI(h) {
     else if (a === 'tallaciv') { as.tallaciv = v; sonido.clic(); verTallas(true); pintarCapa(); }
     else if (a === 'krakenver') { sonido.clic(); if (innerWidth < 760) { as.min = true; pintarCapa(); } h.muestra('kraken'); }
     else if (a === 'marver') { as.mar = v; sonido.clic(); h.muestra('mar', { id: v }); pintarCapa(); }
-    else if (a === 'nombrever') {
-      const [c, n] = v.split('|');
-      if (nombres[c] === n) delete nombres[c]; else nombres[c] = n;
-      try { localStorage.setItem('imperios-nombres', JSON.stringify(nombres)); } catch { /* sin almacenamiento */ }
-      sonido.clic(); pintarCapa();
-    }
     else if (a === 'propver') { as.prop = v; sonido.clic(); pintarCapa(); }
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
     else if (a === 'assets') { enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
@@ -1279,7 +1269,7 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['nombres', 'Nombres'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['propuestas', 'Propuestas']];
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['propuestas', 'Propuestas']];
     const barra = `<div class="barra abarra">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
@@ -1303,16 +1293,6 @@ export function crearUI(h) {
       return barra + panel('Conquista del mapa', `${chips('conqciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.conq)}
         <p class="anota">${as.conq ? `<b>${CIVS[as.conq].nombre}.</b> ${notaConquista(as.conq)}` : 'Así terminan las partidas: al ganar, la isla entera se transforma en la del imperio ganador. Elegí uno para verlo.'}</p>
         ${as.conq ? `<div class="achips"><button data-a="conqver" data-v="si">Ver de nuevo</button><button data-a="conqver" data-v="no">Ver la isla antes</button></div>` : ''}`);
-    }
-    if (as.pag === 'nombres') {
-      const lista = Object.keys(NOMBRES), marcados = lista.filter(c => nombres[c]);
-      return barra + panel('Nombres para los imperios', `<p class="anota">Tocá el que te guste de cada uno: queda marcado y la ficha de arriba muestra cómo se vería. En las partidas siguen los de siempre. Ixara no cambia.</p>
-        <p class="anota elegidos">${marcados.length ? `<b>Elegidos ${marcados.length} de ${lista.length}:</b> ${marcados.map(c => `${CIVS[c].nombre}: ${nombres[c]}`).join(', ')}.` : '<b>Todavía no marcaste ninguno.</b>'}</p>
-        <div class="fnombres">${lista.map(c => {
-    const o = NOMBRES[c].find(x => x[0] === nombres[c]);
-    return `<section style="--c:${CIVS[c].color}"><header>${cara(c)}<div><b>${o ? o[1] : CIVS[c].titulo || CIVS[c].nombre}</b><small>${o ? `${o[0]}, antes ${CIVS[c].nombre}` : 'Nombre actual'}</small></div></header>
-          ${NOMBRES[c].map(([n, t, idea], i) => `<button class="${nombres[c] === n ? 'on' : ''}" aria-pressed="${nombres[c] === n}" data-a="nombrever" data-v="${c}|${n}"><b>${n}</b>${i ? '' : '<i>Recomendado</i>'}<span>${t}</span><small>${idea}</small></button>`).join('')}</section>`;
-  }).join('')}</div>`, { clase: 'alto' });
     }
     if (as.pag === 'caritas') {
       const caras = Object.keys(CARITAS), fila = (nombre, cual, color) => `<section class="ficaritas" style="--c:${color}"><h4>${nombre}</h4>

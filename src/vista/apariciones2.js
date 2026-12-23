@@ -1,4 +1,4 @@
-// Más apariciones: Confusia, Ixara, Nerión, Orcos y Elfos. La lista y lo común (cortes, tiempos, limpieza) está en apariciones.js.
+// Más apariciones: Shenru, Ixara, Indrala, Brugash y Thalendir. La lista y lo común (cortes, tiempos, limpieza) está en apariciones.js.
 // Todas trabajan en el lugar de la pieza: y = 0 es el suelo, x.r su radio, x.h su alto y, en los caminos, x.a y x.b las puntas.
 
 import * as THREE from 'three';
@@ -66,7 +66,7 @@ function polvos(x, n, colores, opacidad = 0.7) {
   }));
 }
 
-// ---------- Confusia: el dragón de fiesta
+// ---------- Shenru: el dragón de fiesta
 
 function cabezaDragon(x) {
   const g = new THREE.Group(), rojo = M(0xc8261e), oro = M(0xf2c84b, { metalness: 0.5, roughness: 0.35 }), crin = M(0x1e9e7a), blanco = M(0xfff6e0), negro = M(0x1a1210);
@@ -228,7 +228,7 @@ function jaguarCamino(x) {
   };
 }
 
-// ---------- Nerión: el loto
+// ---------- Indrala: el loto
 
 // Pétalo de alto 1 apoyado en el origen: se abomba hacia +z y la punta vuelve al centro, para que cerrados formen un pimpollo.
 function petaloLoto() {

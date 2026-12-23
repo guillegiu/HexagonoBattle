@@ -19,17 +19,17 @@ export const TERRENOS = {
   desierto: { nombre: 'Desierto', res: null, color: 0xe3cf95 },
 };
 
-// nombre es el corto, el que entra en las fichas; titulo, el completo. Tres son imperios inventados: la clave es solo interna.
+// nombre es el corto, el que entra en las fichas; titulo, el completo. Son imperios inventados: la clave es solo interna.
 export const CIVS = {
-  egipto: { nombre: 'Egipto', color: '#e0b040' },
-  roma: { nombre: 'Roma', color: '#c8362e' },
-  china: { nombre: 'Confusia', titulo: 'Dinastía Confusia', color: '#1e9e7a' },
+  egipto: { nombre: 'Anukar', titulo: 'Reino Solar de Anukar', color: '#e0b040' },
+  roma: { nombre: 'Augustia', titulo: 'República de Augustia', color: '#c8362e' },
+  china: { nombre: 'Shenru', titulo: 'Trono de Jade de Shenru', color: '#1e9e7a' },
   maya: { nombre: 'Ixara', titulo: 'Reino de Ixara', color: '#2d7dd2' },
-  india: { nombre: 'Nerión', titulo: 'Imperio Nerión', color: '#b0409a' },
+  india: { nombre: 'Indrala', titulo: 'Loto de Indrala', color: '#b0409a' },
   // Imperios de fantasía: como los demás, cambian solo el aspecto.
-  orcos: { nombre: 'Orcos', color: '#e2772a' },
-  muertos: { nombre: 'No-muertos', color: '#e6e2d6' },
-  elfos: { nombre: 'Elfos', color: '#4fc3e8' },
+  orcos: { nombre: 'Brugash', titulo: 'Clanes de Brugash', color: '#e2772a' },
+  muertos: { nombre: 'Nekraal', titulo: 'Necrópolis de Nekraal', color: '#e6e2d6' },
+  elfos: { nombre: 'Thalendir', titulo: 'Guardianes de Thalendir', color: '#4fc3e8' },
 };
 
 // Imperios reservados: no se pueden elegir (ni les tocan a los bots) hasta habilitarlos.

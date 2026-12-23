@@ -1766,17 +1766,3 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 }
 
 .dosfilas { display: flex; flex-wrap: wrap; gap: 8px 22px; }
-
-/* Assets: nombres en estudio para los imperios. */
-.fnombres { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
-.fnombres section { display: grid; gap: 6px; align-content: start; padding: 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border-left: 4px solid var(--c); }
-.fnombres header { display: flex; align-items: center; gap: 10px; min-height: 48px; }
-.fnombres header .cara { flex: none; width: 44px; height: 44px; }
-.fnombres header b { display: block; font: 600 16px Georgia, serif; color: #f6d98a; line-height: 1.2; }
-.fnombres header small { font-size: 12.5px; color: #cdbf9f; }
-.fnombres button { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; padding: 8px 10px; text-align: left; border-radius: 9px; }
-.fnombres button b { font-size: 15px; }
-.fnombres button i { font: 600 11px system-ui, sans-serif; align-self: center; padding: 2px 7px; border-radius: 9px; color: #1c1812; background: #9fd28a; }
-.fnombres button span { grid-column: 1 / -1; font-size: 13.5px; }
-.fnombres button small { grid-column: 1 / -1; font-size: 12.5px; opacity: 0.8; }
-.fnombres button.on { background: #f6d98a; color: #1c1812; border-color: #f6d98a; }
