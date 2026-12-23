@@ -1379,6 +1379,14 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .skinsjug figcaption { font-size: 11px; line-height: 1.2; margin-top: 2px; }
 .skinsjug small { display: block; opacity: 0.65; }
 
+/* Paseo por la isla conquistada: solo el mapa, la música y una barra abajo. */
+#ui.paseo > *:not(#capa):not(#audio) { display: none !important; }
+#ui.paseo #capa { background: none; pointer-events: none !important; place-items: end center; padding: 0 8px calc(16px + env(safe-area-inset-bottom)); }
+.barrafin { pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 18px; max-width: 100%; padding: 9px 16px; border-radius: 12px; border: 2px solid var(--c); background: rgba(24, 18, 12, 0.88); color: #f6e7c4; }
+.barrafin span { display: flex; align-items: center; gap: 9px; font-size: 17px; }
+.barrafin .cara { width: 34px; height: 34px; }
+.barrafin .linea, .final .ganador .linea { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 0; }
+
 /* Secuencia de victoria: se esconde la interfaz y queda la escena con franjas de cine. */
 #ui.cine > *:not(#victoria) { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.4s; }
 #victoria { position: absolute; inset: 0; z-index: 90; display: none; overflow: hidden; }
@@ -1602,3 +1610,53 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 @keyframes caraGota { from { transform: translateY(-4px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(12px); opacity: 0; } }
 @media (max-width: 840px), (max-height: 520px) { .globoancla .globo .carita { width: 42px; height: 42px; } }
 @media (prefers-reduced-motion: reduce) { .globo .carita svg, .globo .carita .gota { animation: none !important; } }
+
+/* Contraofertas. */
+.resp.contra { background: rgba(246, 217, 138, 0.14); flex-wrap: wrap; }
+.loscontra { display: flex; align-items: center; gap: 10px; }
+.loscontra > span { display: flex; align-items: center; gap: 5px; }
+.loscontra small { opacity: 0.75; font-size: 11.5px; }
+.loscontra i { font-style: normal; color: #f6d98a; font-size: 18px; }
+.contraoferta > .sub { display: flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* Ayudamemoria: a la derecha, donde sale la ficha de lo que se toca. */
+#memo { position: absolute; top: 64px; right: 12px; width: 264px; max-height: calc(100dvh - 290px); display: flex; pointer-events: none !important; }
+#ui.en-inicio #memo, #ui.paseo #memo, #ui:has(#colocar.bandidos.visible) #memo { display: none; }
+@media (min-width: 1300px) { #memo { max-height: calc(100dvh - 78px); } }
+#memo .bloque { width: 100%; display: flex; flex-direction: column; flex-shrink: 1; min-height: 0; }
+#memo header { flex: none; }
+#memo .cuerpo { overflow-y: auto; overscroll-behavior: contain; padding: 6px 10px 9px; font-size: 12.5px; }
+#memo h4 { display: flex; justify-content: space-between; margin: 2px 0 4px; font: 600 13px Georgia, serif; color: #d9c9a3; }
+#memo h4 em { font-style: normal; color: #f6d98a; }
+#memo table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+#memo th { font: 400 10px/1.1 system-ui, sans-serif; opacity: 0.7; text-align: center; vertical-align: bottom; padding: 0 2px 2px; }
+#memo td { padding: 1px 2px; text-align: center; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+#memo td:first-child { width: 28px; }
+#memo td:nth-child(2), #memo th:nth-child(2) { text-align: left; }
+#memo td:nth-child(3) { font: bold 14px Georgia, serif; color: #f6d98a; }
+#memo .mi.g { width: 24px; height: 24px; margin: 0; }
+#memo .ch { display: inline-block; min-width: 20px; padding: 1px 4px; margin: 1px 2px 1px 0; border-radius: 9px; background: #f6ecd2; color: #2c241a; font: bold 12px Georgia, serif; text-align: center; }
+#memo .ch sup { font-size: 8px; }
+#memo .ch.fren { background: #8a4a42; color: #f4d8d0; text-decoration: line-through; }
+#memo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+#memo li, #memo li > button { display: flex; align-items: center; gap: 8px; text-align: left; }
+#memo li { padding: 3px 6px; border-radius: 7px; background: rgba(0, 0, 0, 0.24); }
+#memo li > button { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; box-shadow: none; cursor: pointer; }
+#memo li b { flex: none; width: 26px; font: bold 16px Georgia, serif; color: #f6d98a; }
+#memo li span { font-weight: 600; line-height: 1.2; }
+#memo li small { display: block; font-weight: 400; font-size: 11px; opacity: 0.8; }
+#memo li.mio { background: rgba(120, 190, 120, 0.2); }
+@media (max-width: 840px), (max-height: 520px) {
+  #memo { top: calc(92px + env(safe-area-inset-top)); left: 8px; right: 8px; width: auto; max-height: calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); z-index: 31; }
+  #memo .bloque { background: rgba(28, 24, 18, 0.97); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); }
+  .loscontra { flex: 1 1 100%; justify-content: center; }
+  .resp.contra > button { flex: 1 1 100%; }
+  .contraoferta:has(.trueque) > .sub { display: flex; }
+}
+@media (max-height: 520px) and (orientation: landscape) { #memo { top: calc(52px + env(safe-area-inset-top)); left: auto; width: min(320px, 46vw); max-height: calc(100dvh - 60px); } }
+/* Con el botón Ayuda son siete: en el celular van más juntos para que entren todos. */
+@media (max-width: 480px) {
+  #panel .esquina { gap: 3px; padding: 0 4px; }
+  #panel .esquina button { padding: 4px 6px; font-size: 11.5px; }
+  #panel .esquina .foco { width: 32px; padding: 0; }
+}

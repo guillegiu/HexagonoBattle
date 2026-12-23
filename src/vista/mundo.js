@@ -15,6 +15,7 @@ import { skinDe } from './skins.js';
 import { crearCartel, crearMarcoMaterial } from './materiales.js';
 import { Victoria, texturaLuz } from './victoria.js';
 import { Conquista } from './conquista.js';
+import { Oceano } from './oceano.js';
 
 const ALTO = 0.2;
 const RESALTE_DURA = 6;
@@ -43,15 +44,17 @@ function texturaNumero(num) {
 }
 
 // Mar facetado: las olas se calculan en la placa de video y la luz las talla sola.
-function crearMar(uTiempo) {
+// uBravo: 1 en la partida, donde el agua se agita más lejos de la isla; 0 en las muestras de Assets.
+function crearMar(uTiempo, uBravo) {
   const mat = new THREE.MeshStandardMaterial({ color: 0x2a86c6, roughness: 0.22, metalness: 0.2, flatShading: true });
   mat.onBeforeCompile = sh => {
     sh.uniforms.uT = uTiempo;
-    sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uBravo = uBravo;
+    sh.vertexShader = 'uniform float uT;\nuniform float uBravo;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       transformed.y += (sin(position.x * 1.7 + uT * 1.5) * 0.5
         + sin(position.z * 2.3 - uT * 1.2) * 0.4
         + sin((position.x + position.z) * 0.9 + uT * 0.8) * 0.5
-        + sin((position.x - position.z) * 3.1 + uT * 2.1) * 0.18) * 0.034;`);
+        + sin((position.x - position.z) * 3.1 + uT * 2.1) * 0.18) * 0.034 * (1.0 + uBravo * 1.7 * smoothstep(6.5, 13.0, length(position.xz)));`);
   };
   const mar = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, 190, 190).rotateX(-Math.PI / 2), mat);
   mar.receiveShadow = true;
@@ -99,12 +102,14 @@ export class Mundo {
       t.x += dx; t.z += dz;
       this.cam.position.x += dx; this.cam.position.z += dz;
     });
+    this.ctl.addEventListener('start', () => this.tomarVista());
     // Teclado: WASD o flechas mueven, Q y E giran.
     this.teclas = new Set();
     const TECLAS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     window.addEventListener('keydown', ev => {
       if (ev.target instanceof HTMLInputElement || ev.ctrlKey || ev.metaKey || ev.altKey || !TECLAS.includes(ev.code)) return;
       this.teclas.add(ev.code);
+      this.tomarVista();
       if (ev.code.startsWith('Arrow')) ev.preventDefault();
     });
     window.addEventListener('keyup', ev => this.teclas.delete(ev.code));
@@ -121,8 +126,10 @@ export class Mundo {
     this.escena.add(sol);
 
     this.uMar = { value: 0 };
-    this.mar = crearMar(this.uMar);
-    this.escena.add(this.mar);
+    this.uBravo = { value: 1 };
+    this.mar = crearMar(this.uMar, this.uBravo);
+    this.oceano = new Oceano(this.mar, this.uBravo, this.r.domElement);
+    this.escena.add(this.mar, this.oceano.g);
 
     this.tablero = new THREE.Group();
     this.piezas = new THREE.Group();
@@ -251,6 +258,9 @@ export class Mundo {
   queHay(ev) {
     if (!this.estado) return null;
     this.apuntar(ev);
+    // El cartel que flota sobre la casilla elegida cuenta como la casilla, aunque detrás se vea otra.
+    const r = this.resalte, cartel = r && r.tipo === 'material' && r.marco.userData.cartel;
+    if (cartel && cartel.parent && cartel.visible && this.rayo.intersectObject(cartel).length) return { clase: 'casilla', id: r.id };
     const objs = [...this.caminos.values(), ...[...this.uniones.values(), ...this.edificios.values()].map(u => u.obj)];
     const g = this.rayo.intersectObjects(objs, true);
     if (g.length) {
@@ -298,6 +308,7 @@ export class Mundo {
     this.moverResalte(dt);
     this.moverTurno(dt);
     this.conquista.cuadro(this.tiempo, dt);
+    this.oceano.cuadro(this.tiempo, dt, this.cam, !this.muestra);
     const pulso = 1 + Math.sin(this.tiempo * 5) * 0.14;
     for (const m of this.marcas.children) {
       const s = m === this.sobre ? 1.45 : pulso;
@@ -355,6 +366,7 @@ export class Mundo {
 
   // skins: hexágonos y bandidos elegidos por quien mira; sin ellos, todo original.
   construir(e, skins = null) {
+    this.paseando = false;
     this.cortarMudanza();
     this.conquista.quitar();
     this.victoria.cortar();
@@ -376,6 +388,7 @@ export class Mundo {
     this.animaciones = [];
     this.alElegir = null;
     this.estado = e;
+    this.oceano.puertos = e.puertos;
     const vivo = obj => { if (obj.userData.animar) this.vivos.push(obj.userData.animar); };
 
     const playa = this.playa = new THREE.MeshStandardMaterial({ color: 0xe6d6a4, roughness: 1 });
@@ -1172,11 +1185,11 @@ export class Mundo {
     if (!sel) return;
     if (sel.clase === 'casilla') {
       const c = e.casillas[sel.id];
-      // Un marco hecho con el material que da: troncos, ladrillos, espigas, carne o rocas.
+      // El borde encendido con el color del material que da, y su cartel flotando.
       const marco = crearMarcoMaterial(TERRENOS[c.terreno].res);
       marco.position.set(c.x, ALTO, c.z);
       this.senales.add(marco);
-      this.resalte = { tipo: 'material', marco, t: 0 };
+      this.resalte = { tipo: 'material', marco, id: sel.id, t: 0 };
       return;
     }
     if (sel.clase === 'puerto') {
@@ -1379,4 +1392,16 @@ export class Mundo {
   girarSolo(si) {
     this.ctl.autoRotate = si;
   }
+
+  // Paseo por la isla al terminar la partida: gira sola y despacio hasta que alguien mueve la vista.
+  pasear(si) {
+    if (si) {
+      const k = this.lejania();
+      this.cam.position.set(0, 8.6 + 12.4 * k, 10.2 + 2.2 * k);
+      this.ctl.target.set(0, 0, 0.4);
+    }
+    this.paseando = si;
+    this.girarSolo(si);
+  }
+  tomarVista() { if (this.paseando) this.pasear(false); }
 }

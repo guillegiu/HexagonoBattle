@@ -230,6 +230,9 @@ export function tirarDados(e) {
       const n = PRODUCE_NIVEL[ed.nivel];
       p.res[r] += n;
       ganancias[p.id][r] += n;
+      // Total de la partida, para el ayudamemoria.
+      p.cosechado = p.cosechado || ceroRes();
+      p.cosechado[r] += n;
     }
   }
   e.fase = 'principal';
@@ -396,6 +399,21 @@ export function proponer(e, pid, da, recibe) {
   return true;
 }
 
+// Contraoferta: en vez de aceptar o rechazar, un rival propone otras cantidades. Los lotes van siempre mirados desde
+// quien hizo la oferta: da es lo que entrega y recibe lo que le llega. Se guarda aparte y espera su decisión.
+export function contraofertar(e, pid, da, recibe) {
+  const o = e.oferta;
+  if (!o || !(pid in o.resp) || o.resp[pid] !== null) return false;
+  da = limpiarLote(da); recibe = limpiarLote(recibe);
+  if (!sumaLote(da) || !sumaLote(recibe) || Object.keys(da).some(r => recibe[r])) return false;
+  if (!puedePagar(e.jugadores[pid], recibe)) return false;
+  // Si pide lo mismo que le ofrecían, es que acepta.
+  if (RES.every(r => (da[r] || 0) === (o.da[r] || 0) && (recibe[r] || 0) === (o.recibe[r] || 0))) { o.resp[pid] = true; return true; }
+  o.resp[pid] = 'contra';
+  o.contra = { ...(o.contra || {}), [pid]: { da, recibe } };
+  return true;
+}
+
 export function responderOferta(e, pid, si) {
   const o = e.oferta;
   if (!o || !(pid in o.resp) || o.resp[pid] !== null) return false;
@@ -405,8 +423,9 @@ export function responderOferta(e, pid, si) {
 
 export function cerrarOferta(e, pid, con) {
   const o = e.oferta;
-  if (!o || o.de !== pid || e.actual !== pid || e.fase !== 'principal' || o.resp[con] !== true) return false;
-  if (!intercambiar(e, pid, con, o.da, o.recibe)) return false;
+  if (!o || o.de !== pid || e.actual !== pid || e.fase !== 'principal' || !o.resp[con]) return false;
+  const lote = o.resp[con] === 'contra' ? o.contra[con] : o;
+  if (!intercambiar(e, pid, con, lote.da, lote.recibe)) return false;
   e.oferta = null;
   return true;
 }

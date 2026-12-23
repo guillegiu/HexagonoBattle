@@ -4,9 +4,9 @@
 // Es el final de todas las partidas, y también se puede ver en Assets.
 
 import * as THREE from 'three';
-import { CIVS, colorDe } from '../juego/consts.js';
+import { colorDe } from '../juego/consts.js';
 import { M, poner, caja, cil, cono, cupula, piramide } from './modelos.js';
-import { caminantes, ponerViajero, crearPuerto, lugares, FICHA_Z } from './piezas.js';
+import { caminantes, ponerViajero, crearPuerto, lugares } from './piezas.js';
 import {
   mat, luz, oro, agua, en, talud, bola, barra, suelto, fundir, fuego, humo, luces, bandera, farol, anillo, arco, columna, bulbo, chhatri,
   palmera, cipres, copa, bambu, secoArbol, lapida, obelisco, estela, techoChino, craneo, colmillo, estaca, hongo,
@@ -23,16 +23,17 @@ const VERDES = [0x4f8f3e, 0x3f7d38, 0x62a24a];
 
 // ---------- Piezas de paisaje. Todas reciben (k, g, rnd): k.vivos para lo que se mueve, k.col es el color del jugador.
 
-const reparte = (rnd, n, sep, fn, evitar = [], rmax = 0.74) => lugares(n, rnd, { rmax, sep, libre: 0.33, evitar }).forEach(([x, z], i) => fn(x, z, i));
+const FRENTE = [[-0.27, 0.42, 0.25], [0.28, 0.4, 0.25], [-0.17, 0.19, 0.14], [0.17, 0.19, 0.14]];
+const reparte = (rnd, n, sep, fn, evitar = [], rmax = 0.74) => lugares(n, rnd, { rmax, sep, libre: 0.33, evitar: [...FRENTE, ...evitar] }).forEach(([x, z], i) => fn(x, z, i));
 const charco = (g, x, z, r, borde = 0xcdb98a, m = agua()) => { cil(g, r * 1.12, r * 1.16, 0.012, 18, M(borde), x, 0, z); cil(g, r, r, 0.016, 18, m, x, 0, z); };
-// Hileras de un cultivo a lo ancho de la loseta, salteando el lugar del medallón.
+// Hileras de un cultivo a lo ancho de la loseta, salteando el caserío del frente y la senda que lo separa del cultivo.
 function surcos(g, rnd, filas, paso, fn, giro = 0) {
   const q = en(g, 0, 0, giro), c = Math.cos(giro), s = Math.sin(giro);
   for (let f = 0; f < filas; f++) {
     const z = (f - (filas - 1) / 2) * (1.36 / filas), ancho = Math.sqrt(Math.max(0, 0.56 - z * z));
     for (let x = -ancho; x <= ancho; x += paso) {
       const X = x * c + z * s, Z = -x * s + z * c;
-      if (Math.hypot(X, Z - FICHA_Z) < 0.32) continue;
+      if ((Math.abs(X) < 0.48 && Z > 0.24) || (Math.abs(X) < 0.34 && Math.abs(Z - 0.19) < 0.07)) continue;
       fn(q, x + (rnd() - 0.5) * paso * 0.3, z, f);
     }
   }
@@ -109,7 +110,6 @@ const PAISAJES = {
       for (let i = 0; i < 5; i++) for (const s of [-1, 1]) { const h = [0.3, 0.42, 0.46, 0.4, 0.28][i], x = -0.42 + i * 0.2, z = -0.26; barra(g, [x, 0, z + s * 0.24], [x, h * 0.7, z + s * 0.22], 0.026, 0.02, M(0xe6dcc0), 6); barra(g, [x, h * 0.7, z + s * 0.22], [x, h, z + s * 0.05], 0.02, 0.006, M(0xe6dcc0), 6); } craneo(g, 0.62, 0, -0.26, 4.2, 1.35); for (const [x, z] of [[-0.62, 0.12], [0.55, 0.2]]) colmillo(g, x, 0, z, x > 0 ? 0 : Math.PI, 0.26, 0.032, 0.3); },
   },
   muertos: {
-    sello: true,
     nota: 'Todo se marchita: árboles secos, cementerios, criptas y agujas góticas. Anochece y suben almas verdes.',
     suelo: [0x5b5866, 0x4e4c5a, 0x67626f], costa: 0x78737c, mar: 0x1f4a48, cielo: 0x3f4a5c, sol: 0xa9c8ff, fuerza: 2.1, hemi: 1.1, aire: { modo: 'sube', colores: [0x6dffa8, 0xa8ffd0, 0x4ae08a], n: 170, tam: 0.12, brilla: true },
     bosque(k, g, r) { reparte(r, 13, 0.19, (x, z, i) => secoArbol(en(g, x, z, i, 2.1), 0, 0, 0.16 + (i % 3) * 0.025, i)); luces(k, g, 7, 0x6dffa8, 0.6, 0.1, 0.3, 0.018); },
@@ -130,42 +130,27 @@ const PAISAJES = {
 };
 export const notaConquista = civ => PAISAJES[civ].nota;
 
-// Medallón que ocupa el lugar del número: la cara del imperio o, en los no-muertos, un sello de almas grabado en piedra.
-const caras = new Map();
-function texturaCara(civ) {
-  if (caras.has(civ)) return caras.get(civ);
-  const c = document.createElement('canvas');
-  c.width = c.height = 192;
-  const x = c.getContext('2d');
-  x.fillStyle = CIVS[civ].color;
-  x.fillRect(0, 0, 192, 192);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  caras.set(civ, t);
-  if (PAISAJES[civ].sello) { dibujarSello(x); return t; }
-  const img = new Image();
-  img.onload = () => { // La cabeza y los hombros, que es lo que se reconoce de lejos.
-    const l = img.width * 0.48; x.drawImage(img, img.width * 0.26, img.height * 0.21 - l * 0.45, l, l, 0, 0, 192, 192); t.needsUpdate = true; };
-  img.src = `/cartas/caballero-${civ}.jpeg`;
-  return t;
-}
-function dibujarSello(x) {
-  const punta = (i, r) => { const a = -Math.PI / 2 + (i * TAU) / 5; return [96 + Math.cos(a) * r, 96 + Math.sin(a) * r]; };
-  x.fillStyle = '#25232f';
-  x.fillRect(0, 0, 192, 192);
-  x.strokeStyle = '#5cf0a0'; x.lineJoin = 'round'; x.shadowColor = '#2fe08a'; x.shadowBlur = 12;
-  x.lineWidth = 6;
-  for (const r of [86, 66]) { x.beginPath(); x.arc(96, 96, r, 0, TAU); x.stroke(); }
-  x.beginPath();
-  for (let i = 0; i < 5; i++) x[i ? 'lineTo' : 'moveTo'](...punta(i * 2, 66));
-  x.closePath(); x.stroke();
-  // Runas cortas entre los dos aros.
-  x.lineWidth = 4;
-  for (let i = 0; i < 15; i++) { const a = (i / 15) * TAU, b = a + (i % 3 - 1) * 0.07; x.beginPath(); x.moveTo(96 + Math.cos(a) * 71, 96 + Math.sin(a) * 71); x.lineTo(96 + Math.cos(b) * 81, 96 + Math.sin(b) * 81); x.stroke(); }
+// El caserío del frente de cada loseta: dos casas del imperio y un detalle entre ellas.
+const CASERIO = {
+  egipto(k, g) { casaEgipto(k, g, -0.27, 0.42, 0.3, 0.24, 0.17, 0.35, true); casaEgipto(k, g, 0.28, 0.4, 0.26, 0.22, 0.22, -0.4, false); palmera(g, 0.02, 0.36, 0.14, 2.2); },
+  roma(k, g) { casaRomana(k, g, -0.27, 0.42, 0.32, 0.2, 0.16, 0.35); casaRomana(k, g, 0.28, 0.4, 0.27, 0.19, 0.2, -0.45); cipres(en(g, 0.02, 0.34, 0, 2.5), 0, 0, 0.13); },
+  china(k, g) { casaChina(k, g, -0.27, 0.42, 0.26, 0.19, 0.13, 0.35, 'col'); casaChina(k, g, 0.28, 0.4, 0.23, 0.18, 0.15, -0.4); cil(g, 0.01, 0.012, 0.2, 5, M(0x6a1c16), 0.02, 0, 0.38); farol(k, g, 0.02, 0.2, 0.38, 2.6); },
+  maya(k, g) { choza(k, g, -0.27, 0.42, 1.7, 0.4); choza(k, g, 0.28, 0.4, 1.55, -0.4); fuego(k, g, 0.01, 0, 0.4, 0.03); },
+  india(k, g) { casaIndia(k, g, -0.27, 0.42, 0.24, 0.2, 0.17, 0.35, 0x5fb0b8, true); casaIndia(k, g, 0.28, 0.4, 0.22, 0.19, 0.15, -0.4, 0xe8b04a, false); chhatri(g, 0.01, 0, 0.36, 2.2, k.col); },
+  orcos(k, g) { carpa(k, g, -0.27, 0.42, 1.5, 0.45); carpa(k, g, 0.28, 0.4, 1.4, -0.45); fuego(k, g, 0.01, 0, 0.42, 0.04); },
+  muertos(k, g) { cripta(k, g, -0.27, 0.42, 1.6, 0.35); cripta(k, g, 0.28, 0.4, 1.45, -0.4); secoArbol(en(g, 0.02, 0.34, 0, 1.8), 0, 0, 0.15, 3); luces(k, g, 3, 0x6dffa8, 0.4, 0.1, 0.25, 0.016); },
+  elfos(k, g) { casaArbol(k, g, -0.27, 0.4, 1.6, 0.11, 0.35); casaArbol(k, g, 0.28, 0.4, 1.45, 0.08, -0.4); hongo(g, 0.01, 0.38, 3); },
+};
+// Quién anda por cada loseta: por delante de las casas, por el medio y entre las casas y el paisaje.
+function gentio(k, civ, terreno, n) {
+  const l = caminantes(civ).map(x => x.id), quien = i => l[(n + i) % l.length];
+  paseo(k, 0, 0.66, 0, quien(0), 2.7, 0.26);
+  // En la montaña de los orcos el volcán llega hasta ahí.
+  if (!(civ === 'orcos' && terreno === 'montana')) paseo(k, 0, 0.19, 0.08, quien(2), 2.6, 0.24);
+  paseo(k, 0.01, 0.5, Math.PI / 2 + 0.1, 'gente', 2.5, 0.09);
 }
 
-function crearLoseta(civ, color, terreno) {
+function crearLoseta(civ, color, terreno, n) {
   const p = PAISAJES[civ], g = new THREE.Group();
   const vida = new THREE.Group();
   const k = { col: mat(color, { roughness: 0.6 }), tela: mat(color, { roughness: 0.7, side: THREE.DoubleSide }), vivos: [], gente: [] };
@@ -178,15 +163,12 @@ function crearLoseta(civ, color, terreno) {
   } else {
     const q = new THREE.Group();
     p[terreno](k, q, Math.random);
-    // Estandarte junto al medallón.
-    bandera(k, en(q, 0.27, FICHA_Z + 0.04, 0, 2.6), 0, 0, 0, 0.17, 0.085);
+    CASERIO[civ](k, q);
+    gentio(k, civ, terreno, n);
+    bandera(k, en(q, 0.5, 0.42, 0, 2.6), 0, 0, 0, 0.17, 0.085);
     fundir(q);
     q.traverse(o => { if (!o.isMesh) return; o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius < 0.05) o.castShadow = false; });
     g.add(q);
-    cil(g, 0.255, 0.265, 0.035, 28, p.sello ? M(0x8d8a99) : oro(), 0, 0, FICHA_Z);
-    const cara = new THREE.Mesh(new THREE.CircleGeometry(0.222, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texturaCara(civ) }));
-    cara.position.set(0, 0.037, FICHA_Z);
-    g.add(cara);
     for (const { x, z, rot, quien, talla, alcance } of k.gente) {
       const s = en(vida, x, z, rot, talla, -0.043 * talla);
       const mover = ponerViajero(s, civ, k.col, quien, { centro: 0, alcance });
@@ -247,11 +229,10 @@ export class Conquista {
     const yo = (this.activa = { e, civ, dueno, p, pasos: [], cola: [], t: 0, aire: null, tonos: null, mezcla: 0, corre: false, giros: [] });
     // Cada encargo se arma una sola vez: por turno en la cola o en el momento en que hace falta.
     const encargo = crear => { let obj = null; const dar = () => obj || (obj = crear()); yo.cola.push(dar); return dar; };
-    yo.losetas = e.casillas.map(c => ({ c, dar: encargo(() => crearLoseta(civ, color, c.terreno)) }));
+    yo.losetas = e.casillas.map((c, n) => ({ c, dar: encargo(() => crearLoseta(civ, color, c.terreno, n)) }));
     yo.edificios = e.vertices.filter(v => v.edificio && v.edificio.dueno !== dueno).map(v => ({ v, dar: encargo(() => crearConstruccion(civ, v.edificio.nivel, color)) }));
     yo.caminos = e.aristas.filter(a => a.dueno !== null && a.dueno !== dueno).map(a => ({ a, dar: encargo(() => crearCaminoNuevo(civ, color)) }));
     yo.puertos = e.puertos.map((q, i) => ({ q, i, dar: encargo(() => crearPuerto(q.tipo, m.alcanceMar(e, q), { civ, color })) }));
-    texturaCara(civ);
     // El mismo estado con todo a nombre de quien ganó, para unir los caminos entre sí.
     yo.todo = { ...e, aristas: e.aristas.map(a => (a.dueno === null ? a : { ...a, dueno })) };
   }

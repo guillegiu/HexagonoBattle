@@ -8,7 +8,7 @@ import { crearUI } from './ui.js';
 import { sonido } from './sonido.js';
 import { conectar } from './red.js';
 import * as R from './juego/reglas.js';
-import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta } from './juego/bot.js';
+import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta, botContra } from './juego/bot.js';
 import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
@@ -42,6 +42,8 @@ let vistoRuta = null, vistoEjercito = null, vistoPuerto = null, cambioVisto = 0,
 const T_TURNO = 90000, T_PREP = 60000, T_CORTO = 20000;
 const reloj = { clave: null, fin: null };
 let finLocal = null, venciendo = false;
+// Lo que está abierto en la ficha de la derecha: { clase, id } o null.
+let visto = null;
 
 // Sala: rol 'solo' (contra bots), 'anfitrion' o 'invitado'.
 let rol = 'solo';
@@ -62,10 +64,13 @@ const ui = crearUI({
   oferta: (da, recibe) => pedir({ t: 'oferta', da, recibe }),
   gesto: (tipo, r) => pedir({ t: 'gesto', tipo, r }),
   responder: si => pedir({ t: 'responder', si }),
+  contraoferta: (da, recibe) => pedir({ t: 'contra', da, recibe }),
+  armando: () => pedir({ t: 'armando' }),
   cerrarTrato: con => pedir({ t: 'cerrar', con }),
   cancelarOferta: () => pedir({ t: 'cancelar' }),
   centrar: () => mundo.camaraInicial(),
   // Marca en el mapa todo lo del jugador de este navegador y lleva la vista ahí.
+  pasear: si => mundo.pasear(si),
   ubicar: () => { if (!e) return; inspeccionar({ clase: 'jugador', id: YO }); mundo.enfocarJugador(e, YO); },
   fotoCasilla: id => mundo.fotoCasilla(id),
   fotoPuerto: id => mundo.fotoPuerto(id),
@@ -77,7 +82,8 @@ const ui = crearUI({
   descartar: sel => pedir({ t: 'descartar', sel }),
   refrescar: () => { if (!e) return; if (rol === 'invitado') pintar(); else refrescar(); },
 });
-mundo.alInspeccionar = inspeccionar;
+// Tocar en el mapa lo mismo que ya está abierto lo cierra.
+mundo.alInspeccionar = sel => inspeccionar(sel && visto && sel.clase === visto.clase && sel.id === visto.id ? null : sel);
 // Mientras se elige adónde van los bandidos, el cartel cuenta a quién frena la casilla que se mira.
 mundo.alMirarCasilla = (id, tocada) => { if (e) ui.previaBandidos(id, tocada); };
 mundo.alMuestra = id => ui.muestraElegida(id);
@@ -184,6 +190,7 @@ function probarDados(tema) {
 
 function reiniciar() {
   partida++;
+  visto = null;
   modo = null;
   ocupado = false;
   alDescartar = null;
@@ -423,8 +430,10 @@ function aplicar(pid, a) {
       o.oculta = {};
       for (const b of e.jugadores) {
         if (b.id === pid) continue;
-        if (b.esBot) R.responderOferta(e, b.id, botAcepta(e, b.id, pid, o.da, o.recibe));
-        else if (!R.puedePagar(b, o.recibe)) {
+        if (b.esBot) {
+          const si = botAcepta(e, b.id, pid, o.da, o.recibe), contra = si ? null : botContra(e, b.id, pid, o.da, o.recibe);
+          if (!contra || !R.contraofertar(e, b.id, contra.da, contra.recibe)) R.responderOferta(e, b.id, si);
+        } else if (!R.puedePagar(b, o.recibe)) {
           o.oculta[b.id] = true;
           setTimeout(() => { if (e && e.oferta === o && R.responderOferta(e, b.id, false)) refrescar(); }, 3000 + Math.random() * 4000);
         }
@@ -441,6 +450,19 @@ function aplicar(pid, a) {
       const ok = R.responderOferta(e, pid, a.si);
       if (ok) refrescar();
       return ok;
+    }
+    case 'contra': {
+      const ok = R.contraofertar(e, pid, a.da, a.recibe);
+      if (ok) refrescar();
+      return ok;
+    }
+    // Alguien se puso a armar una contraoferta: quien ofreció lo ve y, si es un bot, lo espera un poco más.
+    case 'armando': {
+      const o = e.oferta;
+      if (!o || o.resp[pid] !== null) return false;
+      o.arma = { ...(o.arma || {}), [pid]: true };
+      refrescar();
+      return true;
     }
     case 'cerrar': {
       const ok = R.cerrarOferta(e, pid, a.con);
@@ -861,12 +883,16 @@ async function ofertaDeBot(sigue) {
     else if (!R.puedePagar(p, o.recibe)) R.responderOferta(e, p.id, false);
   }
   refrescar();
-  const tope = Date.now() + 20000;
-  while (sigue() && e.oferta === o && Object.values(o.resp).some(r => r === null) && Date.now() < tope) await espera(250);
+  const desde = Date.now();
+  while (sigue() && e.oferta === o && Object.values(o.resp).some(r => r === null) && Date.now() < desde + (o.arma ? 45000 : 20000)) await espera(250);
   if (!sigue() || e.oferta !== o) return;
   // Prefiere cerrar con una persona; si no, con otro bot.
   const aceptan = Object.keys(o.resp).map(Number).filter(id => o.resp[id] === true);
-  const con = aceptan.find(id => !e.jugadores[id].esBot) ?? aceptan[0];
+  // Si alguien contraofertó, el bot lo piensa un momento y la toma solo si le conviene.
+  const contra = Object.keys(o.contra || {}).map(Number)
+    .find(id => R.puedePagar(e.jugadores[pid], o.contra[id].da) && botAcepta(e, pid, id, o.contra[id].recibe, o.contra[id].da));
+  if (o.contra) { await espera(1100); if (!sigue() || e.oferta !== o) return; }
+  const con = aceptan.find(id => !e.jugadores[id].esBot) ?? contra ?? aceptan[0];
   if (con === undefined || !R.cerrarOferta(e, pid, con)) R.cancelarOferta(e, pid);
   refrescar();
   await espera(900);
@@ -881,7 +907,10 @@ function cambiarModo(t) {
 
 // Lo que se tocó en el mapa o en la lista de jugadores: { clase: 'casilla' | 'jugador', id } o null.
 function inspeccionar(sel) {
-  if (!e) return;
+  // Terminada la partida, el mapa es solo para mirar.
+  if (!e || e.fase === 'fin') return;
+  if (!sel && visto) sonido.clic();
+  visto = sel;
   // Una casilla suena a su material; lo demás, con el aviso corto de siempre.
   // Con los bandidos encima suena el ladrón; el desierto tiene su propio viento.
   if (sel && sel.clase === 'puerto') {

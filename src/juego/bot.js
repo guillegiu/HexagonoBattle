@@ -242,6 +242,24 @@ export function botOferta(e, pid) {
   return { da: { [sobra]: 1 }, recibe: { [quiero]: 1 } };
 }
 
+// Contraoferta de un bot a una oferta que no le sirve tal cual: baja lo que entrega a lo que le sobra y pide lo que
+// necesita, o un poco más de lo mismo. Lotes mirados desde quien ofrece. null si no hay nada razonable para proponer.
+export function botContra(e, botId, de, da, recibe) {
+  const b = e.jugadores[botId], el = e.jugadores[de], meta = metaDe(e, botId), costo = meta ? costoDe(b.civ, meta) : {};
+  const entrega = {};
+  for (const [r, n] of Object.entries(recibe)) {
+    const libre = Math.min(n, b.res[r] - (costo[r] || 0));
+    if (libre > 0) entrega[r] = libre;
+  }
+  const n = sumar(entrega), falta = faltante(b, costo);
+  if (!n) return null;
+  const quiero = mejor(Object.keys(falta).filter(r => !entrega[r] && el.res[r] >= n), r => falta[r]);
+  const mas = Object.keys(da).find(r => !entrega[r] && el.res[r] > n);
+  const ideas = [da, quiero && { [quiero]: n }, mas && { [mas]: n + 1 }].filter(Boolean);
+  const pide = ideas.find(x => Object.entries(x).every(([r, k]) => el.res[r] >= k) && botAcepta(e, botId, de, x, entrega));
+  return pide ? { da: { ...pide }, recibe: entrega } : null;
+}
+
 // Respuesta de un bot a una oferta: el humano entrega "da" y pide "recibe".
 export function botAcepta(e, botId, humanoId, da, recibe) {
   const b = e.jugadores[botId];
