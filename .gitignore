@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# Base de las cuentas
+datos/
 .env
 .env.*
 *.log

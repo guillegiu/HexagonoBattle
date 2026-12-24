@@ -153,8 +153,8 @@ const corre = n => 0.95 + n * 0.14;
 export const duraRuta = (n, entrega) => (CALMO.matches ? 1800 : (LLEGA + corre(n) + (entrega ? VUELA : QUEDA)) * 1000);
 
 // Sin mezcla aditiva: sobre el mar y el pasto los colores se lavan hasta quedar blancos.
-const LUZ = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
-const UV = 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
+export const LUZ = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
+export const UV = 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 // El camino encendido: fuego que corre en el sentido de la marcha. uF es el fogonazo al pasar.
 const FUEGO = `varying vec2 vU; uniform float uT, uK, uF, uI; uniform vec3 uA, uB;
   float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
@@ -164,24 +164,25 @@ const FUEGO = `varying vec2 vU; uniform float uT, uK, uF, uI; uniform vec3 uA, u
     vec3 c = mix(uB, uA, f) * cuerpo * (1.0 + onda * 1.1) + vec3(1.0, 0.92, 0.7) * centro * (0.6 + onda * 0.7 + uF);
     gl_FragColor = vec4(c + uA * uF * cuerpo * 1.4, uK * min(1.0, cuerpo * 0.95 + centro * 0.5)); }`;
 // Columna de luz que salta del suelo.
-const COLUMNA = 'varying vec2 vU; uniform float uK; uniform vec3 uA; void main(){ float y = vU.y; gl_FragColor = vec4(mix(vec3(1.0, 0.96, 0.85), uA, smoothstep(0.0, 0.4, y)), pow(1.0 - y, 1.8) * uK); }';
+export const COLUMNA = 'varying vec2 vU; uniform float uK; uniform vec3 uA; void main(){ float y = vU.y; gl_FragColor = vec4(mix(vec3(1.0, 0.96, 0.85), uA, smoothstep(0.0, 0.4, y)), pow(1.0 - y, 1.8) * uK); }';
 
 const laminas = new Map();
-function lamina(civ, r) {
-  if (!laminas.has(civ)) { const t = new THREE.TextureLoader().load(`/bonos/ruta-${civ}.jpeg`, x => r.initTexture(x)); t.colorSpace = THREE.SRGBColorSpace; laminas.set(civ, t); }
-  return laminas.get(civ);
+export function lamina(que, civ, r) {
+  const id = `${que}-${civ}`;
+  if (!laminas.has(id)) { const t = new THREE.TextureLoader().load(`/bonos/${id}.jpeg`, x => r.initTexture(x)); t.colorSpace = THREE.SRGBColorSpace; laminas.set(id, t); }
+  return laminas.get(id);
 }
 // La carta de la pantalla usa la misma lámina: se decodifica antes para que no trabe al aparecer.
 const listas = {};
-const alistar = civ => { if (!listas[civ]) { listas[civ] = new Image(); listas[civ].src = `/bonos/ruta-${civ}.jpeg`; listas[civ].decode().catch(() => {}); } };
-const tramo = (x, a, b) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+export const alistar = (que, civ) => { const id = `${que}-${civ}`; if (!listas[id]) { listas[id] = new Image(); listas[id].src = `/bonos/${id}.jpeg`; listas[id].decode().catch(() => {}); } };
+export const tramo = (x, a, b) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 // camino: { aristas, vertices } en orden (caminoMasLargo de las reglas). entrega: la criatura termina frente a la cámara y deja el logro.
 // alPaso(i) avisa cada camino que se enciende; alVolar, cuando deja el suelo.
 export function recorrerRuta(mundo, e, { civ, color, camino, espera = 0, entrega = false, alEmpezar = () => {}, alPaso = () => {}, alVolar = () => {} }) {
   const C = CORREDORES[civ], n = camino.aristas.length, g = new THREE.Group(), nace = performance.now() + espera, quieto = CALMO.matches, cam = mundo.cam;
   const mios = [];
-  if (entrega) alistar(civ);
+  if (entrega) alistar('ruta', civ);
   mundo.escena.add(g);
   g.visible = false;
   const propio = m => { mios.push(m); return m; };
@@ -251,7 +252,7 @@ export function recorrerRuta(mundo, e, { civ, color, camino, espera = 0, entrega
     carta = new THREE.Group();
     const placa = (w, h, o, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), propio(new THREE.MeshBasicMaterial({ fog: false, toneMapped: false, ...o }))); m.position.z = z; carta.add(m); return m; };
     placa(1.7, 1.4, { ...LUZ, map: mundo.texturaAura(), color: 0xffd86a, opacity: 0.75 }, -0.03);
-    placa(1.06, 0.8, { color: 0xf0c659 }, -0.01); placa(1.025, 0.765, { color: 0x1c1208 }, -0.005); placa(1, 0.7266, { map: lamina(civ, mundo.r) }, 0);
+    placa(1.06, 0.8, { color: 0xf0c659 }, -0.01); placa(1.025, 0.765, { color: 0x1c1208 }, -0.005); placa(1, 0.7266, { map: lamina('ruta', civ, mundo.r) }, 0);
     carta.visible = false; g.add(carta);
     luces = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.05), propio(new THREE.MeshBasicMaterial({ ...LUZ, fog: false })), n * 5);
     luces.frustumCulled = false; for (let i = 0; i < n * 5; i++) luces.setColorAt(i, tintas[i % tintas.length]);

@@ -1,0 +1,65 @@
+/* Cuenta: entrar, perfil, historial, tienda y accesos. Usa la portada y su estandarte, más ancho. */
+.portada .micuenta { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--papel); text-shadow: inherit; }
+.portada .micuenta .hexa { --t: 32px; padding: 2px; } .portada .micuenta b { font: 600 20px/1 var(--titulo); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.portada .micuenta:hover:not(:disabled) { background: none; } .portada .micuenta:hover b { color: var(--oro); }
+
+.portada > header .enlace { min-height: 44px; } .invita button { min-height: 44px; } .portada .invita input { min-height: 44px; }
+
+.portada.vestibulo { grid-template-columns: minmax(0, 1fr) clamp(420px, 42vw, 580px); grid-template-rows: auto minmax(0, 1fr); }
+.vestibulo .heroe { grid-row: 2; padding-bottom: 26px; }
+.vestibulo .presenta { min-width: 0; flex: 1 1 auto; }
+.vestibulo .mio { --t: 128px; padding: 5px; margin-bottom: 18px; }
+.vestibulo .presenta h2 { overflow-wrap: anywhere; } .vestibulo .presenta h2.largo { font-size: clamp(54px, 6vw, 92px); line-height: 0.9; }
+.atajos { display: flex; flex-wrap: wrap; gap: 4px 22px; } .portada .atajos .enlace { min-height: 44px; } .atajos [aria-current] { color: var(--papel); text-decoration-thickness: 3px; }
+.vestibulo .colgante { grid-row: 1 / -1; }
+.modos.tres { grid-template-columns: repeat(3, 1fr); }
+.vestibulo .pano { flex: 1 1 auto; } .vestibulo .colgante:has(.pie) .pano { flex: 0 1 auto; }
+.vestibulo .pano > * + * { margin-top: 24px; } .vestibulo .pano > .avisosala, .vestibulo .pano > .avisobien { margin: 14px 0 0; }
+.avisobien { padding: 9px 12px; background: #24512f; color: #fff; border-radius: 3px; }
+.vestibulo form { display: grid; gap: 6px; margin-top: 14px; } .vestibulo form h3 { margin-bottom: 4px; }
+.vestibulo form label { font-size: 16px; } .vestibulo form input { width: 100%; min-width: 0; min-height: 44px; margin-bottom: 8px; font: 400 18px var(--texto); color: #2a1d0e; background: var(--papel); border: 0; border-radius: 3px; padding: 10px 12px; }
+.vestibulo form [hidden] { display: none; }
+.portada .borde { justify-self: start; min-height: 44px; background: none; color: var(--oro); border: 2px solid var(--oro); border-radius: 3px; padding: 8px 18px; }
+.portada .borde:hover:not(:disabled) { background: var(--oro); color: #2a1a05; }
+.vestibulo .nota { margin-bottom: 0; font-size: 16px; opacity: 0.85; } .centro { text-align: center; }
+
+.cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .cifras .regla b { font-size: 44px; } .cifras i { font-style: normal; font-size: 24px; }
+.vestibulo :is(.renglones, .imperios, .medallas, .admitidos, .cronica, .cronica ul) { list-style: none; margin: 0; padding: 0; max-width: none; }
+.renglones li { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-top: 1px solid rgba(245, 235, 211, 0.18); font-size: 17px; } .renglones b { font: 600 22px/1 var(--titulo); }
+.imperios { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+.imperios li, .admitidos li { display: flex; align-items: center; gap: 11px; min-width: 0; } .imperios .hexa { --t: 46px; flex: none; }
+.imperios span:not(.hexa, .hexa *) { flex: 1; min-width: 0; } .imperios b { display: block; font: 600 20px/1.1 var(--titulo); } .imperios small { display: block; font-size: 14px; opacity: 0.88; }
+.victorias { display: block; height: 5px; margin-top: 5px; background: rgba(0, 0, 0, 0.4); } .victorias i { display: block; height: 100%; background: var(--oro); }
+.medallas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .medallas li { position: relative; display: grid; gap: 6px; align-content: start; }
+.medallas img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; border-radius: 3px; }
+.medallas b { position: absolute; top: 6px; left: 6px; width: 36px; height: 42px; clip-path: var(--hex); background: #8a2a18; color: #fff2d2; display: grid; place-items: center; font: 700 23px/1 var(--titulo); } .medallas small { font-size: 15px; line-height: 1.15; }
+
+.vestibulo .cronica { margin-top: 14px; } .cronica > li { padding: 13px 0 14px; border-top: 1px solid rgba(245, 235, 211, 0.18); } .cronica > li:first-child { border-top: 0; }
+.cronica header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; } .cronica header b { font: 600 25px/1 var(--titulo); } .cronica .gane header b { color: var(--oro); } .cronica time, .cronica > li > small { font-size: 15px; opacity: 0.88; }
+.cronica ul { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 8px !important; }
+.cronica ul li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; } .cronica .hexa { --t: 40px; }
+.cronica ul b { font: 700 27px/1 var(--titulo); } .cronica ul small { grid-column: 1 / -1; font-size: 14px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.9; } .cronica .yo small { font-weight: 700; color: var(--oro); opacity: 1; }
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.puestito { width: min(240px, 70%); margin: 6px auto 18px; display: block; } .pano .tienda h3 { font-size: 28px; }
+
+.retratos { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; } .portada .retratos button { padding: 0; border: 0; border-radius: 0; background: none; } .retratos .hexa { --t: 100%; background: rgba(245, 235, 211, 0.3); }
+.retratos button:hover:not(:disabled) .hexa { background: var(--papel); } .retratos .on .hexa { background: var(--oro); padding: 4px; } .portada .retratos button:disabled { opacity: 0.35; } .retratos button:disabled img { filter: grayscale(1); }
+.vestibulo .pano li { max-width: none; } .acc { display: flex; gap: 18px; }
+.admitidos li { padding: 7px 0; border-top: 1px solid rgba(245, 235, 211, 0.18); flex-wrap: wrap; } .admitidos .hexa { --t: 36px; flex: none; } .admitidos li > span:nth-child(2) { flex: 1 1 130px; min-width: 0; } .admitidos b { font-size: 17px; overflow-wrap: anywhere; } .admitidos small { display: block; font-size: 14px; opacity: 0.88; } .portada .admitidos .enlace { min-height: 44px; font-weight: 400; } .admitidos .baja :is(.hexa, b) { opacity: 0.5; }
+
+@media (max-width: 840px) and (min-height: 521px) {
+  .portada:not(.vestibulo) > header { flex-wrap: wrap; gap: 0 14px; } .portada:not(.vestibulo) > header h1 { flex: 1 0 100%; }
+  /* Los textos quedan sobre el cielo: se oscurece un poco más. */
+  .fondo::after { background: linear-gradient(to top, #15100b 2%, rgba(21, 16, 11, 0.7) 26%, transparent 52%), linear-gradient(to bottom, rgba(18, 13, 8, 0.82), rgba(18, 13, 8, 0.6) 130px, transparent 210px); }
+  .vestibulo .fondo::after { background: linear-gradient(to top, #15100b 2%, rgba(21, 16, 11, 0.62) 40%, rgba(18, 13, 8, 0.78)); }
+  .admitidos .acc { flex-basis: 100%; padding-left: 47px; }
+  .portada > header .micuenta { margin-left: auto; order: 1; }
+  .vestibulo .heroe { padding-top: 26px; padding-bottom: 6px; } .vestibulo .mio { --t: 92px; margin-bottom: 12px; } .vestibulo .presenta h2, .vestibulo .presenta h2.largo { font-size: clamp(46px, 14vw, 90px); }
+  .vestibulo .pie { position: static; }
+  .retratos { grid-template-columns: repeat(4, 1fr); gap: 10px; } .retratos .hexa { max-width: 64px; margin: auto; } .imperios { grid-template-columns: 1fr; }
+  .cronica .hexa { --t: 32px; } .cronica ul b { font-size: 24px; } .cifras .regla b { font-size: 36px; }
+}
+@media (max-height: 520px) {
+  .portada.vestibulo { grid-template-columns: minmax(0, 1fr) minmax(340px, 56vw); } .vestibulo .mio { --t: 54px; margin-bottom: 6px; } .vestibulo .presenta h2, .vestibulo .presenta h2.largo { font-size: 38px; } .vestibulo .heroe { padding-bottom: 4px; }
+  .portada > header { gap: 14px; } .atajos { gap: 0 16px; }
+}

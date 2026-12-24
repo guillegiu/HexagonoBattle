@@ -10,6 +10,8 @@ import './estilo.css';
 import './portada.css';
 import './momentos.css';
 import './galardon.css';
+import './cuenta.css';
+import { HAZANAS, EN_JUEGO, verHazana } from './vista/hazanas.js';
 import './guia.css';
 import './comercio.css';
 import { Mundo } from './vista/mundo.js';
@@ -17,6 +19,7 @@ import { crearUI } from './ui.js';
 import { crearGuia, crearPista } from './guia.js';
 import { sonido, SONIDOS_SKIN } from './sonido.js';
 import { conectar } from './red.js';
+import { cuenta } from './cuenta.js';
 import * as R from './juego/reglas.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta, botContra } from './juego/bot.js';
 import { mezclar } from './juego/tablero.js';
@@ -138,6 +141,8 @@ fondo();
 // Número de versión, chico, abajo a la izquierda.
 document.body.insertAdjacentHTML('beforeend', `<div id="version" title="Versión">v${__VERSION__}</div>`);
 if (enAdmin()) pantallaAdmin();
+// Al entrar o salir de la cuenta, el servidor de salas también se entera.
+cuenta.empezar(() => { if (red) red.enviar({ t: 'soy', token: cuenta.token }); ui.cuenta(); });
 if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, reloj, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
 
 // Tablero de muestra que gira detrás de la pantalla de inicio.
@@ -203,6 +208,7 @@ function muestra(que, v) {
   else if (que === 'aparicion') probarAparicion(v);
   else if (que === 'ruta') probarRuta(v);
   else if (que === 'rutaponer') ponerUltimoCamino();
+  else if (que === 'hazana') probarHazana(v);
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);
 }
@@ -349,6 +355,37 @@ async function ponerUltimoCamino() {
   if (demoRuta === mia) ui.despejarMuestra(false);
 }
 
+// Escena del Mayor Ejército o del Mayor Puerto en el mapa. Devuelve en cuántos milisegundos sale la carta.
+function escenaLogro(d, id, pid, antes, espera, entrega) {
+  const p = d.jugadores[pid];
+  return verHazana(mundo, d, id, { pid, color: colorDe(p), antes, colorAntes: antes === null ? undefined : colorDe(d.jugadores[antes]), espera, entrega, suena: (que, n) => sonido.hazana(que, n, p.civ) });
+}
+
+// Muestra de esas escenas: se arma una isla, se ve la escena y queda la carta. v: 'escena' o 'escena:imperio'.
+function islaDePuertos(civ) {
+  const d = R.crearPartida({ civ, bots: 3, todosBots: true }), libre = v => !v.edificio && !v.vecinos.some(n => d.vertices[n].edificio);
+  d.puertos.forEach((p, i) => { const v = [p.a, p.b].map(x => d.vertices[x]).find(libre); if (v && i % 2 === 0) v.edificio = { dueno: i < 7 ? 0 : 1, nivel: i % 4 ? 1 : 2 }; });
+  Object.assign(d, { fase: 'principal', actual: 0 });
+  return d;
+}
+async function probarHazana(v) {
+  const [id, civ] = v.split(':'), H = { ...HAZANAS[id], ...(civ ? { civ, rival: civ === 'egipto' ? 'roma' : 'egipto' } : {}) }, mia = demoRuta = { hazana: id }, d = H.clave === 'puerto' ? islaDePuertos(H.civ) : islaDeRuta(H.civ).d;
+  Object.assign(d.jugadores[1], { civ: H.rival, nombre: CIVS[H.rival].nombre });
+  d.jugadores.slice(2).forEach((p, i) => { p.civ = Object.keys(CIVS).filter(c => c !== H.civ && c !== H.rival)[i]; });
+  d.jugadores.forEach(p => { p.color = undefined; });
+  Object.assign(d.jugadores[0], { exploradores: 4 }); d.jugadores[1].exploradores = 3;
+  mundo.girarSolo(false);
+  mundo.construir(d);
+  ui.entibiar(d);
+  mundo.tematico = !calmo.matches;
+  mundo.camaraInicial();
+  ui.despejarMuestra();
+  const demora = escenaLogro(d, id, 0, 1, 900, true);
+  ui.logro(H.clave, d.jugadores[0], d.jugadores[1], demora, d);
+  await espera(demora + 4300);
+  if (demoRuta === mia) ui.despejarMuestra(false);
+}
+
 // Muestra de la conquista: una partida a punto de terminar en la que gana el imperio elegido y conquista la isla.
 // Con ver en false solo muestra cómo estaba la isla antes.
 let prueba = 0;
@@ -457,7 +494,7 @@ function cambiarFondo(id, paraTodos) {
   for (const p of e.jugadores) if (p.id === YO || paraTodos) p.skins = skinsDe({ ...(p.skins || {}), mar: id });
   refrescar();
 }
-function armarMapa() { sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); }
+function armarMapa() { comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); }
 
 function nueva() {
   reiniciar();
@@ -484,6 +521,7 @@ function salas(que, dato) {
       // En el celular la conexión se cae seguido (cambio de red, pantalla apagada): se vuelve a intentar sola.
       if (intentos++ < 20) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 5000));
     });
+    if (cuenta.token) red.enviar({ t: 'soy', token: cuenta.token });
     red.enviar({ t: 'listar' });
     return;
   }
@@ -854,10 +892,18 @@ function pintar() {
     sonido.cambio();
     ui.trato(cambio);
   }
-  // Un logro que cambia de dueño. La ruta primero se recorre en el mapa y después se ve el cartel.
+  // Un logro que cambia de dueño: primero su escena en el mapa y después el cartel. Si cambian dos a la vez, solo el primero tiene escena.
+  let escena = false;
   const logro = (clave, ahora, antes) => {
     if (e.fase === 'fin' || ahora === antes) return;
-    const demora = clave === 'ruta' && ahora !== null ? mundo.verRuta(e, ahora, ui.enCola(), antes !== YO) : 0;
+    const cola = ui.enCola();
+    let demora = 0;
+    if (ahora !== null && !escena) {
+      escena = true;
+      demora = clave === 'ruta' ? mundo.verRuta(e, ahora, cola, antes !== YO) : escenaLogro(e, EN_JUEGO[clave], ahora, antes, cola + (mundo.naciendo ? 1500 : 300), antes !== YO);
+      // El cartel ya cuenta por su lado las cartas que faltan mostrar.
+      demora = Math.max(0, demora - cola);
+    }
     ui.logro(clave, ahora === null ? null : e.jugadores[ahora], antes === null ? null : e.jugadores[antes], demora);
   };
   const [ruta, ejercito, puerto] = [e.granRuta ?? null, e.granEjercito ?? null, e.granPuerto ?? null];
@@ -867,8 +913,21 @@ function pintar() {
   if (gana) festejar();
 }
 
+// Resultado final para el historial. En una sala lo manda el anfitrión para todos; contra bots, cada uno el suyo.
+let comienzo = 0;
+function anotarResultado() {
+  if (rol === 'invitado') return;
+  const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto };
+  const r = {
+    meta: R.puntosMeta(e), turnos: e.turno, segundos: Math.round((Date.now() - comienzo) / 1000),
+    jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, puntos: R.puntos(e, p.id), gano: p.id === e.ganador, logros: Object.keys(duenos).filter(k => duenos[k] === p.id) })),
+  };
+  if (rol === 'anfitrion') { if (red) red.enviar({ t: 'resultado', r }); } else cuenta.registrar(r);
+}
+
 // Final en todas las pantallas: la cámara va a la jugada que dio la victoria, la pieza aparece y el imperio ganador conquista la isla.
 async function festejar() {
+  anotarResultado();
   const id = partida, g = e.jugadores[e.ganador], foco = mundo.focoFinal(e);
   let golpeo = false;
   const golpe = () => {

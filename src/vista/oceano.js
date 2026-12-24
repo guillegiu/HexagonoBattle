@@ -75,7 +75,7 @@ function crearDelfin() {
   return g;
 }
 
-function crearKraken() {
+export function crearKraken() {
   const g = new THREE.Group(), piel = M(0x9c3350), manchas = M(0x6e2140), ventosa = M(0xf2b8a8), tentaculos = [];
   // En el medio asoma solo la boca: un montículo de carne con el labio arriba, la garganta oscura y tres coronas de dientes.
   const boca = new THREE.Group(), carne = M(0xc2455f), diente = M(0xf6ecd2), coronas = [];

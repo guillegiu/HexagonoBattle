@@ -24,7 +24,10 @@ import { notaConquista } from './vista/conquista.js';
 import { TALLAS } from './vista/tallas.js';
 import { caritaDe, IMPERIOS_CARITAS } from './caritas.js';
 import { CORREDORES } from './vista/rutas.js';
+import { HAZANAS } from './vista/hazanas.js';
+import { HUESTES, MAREAS } from './vista/huestes.js';
 import { PROPUESTAS, TAMANOS_PROPUESTA } from './propuestas.js';
+import { cuenta as miCuenta, crearPantallasCuenta } from './cuenta.js';
 import { crearMomentos, quemar } from './momentos.js';
 import { guiaVista, guiaDescartada, htmlBienvenida, htmlAyuda } from './guia.js';
 
@@ -442,7 +445,9 @@ export function crearUI(h) {
     if (enSala) h.salas('opciones', { op: opciones }); else pintarCapa();
   }
   try { miNombre = localStorage.getItem('imperios-nombre') || ''; } catch { /* sin almacenamiento */ }
+  // Con cuenta se juega con el nombre del perfil.
   const leerNombre = () => {
+    if (miCuenta.yo) return miCuenta.yo.nombre;
     const campo = $('minombre');
     if (campo) miNombre = campo.value.trim().slice(0, 16);
     try { localStorage.setItem('imperios-nombre', miNombre); } catch { /* sin almacenamiento */ }
@@ -452,9 +457,11 @@ export function crearUI(h) {
 
   addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && $('ayudajuego').innerHTML) { verAyuda(false); return; }
+    if (ev.key === 'Escape' && enInicio && !enAssets && !enGuia && vestibulo.abierta) { vestibulo.volver(); return; }
     if (ev.key === 'Escape' && enInicio && !enAssets && (asistente !== null || skinTab)) { asistente = null; skinTab = null; sonido.clic(); pintarCapa(); }
   });
 
+  raiz.addEventListener('submit', ev => { ev.preventDefault(); if (ev.target.dataset.forma) vestibulo.enviar(ev.target); });
   raiz.addEventListener('click', async ev => {
     sonido.activar();
     const b = ev.target.closest('[data-a]');
@@ -502,6 +509,7 @@ export function crearUI(h) {
       try { localStorage.setItem('imperios-color', v); } catch { /* sin almacenamiento */ }
       if (menu === 'salas' && lobby.sala) h.salas('color', { color: v }); else pintarCapa();
     }
+    else if (a === 'cuenta') { if ($('minombre')) leerNombre(); vestibulo.tocar(v, b); }
     else if (a === 'empezar') { sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; contra = null; contraMandada = null; manoPrevia = {}; detalle = null; descarte = null; asistente = null; skinTab = null; h.empezar(civElegida, rivales, { ...opciones, fantasia: desbloqueado() }, miColor(), misSkins(), misSkinsBots()); }
     else if (a === 'menu') {
       menu = v; avisoSala = ''; asistente = null; sonido.clic();
@@ -551,6 +559,7 @@ export function crearUI(h) {
     else if (a === 'guiano') { ofrecer = false; guiaDescartada(); sonido.clic(); pintarCapa(); }
     else if (a === 'ayudajuego') { sonido.clic(); verAyuda(v === 'si'); }
     else if (a === 'rutaciv') { as.ruta = v; sonido.clic(); pintarCapa(); h.muestra('ruta', v); }
+    else if (a === 'hazana') { as.hazana = v; sonido.clic(); pintarCapa(); h.muestra('hazana', v); }
     else if (a === 'rutaponer') { sonido.clic(); h.muestra('rutaponer'); }
     else if (a === 'quemaver') { sonido.clic(); api.verQuema(v, as.ruta); }
     else if (a === 'verruta') { info = null; bonoModal = null; sonido.clic(); pintarCapa(); h.verRuta(); }
@@ -1369,7 +1378,7 @@ export function crearUI(h) {
     return `<div class="portada" style="--c:${COLORES[color].color}" data-civ="${civ}" data-color="${COLORES[color].color}">
       <header><h1>Imperios del Hexágono</h1>
         <button class="enlace" data-a="guia" title="Un minuto en un mapa de práctica">Tutorial</button>
-        <button class="enlace" data-a="assets" data-v="si" ${abierto ? 'title="Muestrario de piezas, terrenos, puertos y cartas"' : 'disabled title="Bloqueado"'}>Assets${abierto ? '' : CANDADO}</button></header>
+        <button class="enlace" data-a="assets" data-v="si" ${abierto ? 'title="Muestrario de piezas, terrenos, puertos y cartas"' : 'disabled title="Bloqueado"'}>Assets${abierto ? '' : CANDADO}</button>${vestibulo.boton()}</header>
       <section class="heroe">
         <div class="presenta"><h2>${c.nombre}</h2><p>${LEMAS[civ]}</p>
           <div class="telas" role="group" aria-label="Tu color"><span>Tu color: <b>${COLORES[color].nombre}</b></span><div>${telas}</div></div></div>
@@ -1384,6 +1393,8 @@ export function crearUI(h) {
     </div>`;
   }
 
+  const vestibulo = crearPantallasCuenta({ pintar: () => { if (enInicio) pintarCapa(); }, hexa, foto, clic: () => sonido.clic(), bloqueada: civBloqueada });
+
   // Los cuatro lugares de la mesa. Cada uno: { civ, nombre, nota, color, accion, v, titulo, clase }.
   const htmlMesa = lugares => `<div class="mesa">${lugares.map(l => `<${l.accion ? 'button' : 'div'} class="lugar ${l.clase || ''}" ${l.accion ? `data-a="${l.accion}" data-v="${l.v}" title="${l.titulo}"` : ''} style="--c:${l.color || '#8a7a5c'}">
       ${hexa(l.civ, l.civ ? '' : 'vacia')}${l.marca || ''}<b>${l.nombre}</b><small>${l.nota}</small></${l.accion ? 'button' : 'div'}>`).join('')}</div>`;
@@ -1396,7 +1407,7 @@ export function crearUI(h) {
     $('ayudajuego').innerHTML = si ? htmlAyuda(e && !enInicio ? metaJ() : META) : '';
     (si ? $('ayudajuego').querySelector('.cerrarx') : $('ayudaboton')).focus({ preventScroll: true });
   };
-  function htmlInicio() { return htmlMenu() + (ofrecer ? htmlBienvenida() : ''); }
+  function htmlInicio() { return vestibulo.abierta ? vestibulo.html() : htmlMenu() + (ofrecer ? htmlBienvenida() : ''); }
   function htmlMenu() {
     if (menu === 'salas') return lobby.sala ? htmlSala() : htmlSalas();
     const mesa = htmlMesa([
@@ -1441,7 +1452,7 @@ export function crearUI(h) {
     const invitado = salaInvitada && lobby.salas.find(x => x.codigo === salaInvitada);
     // Primero las que se pueden elegir.
     const otras = lobby.salas.filter(x => x !== invitado).sort((a, b) => (a.enJuego || a.n >= a.max) - (b.enJuego || b.n >= b.max));
-    return portada(`<section class="quien"><label for="minombre">Tu nombre</label><input id="minombre" maxlength="16" autocomplete="nickname" value="${miNombre.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" placeholder="Jugador"></section>
+    return portada(`${miCuenta.yo ? '' : `<section class="quien"><label for="minombre">Tu nombre</label><input id="minombre" maxlength="16" autocomplete="nickname" value="${miNombre.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" placeholder="Jugador"></section>`}
       ${invitado ? `<section><h3>Te invitaron</h3><ul class="salas">${fila(invitado, 'invitada')}</ul></section>` : salaInvitada ? '<p class="avisosala">La sala de la invitación ya no está abierta.</p>' : ''}
       ${avisoSala ? `<p class="avisosala" role="status">${avisoSala}</p>` : ''}
       <section><h3>Salas abiertas<span>${otras.length || ''}</span></h3>
@@ -1547,8 +1558,15 @@ export function crearUI(h) {
         ${lista.map(g => `<section class="propgrupo"><h4>${g.nombre}</h4><div class="propuestas">${g.ideas.map(([n, tam, txt]) => `<article><header><b>${n}</b><i class="t${tam}">${TAMANOS_PROPUESTA[tam]}</i></header><p>${txt}</p></article>`).join('')}</div></section>`).join('')}`, { clase: 'alto' });
     }
     if (as.pag === 'logros') {
-      const d = CORREDORES[as.ruta];
-      return barra + panel('Logros animados', `${chips('rutaciv', Object.keys(CORREDORES).map(k => [k, CIVS[k].nombre]), as.ruta)}
+      const d = CORREDORES[as.ruta], [hz, hc] = (as.hazana || '').split(':');
+      // La escena que está en las partidas, por imperio, y las otras propuestas del mismo logro.
+      const grupo = (clave, id, tabla) => `${chips('hazana', Object.keys(tabla).map(c => [`${id}:${c}`, CIVS[c].nombre]), as.hazana)}
+        <p class="anota">${hz === id ? `<b>${tabla[hc].nombre}.</b> ${tabla[hc].nota} Tocalo de nuevo para repetirla.` : `<b>${HAZANAS[id].nombre}.</b> ${HAZANAS[id].nota} Elegí un imperio para ver la suya.`}</p>
+        <p class="anota"><b>Otras propuestas</b>, solo para mirar:</p>${chips('hazana', Object.entries(HAZANAS).filter(([k, x]) => x.clave === clave && k !== id).map(([k, x]) => [k, x.nombre]), as.hazana)}
+        ${hz !== id && HAZANAS[hz] && HAZANAS[hz].clave === clave ? `<p class="anota"><b>${HAZANAS[hz].nombre}.</b> ${HAZANAS[hz].nota}</p>` : ''}`;
+      return barra + panel('Logros animados', `<h4>Mayor Ejército: en las partidas</h4>${grupo('ejercito', 'marcha', HUESTES)}
+        <h4>Mayor Puerto: en las partidas</h4>${grupo('puerto', 'ola', MAREAS)}
+        <h4>Mayor Ruta Comercial</h4>${chips('rutaciv', Object.keys(CORREDORES).map(k => [k, CIVS[k].nombre]), as.ruta)}
         <p class="anota"><b>${d.nombre}.</b> ${d.nota}</p>
         <p class="anota">Un rival tiene la Mayor Ruta Comercial con 6 caminos y vos también llegaste a 6. Tocá la marca amarilla del mapa para poner el que falta y quedártela.</p>
         <div class="achips"><button data-a="rutaponer"><b>Poner la última carretera</b></button><button data-a="rutaciv" data-v="${as.ruta}">Armar otro mapa</button></div>
@@ -2046,10 +2064,13 @@ export function crearUI(h) {
     const act = document.activeElement, dentro = act && capa.contains(act) ? act : null;
     const pista = dentro && (dentro.id ? `#${dentro.id}` : dentro.dataset.a ? `[data-a="${dentro.dataset.a}"][data-v="${dentro.dataset.v}"]` : null);
     const cursor = dentro && dentro.id === 'minombre' ? [dentro.value, dentro.selectionStart, dentro.selectionEnd] : null;
-    const bajado = [...capa.querySelectorAll('.portada, .elenco, .pano')].map(x => [x.classList[0], x.scrollTop, x.scrollLeft]);
+    // Las pantallas de la cuenta conservan lo escrito mientras se siga en la misma.
+    const de = capa.querySelector('.portada'), pagina = de && de.dataset.pag, escrito = pagina ? [...de.querySelectorAll('form input[id]')].map(x => [x.id, x.value]) : [];
+    let bajado = [...capa.querySelectorAll('.portada, .elenco, .pano')].map(x => [x.classList[0], x.scrollTop, x.scrollLeft]);
     const teniaVelo = !!capa.querySelector('.velo');
     return () => {
       const p = capa.querySelector('.portada'), civ = p.dataset.civ;
+      if (p.dataset.pag !== pagina) bajado = []; else for (const [id, x] of escrito) if ($(id)) $(id).value = x;
       if (civ !== fondoCiv) {
         const img = new Image();
         img.alt = ''; img.src = `/facciones/fondo/${civ}.webp`;
@@ -2063,7 +2084,7 @@ export function crearUI(h) {
       }
       p.prepend(fondo);
       for (const [c, y, x] of bajado) { const o = capa.querySelector('.' + c); if (o) { o.scrollTop = y; o.scrollLeft = x; } }
-      if (!bajado.length) { const on = p.querySelector('.rival.on'), e2 = p.querySelector('.elenco'); e2.scrollLeft = on.offsetLeft - (e2.clientWidth - on.offsetWidth) / 2; }
+      if (!bajado.length && !p.dataset.pag) { const on = p.querySelector('.rival.on'), e2 = p.querySelector('.elenco'); e2.scrollLeft = on.offsetLeft - (e2.clientWidth - on.offsetWidth) / 2; }
       const velo = capa.querySelector('.velo');
       p.inert = !!velo;
       if (velo && teniaVelo) velo.classList.add('quieto');
@@ -2103,6 +2124,7 @@ export function crearUI(h) {
       raiz.classList.add('en-inicio');
       return;
     }
+    if (!enInicio) vestibulo.cerrar();
     if (enInicio) html = htmlInicio();
     else if (!e) html = '';
     else if (e.fase === 'fin') html = ctx && ctx.cine ? '' : paseo ? htmlPaseo() : htmlFin();
@@ -2167,6 +2189,8 @@ export function crearUI(h) {
       if (salaInvitada && menu !== 'salas') { menu = 'salas'; h.salas('abrir'); }
       pintarCapa();
     },
+    // Cambió la sesión: se rehace la portada.
+    cuenta() { if (enInicio && !enAssets) { if ($('minombre')) $('minombre').remove(); pintarCapa(); } },
     // Datos del servidor de salas: lista de salas abiertas o la sala en la que se está.
     sala(datos) {
       lobby = { ...lobby, ...datos };

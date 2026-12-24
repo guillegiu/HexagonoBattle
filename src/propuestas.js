@@ -50,7 +50,6 @@ export const PROPUESTAS = [
   { id: 'app', nombre: 'Mejoras de la app', ideas: [
     ['Tutorial jugable', 2, 'Una partida corta y guiada que enseña a fundar, comerciar y mover la amenaza.'],
     ['Volver a la partida', 2, 'Si se corta internet o cerrás la pestaña, retomás tu lugar en la sala.'],
-    ['Perfil y estadísticas', 3, 'Partidas ganadas, imperio preferido, rachas. Necesita guardar datos en el servidor.'],
     ['Resumen al final', 2, 'Gráfico de puntos por ronda, qué números salieron y quién cosechó más.'],
     ['Repetición', 3, 'Ver la partida de nuevo en un minuto, desde el primer pueblo hasta la conquista.'],
     ['Instalar en el celular', 1, 'Un ícono en la pantalla de inicio y el juego a pantalla completa, sin tienda.'],

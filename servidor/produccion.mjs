@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { adjuntarSalas } from './salas.mjs';
+import { abrirCuentas, atenderCuentas } from './cuentas.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const PUERTO = Number(process.env.PORT) || 4173;
@@ -27,6 +28,7 @@ function archivoDe(url) {
 }
 
 const servidor = http.createServer((req, res) => {
+  if (atenderCuentas(req, res, { publico: true })) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405).end(); return; }
   let destino = archivoDe(req.url);
   if (!destino) { res.writeHead(400).end(); return; }
@@ -70,5 +72,6 @@ const servidor = http.createServer((req, res) => {
   });
 });
 
+abrirCuentas({ publico: true });
 adjuntarSalas(servidor, { publico: true });
 servidor.listen(PUERTO, '0.0.0.0', () => console.log(`Imperios Hex en el puerto ${PUERTO}`));

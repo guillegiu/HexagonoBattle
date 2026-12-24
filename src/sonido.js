@@ -624,6 +624,55 @@ export const sonido = {
     setTimeout(() => archivo('impacto', 0.95), 1450); tono(82, 1.45, 1.4, { vol: 0.6, hasta: 26 }); golpe(1.45, 0.8, { vol: 0.5, f: 2400, q: 0.5, filtro: 'lowpass', hasta: 80 });
     [1, 1.25, 1.5, 2, 2.5].forEach((k, j) => tono(392 * k, 1.5 + j * 0.05, 1.6, { tipo: 'triangle', vol: 0.09 }));
   }),
+  // Escenas del Mayor Ejército y el Mayor Puerto: cada momento con su sonido.
+  hazana: con((que, n = 0, civ) => {
+    const r = Math.random, bronce = (f, t, d, vol) => { tono(f, t, d, { tipo: 'sawtooth', vol }); tono(f * 1.005, t, d, { tipo: 'sawtooth', vol: vol * 0.7 }); tono(f / 2, t, d, { tipo: 'square', vol: vol * 0.4 }); };
+    const bombo = (t, vol = 0.5) => { tono(95, t, 0.4, { vol, hasta: 32 }); golpe(t, 0.18, { vol: vol * 0.5, f: 420, q: 0.7, filtro: 'lowpass' }); };
+    const agua = (t, d, vol) => { golpe(t, d, { vol, f: 1500, q: 0.4, hasta: 260 }); golpe(t, d * 1.3, { vol: vol * 0.6, f: 260, q: 0.6, filtro: 'lowpass', hasta: 70 }); };
+    if (que === 'cuerno') {
+      // La llamada de cada imperio: trompetas, gong, caracolas, cuernos o campanas.
+      bajarMusica(9, 0.1);
+      const caracola = (f, t, d) => { tono(f * 0.94, t, d, { tipo: 'triangle', vol: 0.2, hasta: f }); tono(f * 1.5, t + 0.05, d * 0.9, { tipo: 'sine', vol: 0.07 }); golpe(t, d * 0.8, { vol: 0.05, f: f * 3, q: 1.5 }); };
+      if (civ === 'egipto') { bronce(294, 0, 0.3, 0.07); bronce(294, 0.34, 0.3, 0.07); bronce(392, 0.68, 1.3, 0.09); for (let i = 0; i < 10; i++) golpe(0.7 + i * 0.09, 0.05, { vol: 0.09, f: 6200, q: 5 }); }
+      else if (civ === 'china') { for (const [f, v] of [[110, 0.24], [163, 0.15], [247, 0.1], [391, 0.06]]) tono(f, 0, 2.6, { tipo: 'triangle', vol: v, hasta: f * 0.97 }); golpe(0, 1.4, { vol: 0.18, f: 900, q: 0.6, hasta: 300 }); for (let i = 0; i < 6; i++) bombo(0.7 + i * (0.2 - i * 0.02), 0.3 + i * 0.04); }
+      else if (civ === 'maya') { caracola(233, 0, 0.7); caracola(311, 0.75, 1.4); for (let i = 0; i < 5; i++) tono(180 + (i % 2) * 60, 0.8 + i * 0.16, 0.14, { tipo: 'sine', vol: 0.2, hasta: 150 }); }
+      else if (civ === 'india') { caracola(262, 0, 1.9); for (let i = 0; i < 9; i++) tono(i % 3 ? 210 : 130, 0.5 + i * 0.13, 0.16, { tipo: 'sine', vol: 0.22, hasta: i % 3 ? 260 : 90 }); }
+      else if (civ === 'orcos') { bronce(73, 0, 1.9, 0.14); bronce(98, 0.7, 1.4, 0.12); bombo(0, 0.7); bombo(0.7, 0.8); }
+      else if (civ === 'muertos') { for (const t of [0, 1]) for (const [k, v] of [[1, 0.2], [2.01, 0.1], [2.4, 0.09], [3.76, 0.05]]) tono(131 * k, t, 2, { tipo: 'sine', vol: v }); golpe(0, 2.2, { vol: 0.12, f: 240, q: 0.9, hasta: 800 }); }
+      else if (civ === 'elfos') { for (const [f, t, d] of [[392, 0, 0.45], [494, 0.4, 0.45], [587, 0.8, 1.5]]) { tono(f, t, d, { tipo: 'triangle', vol: 0.15 }); tono(f / 2, t, d, { tipo: 'sawtooth', vol: 0.035 }); tono(f * 2, t + 0.02, d, { tipo: 'sine', vol: 0.04 }); } }
+      else { bronce(147, 0, 0.5, 0.09); bronce(220, 0.42, 1.5, 0.11); }
+    }
+    else if (que === 'pasos') for (let i = 0; i < 13; i++) { bombo(i * 0.16, 0.2 + i * 0.012); golpe(i * 0.16 + 0.03, 0.07, { vol: 0.2, f: 900 + r() * 500, q: 1.5 }); }
+    else if (que === 'escudos') { bombo(0, 0.6 + n * 0.1); golpe(0, 0.3, { vol: 0.4, f: 1900, q: 2.2, hasta: 700 }); for (const f of [523, 790, 1240]) tono(f, 0, 0.5, { tipo: 'triangle', vol: 0.06 }); if (n === 2) archivo('impacto', 0.7); }
+    else if (que === 'quiebra') for (let i = 0; i < 6; i++) golpe(0.05 + i * 0.05 + r() * 0.03, 0.08, { vol: 0.25, f: 700 + r() * 900, q: 2.5 });
+    else if (que === 'galope') { for (let i = 0; i < 9; i++) for (const d of [0, 0.05, 0.1]) golpe(i * 0.15 + d, 0.05, { vol: 0.14 + i * 0.03, f: 520 + r() * 260, q: 1.4 }); golpe(0.4, 1, { vol: 0.35, f: 380, q: 0.8, hasta: 4600 }); archivo(`dado-${civ}`, 0.5); }
+    else if (que === 'clava') { archivo('impacto', 0.95); tono(82, 0, 1.3, { vol: 0.6, hasta: 26 }); golpe(0, 0.7, { vol: 0.45, f: 2400, q: 0.5, filtro: 'lowpass', hasta: 80 }); [1, 1.25, 1.5, 2].forEach((k, j) => tono(392 * k, 0.05 + j * 0.05, 1.4, { tipo: 'triangle', vol: 0.08 })); }
+    else if (que === 'cae') { bajarMusica(8.5, 0.1); golpe(0, 0.5, { vol: 0.35, f: 3000, q: 0.9, hasta: 300 }); golpe(0.3, 0.5, { vol: 0.3, f: 3400, q: 0.9, hasta: 340 }); }
+    else if (que === 'pisa') { bombo(0, 0.7); golpe(0, 0.5, { vol: 0.4, f: 700, q: 0.5, filtro: 'lowpass', hasta: 80 }); }
+    else if (que === 'grito') archivo(`dado-${civ}`, 0.75);
+    else if (que === 'carga') for (let i = 0; i < 6; i++) bombo(i * 0.1, 0.25 + i * 0.06);
+    else if (que === 'choque') { archivo('impacto', 1); for (const [f, v] of [[880, 0.12], [1320, 0.1], [2093, 0.08], [3130, 0.05]]) tono(f, 0, 1.3, { tipo: 'triangle', vol: v }); golpe(0, 0.4, { vol: 0.5, f: 4200, q: 1.2, hasta: 1400 }); for (let i = 0; i < 9; i++) golpe(0.12 + i * 0.08, 0.07, { vol: 0.14, f: 3200 + r() * 1800, q: 4 }); tono(60, 0, 0.9, { tipo: 'sawtooth', vol: 0.16, hasta: 120 }); }
+    else if (que === 'gana') { bombo(0, 0.8); golpe(0, 0.8, { vol: 0.4, f: 500, q: 0.8, hasta: 3200 }); archivo('vitoreo', 0.4); }
+    else if (que === 'agua') agua(0, 0.9, 0.4);
+    else if (que === 'salto') { golpe(0, 0.85, { vol: 0.38, f: 320, q: 0.8, hasta: 4200 }); tono(80, 0, 0.9, { tipo: 'sawtooth', vol: 0.1, hasta: 260 }); }
+    else if (que === 'noche') { bajarMusica(8.5, 0.08); tono(55, 0, 2.4, { tipo: 'sawtooth', vol: 0.1, hasta: 41 }); golpe(0, 1.6, { vol: 0.12, f: 200, q: 1, hasta: 700 }); }
+    else if (que === 'lluvia') for (let i = 0; i < 26; i++) golpe(i * 0.05 + r() * 0.04, 0.5, { vol: 0.055, f: 4200 + r() * 1800, q: 2.5, hasta: 900 });
+    else if (que === 'flecha') { golpe(0, 0.06, { vol: 0.22, f: 600 + r() * 500, q: 1.8 }); golpe(0.01, 0.3, { vol: 0.1, f: 2400, q: 0.6, hasta: 700 }); }
+    else if (que === 'prende') { bombo(0, 0.6); golpe(0, 1.6, { vol: 0.42, f: 260, q: 0.6, hasta: 1700 }); golpe(0.5, 1.1, { vol: 0.3, f: 420, q: 0.8, hasta: 5200 }); archivo('magia', 0.5); }
+    else if (que === 'faro') { if (!n) bajarMusica(9.5, 0.1); const f = [262, 330, 392, 523, 659][Math.min(4, n)]; tono(f, 0, 1.1, { tipo: 'triangle', vol: 0.16 }); tono(f * 2, 0, 0.7, { vol: 0.06 }); golpe(0, 0.5, { vol: 0.18, f: 600, q: 0.7, hasta: 2600 }); }
+    else if (que === 'flota') { bocina(0, 0.9, 0.16); bocina(0.75, 0.9, 0.12); agua(0.2, 1.6, 0.14); }
+    else if (que === 'hierve') { if (civ === 'muertos') bajarMusica(8.5, 0.1); golpe(0, 1.6, { vol: 0.3, f: 120, q: 0.7, filtro: 'lowpass', hasta: 420 }); for (let i = 0; i < 12; i++) tono(120 + r() * 160, i * 0.1, 0.12, { vol: 0.07, hasta: 300 + r() * 200 }); }
+    else if (que === 'coloso') { agua(0, 1.8, 0.42); tono(48, 0, 2, { tipo: 'sawtooth', vol: 0.24, hasta: 66 }); archivo(`dado-${civ}`, 0.6); bombo(0, 0.7); }
+    else if (que === 'alza') { bronce(196, 0, 1.2, 0.07); bronce(294, 0.05, 1.2, 0.07); golpe(0.3, 0.9, { vol: 0.35, f: 420, q: 0.8, hasta: 5000 }); }
+    else if (que === 'ola') { bajarMusica(8.5, 0.08); golpe(0, 2.8, { vol: 0.34, f: 180, q: 0.5, filtro: 'lowpass', hasta: 900 }); golpe(0, 2.8, { vol: 0.16, f: 700, q: 0.5, hasta: 2600 }); archivo(`dado-${civ}`, 0.45); }
+    else if (que === 'viene') { golpe(0, 0.85, { vol: 0.5, f: 300, q: 0.5, hasta: 3600 }); tono(50, 0, 0.85, { tipo: 'sawtooth', vol: 0.2, hasta: 150 }); }
+    else if (que === 'rompe') { archivo('impacto', 0.9); agua(0, 1.6, 0.55); golpe(0.05, 1.8, { vol: 0.3, f: 5200, q: 0.4, filtro: 'highpass', hasta: 1800 }); }
+    else if (que === 'escurre') { for (let i = 0; i < 10; i++) tono(900 + r() * 1100, i * 0.09, 0.07, { vol: 0.05, hasta: 500 }); [1, 1.25, 1.5, 2].forEach((k, j) => tono(440 * k, 0.45 + j * 0.06, 1.3, { tipo: 'triangle', vol: 0.09 })); }
+    else if (que === 'tentaculo') { sonido.kraken('chorro'); sonido.kraken('tentaculo'); }
+    else if (que === 'ruge') { bocina(0, 1, 0.45); tono(46, 0, 1.1, { vol: 0.3, hasta: 36 }); }
+    else if (que === 'escupe') { bombo(0, 0.8); tono(70, 0, 0.35, { tipo: 'square', vol: 0.2, hasta: 260 }); agua(0, 0.8, 0.35); golpe(0.1, 0.75, { vol: 0.3, f: 380, q: 0.9, hasta: 3000 }); }
+    else if (que === 'monedas') { golpe(0, 0.4, { vol: 0.2, f: 420, q: 3, hasta: 900 }); for (let i = 0; i < 22; i++) tono(2100 + r() * 2300, 0.1 + i * 0.045, 0.16, { tipo: 'triangle', vol: 0.05 }); archivo('magia', 0.5); }
+  }),
   // Final de partida: todos oyen lo mismo, el tema del imperio que ganó con la gente festejando. Al que no ganó le llega un poco más bajo.
   victoria(civ, gano = true) {
     const soltar = bajarMusica(7, 0.08);
