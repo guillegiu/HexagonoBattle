@@ -167,12 +167,27 @@ export function hielo(k, FASES) {
   });
 }
 
+// Zetas que suben de quien duerme, crecen, se mecen y se deshacen. Se corren hacia la isla para que asomen en la vista de siempre.
+function ronquido(k) {
+  const lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = 128;
+  const x = lienzo.getContext('2d'); x.font = '900 112px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+  x.lineWidth = 16; x.strokeStyle = '#4a3478'; x.strokeText('z', 64, 52); x.fillStyle = '#fff6dc'; x.fillText('z', 64, 52);
+  const dibujo = new THREE.CanvasTexture(lienzo); dibujo.colorSpace = THREE.SRGBColorSpace; k.propios.push(dibujo);
+  const N = 4, DURA = 6.4, zetas = Array.from({ length: N }, () => { const m = new THREE.SpriteMaterial({ map: dibujo, transparent: true, depthWrite: false, fog: false }), q = new THREE.Sprite(m); q.visible = false; k.propios.push(m); k.g.add(q); return q; });
+  return (t, p, cuanto) => zetas.forEach((q, i) => {
+    const v = (t / DURA + i / N) % 1, o = s(v, 0, 0.12) * (1 - s(v, 0.72, 1)) * cuanto; q.visible = o > 0.01; if (!q.visible) return;
+    q.material.opacity = o; q.material.rotation = Math.sin(v * 7 + i) * 0.22; q.scale.setScalar(0.7 + v * 1.3);
+    q.position.set(p.x + 0.6 + v * 4.6, p.y + 1.6 + v * 3, p.z + Math.sin(v * 8) * 0.4);
+  });
+}
+
 // ---------- La gran tortuga: despierta, nada y cambia de sueño
 export function tortuga(k, FASES) {
   const tor = k.tortuga, { cab, q, parpados, quijada, aletas, piel, sueno } = tor, cuello = [0, 1, 2, 3].map(() => bola(suelto(q), 1.25, piel, 0, 0, 0, 0.9).parent), ojo = destello(k, 0xffd878, cab); ojo.position.set(1.8, 0.6, -1.35);
   poner(quijada, new THREE.IcosahedronGeometry(1, 1).scale(0.95, 0.12, 0.62), M(0xd86a7a), 0.95, 0.12, 0); tor.viaje = 0;
   // Párpados enteros para dormir: los de siempre no llegan a tapar la pupila.
   const tapas = [1, -1].map(l => { const g = suelto(cab, 1.6, 0.54, l * 1.1), m = M(0x55806a); poner(g, new THREE.SphereGeometry(0.7, 16, 12), m, 0, -0.06, 0); const a = poner(g, new THREE.TorusGeometry(0.62, 0.06, 6, 18, Math.PI * 0.8), M(0x1c2c22), 0.06, -0.06, l * 0.3); a.rotation.set(l * 0.12, 0, Math.PI * 1.1); return [g, l]; });
+  const zetas = ronquido(k);
   let tt = 0, ola = -1, otro = 0;
   const ondas = copias(k, new THREE.TorusGeometry(1, 0.05, 6, 40), claro(0xfff0c8, 0.55, { emissive: 0xffd890, emissiveIntensity: 0.8 }), 6, (o, i) => { const v = (ola - i * 0.28) / 1.5; if (v <= 0 || v >= 1) return nada(o); cab.getWorldPosition(V); cab.getWorldQuaternion(o.quaternion); W.set(1, -0.1, 0).applyQuaternion(o.quaternion); o.quaternion.setFromUnitVectors(FRENTE, W); o.position.copy(V).addScaledVector(W, 2 + v * 3.5); o.scale.setScalar(0.5 + v * 2.6); o.scale.z = 1 - v; });
   // El otro sueño: un sol de papel, un arcoíris, islotes que flotan con su cascada y peces de luz que vuelan en cardumen.
@@ -192,13 +207,14 @@ export function tortuga(k, FASES) {
     cuadro(p, t, dt, S) {
       tt = t; const f = S.fase, T = S.T, alza = s(p[0], 2.4, 6.4), duerme = 1 - alza, sale = f === 1 ? pulso(T, 0.2, 6.8, 1.4) : 0, aire = f === 1 ? pulso(T, 0.5, 1.9, 0.6) : 0, grita = f === 1 ? pulso(T, 1.7, 5.4, 0.35) : 0, nado = s(p[2], 0.5, 2.6), fuerte = f === 2 ? s(T, 0.5, 2) * (1 - s(T, 7.6, 9) * 0.6) : 0.4 * nado * (1 - s(p[3], 0, 2)) + (f === 3 ? 0.5 * pulso(T, 0.5, 9, 1.5) : 0);
       otro = Math.min(1, Math.max(0, (p[3] - 1) / 7.5)); otro *= otro * (3 - 2 * otro);
-      S.suena(0, 0.6, '@mar-tortuga-despierta:0.8'); S.suena(1, 0.3, 'viento'); for (const x of [0.7, 3.4, 6.1]) S.suena(2, x, '@mar-tortuga-nada:0.85:2'); S.suena(3, 0.7, '@mar-sueno-cambia:1');
+      S.suena(0, 0.6, '@mar-tortuga-despierta:0.8'); S.suena(1, 0.3, 'viento'); for (const x of [0.7, 3.4, 6.1]) S.suena(2, x, '@mar-tortuga-vuela:0.85:2'); S.suena(3, 0.7, '@mar-sueno-cambia:1');
       S.en(1, 1.7, () => { S.alSonar('@mar-tortuga-grito:1'); S.tiembla(0.8); S.ilumina(0.12); }); if (grita > 0.5) S.tiembla(0.4); ola = f === 1 ? T - 1.8 : -1; ondas(ola > 0 && ola < 3.6);
       // Dormida: la cabeza caída, los ojos cerrados y una respiración lenta. Abre un ojo primero y el otro después.
       const respira = Math.sin(t * 0.9) * 0.1 * duerme, mira = s(p[0], 4.4, 6.4) * (f === 0 ? 0.35 : f === 1 ? 0.3 : 0);
       cab.position.set(12 + sale * 2.3 - aire * 0.6 - duerme * 0.35, cab.position.y + sale * 1.4 + aire * 0.7 - duerme * 0.75 + respira, 0); cab.rotation.set(0, mezcla(cab.rotation.y, mira, f === 0 || f === 1 ? 1 : 0) * alza, mezcla(cab.rotation.z, -0.06, duerme) + aire * 0.35 - grita * 0.05 + (f === 1 ? Math.sin(t * 33) * 0.02 * grita : 0), 'YXZ');
       cuello.forEach((c, i) => { const v = (i + 1) / 5; c.visible = sale > 0.02; c.position.set(mezcla(11, cab.position.x, v), mezcla(-1.15, cab.position.y - 0.1, v), 0); }); quijada.rotation.z = -grita * 0.62 - (f === 0 ? pulso(T, 4.8, 6.4, 0.6) * 0.3 : 0);
       for (const [o, l] of parpados) { const abre = l < 0 ? s(p[0], 1.6, 2.5) : s(p[0], 3.5, 4.2); if (abre < 1) o.rotation.x = l * mezcla(0.85, -1.15, abre); } for (const [o, l] of tapas) { const abre = l < 0 ? s(p[0], 1.6, 2.5) : s(p[0], 3.5, 4.2); o.visible = abre < 0.97; o.scale.set(1, 1 - abre * 0.85, 1); o.position.y = 0.54 + abre * 0.5; } ojo.pon(f === 0 ? pulso(T, 1.8, 6, 0.6) * 0.6 : grita * 0.5, 2.6);
+      cab.getWorldPosition(V); zetas(t, V, 1 - s(p[0], 0.8, 2.2));
       // Las aletas: quietas, después una brazada larga y pareja, y al final el ritmo tranquilo de siempre.
       for (const [a, l, ang, fz, fase] of aletas) { const b = Math.sin(t * 2.3 + fase), h = Math.cos(t * 2.3 + fase); a.rotation.x = mezcla(-l * 0.06, mezcla(a.rotation.x, -l * b * 0.62 * fz, fuerte), nado); a.rotation.y = mezcla(-l * ang, mezcla(a.rotation.y, -l * (ang + h * 0.42 * fz), fuerte), nado); a.rotation.z = nado * fuerte * h * 0.22; }
       q.position.y = nado * (Math.sin(t * 2.3 + 0.8) * 0.16 * fuerte + Math.sin(t * 0.75) * 0.05); tor.viaje += dt * nado * (1 + fuerte * 3.2); S.viaje = tor.viaje; S.etapa = otro; S.cambio = s(otro, 0.2, 0.4);

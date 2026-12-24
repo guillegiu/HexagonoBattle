@@ -15,6 +15,7 @@ import './guia.css';
 import './comercio.css';
 import './pantalla.css';
 import './costos.css';
+import { crearOnda } from './onda.js';
 import { Mundo } from './vista/mundo.js';
 import { crearUI } from './ui.js';
 import { crearGuia, crearPista } from './guia.js';
@@ -52,6 +53,8 @@ function sonarSkin(grupo) {
 }
 let seguirJugadas = true;
 try { seguirJugadas = localStorage.getItem('imperios-seguir') !== 'no'; } catch { /* sin almacenamiento */ }
+let centrarSolo = true, turnoCentrado = '';
+try { centrarSolo = localStorage.getItem('imperios-centrar') !== 'no'; } catch { /* sin almacenamiento */ }
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 // Cada navegador hace sonar lo que ve construirse: la aparición de su imperio o, si cae, el golpe.
 // En Assets se puede oír la animación con otro sonido, sin cambiar el de las partidas.
@@ -59,7 +62,7 @@ const muestraNace = {};
 mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dura, muestraNace.estado === mundo.estado && muestraNace.tipo === tipo ? muestraNace.sonido : null); else sonido[tipo === 'aldea' ? 'pueblo' : tipo](); };
 // En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
 mundo.jugando = () => !!e;
-mundo.alCataclismo = (que, pedida) => { if (e || pedida) (mundo.otroMar && mundo.otroMar.planeta ? sonido.planeta : sonido.secuencia)(que); };
+mundo.alCataclismo = (que, pedida) => { onda.suena(); if (e || pedida) (mundo.otroMar && mundo.otroMar.planeta ? sonido.planeta : sonido.secuencia)(que); };
 mundo.oceano.alSonar = que => { const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
 // La ruta más larga recorriéndose en el mapa. Si trae el logro, el nombre y la cantidad salen en la carta.
 mundo.alRuta = (p, n, entrega) => {
@@ -125,6 +128,13 @@ const ui = crearUI({
     mundo.acompana = seguirJugadas && !calmo.matches;
     try { localStorage.setItem('imperios-seguir', seguirJugadas ? 'si' : 'no'); } catch { /* sin almacenamiento */ }
   },
+  // La vista que vuelve sola al centro con cada turno.
+  centrando: () => centrarSolo,
+  centrarSolo() {
+    centrarSolo = !centrarSolo;
+    mundo.centraSolo = centrarSolo && !calmo.matches;
+    try { localStorage.setItem('imperios-centrar', centrarSolo ? 'si' : 'no'); } catch { /* sin almacenamiento */ }
+  },
   ubicar: () => { if (!e) return; inspeccionar({ clase: 'jugador', id: YO }); mundo.enfocarJugador(e, YO); },
   fotoCasilla: id => mundo.fotoCasilla(id),
   fotoPuerto: id => mundo.fotoPuerto(id),
@@ -137,6 +147,9 @@ const ui = crearUI({
   descartar: sel => pedir({ t: 'descartar', sel }),
   refrescar: () => { if (!e) return; if (rol === 'invitado') pintar(); else refrescar(); },
 });
+// Lo que pasa en el mapa fuera de la vista se avisa con unas ondas en el borde de la pantalla.
+const onda = crearOnda(document.getElementById('ui'), mundo);
+mundo.alCuadro = () => onda.cuadro();
 const raizUI = document.getElementById('ui'), pistaCursor = crearPista(raizUI, mundo.r.domElement);
 const guia = crearGuia(raizUI, {
   mundo, sonido, robo: (r, d) => ui.robo(r, d),
@@ -894,6 +907,8 @@ function pintar() {
   if (gana) { finSonado = true; cine = true; }
   mundo.sincronizar(e, true, gana ? e.final : null);
   marcar();
+  const turno = `${e.turno}:${e.actual}`;
+  if (turno !== turnoCentrado) { turnoCentrado = turno; mundo.recentrar(); }
   ambientar();
   ui.pintar(e, contexto());
   // Una vez por partida, al salir del sorteo, el cursor recuerda cómo se mueve la vista.

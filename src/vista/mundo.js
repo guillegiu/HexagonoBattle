@@ -113,14 +113,16 @@ export class Mundo {
     });
     this.ctl.addEventListener('start', () => {
       this.tomarVista();
+      this.vistaTocada();
       if (this.seguida) this.seguida.agarre = this.cam.position.clone();
     });
     // Un toque suelto no corta el acompañamiento de una jugada; mover, girar o acercar la vista, sí.
     this.ctl.addEventListener('end', () => {
+      this.vistaTocada();
       const s = this.seguida;
       if (s && s.agarre && s.agarre.distanceTo(this.cam.position) > 0.03) this.seguida = null; else if (s) s.agarre = null;
     });
-    this.r.domElement.addEventListener('wheel', () => { this.seguida = null; }, { passive: true });
+    this.r.domElement.addEventListener('wheel', () => { this.seguida = null; this.vistaTocada(); }, { passive: true });
     // Teclado: WASD o flechas mueven, Q y E giran.
     this.teclas = new Set();
     const TECLAS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
@@ -128,6 +130,7 @@ export class Mundo {
       if (ev.target instanceof HTMLInputElement || ev.ctrlKey || ev.metaKey || ev.altKey || !TECLAS.includes(ev.code)) return;
       this.teclas.add(ev.code);
       this.seguida = null;
+      this.vistaTocada();
       this.tomarVista();
       if (ev.code.startsWith('Arrow')) ev.preventDefault();
     });
@@ -373,6 +376,7 @@ export class Mundo {
     this.levantadas.forEach((o, i) => { o.position.y = ALTO + 0.13 + Math.sin(this.tiempo * 4 + i) * 0.035; });
     this.moverConTeclas(dt);
     this.ctl.update();
+    if (this.alCuadro) this.alCuadro();
     // Con el bramido del kraken todo el mapa se mece y vibra: la vista se tuerce solo para dibujar y vuelve a su lugar.
     const vibra = CALMO.matches ? 0 : Math.max(this.oceano.temblor, this.otroMar ? this.otroMar.temblor : 0) * 0.0055, T = this.tiempo;
     if (vibra) {
@@ -733,7 +737,7 @@ export class Mundo {
   // Lleva la vista hasta una jugada (x, z), la deja unos segundos y la devuelve adonde estaba.
   // Si llega otra jugada mientras tanto, va a esa y vuelve al mismo lugar de antes.
   // Se resuelve en el cuadro siguiente: recién ahí se sabe si queda algo por elegir en el mapa.
-  acompanar(p, dura = 1.5) { if (performance.now() > (this.escenaHasta || 0)) this.porSeguir = { x: p.x, z: p.z, dura }; }
+  acompanar(p, dura = 1.5) { if (!(this.seguida && this.seguida.historia && !this.seguida.vuelve) && performance.now() > (this.escenaHasta || 0)) this.porSeguir = { x: p.x, z: p.z, dura }; }
   // Para un logro: primero la construcción que lo consiguió, después la isla entera y centrada mientras corre la escena
   // (dura, en segundos), y al final la vista de antes. Devuelve en cuántos milisegundos queda centrada, o 0 si la cámara no se mueve.
   acompanarLogro(dura, minimo = 0) {
@@ -741,10 +745,9 @@ export class Mundo {
     if (!q) return 0;
     this.porSeguir = null;
     if (!this.empezarSeguida({ ...q, fija: true })) return 0;
-    const s = this.seguida, llega = (s.dur + q.dura + 1.05) * 1000, listo = Math.max(llega, minimo), eje = new THREE.Vector3(0, 1, 0), lado = s.casa.c.clone().sub(s.casa.t);
+    const s = this.seguida, llega = (s.dur + q.dura + 1.05) * 1000, listo = Math.max(llega, minimo), lado = s.casa.c.clone().sub(s.casa.t);
     // La misma vista que la del botón Centrar, pero desde el lado en que cada uno tenga girado el mapa.
-    const vista = this.vistaCentrada(), giro = Math.atan2(lado.x, lado.z);
-    s.luego = { t: vista.t.applyAxisAngle(eje, giro), c: vista.c.applyAxisAngle(eje, giro), queda: (listo - llega) / 1000 + dura + 0.4 };
+    s.luego = { ...this.centroGirado(lado), queda: (listo - llega) / 1000 + dura + 0.4 };
     this.escenaHasta = performance.now() + listo + dura * 1000;
     return listo;
   }
@@ -753,7 +756,7 @@ export class Mundo {
     if (!this.acompana || this.muestra || this.paseando || this.alElegir || document.hidden || !this.estado || this.estado.fase === 'fin') return;
     const t = this.ctl.target, c = this.cam.position, s = this.seguida;
     if (s && s.agarre) return;
-    const casa = s ? s.casa : { t: t.clone(), c: c.clone() }, lado = casa.c.clone().sub(casa.t), lejos = lado.length();
+    const casa = s ? s.casa : this.centraSolo && this.quieta() ? this.centroGirado() : { t: t.clone(), c: c.clone() }, lado = casa.c.clone().sub(casa.t), lejos = lado.length();
     // Con la vista ya cerca y la jugada a la vista no hace falta moverse.
     const largo = Math.min(lejos, Math.max(6.2, Math.min(lejos * 0.62, 8.2 * (1 + this.lejania() * 0.5))));
     if (!fija && !s && lejos < 8 && Math.hypot(t.x - p.x, t.z - p.z) < 1.8) return;
@@ -761,7 +764,26 @@ export class Mundo {
     this.seguida = { casa, de: { t: t.clone(), c: c.clone() }, a: { t: meta, c: meta.clone().add(lado.setLength(largo)) }, k: 0, dur: 0.65, queda: dura, vuelve: false, agarre: null, fija };
     return true;
   }
+  // Cada vez que alguien mueve la vista a mano. Mover el mapa descarta el centrado que estuviera por hacerse.
+  vistaTocada() { this.vistaMovida = performance.now(); this.porCentrar = false; }
+  // Nadie está moviendo el mapa ni lo movió recién.
+  quieta() { return !this.teclas.size && performance.now() - (this.vistaMovida || 0) > 4000; }
+  // La vista del botón Centrar, pero desde el lado en que cada uno tenga girado el mapa.
+  centroGirado(lado = this.cam.position.clone().sub(this.ctl.target)) {
+    const { t, c } = this.vistaCentrada(), eje = new THREE.Vector3(0, 1, 0), giro = Math.atan2(lado.x, lado.z);
+    return { t: t.applyAxisAngle(eje, giro), c: c.applyAxisAngle(eje, giro) };
+  }
+  // Pide volver al centro con suavidad. Se hace apenas se pueda: sin nadie moviendo el mapa, sin otra escena y sin un lugar por elegir.
+  recentrar() { this.porCentrar = !!this.centraSolo; }
+  volverAlCentro() {
+    if (this.seguida || this.porSeguir || this.paseando || this.muestra || this.alElegir || document.hidden || !this.quieta() || !this.estado || this.estado.fase === 'fin') return;
+    this.porCentrar = false;
+    const t = this.ctl.target.clone(), c = this.cam.position.clone(), casa = this.centroGirado();
+    if (t.distanceTo(casa.t) + c.distanceTo(casa.c) < 0.3) return;
+    this.seguida = { casa, de: { t, c }, a: casa, k: 0, dur: 1.2, queda: 0, vuelve: true, agarre: null, fija: true };
+  }
   moverSeguida(dt) {
+    if (this.porCentrar) this.volverAlCentro();
     if (this.porSeguir) { const q = this.porSeguir; this.porSeguir = null; this.empezarSeguida(q); }
     const s = this.seguida;
     if (!s || s.agarre) return;
@@ -785,6 +807,7 @@ export class Mundo {
 
   camaraInicial() {
     this.seguida = this.porSeguir = null;
+    this.porCentrar = false;
     const { t, c } = this.vistaCentrada();
     this.cam.position.copy(c);
     this.ctl.target.copy(t);
@@ -794,7 +817,9 @@ export class Mundo {
     // En una pantalla baja el panel de abajo tapa buena parte: la vista se aleja un poco y el tablero sube.
     const b = this.forma === 'baja' ? 1 : 0;
     // En un celular parado el tablero sube, para quedar centrado entre los jugadores y el panel, y entra con sus puertos.
-    return { c: new THREE.Vector3(0, 10.6 + 11.6 * k + 0.8 * b, 10.4 + 4.6 * k + 2.2 * b), t: new THREE.Vector3(0, 0, 1.3 + 1.1 * k + 1.7 * b) };
+    // El último paso atrás deja aire alrededor de la isla, para que también se vea el mar.
+    const t = new THREE.Vector3(0, 0, 1.3 + 1.1 * k + 1.7 * b), c = new THREE.Vector3(0, 10.6 + 11.6 * k + 0.8 * b, 10.4 + 4.6 * k + 2.2 * b);
+    return { t, c: c.sub(t).multiplyScalar(b ? 1.03 : 1.14 - 0.06 * k).add(t) };
   }
 
   // Muestrario para revisar todas las piezas: terrenos, edificios y caminos de cada civilización, puertos y bandidos.
@@ -1201,20 +1226,40 @@ export class Mundo {
     const s = this.otroMar && this.otroMar.secuencia;
     if (!s) return;
     s.ver(i);
-    if (s.toma) {
-      const parada = this.cam.aspect < 0.9, [a, b, c, x, y, z] = (parada && s.tomaAlta && (s.tomaAlta[i].length ? s.tomaAlta[i] : s.tomaAlta)) || s.toma[i] || s.toma[0]; this.seguida = this.porSeguir = null; this.miraFase = true;
-      this.ctl.target.set(x, y, z); this.cam.position.set(a, b, c).sub(this.ctl.target).multiplyScalar(parada && !s.tomaAlta ? 1.45 : 1).add(this.ctl.target);
-      this.ctl.maxDistance = Math.max(this.ctl.maxDistance, this.cam.position.distanceTo(this.ctl.target)); return;
+    if (!s.toma) {
+      const v = s.posicion.clone().project(this.cam);
+      if (Math.abs(v.x) < 0.7 && v.y < 0.3 && v.y > -0.6 && v.z < 1) return;
     }
-    const p = s.posicion, v = p.clone().project(this.cam);
-    if (Math.abs(v.x) < 0.7 && v.y < 0.3 && v.y > -0.6 && v.z < 1) return;
-    // La isla queda adelante y el planeta atrás, corrido hacia el lado libre de menús.
-    const parada = this.cam.aspect < 0.9, a = Math.atan2(-p.z, -p.x) + (parada ? -0.12 : -0.42), lejos = (s.lejos || 21) * (parada ? 1.28 : 1);
+    const { t, c } = this.tomaDeFase(s, i);
     this.seguida = this.porSeguir = null;
     this.miraFase = true;
-    this.ctl.maxDistance = Math.max(this.ctl.maxDistance, lejos);
-    this.ctl.target.set(p.x * 0.6, s.alto || 2.4, p.z * 0.6);
-    this.cam.position.set(Math.cos(a) * 0.92, 0.4, Math.sin(a) * 0.92).setLength(lejos).add(this.ctl.target);
+    this.ctl.maxDistance = Math.max(this.ctl.maxDistance, c.distanceTo(t));
+    this.ctl.target.copy(t); this.cam.position.copy(c);
+  }
+  // Desde dónde se ve bien cada fase: su toma propia o, si no tiene, la isla adelante y la escena atrás, corrida hacia el lado libre de menús.
+  tomaDeFase(s, i) {
+    const parada = this.cam.aspect < 0.9;
+    if (s.toma) {
+      const [a, b, c, x, y, z] = (parada && s.tomaAlta && (s.tomaAlta[i].length ? s.tomaAlta[i] : s.tomaAlta)) || s.toma[i] || s.toma[0], t = new THREE.Vector3(x, y, z);
+      return { t, c: new THREE.Vector3(a, b, c).sub(t).multiplyScalar(parada && !s.tomaAlta ? 1.45 : 1).add(t) };
+    }
+    const p = s.posicion, a = Math.atan2(-p.z, -p.x) + (parada ? -0.12 : -0.42), lejos = (s.lejos || 21) * (parada ? 1.28 : 1), t = new THREE.Vector3(p.x * 0.6, s.alto || 2.4, p.z * 0.6);
+    return { t, c: new THREE.Vector3(Math.cos(a) * 0.92, 0.4, Math.sin(a) * 0.92).setLength(lejos).add(t) };
+  }
+  // La fase que está pasando en la partida, para avisar si no se ve: dónde es y cómo se llama. Nada si no hay, o si ya se la está mirando.
+  historiaLejos() {
+    const o = this.otroMar, s = o && o.secuencia;
+    if (!s || s.fase < 0 || s.pedida || this.muestra || !this.jugando() || this.paseando || (this.seguida && this.seguida.historia) || !this.estado || this.estado.fase === 'fin') return null;
+    return { lugar: s.posicion, titulo: o.fases[s.fase][0], falta: o.fases[s.fase][1] - s.T };
+  }
+  // Va a mirar la fase que está pasando y, cuando termina, vuelve a donde estaba.
+  mirarHistoria() {
+    const h = this.historiaLejos();
+    if (!h) return;
+    const s = this.otroMar.secuencia, t = this.ctl.target.clone(), c = this.cam.position.clone(), a = this.tomaDeFase(s, s.fase);
+    this.ctl.maxDistance = Math.max(this.ctl.maxDistance, a.c.distanceTo(a.t));
+    this.porSeguir = null;
+    this.seguida = { casa: this.seguida ? this.seguida.casa : { t, c }, de: { t, c }, a, k: 0, dur: CALMO.matches ? 0.01 : 1, queda: Math.max(1.5, h.falta - 0.6), vuelve: false, agarre: null, fija: true, historia: true };
   }
 
   // Mudanzas de los bandidos: una isla chica donde el cerco elegido viaja de una casilla a otra.
@@ -1801,6 +1846,7 @@ export class Mundo {
   enfocarJugador(e, pid) {
     const suyos = e.vertices.filter(v => v.edificio && v.edificio.dueno === pid);
     if (!suyos.length) return;
+    this.vistaTocada();
     this.seguida = null;
     const x = suyos.reduce((s, v) => s + v.x, 0) / suyos.length, z = suyos.reduce((s, v) => s + v.z, 0) / suyos.length;
     const t0 = this.ctl.target.clone(), c0 = this.cam.position.clone();

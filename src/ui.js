@@ -311,8 +311,12 @@ export function crearUI(h) {
     return [p.ciudad ? 'construir una ciudad' : '', p.aldea ? 'fundar un pueblo' : '', p.camino ? 'construir un camino' : '',
       p.carta ? 'comprar una carta' : '', ctx.jugables.length ? 'jugar una carta de evolución' : ''].filter(Boolean);
   };
-  // No queda nada para hacer salvo proponerle un cambio a un rival: ni construir, ni cartas, ni cambios con el banco.
-  const sinAcciones = () => ctx.puede.terminar && !ctx.modo && !pendientesDeTurno().length && !RES.some(r => e.jugadores[YO].res[r] >= tasa(e, YO, r));
+  // Se puede comerciar si alcanza para el banco o si hay algo para ofrecerle a un rival que tenga recursos.
+  const puedeComerciar = () => ctx.puede.comercio && (RES.some(r => e.jugadores[YO].res[r] >= tasa(e, YO, r)) || (totalRes(e.jugadores[YO]) > 0 && e.jugadores.some(p => p.id !== YO && totalRes(p) > 0)));
+  // No queda absolutamente nada para hacer: ni construir, ni cartas para comprar o jugar, ni cambios con el banco o con los rivales.
+  const sinAcciones = () => ctx.puede.terminar && !ctx.modo && !pendientesDeTurno().length && !puedeComerciar();
+  const guiaTurno = () => sinAcciones() ? 'No te queda nada por hacer: terminá el turno.'
+    : ctx.puede.terminar && !ctx.modo && !pendientesDeTurno().length ? 'Todavía podés comerciar, o terminar el turno.' : ctx.pista;
   // YO es el lugar de quien mira este navegador entre los jugadores de la partida.
   let YO = 0;
   // Menú de salas: lo que informa el servidor y lo que se está escribiendo.
@@ -663,6 +667,7 @@ export function crearUI(h) {
       const queda = pendientesDeTurno();
       if (queda.length) { confirmar = queda; sonido.clic(); pintarCapa(); } else h.terminar();
     } else if (a === 'terminarsi') { confirmar = null; h.terminar(); }
+    else if (a === 'centrarsolo') { h.centrarSolo(); sonido.clic(); pintarCapa(); }
     else if (a === 'seguirjugadas') { h.seguir(); sonido.clic(); pintarCapa(); }
     else if (a === 'centrar') { sonido.clic(); h.centrar(); }
     else if (a === 'bono') { bonoModal = v; pintarCapa(); }
@@ -1224,7 +1229,7 @@ export function crearUI(h) {
       <div class="pestanas">${PESTANAS.filter(([k]) => k !== 'fondo' || puedeFondo()).map(([k, n]) => `<button class="${info === k ? 'on' : ''}" data-a="info" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
       <div class="infocuerpo">${cuerpo}</div>
       <div class="volumenes"><label><b>Música</b>${barraVol('musica', sonido.musica.volumen, sonido.musica.apagada, 'Volumen de la música')}</label><label><b>Efectos</b>${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</label></div>
-      <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button></div>
+      <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button><button class="${h.centrando() ? 'on' : ''}" data-a="centrarsolo" aria-pressed="${h.centrando()}" title="Al cambiar el turno la vista vuelve sola al centro, salvo que estés moviendo el mapa">Centrar en cada turno: ${h.centrando() ? 'sí' : 'no'}</button></div>
       <div class="dispo" role="group" aria-label="Disposición de la pantalla"><b>Pantalla</b>${DISPOSICIONES.map(([k, n, nota]) => `<button class="${disp === k ? 'on' : ''}" data-a="disp" data-v="${k}" aria-pressed="${disp === k}" title="${nota}">${n}</button>`).join('')}</div>
       <div class="linea fin"><button class="solocel${sonido.callado ? '' : ' on'}" data-a="sonido"><b>Efectos: ${sonido.callado ? 'no' : 'sí'}</b></button>${salir}</div>
     </div>`;
@@ -1465,7 +1470,7 @@ export function crearUI(h) {
     if (panelMin) {
       panel.innerHTML = `${esquina}
         <div class="resumen">
-          <span class="pista">${aviso || (nadaMas ? 'No te alcanza para nada más: terminá el turno.' : ctx.pista)}</span>
+          <span class="pista">${aviso || (demo ? ctx.pista : guiaTurno())}</span>
           ${misPuntos}
           <span class="minis">${RES.map(r => `<span>${icono(r)}<b>${yo.res[r]}</b></span>`).join('')}</span>
           ${p.terminar ? `<button class="principal${nadaMas ? ' toca' : ''}" data-a="terminar"><b>Terminar turno</b></button>` : ''}
@@ -1474,7 +1479,7 @@ export function crearUI(h) {
       return;
     }
     panel.innerHTML = `${esquina}${recMenu ? menuRecurso(recMenu) : ''}
-      <div class="pista">${aviso || (nadaMas ? 'No te alcanza para nada más: terminá el turno.' : ctx.pista)}</div>
+      <div class="pista">${aviso || (demo ? ctx.pista : guiaTurno())}</div>
       <div class="manofila">
         ${misPuntos}
         <span class="totalmano${totalRes(yo) > LIMITE_MANO ? ' rojo' : ''}" title="Recursos que tenés en la mano${totalRes(yo) > LIMITE_MANO ? `: más de ${LIMITE_MANO}. Si sale un 7 perdés ${Math.floor(totalRes(yo) / 2)}` : `. Con más de ${LIMITE_MANO}, un 7 te hace perder la mitad`}">${GL.mano}<b>${totalRes(yo)}</b></span>

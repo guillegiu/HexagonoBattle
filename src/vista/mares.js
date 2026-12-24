@@ -747,7 +747,7 @@ export function ponerMar(mundo, id) {
   let visto = 0;
   if (sec) sec.alSonar = que => mundo.alCataclismo && mundo.alCataclismo(que, sec.pedida);
   return {
-    id, niebla: d.niebla, vista: d.vista, secuencia: sec, temblor: 0, planeta: d.fases === FASES_PLANETA,
+    id, niebla: d.niebla, vista: d.vista, secuencia: sec, temblor: 0, planeta: d.fases === FASES_PLANETA, fases: d.fases,
     alcance(cerca, lejos) { piso.material.uniforms.uNiebla.value.set(cerca, lejos); },
     cuadro(t) {
       uT.value = t;

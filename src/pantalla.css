@@ -20,7 +20,7 @@
 
 /* Elegir la disposición desde la tuerca. */
 .dispo { display: none; }
-.dispo.camara { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; }
+.dispo.camara { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; }
 .dispo.camara button { min-height: 44px; padding: 6px 12px; }
 
 /* Assets: la muestra usa el panel y las tarjetas de verdad. */
@@ -214,7 +214,16 @@
 #ui #panel [data-a="terminar"].toca { background: #f6d98a; border-color: #fff4d2; color: #2c1d08; text-shadow: none; animation: tocaTerminar 1.3s ease-in-out infinite; }
 #ui #panel [data-a="terminar"].toca:hover { background: #ffe7a6; }
 @keyframes tocaTerminar { 0%, 100% { box-shadow: 0 0 0 0 rgba(246, 217, 138, 0.9); } 60% { box-shadow: 0 0 0 9px rgba(246, 217, 138, 0), 0 0 20px 4px rgba(246, 217, 138, 0.7); } }
+/* Cartas de evolución que se pueden jugar ahora: laten en dorado, con un reflejo que las cruza. Las que no, quedan apagadas. */
+#ui #panel .naipe.des.jugable { border-color: #ffe08a; background: linear-gradient(#574fa0, #322c6b); }
+#ui #panel .contip:not(.antes) > .naipe.des.jugable { animation: cartaLista 1.8s ease-in-out infinite; }
+#ui #panel .naipe.des.jugable::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: 6px; pointer-events: none; background: linear-gradient(110deg, transparent 38%, rgba(255, 246, 205, 0.6) 50%, transparent 62%) no-repeat 160% 0 / 250% 100%; animation: cartaReflejo 3.2s ease-in-out infinite; }
+#ui #panel .naipe.des:disabled { opacity: 0.6; filter: saturate(0.5); }
+@keyframes cartaLista { 0%, 100% { transform: translateY(-3px); box-shadow: 0 0 0 1px #ffe08a, 0 0 10px 2px rgba(255, 214, 100, 0.6); } 50% { transform: translateY(-6px); box-shadow: 0 0 0 2px #ffe08a, 0 0 20px 7px rgba(255, 214, 100, 0.9); } }
+@keyframes cartaReflejo { 0%, 45% { background-position: 160% 0; } 85%, 100% { background-position: -60% 0; } }
 @media (prefers-reduced-motion: reduce) {
+  #ui #panel .contip > .naipe.des.jugable { animation: none; box-shadow: 0 0 0 2px #ffe08a, 0 0 16px 5px rgba(255, 214, 100, 0.8); }
+  #ui #panel .naipe.des.jugable::after { display: none; }
   #centro button { animation: none; }
   #ui #panel [data-a="terminar"].toca { animation: none; box-shadow: 0 0 0 3px #fff4d2; }
 }

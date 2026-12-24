@@ -37,7 +37,7 @@ const batir = (alas, t) => alas.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) 
 
 // En los puertos: una abeja que lleva colgada una vasija del color de lo que comercia.
 export function naveAbeja(col) {
-  const g = new THREE.Group(), q = en(g, 0, 0, 0, 0.36), alas = cuerpoAbeja(q), cuerda = M(0x7a5a34), suyo = M(col);
+  const g = new THREE.Group(), q = en(g, 0, 0, 0, 0.28), alas = cuerpoAbeja(q), cuerda = M(0x7a5a34), suyo = M(col);
   for (const [x, z] of [[-0.12, 0], [0.12, 0]]) barra(q, [x, -0.25, z], [x * 0.7, -0.52, z], 0.012, 0.012, cuerda, 4);
   torno(q, [[0.001, -0.86], [0.13, -0.86], [0.21, -0.74], [0.19, -0.6], [0.12, -0.53], [0.15, -0.49], [0.001, -0.49]], suyo, 0, 0, 0, 14);
   cil(q, 0.115, 0.115, 0.02, 12, luz(0xffb52a, 0.5), 0, -0.5, 0);
