@@ -1,6 +1,6 @@
 node_modules/
 dist/
-# Datos locales
+# Base de las cuentas
 datos/
 .env
 .env.*

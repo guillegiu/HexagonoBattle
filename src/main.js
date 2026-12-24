@@ -10,6 +10,7 @@ import './estilo.css';
 import './portada.css';
 import './momentos.css';
 import './galardon.css';
+import './cuenta.css';
 import { HAZANAS, EN_JUEGO, verHazana } from './vista/hazanas.js';
 import './guia.css';
 import './comercio.css';
@@ -22,6 +23,7 @@ import { crearUI } from './ui.js';
 import { crearGuia, crearPista } from './guia.js';
 import { sonido, SONIDOS_SKIN } from './sonido.js';
 import { conectar } from './red.js';
+import { cuenta } from './cuenta.js';
 import * as R from './juego/reglas.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta, botContra } from './juego/bot.js';
 import { mezclar } from './juego/tablero.js';
@@ -168,6 +170,8 @@ fondo();
 // Número de versión, chico, abajo a la izquierda.
 document.body.insertAdjacentHTML('beforeend', `<div id="version" title="Versión">v${__VERSION__}</div>`);
 if (enAdmin()) pantallaAdmin();
+// Al entrar o salir de la cuenta, el servidor de salas también se entera.
+cuenta.empezar(() => { if (red) red.enviar({ t: 'soy', token: cuenta.token }); ui.cuenta(); });
 if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, reloj, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
 
 // Tablero de muestra que gira detrás de la pantalla de inicio.
@@ -552,7 +556,7 @@ function cambiarFondo(id, paraTodos) {
   refrescar();
 }
 // La cámara viene paseando por el fondo del menú: al empezar se centra, como con el botón Centrar.
-function armarMapa() { sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); mundo.camaraInicial(); }
+function armarMapa() { comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); mundo.camaraInicial(); }
 
 function nueva() {
   reiniciar();
@@ -579,6 +583,7 @@ function salas(que, dato) {
       // En el celular la conexión se cae seguido (cambio de red, pantalla apagada): se vuelve a intentar sola.
       if (intentos++ < 20) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 5000));
     });
+    if (cuenta.token) red.enviar({ t: 'soy', token: cuenta.token });
     red.enviar({ t: 'listar' });
     return;
   }
@@ -975,8 +980,21 @@ function pintar() {
   if (gana) festejar();
 }
 
+// Resultado final para el historial. En una sala lo manda el anfitrión para todos; contra bots, cada uno el suyo.
+let comienzo = 0;
+function anotarResultado() {
+  if (rol === 'invitado') return;
+  const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto };
+  const r = {
+    meta: R.puntosMeta(e), turnos: e.turno, segundos: Math.round((Date.now() - comienzo) / 1000),
+    jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, puntos: R.puntos(e, p.id), gano: p.id === e.ganador, logros: Object.keys(duenos).filter(k => duenos[k] === p.id) })),
+  };
+  if (rol === 'anfitrion') { if (red) red.enviar({ t: 'resultado', r }); } else cuenta.registrar(r);
+}
+
 // Final en todas las pantallas: la cámara va a la jugada que dio la victoria, la pieza aparece y el imperio ganador conquista la isla.
 async function festejar() {
+  anotarResultado();
   const id = partida, g = e.jugadores[e.ganador], foco = mundo.focoFinal(e);
   let golpeo = false;
   const golpe = () => {
