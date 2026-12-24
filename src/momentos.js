@@ -35,6 +35,20 @@ export function crearMomentos(raiz) {
   // Una carta de dos caras. Boca abajo muestra el dorso, el mismo en todo el juego.
   const carta = frente => `<div class="mocarta"><div class="mogira"><div class="dorsal"></div><div class="mofrente">${frente || ''}</div></div></div>`;
 
+  // El recuadro del robo: a la izquierda, entre las tarjetas de los jugadores y el panel. Si ahí no entra, al lado de las tarjetas.
+  const ubicar = (caja, medio) => {
+    const de = id => { const r = document.getElementById(id)?.getBoundingClientRect(); return r && r.width && r.height ? r : null; };
+    const W = innerWidth, H = innerHeight, w = caja.offsetWidth, h = caja.offsetHeight, j = de('jugadores'), a = de('panel');
+    let x = 12, y = H * 0.4 - h / 2;
+    if (medio) x = (W - w) / 2;
+    else {
+      const techo = (j ? j.bottom : 0) + 12, piso = (a ? a.top : H) - 44, chica = W <= 840 || H <= 520;
+      if (piso - techo >= h) y = chica ? techo : techo + (piso - techo - h) * 0.35;
+      else if (j && j.right + 12 + w < W * 0.6) { x = j.right + 12; y = Math.max(12, Math.min(y, piso - h)); } else y = Math.max(8, Math.min(techo, H - h - 8));
+    }
+    caja.style.left = `${Math.round(x)}px`; caja.style.top = `${Math.round(y)}px`;
+  };
+
   return {
     falta: () => Math.max(0, hasta - performance.now(), fuera - performance.now()),
     enCola: () => Math.max(0, hasta - performance.now()),
@@ -68,31 +82,33 @@ export function crearMomentos(raiz) {
       });
     },
 
-    // Robo: la carta pasa de la víctima al ladrón cruzando la pantalla. frente solo llega a quienes pueden verla.
+    // Robo: la carta pasa de la víctima al ladrón en un recuadro a la izquierda, sin tapar a la amenaza que se está mudando en el mapa.
+    // medio: en el tutorial, sin mapa que mirar, va centrado. frente solo llega a quienes pueden verla.
     // desde: el lugar de la carta elegida en el abanico, si roba quien mira.
-    robo({ victima, ladron, frente, leyenda, desde, alEmpezar }) {
+    robo({ victima, ladron, frente, leyenda, desde, medio, alEmpezar }) {
       const ms = frente ? 3100 : 2500;
       sumar(ms, () => {
         if (alEmpezar) alEmpezar();
         el.className = 'visible robo';
         const parte = (p, clase, cuenta) => `<div class="moparte ${clase}" style="--c:${p.color}">${p.cara}<b>${p.nombre}</b><em>${cuenta}</em></div>`;
-        el.innerHTML = `${parte(victima, 'pierde', '−1')}${parte(ladron, 'gana', '+1')}${carta(frente)}<p class="moleyenda" role="status">${leyenda}</p>`;
-        const [a, b] = [...el.querySelectorAll('.moparte')], c = el.querySelector('.mocarta'), p = el.querySelector('.moleyenda');
-        const A = centro(a.getBoundingClientRect()), B = centro(b.getBoundingClientRect()), cx = innerWidth / 2, cy = innerHeight * 0.4, d = desde ? centro(desde) : A;
+        el.innerHTML = `<div class="morobo"><div class="mofila">${parte(victima, 'pierde', '−1')}<i></i>${parte(ladron, 'gana', '+1')}</div><p class="moleyenda" role="status">${leyenda}</p></div>${carta(frente)}`;
+        const caja = el.firstElementChild;
+        ubicar(caja, medio);
+        const [a, b] = [...el.querySelectorAll('.moparte')], c = el.querySelector('.mocarta');
+        const A = centro(a.getBoundingClientRect()), B = centro(b.getBoundingClientRect()), { x: cx, y: cy } = centro(el.querySelector('.mofila > i').getBoundingClientRect()), d = desde ? centro(desde) : A, sale = desde ? desde.width / c.offsetWidth : 0.35;
+        mover(caja, [{ opacity: 0 }, { opacity: 1 }], 240); mover(caja, [{ opacity: 1 }, { opacity: 0 }], 260, { delay: ms - 260, fill: 'forwards' });
         const ver = frente ? 0 : 180, llega = (ms - 520) / ms;
-        for (const [n, x] of [[a, -40], [b, 40]]) mover(n, [{ opacity: 0, transform: `translateX(${calmo.matches ? 0 : x}px)` }, { opacity: 1, transform: 'none' }], 240, { easing: 'ease-out' });
-        mover(p, [{ opacity: 0 }, { opacity: 1 }], 240, { delay: 160 });
-        for (const n of [a, b, p]) mover(n, [{ opacity: 1 }, { opacity: 0 }], 220, { delay: ms - 230, fill: 'forwards' });
+        for (const [n, x] of [[a, -18], [b, 18]]) mover(n, [{ opacity: 0, transform: `translateX(${calmo.matches ? 0 : x}px)` }, { opacity: 1, transform: 'none' }], 240, { easing: 'ease-out' });
         const golpe = (n, clase, t) => setTimeout(() => { if (n.isConnected) n.classList.add(clase); }, t);
         golpe(a, 'ya', 420); golpe(b, 'ya', ms * llega);
         if (calmo.matches) { viajar(c, [{ ...pose(cx, cy, 1, 0, ver), opacity: 0 }, { ...pose(cx, cy, 1, 0, ver), opacity: 1, offset: 0.1 }, { ...pose(cx, cy, 1, 0, ver), opacity: 1 }], ms); return; }
         viajar(c, [
-          { ...pose(d.x, d.y, desde ? 0.5 : 0.35, 0, 180), opacity: desde ? 1 : 0 },
-          { ...pose(d.x + (cx - d.x) * 0.12, d.y - 26, 0.62, -10, 180), opacity: 1, offset: 0.14 },
+          { ...pose(d.x, d.y, sale, 0, 180), opacity: desde ? 1 : 0 },
+          { ...pose(d.x + (cx - d.x) * 0.12, d.y - 14, Math.max(0.62, sale * 0.9), -10, 180), opacity: 1, offset: 0.14 },
           { ...pose(cx, cy - 8, 1.08, 5, frente ? 90 : 180), opacity: 1, offset: 0.34 },
           { ...pose(cx, cy, 1, 0, ver), opacity: 1, offset: 0.42 },
           { ...pose(cx, cy, 1.04, -2, ver), opacity: 1, offset: 0.68 },
-          { ...pose((cx + B.x) / 2, cy - 34, 0.8, 12, ver), opacity: 1, offset: 0.76 },
+          { ...pose((cx + B.x) / 2, cy - 16, 0.8, 12, ver), opacity: 1, offset: 0.76 },
           { ...pose(B.x, B.y, 0.3, 24, ver), opacity: 1, offset: llega },
           { ...pose(B.x, B.y, 0.12, 24, ver), opacity: 0, offset: Math.min(1, llega + 0.05) },
           { ...pose(B.x, B.y, 0.12, 24, ver), opacity: 0 },

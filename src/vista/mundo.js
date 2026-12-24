@@ -737,7 +737,7 @@ export class Mundo {
   // Lleva la vista hasta una jugada (x, z), la deja unos segundos y la devuelve adonde estaba.
   // Si llega otra jugada mientras tanto, va a esa y vuelve al mismo lugar de antes.
   // Se resuelve en el cuadro siguiente: recién ahí se sabe si queda algo por elegir en el mapa.
-  acompanar(p, dura = 1.5) { if (!(this.seguida && this.seguida.historia && !this.seguida.vuelve) && performance.now() > (this.escenaHasta || 0)) this.porSeguir = { x: p.x, z: p.z, dura }; }
+  acompanar(p, dura = 1.5) { if (!this.enCinematica && !(this.seguida && this.seguida.historia && !this.seguida.vuelve) && performance.now() > (this.escenaHasta || 0)) this.porSeguir = { x: p.x, z: p.z, dura }; }
   // Para un logro: primero la construcción que lo consiguió, después la isla entera y centrada mientras corre la escena
   // (dura, en segundos), y al final la vista de antes. Devuelve en cuántos milisegundos queda centrada, o 0 si la cámara no se mueve.
   acompanarLogro(dura, minimo = 0) {
@@ -774,7 +774,7 @@ export class Mundo {
     return { t: t.applyAxisAngle(eje, giro), c: c.applyAxisAngle(eje, giro) };
   }
   // Pide volver al centro con suavidad. Se hace apenas se pueda: sin nadie moviendo el mapa, sin otra escena y sin un lugar por elegir.
-  recentrar() { this.porCentrar = !!this.centraSolo; }
+  recentrar() { this.porCentrar = !!this.centraSolo && !this.enCinematica; }
   volverAlCentro() {
     if (this.seguida || this.porSeguir || this.paseando || this.muestra || this.alElegir || document.hidden || !this.quieta() || !this.estado || this.estado.fase === 'fin') return;
     this.porCentrar = false;
@@ -788,6 +788,7 @@ export class Mundo {
     const s = this.seguida;
     if (!s || s.agarre) return;
     if (!this.estado || this.estado.fase === 'fin' || this.paseando) { this.seguida = null; return; }
+    if (s.lejana && s.k >= 1) return;
     // Si toca elegir un lugar en el mapa, se vuelve enseguida para verlo entero.
     if (this.alElegir && !s.vuelve && !s.fija) s.queda = 0;
     if (s.k < 1) {
@@ -795,7 +796,8 @@ export class Mundo {
       const q = s.k * s.k * (3 - 2 * s.k);
       this.ctl.target.lerpVectors(s.de.t, s.a.t, q);
       this.cam.position.lerpVectors(s.de.c, s.a.c, q);
-      if (s.k >= 1 && s.vuelve) this.seguida = null;
+      if (s.k >= 1 && s.vuelve) { this.seguida = null; if (s.deLejos) this.ctl.maxDistance = this.topeLejos(); }
+      if (s.k >= 1 && s.lejana && !CALMO.matches) { this.ctl.autoRotateSpeed = 0.35; this.ctl.autoRotate = true; }
       return;
     }
     s.queda -= dt;
@@ -805,6 +807,26 @@ export class Mundo {
     } else if (s.queda <= 0) Object.assign(s, { de: { t: this.ctl.target.clone(), c: this.cam.position.clone() }, a: s.casa, k: 0, dur: 0.9, vuelve: true });
   }
 
+  // Vista cinemática: sube y se aleja hasta que entra todo el mapa con lo que lo rodea, y gira despacio. Devuelve si se pudo.
+  verCinematica() {
+    if (this.muestra || this.paseando || this.alElegir || this.cine || !this.estado || this.estado.fase === 'fin') return false;
+    const t = this.ctl.target.clone(), c = this.cam.position.clone(), casa = this.seguida ? this.seguida.casa : { t, c };
+    let [x, y, z, lejos, parado] = (this.otroMar && this.otroMar.vista) || [0.22, 0.52, 0.82, 21];
+    if (parado && this.cam.aspect < 0.9) [x, z] = parado;
+    lejos *= Math.min(parado || lejos > 21 ? 2.1 : 1.6, Math.max(1, 1.25 / this.cam.aspect));
+    this.ctl.maxDistance = Math.max(this.ctl.maxDistance, lejos + 0.5);
+    this.enCinematica = { casa };
+    this.porSeguir = null; this.porCentrar = false;
+    this.seguida = { casa, de: { t, c }, a: { t: new THREE.Vector3(), c: new THREE.Vector3(x, y, z).setLength(lejos) }, k: 0, dur: CALMO.matches ? 0.01 : 2.4, queda: 0, vuelve: false, agarre: null, fija: true, lejana: true };
+    return true;
+  }
+  dejarCinematica() {
+    const q = this.enCinematica;
+    this.enCinematica = null;
+    this.ctl.autoRotate = false;
+    if (!q || !this.estado || this.estado.fase === 'fin') { this.seguida = null; return; }
+    this.seguida = { casa: q.casa, de: { t: this.ctl.target.clone(), c: this.cam.position.clone() }, a: q.casa, k: 0, dur: CALMO.matches ? 0.01 : 1.2, queda: 0, vuelve: true, agarre: null, fija: true, deLejos: true };
+  }
   camaraInicial() {
     this.seguida = this.porSeguir = null;
     this.porCentrar = false;
@@ -1249,7 +1271,7 @@ export class Mundo {
   // La fase que está pasando en la partida, para avisar si no se ve: dónde es y cómo se llama. Nada si no hay, o si ya se la está mirando.
   historiaLejos() {
     const o = this.otroMar, s = o && o.secuencia;
-    if (!s || s.fase < 0 || s.pedida || this.muestra || !this.jugando() || this.paseando || (this.seguida && this.seguida.historia) || !this.estado || this.estado.fase === 'fin') return null;
+    if (!s || s.fase < 0 || s.pedida || this.muestra || !this.jugando() || this.paseando || this.enCinematica || (this.seguida && this.seguida.historia) || !this.estado || this.estado.fase === 'fin') return null;
     return { lugar: s.posicion, titulo: o.fases[s.fase][0], falta: o.fases[s.fase][1] - s.T };
   }
   // Va a mirar la fase que está pasando y, cuando termina, vuelve a donde estaba.
@@ -1701,6 +1723,8 @@ export class Mundo {
       alTerminar: () => { this.mudando = null; if (this.seguida && !this.seguida.fija) this.seguida.queda = Math.min(this.seguida.queda, 0.6); tinte(antes, 0xffffff); tinte(c.id, 0x8a8580); },
     });
   }
+  // Cuánto falta para que la amenaza termine de mudarse, en milisegundos.
+  faltaMudanza() { return this.mudando ? this.mudando.falta() : 0; }
   cortarMudanza() { if (this.mudando) this.mudando(); }
 
   // Marca en el mapa la ruta más larga de un jugador, camino por camino. Devuelve en cuántos milisegundos termina.
@@ -1973,6 +1997,7 @@ export class Mundo {
   }
 
   girarSolo(si) {
+    this.ctl.autoRotateSpeed = 0.6;
     this.ctl.autoRotate = si;
   }
 

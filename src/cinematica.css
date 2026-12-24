@@ -1,0 +1,16 @@
+/* Botón redondo, en la fila (o columna, en celular) de arriba a la derecha. */
+#cinematica { position: fixed; right: 220px; top: 10px; z-index: 20; min-width: 44px; height: 44px; padding: 10px; border-radius: 22px; border: 1px solid #8a7446; background: rgba(28, 22, 14, 0.88); color: #f6d98a; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+#cinematica svg { width: 22px; height: 22px; display: block; flex: none; }
+#cinematica b { font: 700 16px/1 var(--texto); }
+#cinematica:hover { background: #6a5320; color: #fff; }
+#cinematica:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#ui.en-inicio #cinematica, #ui.en-guia #cinematica, #ui.cine #cinematica, #ui.paseo #cinematica { display: none; }
+@media (max-width: 840px), (max-height: 520px) { #cinematica { right: calc(6px + env(safe-area-inset-right)); top: calc(206px + env(safe-area-inset-top)); } }
+@media (max-height: 520px) and (orientation: landscape) { #cinematica { right: calc(58px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top)); } }
+/* Con la vista puesta queda solo el mapa entre dos franjas de cine. */
+#ui.cinematica > *:not(#cinematica, #momento, #logro) { visibility: hidden !important; pointer-events: none !important; }
+#ui.cinematica::before, #ui.cinematica::after { content: ''; position: absolute; left: 0; right: 0; height: 7vh; background: #0b0805; animation: franja 0.8s ease-out both; }
+#ui.cinematica::before { top: 0; transform-origin: top; } #ui.cinematica::after { bottom: 0; transform-origin: bottom; }
+#ui.cinematica #cinematica { top: auto; bottom: calc(7vh + 14px); right: 16px; padding: 10px 18px 10px 14px; }
+@keyframes franja { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { #ui.cinematica::before, #ui.cinematica::after { animation: none; } }

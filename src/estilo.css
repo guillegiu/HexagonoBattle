@@ -760,14 +760,19 @@ button.peligro:hover:not(:disabled) { background: #8a352b; border-color: #ff9c8f
 }
 #turno { position: absolute; inset: 0; display: none; place-items: center; padding-bottom: 34vh; pointer-events: none !important; z-index: 38; }
 #turno.visible { display: grid; }
+/* Estandarte con la lámina del imperio: el líder a la izquierda y el texto sobre un degradado, a la derecha. */
 #turno > div {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 64px 22px; border-radius: 18px;
-  background: linear-gradient(rgba(30, 25, 18, 0.94), rgba(30, 25, 18, 0.88)); border: 2px solid #f6d98a;
-  box-shadow: 0 0 0 4px var(--c), 0 0 70px 14px var(--c); animation: toca 2.1s both;
+  position: relative; width: min(620px, calc(100vw - 28px)); aspect-ratio: 620 / 250; border-radius: 10px; overflow: hidden; color: #fff8e6; background: #2c1d0d;
+  border: 3px solid #f6d98a; box-shadow: 0 0 0 3px var(--c), 0 18px 50px rgba(0, 0, 0, 0.55); animation: toca 2.1s both;
 }
-#turno .cara { width: 74px; height: 74px; }
-#turno b { font: 700 46px Georgia, serif; color: #f6d98a; text-shadow: 0 2px 0 #2c241a; }
-#turno span { font-size: 15px; opacity: 0.9; }
+#turno img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 34%; animation: turnoMira 2.1s ease-out both; transform-origin: 28% 40%; }
+#turno > div::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 30%, rgba(24, 15, 7, 0.82) 62%, rgba(24, 15, 7, 0.94)); }
+#turno p { position: absolute; z-index: 1; right: 0; top: 0; bottom: 0; width: 52%; margin: 0; display: grid; align-content: center; justify-items: start; gap: 6px; }
+#turno em { font: 700 18px/1 var(--texto); font-style: normal; padding-left: 10px; border-left: 5px solid var(--c); }
+#turno b { font: 700 clamp(38px, 10vw, 64px)/0.95 var(--titulo); color: #f6d98a; }
+#turno span { font: 400 19px/1.2 var(--texto); }
+@keyframes turnoMira { from { transform: scale(1.18); } to { transform: scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { #turno img { animation: none; } }
 @keyframes toca {
   0% { transform: scale(0.3); opacity: 0; } 14% { transform: scale(1.12); opacity: 1; } 22% { transform: scale(1); }
   80% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.25); opacity: 0; }
@@ -928,9 +933,6 @@ html, body { height: 100dvh; }
     60% { transform: translate(-50%, 24vh) scale(1.18); }
     100% { transform: translate(-50%, 0) scale(1); }
   }
-  #turno > div { padding: 14px 30px 16px; }
-  #turno .cara { width: 56px; height: 56px; }
-  #turno b { font-size: 32px; }
   #sorteo .marco { min-width: 0; width: min(360px, calc(100vw - 16px)); padding: 14px 14px 12px; }
   #tirada .hueco { height: 20vh; }
   .ganancia { font-size: 14px; padding: 3px 9px; }

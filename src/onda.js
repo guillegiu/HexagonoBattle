@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import './onda.css';
 
-const RITMO = 1700, p = new THREE.Vector3();
+const RITMO = 850, p = new THREE.Vector3();
 
 export function crearOnda(raiz, mundo) {
   const boton = document.createElement('button');
@@ -16,7 +16,7 @@ export function crearOnda(raiz, mundo) {
   // El lugar que dejan libre los jugadores, los botones redondos y el panel.
   const medir = () => {
     const j = caja('jugadores'), a = caja('panel'), W = innerWidth, H = innerHeight;
-    topes = { arriba: chica.matches && j ? j.bottom : 0, abajo: a && a.width > W * 0.5 ? a.top - 34 : H, izq: j ? j.bottom + 44 : 60, der: chica.matches && W < H ? 250 : 100, entre: [chica.matches ? 60 : (j ? j.right : 0) + 70, W - (chica.matches ? 70 : 280)] };
+    topes = { arriba: chica.matches && j ? j.bottom : 0, abajo: a && a.width > W * 0.5 ? a.top - 34 : H, izq: j ? j.bottom + 44 : 60, der: chica.matches && W < H ? 300 : 100, entre: [chica.matches ? 60 : (j ? j.right : 0) + 70, W - (chica.matches ? 70 : 280)] };
   };
   const onda = fuerte => {
     if (boton.hidden || calmo.matches || boton.childElementCount > 5) return;
@@ -44,7 +44,9 @@ export function crearOnda(raiz, mundo) {
       const e = Math.min(W / 2 / Math.max(1e-3, Math.abs(dx)), (dy < 0 ? H / 2 - topes.arriba : topes.abajo - H / 2) / Math.max(1e-3, Math.abs(dy)));
       let x = W / 2 + dx * e, y = H / 2 + dy * e;
       if (x < 2) y = Math.max(y, topes.izq); else if (x > W - 2) y = Math.max(y, topes.der); else if (dy < 0) x = Math.min(Math.max(x, topes.entre[0]), Math.max(...topes.entre));
-      boton.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.min(y, topes.abajo))}px)`;
+      // Las crestas entran perpendiculares al borde del que salen.
+      const gira = x < 2 ? 0 : x > W - 2 ? 180 : dy < 0 ? 90 : -90;
+      boton.style.transform = `translate(${Math.round(x)}px, ${Math.round(Math.min(y, topes.abajo))}px) rotate(${gira}deg)`;
       if (titulo !== h.titulo) { titulo = h.titulo; boton.title = `${titulo}. Tocá para mirar.`; boton.setAttribute('aria-label', `${titulo}. Mirar qué pasa.`); }
       if (boton.hidden) { boton.hidden = false; sale = 0; if (calmo.matches) boton.append(...[0, 1, 2].map(() => document.createElement('i'))); }
       if (ahora > sale) onda(false);

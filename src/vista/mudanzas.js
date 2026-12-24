@@ -375,5 +375,8 @@ export function mudar(m, b, id, de, a, { suena = () => {}, alTerminar = () => {}
     b.position.set(en.x, ALTO, en.z);
     if (k < 1) paso(s, v, e, m.tiempo || t); else fin();
   });
+  // Cuántos milisegundos faltan para que lleguen.
+  const llegan = performance.now() + dura * 1000;
+  fin.falta = () => (lista ? 0 : Math.max(0, llegan - performance.now()));
   return fin;
 }

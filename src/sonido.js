@@ -12,7 +12,7 @@ const VOLUMEN = 0.55;
 // Tiene su propio volumen y su propio apagado.
 const LISTAS = { menu: ['menu'], partida: ['fondo', 'partida2'], final: ['final'] };
 // Música propia de algunos mapas (los mares de mares.js). Reemplaza a la de la partida; cuando alguien está por ganar suena la tensa de siempre.
-const ESPACIO = ['espacio'], DE_MAPA = { espacio: ESPACIO, galaxia: ESPACIO, tortuga: ['sueno'] };
+const ESPACIO = ['espacio'], DE_MAPA = { espacio: ESPACIO, galaxia: ESPACIO, tortuga: ['sueno'], ...Object.fromEntries(['flor', 'mesa', 'lava', 'nubes', 'hielo', 'pantano', 'abismo', 'dunas', 'neon'].map(id => [id, [`mapa-${id}`]])) };
 let mapa = null, cambioMapa = 0, enMares = false;
 // En Assets > Mares suena lo mismo que sonaría en una partida en ese mapa.
 const listaActual = () => (enMares || momento !== 'final') && DE_MAPA[mapa] || LISTAS[enMares ? 'partida' : momento];

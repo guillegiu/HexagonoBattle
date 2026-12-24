@@ -16,6 +16,7 @@ import './comercio.css';
 import './pantalla.css';
 import './costos.css';
 import { crearOnda } from './onda.js';
+import { crearCinematica } from './cinematica.js';
 import { Mundo } from './vista/mundo.js';
 import { crearUI } from './ui.js';
 import { crearGuia, crearPista } from './guia.js';
@@ -150,6 +151,7 @@ const ui = crearUI({
 // Lo que pasa en el mapa fuera de la vista se avisa con unas ondas en el borde de la pantalla.
 const onda = crearOnda(document.getElementById('ui'), mundo);
 mundo.alCuadro = () => onda.cuadro();
+const cinematica = crearCinematica(document.getElementById('ui'), mundo, () => sonido.clic());
 const raizUI = document.getElementById('ui'), pistaCursor = crearPista(raizUI, mundo.r.domElement);
 const guia = crearGuia(raizUI, {
   mundo, sonido, robo: (r, d) => ui.robo(r, d),
@@ -911,6 +913,7 @@ function pintar() {
   if (turno !== turnoCentrado) { turnoCentrado = turno; mundo.recentrar(); }
   ambientar();
   ui.pintar(e, contexto());
+  cinematica.revisar(e, YO);
   // Una vez por partida, al salir del sorteo, el cursor recuerda cómo se mueve la vista.
   if (!pistaDada && e.fase === 'preparacion') {
     pistaDada = true;
@@ -953,19 +956,21 @@ function pintar() {
   let escena = false;
   const logro = (clave, ahora, antes) => {
     if (e.fase === 'fin' || ahora === antes) return;
-    const cola = ui.enCola();
-    let demora = 0;
+    // Antes tienen que terminar de verse las cartas (la jugada, la robada) y la amenaza yendo a su lugar.
+    const cola = ui.enCola(), antesDe = Math.max(cola, mundo.faltaMudanza() + (mundo.mudando ? 500 : 0));
+    let demora = antesDe;
     if (ahora !== null && !escena) {
       escena = true;
-      demora = clave === 'ruta' ? mundo.verRuta(e, ahora, cola, antes !== YO) : escenaLogro(e, EN_JUEGO[clave], ahora, antes, cola + (mundo.naciendo ? 1500 : 300), antes !== YO);
-      // El cartel ya cuenta por su lado las cartas que faltan mostrar.
-      demora = Math.max(0, demora - cola);
+      demora = clave === 'ruta' ? mundo.verRuta(e, ahora, antesDe, antes !== YO) : escenaLogro(e, EN_JUEGO[clave], ahora, antes, antesDe + (mundo.naciendo ? 1500 : 300), antes !== YO);
     }
+    // El cartel ya cuenta por su lado las cartas que faltan mostrar.
+    demora = Math.max(0, demora - cola);
     ui.logro(clave, ahora === null ? null : e.jugadores[ahora], antes === null ? null : e.jugadores[antes], demora);
   };
   const [ruta, ejercito, puerto] = [e.granRuta ?? null, e.granEjercito ?? null, e.granPuerto ?? null];
   logro('ruta', ruta, vistoRuta); vistoRuta = ruta;
-  logro('ejercito', ejercito, vistoEjercito); vistoEjercito = ejercito;
+  // El Mayor Ejército se gana al jugar el caballero, pero se festeja recién cuando ya eligió a dónde va la amenaza y robó su carta.
+  if (!['barbaros', 'robar'].includes(e.fase)) { logro('ejercito', ejercito, vistoEjercito); vistoEjercito = ejercito; }
   logro('puerto', puerto, vistoPuerto); vistoPuerto = puerto;
   if (gana) festejar();
 }

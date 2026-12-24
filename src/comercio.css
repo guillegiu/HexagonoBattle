@@ -70,6 +70,22 @@ p.resumen .d { color: var(--da); } p.resumen .r { color: var(--recibe); } p.resu
   p.resumen { margin-top: 6px; padding: 4px 8px; font-size: 17px; } p.resumen small { font-size: 14.5px; } .reglamento.mercado footer { margin-top: 6px; padding-top: 6px; } .pila { width: 66px; } .acuerdo { margin-top: 6px; } .tumano { margin-top: 5px; }
 }
 @media (prefers-reduced-motion: reduce) { .mercado { animation: none; } }
+/* De quién es lo que se está mirando: lo propio en azul, lo del rival con su color. */
+.mercado .dequien { display: inline-block; padding: 4px 10px; border-radius: 4px; background: #234a6d; color: #fff; font: 700 14px/1.1 var(--texto); vertical-align: middle; }
+.mercado .dequien.suyo { background: #2c1d0d; border-left: 7px solid var(--c); }
+.rival2 .dequien { margin-bottom: 4px; }
+.mercado .bajada .r { color: var(--recibe); } .mercado .bajada .d { color: var(--da); }
+.mercado .acuerdo h3 small { display: block; margin: 3px 0 0; }
+.respuesta .suya { flex: 1 1 100%; order: 1; margin: 0; font-size: 16px; } .respuesta.contra .pide { order: 2; margin-right: auto; } .respuesta.contra .avanzar { order: 3; }
+.respuesta .acepta { font-weight: 700; color: var(--recibe); }
+/* A cuánto cambia el banco cada recurso. */
+.tasas { display: flex; align-items: center; gap: 6px 14px; margin-top: 10px; } .tasas > b { font: 700 16px/1.15 var(--texto); color: #4c3316; }
+.tasas > div { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.tasas button { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 6px; min-width: 0; min-height: 44px; padding: 3px 4px; border: 1px solid #b8934f; border-radius: 6px; background: #fff7e2; color: #2c1d0d; }
+.tasas button b { font: 700 19px/1 var(--texto); font-variant-numeric: lining-nums; } .tasas button small { font: 700 13px/1 var(--texto); color: var(--recibe); }
+.tasas button.puerto { border: 2px solid var(--recibe); } .tasas button:hover:not(:disabled) { background: #ffe9ae; } .tasas button:disabled { opacity: 1; background: rgba(120, 70, 20, 0.1); color: #4c3316; cursor: default; }
+@media (max-width: 840px) { .tasas { display: block; margin-top: 6px; } .tasas > div { margin-top: 4px; gap: 5px; } .tasas button { gap: 0 3px; } .tasas button b { font-size: 17px; } }
+@media (max-height: 520px) { .tasas { display: flex; margin-top: 2px; } .tasas > div { margin: 0; } .tasas button { min-height: 36px; } .tasas button .mi { width: 20px; height: 20px; } .mercado .acuerdo h3 small { display: none; } .rival2 .dequien { font-size: 12px; padding: 2px 8px; margin: 0; } }
 /* En tabletas la carta ya suma al tocarla: un solo botón, el de restar, a todo el ancho. */
 @media (pointer: coarse) { .pasitos { grid-template-columns: 1fr; } .pasitos .mas { display: none; } }
 /* Sin el botón de sumar a la vista, la propia carta avisa que suma. */
