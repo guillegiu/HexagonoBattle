@@ -39,7 +39,7 @@ export function crearOnda(raiz, mundo) {
       if (p.z < -0.5) {
         p.copy(h.lugar).project(mundo.cam); dx = p.x * W / 2; dy = -p.y * H / 2;
         const x = W / 2 + dx, y = H / 2 + dy;
-        if (x > W * 0.06 && x < W * 0.94 && y > topes.arriba + H * 0.07 && y < topes.abajo) return guardar();
+        if (x > W * 0.06 && x < W * 0.94 && y > topes.arriba + H * 0.07 && y < topes.abajo && !h.invisible) return guardar();
       }
       const e = Math.min(W / 2 / Math.max(1e-3, Math.abs(dx)), (dy < 0 ? H / 2 - topes.arriba : topes.abajo - H / 2) / Math.max(1e-3, Math.abs(dy)));
       let x = W / 2 + dx * e, y = H / 2 + dy * e;

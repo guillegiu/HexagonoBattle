@@ -449,7 +449,7 @@ export function comprarCarta(e, pid) {
   for (const [r, n] of Object.entries(costoDe(p.civ, 'carta'))) p.res[r] -= n;
   const tipo = e.mazo.pop();
   p.cartas.push({ tipo, turno: e.turno });
-  anotar(e, pid, `${p.nombre} compra una carta de evolución.`);
+  anotar(e, pid, `${p.nombre} compra un tesoro.`);
   verificarFin(e, { carta: tipo });
   return tipo;
 }

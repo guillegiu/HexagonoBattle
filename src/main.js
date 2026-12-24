@@ -28,7 +28,7 @@ import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
-import { CIVS, CARTAS, TERRENOS, colorDe, skinsDe } from './juego/consts.js';
+import { CIVS, COLORES, CARTAS, TERRENOS, colorDe, skinsDe } from './juego/consts.js';
 
 const TIPOS = ['camino', 'aldea', 'ciudad'];
 const NOMBRE = { camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' };
@@ -64,7 +64,7 @@ mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dur
 // En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
 mundo.jugando = () => !!e;
 mundo.alCataclismo = (que, pedida) => { onda.suena(); if (e || pedida) (mundo.otroMar && mundo.otroMar.planeta ? sonido.planeta : sonido.secuencia)(que); };
-mundo.oceano.alSonar = que => { const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
+mundo.oceano.alSonar = que => { onda.suena(); const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
 // La ruta más larga recorriéndose en el mapa. Si trae el logro, el nombre y la cantidad salen en la carta.
 mundo.alRuta = (p, n, entrega) => {
   sonido.rutaArranca(p.civ, n);
@@ -672,7 +672,7 @@ function alIrse(asiento) {
   if (!e || pid === undefined || e.fase === 'fin') return;
   const p = e.jugadores[pid];
   p.esBot = true;
-  p.nombre = CIVS[p.civ].nombre;
+  p.nombre = CIVS[p.civ].nombre + (e.jugadores.some(x => x !== p && x.civ === p.civ) ? ` ${COLORES[p.color].nombre.toLowerCase()}` : '');
   if (e.oferta && e.oferta.resp[pid] === null) R.responderOferta(e, pid, botAcepta(e, pid, e.oferta.de, e.oferta.da, e.oferta.recibe));
   if (e.oferta && e.oferta.de === pid) e.oferta = null;
   if (e.fase === 'sorteo') {
@@ -841,11 +841,11 @@ function pista() {
   if (e.fase === 'preparacion') {
     return e.prep.paso === 'aldea' ? 'Elegí una esquina para fundar tu pueblo.' : 'Elegí hacia dónde sale el camino de ese pueblo.';
   }
-  if (e.fase === 'tirar') return R.cartasJugables(e, YO).length ? 'Tu turno: tirá los dados, o jugá antes tu Caballero.' : 'Tu turno: tirá los dados.';
+  if (e.fase === 'tirar') return R.cartasJugables(e, YO).length ? 'Tu turno: tirá los dados, o usá antes tu Caballero.' : 'Tu turno: tirá los dados.';
   if (e.fase === 'barbaros') return 'Elegí en el mapa a qué hexágono va la amenaza.';
   if (e.fase === 'robar') return 'Elegí a quién saquear.';
   if (modo) return `Elegí dónde va: ${NOMBRE[modo]}. Tocá de nuevo el botón para cancelar.`;
-  return 'Construí, comprá o jugá una carta, comerciá o terminá el turno.';
+  return 'Construí, comprá o usá un tesoro, comerciá o terminá el turno.';
 }
 
 function contexto() {

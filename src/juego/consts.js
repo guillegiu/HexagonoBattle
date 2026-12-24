@@ -35,10 +35,10 @@ export const CIVS = {
 // Imperios reservados: no se pueden elegir (ni les tocan a los bots) hasta habilitarlos.
 export const CIVS_RESERVADAS = ['orcos', 'muertos', 'elfos'];
 
-// Mazo de cartas de evolución (25 en total): n es cuántas hay de cada una.
+// Tesoros que pueden salir de un cofre (25 en total): n es cuántas hay de cada una.
 export const CARTAS = {
   explorador: { nombre: 'Caballero', n: 14, texto: 'Mové la amenaza a otra casilla y saqueá a un rival.' },
-  monumento: { nombre: 'Monumento', n: 5, texto: 'Vale 1 punto. Queda oculto y cuenta sin jugarlo.' },
+  monumento: { nombre: 'Reliquia', n: 5, texto: 'Vale 1 punto. Es secreta y cuenta sola: no hace falta usarla.' },
   carreteras: { nombre: 'Carreteras', n: 2, texto: 'Colocá 2 caminos sin costo, en el momento.' },
   invento: { nombre: 'Invento', n: 2, texto: 'Tomá de la reserva 2 materias primas a tu elección.' },
   monopolio: { nombre: 'Monopolio', n: 2, texto: 'Elegí un material: cada rival te entrega todos los que tenga en la mano.' },

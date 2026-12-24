@@ -2,6 +2,7 @@
 // piezas.js las suma a las de los demás imperios.
 
 import * as THREE from 'three';
+import { carahueso } from './construcciones.js';
 import { M, poner, caja, cil, cono, cupula, tejado, piramide, bandera, ORO, OSCURO } from './modelos.js';
 
 const brillo = (color, fuerza = 0.9) => M(color, { emissive: color, emissiveIntensity: fuerza });
@@ -228,15 +229,17 @@ export const GENTE = {
     caja(torso, 0.005, 0.03, 0.005, piel, 0, 0, 0);
     for (const y of [0.01, 0.017, 0.024]) caja(torso, 0.012, 0.003, 0.02, piel, 0, y, 0);
     caja(torso, 0.004, 0.036, 0.026, col, -0.01, -0.008, 0);
-    cabeza();
-    caja(torso, 0.015, 0.005, 0.018, col, -0.002, 0.045, 0);
-    caja(torso, 0.005, 0.018, 0.018, col, -0.009, 0.03, 0);
-    for (const s of [-1, 1]) caja(torso, 0.002, 0.004, 0.003, negro, 0.007, 0.038, s * 0.0035);
+    carahueso(torso, 0.001, 0.032, 0);
+    caja(torso, 0.018, 0.004, 0.0205, col, -0.002, 0.0485, 0);
+    caja(torso, 0.005, 0.024, 0.0205, col, -0.0095, 0.026, 0);
+    for (const s of [-1, 1]) caja(torso, 0.012, 0.018, 0.0028, col, -0.004, 0.031, s * 0.0092);
     ponerBrazos(piel);
     const farol = new THREE.Group();
     farol.position.set(0.012, 0.006, 0.021);
     caja(farol, 0.003, 0.012, 0.003, negro, 0, 0, 0);
-    caja(farol, 0.009, 0.011, 0.009, brillo(0x6dffa8), 0, -0.011, 0);
+    caja(farol, 0.0062, 0.0075, 0.0062, brillo(0x35ec8e), 0, -0.0075, 0);
+    cono(farol, 0.0058, 0.004, 4, negro, 0, 0, 0, Math.PI / 4);
+    caja(farol, 0.0074, 0.0014, 0.0074, negro, 0, -0.0088, 0);
     torso.add(farol);
     return { balanceo: 0.35, mover: t => { torso.rotation.z = -0.12 + Math.sin(t * 4.5) * 0.06; farol.rotation.z = Math.sin(t * 6) * 0.3; } };
   },

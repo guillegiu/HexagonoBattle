@@ -1,0 +1,159 @@
+/* Propuesta de Tesoros (Assets) */
+#tesoprop { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+#tesoprop button { cursor: pointer; font-family: inherit; }
+#tesoprop .achips button { min-height: 44px; }
+#tesoprop :focus-visible, #cofreabre button:focus-visible { outline: 3px solid #fff3c4; outline-offset: 2px; }
+#tesoprop h4 { margin: 4px 0; font: 600 18px Georgia, serif; color: #f6d98a; }
+#tesoprop .tenue { opacity: 0.85; font-size: 14px; }
+#tesoprop canvas[data-tesoro] { display: block; width: 100%; aspect-ratio: 1; opacity: 0.4; transition: opacity 0.3s; background: radial-gradient(circle, rgba(246, 217, 138, 0.5), transparent 45%); animation: tespera 1.1s ease-in-out infinite; }
+#tesoprop canvas.lista { opacity: 1; background: none; animation: none; }
+#tesoprop canvas.falla { visibility: hidden; }
+@keyframes tespera { 50% { opacity: 0.12; } }
+#tesoprop canvas[data-gira] { cursor: grab; touch-action: pan-y; }
+.tcuerpo { min-width: 0; }
+.tabrir { display: grid; grid-template-columns: minmax(240px, 400px) 1fr; gap: 20px; align-items: center; }
+.tcofre { position: relative; text-align: center; border-radius: 16px; background: radial-gradient(circle at 50% 55%, rgba(246, 217, 138, 0.2), transparent 66%); }
+.tcofre small { font-size: 13px; color: #d8cdb4; }
+.tcol p { margin: 10px 0; font-size: 15px; line-height: 1.45; color: #e9dfc8; }
+#tesoprop .tcomprar { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 16px; border: 2px solid #fff0bf; border-radius: 14px; background: linear-gradient(#f3cf73, #cf9430); color: #2a1a08; font: 700 20px Georgia, serif; box-shadow: 0 4px 0 #7d5414, 0 0 22px rgba(246, 200, 96, 0.35); transition: filter 0.2s; }
+#tesoprop .tcomprar:hover { filter: brightness(1.08); }
+.tcomprar .mi, .tcofrebtn .mi { width: 24px; height: 24px; }
+.tque { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+#tesoprop .tque button, #tesoprop .tgal button { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 4px 8px; border: 1px solid rgba(246, 217, 138, 0.35); border-radius: 12px; background: radial-gradient(circle at 50% 35%, #4d3f2c, #2a221a); color: #f4ecd8; transition: border-color 0.2s, background 0.2s; }
+#tesoprop .tque button:hover, #tesoprop .tgal button:hover, #tesoprop .tgal button.on { border-color: #f6d98a; background: radial-gradient(circle at 50% 35%, #67533a, #33291e); }
+.tque b, .tgal b { font-size: 14px; overflow-wrap: anywhere; }
+.tque small { font-size: 12px; color: #d8cdb4; }
+.tgal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+
+/* La partida de mentira: ocupa toda la pantalla, para verla en su tamaño real */
+.apanel:has(.tmesa) { position: fixed; z-index: 40; inset: 0; align-self: stretch; justify-self: stretch; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border-radius: 0; background: #1c1812; }
+#capa:has(.tmesa) .abarra, .apanel:has(.tmesa) > :not(.rollo) { display: none; } .apanel:has(.tmesa) .achips { padding-right: 110px; } .apanel:has(.tmesa) .rollo { flex: 1; margin: 0; }
+#tesoprop:has(.tmesa) { flex: 1 0 auto; } .tcuerpo:has(.tmesa) { flex: 1; display: flex; flex-direction: column; gap: 8px; } .tmesa { flex: 1; }
+.tmesa { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 430px; padding: 12px; box-sizing: border-box; border-radius: 16px; border: 1px solid rgba(246, 217, 138, 0.35); background: radial-gradient(ellipse 46% 40% at 50% 42%, #8d9a55, #6d8146 55%, #d9c58c 60%, transparent 63%), radial-gradient(circle at 50% 40%, #3f95b5, #17506e); }
+.tarriba { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tyo, .tejer { display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border-radius: 14px; background: rgba(28, 24, 18, 0.92); border: 1px solid var(--c); }
+.tyo img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid var(--c); }
+.tyo span, .tejer span { display: grid; } .tyo small, .tejer small { font-size: 13px; color: #e9dfc8; }
+#tesoprop .trel { position: relative; width: 62px; min-height: 62px; padding: 0; border: 0; border-radius: 12px; background: radial-gradient(circle, rgba(255, 208, 96, 0.5), transparent 70%); }
+.trel em { position: absolute; right: -4px; bottom: -2px; padding: 1px 7px; border-radius: 10px; background: #f6d98a; color: #2c241a; font: 700 14px Georgia, serif; }
+.tejer { padding: 4px 14px 4px 8px; } .tejer div { display: flex; }
+.tejer i { width: 46px; margin-right: -10px; filter: grayscale(1) brightness(0.35); } .tejer i.on { filter: none; } .tejer div i:last-child { margin-right: 0; }
+.tpanel { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 14px; padding: 10px 12px; border-radius: 14px; background: rgba(28, 24, 18, 0.93); border: 1px solid rgba(246, 217, 138, 0.35); }
+.tmano { display: flex; gap: 5px; }
+.tres { position: relative; display: block; width: 44px; height: 62px; overflow: hidden; border-radius: 8px; border: 2px solid var(--c); background: #2c241a; }
+.tres .arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .tres svg { width: 100%; }
+.tres b { position: absolute; z-index: 1; left: 2px; top: 2px; min-width: 19px; border-radius: 9px; background: #2c241a; text-align: center; font-size: 14px; }
+/* Las figuras paradas en una repisa de madera */
+.testante { display: flex; gap: 4px; align-items: end; justify-content: center; min-width: 0; overflow-x: auto; padding: 0 8px; border-bottom: 10px solid #7a5330; border-radius: 0 0 6px 6px; box-shadow: inset 0 -26px 22px -18px rgba(255, 214, 130, 0.25); }
+#tesoprop .tfig { position: relative; flex: 0 0 104px; display: flex; flex-direction: column; align-items: center; padding: 0 0 5px; border: 0; border-radius: 12px; background: none; color: #f4ecd8; }
+.tfig canvas { margin-bottom: -4px; transition: transform 0.2s, opacity 0.3s; } .tfig:hover canvas { transform: translateY(-4px) scale(1.05); }
+.tfig b { font-size: 14px; } .tfig small { font-size: 12px; color: #d8cdb4; }
+.tfig u { position: absolute; z-index: 1; right: 6px; top: 6px; padding: 1px 7px; border-radius: 10px; background: #f6d98a; color: #2c241a; font: 700 14px Georgia, serif; text-decoration: none; }
+.tfig.lista::before { content: ''; position: absolute; inset: 2px 2px 26px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 220, 120, 0.6), transparent 68%); animation: tlatido 2s ease-in-out infinite; }
+.tfig.lista canvas { position: relative; } .tfig.lista small { color: #ffe08a; font-weight: 700; }
+.tfig:not(.lista) canvas.lista { filter: brightness(0.7) saturate(0.7); }
+.tfig.llega, .trel.llega { animation: tllega 0.6s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.tvacio { margin: 24px 0; font-size: 14px; }
+.tacc { display: grid; gap: 8px; }
+#tesoprop .tcofrebtn { display: flex; align-items: center; gap: 8px; min-height: 76px; padding: 4px 14px 4px 6px; border: 2px solid #f6d98a; border-radius: 14px; background: linear-gradient(#5d4629, #35281a); color: #f4ecd8; text-align: left; transition: filter 0.2s; }
+#tesoprop .tcofrebtn:hover { filter: brightness(1.15); }
+.tcofrebtn canvas { flex: none; width: 74px !important; } .tcofrebtn span { display: grid; gap: 2px; } .tcofrebtn b { font: 700 16px Georgia, serif; } .tcofrebtn i { display: flex; } .tcofrebtn small { font-size: 12px; color: #d8cdb4; }
+#tesoprop .tturno { min-height: 44px; border-radius: 12px; }
+.taviso, .tficha { position: absolute; z-index: 3; left: 50%; bottom: calc(100% + 12px); translate: -50% 0; box-sizing: border-box; animation: tentra 0.25s; }
+.taviso { margin: 0; width: min(460px, 100%); padding: 10px 16px; border-radius: 12px; background: rgba(28, 24, 18, 0.94); border: 1px solid #f6d98a; text-align: center; font-size: 15px; line-height: 1.4; }
+.tficha { display: grid; grid-template-columns: 210px minmax(0, 270px); align-items: center; gap: 12px; padding: 8px 20px 8px 8px; border-radius: 16px; border: 2px solid var(--c); background: radial-gradient(circle at 26% 50%, #6a563a, #2a221a 60%); box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5); }
+.tficha small { font-size: 13px; color: #f6d98a; } .tficha h3 { margin: 2px 0; font: 600 25px Georgia, serif; } .tficha p { margin: 6px 0 10px; font-size: 15px; line-height: 1.4; } .tficha .tsec { color: #f6d98a; }
+#tesoprop .tusar { min-height: 46px; padding: 8px 16px; border: 0; border-radius: 12px; background: #f6d98a; color: #2c241a; font-weight: 700; font-size: 15px; } #tesoprop .tusar:disabled { background: #51483a; color: #e9dfc8; cursor: default; }
+#tesoprop .tcierra { position: absolute; z-index: 2; right: 4px; top: 4px; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: #f4ecd8; font-size: 24px; }
+
+/* Reliquias */
+.tvitrina { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 10px 12px 0; border-radius: 14px 14px 6px 6px; border: 1px solid rgba(246, 217, 138, 0.4); border-bottom: 12px solid #7a5330; background: linear-gradient(#1d1710, #40321f); }
+.tvitrina span { text-align: center; } .tvitrina small { display: block; padding-bottom: 6px; font-size: 13px; color: #d8cdb4; } .tvitrina .on { background: radial-gradient(circle at 50% 45%, rgba(255, 208, 96, 0.35), transparent 66%); } .tvitrina .on small { color: #f6d98a; font-weight: 700; } .tvitrina span:not(.on) canvas.lista { filter: brightness(0); opacity: 0.45 !important; }
+.tfinal { display: grid; gap: 8px; }
+.tfila { display: grid; grid-template-columns: 44px 96px 1fr auto; align-items: center; gap: 12px; padding: 4px 16px 4px 10px; border-radius: 14px; background: rgba(0, 0, 0, 0.3); border-left: 6px solid var(--c); } .tfila img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; } .tfila div { display: flex; gap: 10px; } .tfila strong { min-width: 44px; text-align: right; font: 700 34px Georgia, serif; color: #f6d98a; } .tfila strong.salta { animation: tsalta 0.4s; }
+.tabre { position: relative; width: 104px; aspect-ratio: 1; } .tabre canvas { position: absolute; inset: 0; } #tesoprop .tabre canvas + canvas { visibility: hidden; } .tabre em { position: absolute; right: 0; top: 4px; padding: 1px 8px; border-radius: 10px; background: #f6d98a; color: #2c241a; font: 700 15px Georgia, serif; visibility: hidden; }
+#tesoprop .corre .tabre canvas:first-child { animation: tsacude 0.7s calc(var(--d) + 0.05s) linear, tseva 0.25s calc(var(--d) + 0.72s) forwards; } #tesoprop .corre .tabre canvas + canvas, #tesoprop .corre .tabre em { visibility: visible; animation: tsale 0.55s calc(var(--d) + 0.75s) cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+
+/* Apertura a pantalla completa */
+#cofreabre { position: fixed; inset: 0; z-index: 90; overflow: hidden; cursor: pointer; touch-action: none; user-select: none; color: #f4ecd8; background: radial-gradient(circle at 50% 60%, #4a3a26 0, #1c150e 62%, #0d0a07); animation: tfondo 0.3s; --x: 33%; --y: 46%; }
+#cofreabre canvas { position: absolute; z-index: 1; inset: 0; }
+#cofreabre .cespera { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font-size: 16px; } #cofreabre.corre .cespera { display: none; }
+#cofreabre .crayos { position: absolute; left: var(--x); top: var(--y); width: 170vmax; aspect-ratio: 1; translate: -50% -50%; opacity: 0; background: repeating-conic-gradient(rgba(255, 220, 140, 0.16) 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(circle, #000 0, transparent 58%); mask: radial-gradient(circle, #000 0, transparent 58%); animation: tgira 60s linear infinite; transition: opacity 0.4s; }
+#cofreabre.abierto .crayos { opacity: 1; } #cofreabre.relic .crayos { background: repeating-conic-gradient(rgba(255, 208, 90, 0.32) 0 7deg, transparent 7deg 18deg); }
+#cofreabre .cdice { position: absolute; z-index: 2; left: 58%; top: 50%; width: min(400px, 36vw); translate: 0 -50%; opacity: 0; } #cofreabre.contado .cdice { opacity: 1; animation: tentra 0.4s; } #cofreabre.sale .cdice { opacity: 0; transition: opacity 0.2s; animation: none; } #cofreabre.sale { background-color: transparent; }
+.cdice small { font: 600 14px Georgia, serif; letter-spacing: 2px; color: #f6d98a; } .cdice h2 { margin: 2px 0 6px; font: 600 clamp(30px, 4.4vw, 52px) Georgia, serif; } .cdice p { margin: 6px 0; font-size: 18px; line-height: 1.4; } .cdice .tenue { font-size: 15px; color: #d8cdb4; opacity: 1; }
+.cdice button { min-height: 48px; margin-top: 12px; padding: 8px 26px; border: 0; border-radius: 12px; background: #f6d98a; color: #2c241a; font: 700 17px Georgia, serif; cursor: pointer; }
+@media (max-aspect-ratio: 23/20) { #cofreabre { --x: 50%; --y: 34%; } #cofreabre .cdice { left: 50%; top: auto; bottom: max(18px, env(safe-area-inset-bottom)); width: min(420px, 90vw); translate: -50% 0; text-align: center; } .cdice p { font-size: 16px; } }
+@media (max-height: 480px) { .cdice h2 { margin: 0; } .cdice p { margin: 3px 0; font-size: 15px; } .cdice button { margin-top: 6px; } }
+@keyframes tgira { to { rotate: 360deg; } } @keyframes tfondo { from { opacity: 0; } } @keyframes tentra { from { opacity: 0; transform: translateY(14px); } }
+@keyframes tlatido { 50% { opacity: 0.35; } } @keyframes tllega { from { transform: translateY(-80px) scale(1.7); opacity: 0; } } @keyframes tsalta { 40% { transform: scale(1.4); } }
+@keyframes tsacude { 0%, 100% { rotate: 0deg; } 20%, 60% { rotate: -5deg; } 40%, 80% { rotate: 5deg; } } @keyframes tseva { to { opacity: 0; scale: 1.2; } } @keyframes tsale { from { opacity: 0; transform: translateY(34px) scale(0.3); } }
+
+@media (max-width: 760px) {
+  .apanel:has(.tmesa) .achips { flex-wrap: nowrap; overflow-x: auto; padding-right: 0; } .apanel:has(.tmesa) .achips button { flex: none; } .apanel:has(.tmesa) .achips:first-child { padding-right: 110px; }
+  .tmesa { min-height: 560px; } .tficha { width: 100%; }
+  .tabrir { grid-template-columns: 1fr; gap: 6px; } .tcofre { width: min(240px, 60vw); margin: auto; } .tque { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tgal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tpanel { grid-template-columns: minmax(0, 1fr); } .tmano, .tacc { justify-content: center; } .tacc { grid-template-columns: 1fr auto; } .testante { justify-content: safe center; } #tesoprop .tfig { flex-basis: 92px; }
+  .tficha { grid-template-columns: 116px minmax(0, 1fr); padding-right: 12px; } .tficha h3 { font-size: 21px; padding-right: 30px; } .tejer i { width: 36px; }
+  .tvitrina { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tfila { grid-template-columns: 36px 1fr auto; padding-right: 10px; } .tfila img { width: 36px; height: 36px; } .tfila div { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-height: 480px) { #ui:has(.tmesa) #audio { display: none; } .tmesa { min-height: 330px; } .tpanel { grid-template-columns: auto minmax(0, 1fr) auto; } #tesoprop .tfig { flex-basis: 76px; } .tacc { grid-template-columns: 1fr; } .tficha { width: auto; grid-template-columns: 130px minmax(0, 270px); } }
+@media (prefers-reduced-motion: reduce) { #tesoprop *, #cofreabre, #cofreabre * { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01s !important; } }
+
+/* ---------- En las partidas: figuras en vez de cartas ---------- */
+.tesimg { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+svg:has(+ .tesimg.lista) { display: none; }
+.tesimg:not(.lista) { position: absolute; inset: 0; }
+/* La figura viva: la foto hace de reserva hasta que arranca. */
+.figviva { position: relative; display: block; aspect-ratio: 1; }
+.figviva > * { position: absolute; inset: 0; width: 100%; height: 100%; } .figviva > canvas { opacity: 0; pointer-events: none; } .figviva > canvas.lista { opacity: 1; }
+.figviva:has(> canvas.lista) > :not(canvas) { visibility: hidden; }
+
+/* La mano: parados sobre su base, un poco más altos que las cartas. */
+#ui #panel .naipe.des.tesoro { overflow: visible; background: radial-gradient(ellipse 60% 46% at 50% 52%, rgba(246, 217, 138, 0.28), transparent 72%); border-color: transparent; box-shadow: none; padding: 0; justify-content: flex-end; }
+#ui #panel .naipe.des.tesoro .tesimg.lista { position: absolute; left: 50%; bottom: 9px; translate: -50% 0; width: auto; height: calc(100% + 22px); max-width: none; aspect-ratio: 1; }
+#ui #panel .naipe.des.tesoro small { position: relative; z-index: 1; align-self: stretch; margin: 0 -2px; padding: 2px 0; border-radius: 5px; background: rgba(28, 20, 10, 0.88); color: #f4ecd8; font-size: 10.5px; white-space: nowrap; }
+#ui #panel .naipe.des.tesoro em { display: none; }
+#ui #panel .naipe.des.tesoro:disabled { opacity: 1; filter: none; } #ui #panel .naipe.des.tesoro:disabled .tesimg { filter: brightness(0.72) saturate(0.75); }
+#ui #panel .naipe.des.tesoro.jugable { background: radial-gradient(circle at 50% 44%, rgba(255, 224, 130, 0.95), rgba(255, 196, 70, 0.4) 46%, transparent 70%); border-color: transparent; }
+#ui #panel .naipe.des.tesoro.jugable small { background: #ffe08a; color: #2c1d08; }
+#ui #panel .naipe.des.tesoro.jugable::after { content: none; }
+#ui #panel .contip:not(.antes) > .naipe.des.tesoro.jugable { animation: tesoroListo 1.8s ease-in-out infinite; }
+#ui #panel .contip.antes > .naipe.des.tesoro.jugable { animation: tesoroYa 1s ease-in-out infinite; }
+@keyframes tesoroListo { 0%, 100% { transform: translateY(-2px); filter: drop-shadow(0 0 3px rgba(255, 214, 100, 0.7)); } 50% { transform: translateY(-6px); filter: drop-shadow(0 0 10px rgba(255, 214, 100, 1)); } }
+@keyframes tesoroYa { 0%, 100% { transform: translateY(-4px) scale(1.06); filter: drop-shadow(0 0 5px #fff27a); } 50% { transform: translateY(-9px) scale(1.13); filter: drop-shadow(0 0 14px #fff27a); } }
+#ui .contip .tip .figtip { position: relative; display: block; height: 150px; margin-bottom: 6px; border-radius: 8px; background: radial-gradient(circle at 50% 55%, #6d583a, #2a221a 72%); }
+
+/* Fichas de los jugadores, puntaje y listas */
+.cartita.tes, .cartita.tes.propia { width: 44px; height: 44px; overflow: visible; border: 0; background: radial-gradient(circle, rgba(246, 217, 138, 0.22), transparent 70%); }
+.cartita.tes b { right: -2px; border-radius: 8px; } .sabemos .cartita.tes, .sabemos .cartita.tes.propia { width: 36px; height: 36px; margin: 0 -3px; }
+.fichacarta.tes { align-items: center; } .fichacarta.tes i { flex: 0 0 62px; height: 62px; overflow: visible; background: radial-gradient(circle, rgba(246, 217, 138, 0.24), transparent 70%); }
+.sello.tes, .sellos .sello.tes, #panel .resumen .sellos .sello.tes { width: 46px; height: 46px; margin-block: -8px; overflow: visible; border: 0; border-radius: 0; box-shadow: none; background: radial-gradient(circle, rgba(255, 208, 96, 0.6), transparent 66%); }
+.sellos .sello.tes + .sello.tes { margin-left: -20px; }
+.figelige { position: relative; display: block; height: 150px; margin: 0 auto 6px; background: radial-gradient(circle at 50% 50%, rgba(246, 217, 138, 0.28), transparent 130px); }
+.figfin { position: relative; display: block; width: min(230px, 40vw); aspect-ratio: 1; }
+.fichareliquia { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 18px; text-align: left; }
+.fichareliquia .figviva { background: radial-gradient(circle at 50% 52%, rgba(255, 208, 96, 0.38), transparent 66%); } .fichareliquia h2 { margin: 0 0 6px; text-align: left; } .fichareliquia .suma { display: inline-flex; align-items: center; gap: 4px; font: 700 22px Georgia, serif; color: #f6d98a; } .fichareliquia .pv { width: 26px; height: 26px; }
+.bonocaja.vertical:has(.fichareliquia) { width: min(660px, calc(100vw - 24px)); }
+.obra .figviva { width: 100%; max-width: 170px; } .obra .figviva canvas { max-width: none; } .obra:disabled .figviva { filter: grayscale(0.4); }
+
+/* Tesoro usado: la figura crece en el medio de la pantalla. */
+.mocarta.mopieza { width: calc(var(--ancho) * 1.75); aspect-ratio: 1; perspective: none; filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.55)); }
+
+/* Final: cada cofre se abre y sale la reliquia. */
+#revela .volteo.tes { width: 58px; height: 58px; overflow: visible; border: 0; } #revela .volteo.tes i { background: none; } #revela .volteo.tes s { position: absolute; inset: 0; opacity: 0; text-decoration: none; }
+#revela .volteo.tes.abierto { box-shadow: none; background: radial-gradient(circle, rgba(255, 208, 96, 0.55), transparent 68%); } #revela .volteo.tes.abierto i { transform: scale(1.35); opacity: 0; transition: transform 0.35s, opacity 0.35s; } #revela .volteo.tes.abierto s { opacity: 1; animation: tsale 0.55s 0.12s cubic-bezier(0.2, 1.4, 0.4, 1) backwards; }
+
+@media (max-width: 840px), (max-height: 520px) {
+  .sellos .sello.tes, #panel .resumen .sellos .sello.tes { width: 34px; height: 34px; margin-block: -5px; }
+  #ui #panel .naipe.des.tesoro small { font-size: 9.5px; }
+  .figelige { height: 104px; } #revela .volteo.tes { width: 42px; height: 42px; }
+}
+@media (max-width: 560px) { .fichareliquia { grid-template-columns: 1fr; text-align: center; gap: 4px; } .fichareliquia h2 { text-align: center; } .fichareliquia .figviva { width: min(230px, 62vw); margin: 0 auto; } }
+@media (prefers-reduced-motion: reduce) {
+  #ui #panel .contip > .naipe.des.tesoro.jugable { animation: none; box-shadow: none; filter: drop-shadow(0 0 8px rgba(255, 214, 100, 0.95)); }
+  #revela .volteo.tes.abierto s { animation: none; } #cofreabre .crayos { animation: none; }
+}
+#ui #panel .naipe.des.tesoro .veces { left: auto; right: -5px; top: -6px; transform: none; z-index: 2; }
+@media (max-width: 840px), (max-height: 520px) { #ui #panel .naipe.des.tesoro .tesimg.lista { height: 100%; bottom: 7px; } #ui #panel .naipe.des.tesoro .veces { top: -3px; } }
+#victoria .cae:has(.figfin) { aspect-ratio: 1; border: 0; box-shadow: none; background: none; overflow: visible; } #victoria .cae .figfin { width: 100%; height: 100%; filter: drop-shadow(0 0 22px rgba(255, 208, 96, 0.8)); } #victoria .cae .figfin img { position: absolute; inset: 0; object-fit: contain; }

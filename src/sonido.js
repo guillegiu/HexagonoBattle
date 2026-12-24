@@ -583,6 +583,7 @@ export const sonido = {
     a.play().catch(() => {});
   },
   // Carta recién comprada: el destello va con la vuelta, a los `vuelta` segundos. El monumento suena desde el principio.
+  suelto(nombre, vol = 0.5) { archivo(nombre, vol); },
   descubrir(tipo, vuelta) {
     if (tipo === 'monumento') { bajarMusica(4, 0.25); archivo('monumento', 0.75); }
     else setTimeout(() => archivo('descubrir', 0.55), vuelta * 1000);

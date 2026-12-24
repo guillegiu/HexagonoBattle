@@ -57,23 +57,26 @@ export function crearMomentos(raiz) {
     limpiar() { cola.length = 0; if (andando) clearTimeout(andando.reloj); andando = null; hasta = 0; fuera = 0; el.className = ''; el.innerHTML = ''; },
 
     // Alguien juega una carta: sale de su tarjeta, crece en el medio y se da vuelta a la vista de todos.
+    // figura: en vez de una carta con dorso, lo que se muestra es una pieza suelta que crece sin darse vuelta.
     // frente y leyenda son HTML; desde y hasta, los rectángulos de donde sale y adonde vuelve.
-    jugada({ frente, leyenda, color, desde, mia, alEmpezar }) {
+    jugada({ frente, leyenda, color, desde, mia, alEmpezar, figura, alMostrar }) {
       const ms = mia ? 2300 : 3300;
       sumar(ms, () => {
         if (alEmpezar) alEmpezar();
         el.className = 'visible jugada';
         el.style.setProperty('--c', color);
-        el.innerHTML = `<i class="morayos"></i>${carta(frente)}<p class="moleyenda" role="status">${leyenda}</p>`;
+        el.innerHTML = `<i class="morayos"></i>${figura ? `<div class="mocarta mopieza"><div>${frente}</div></div>` : carta(frente)}<p class="moleyenda" role="status">${leyenda}</p>`;
         const c = el.querySelector('.mocarta'), p = el.querySelector('.moleyenda'), cy = innerHeight * 0.4, cx = innerWidth / 2, d = desde ? centro(desde) : { x: cx, y: cy };
+        if (alMostrar) alMostrar(el);
+        const v = figura ? 0 : 180;
         mover(p, [{ opacity: 0, transform: 'translate(-50%, 16px)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], 260, { delay: 420, easing: 'ease-out' });
         mover(el.querySelector('.morayos'), [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.88 }, { opacity: 0 }], ms);
         if (calmo.matches) { viajar(c, [{ ...pose(cx, cy, 1), opacity: 0 }, { ...pose(cx, cy, 1), opacity: 1, offset: 0.08 }, { ...pose(cx, cy, 1), opacity: 1 }], ms); return; }
         const k = 320 / ms;
         viajar(c, [
-          { ...pose(d.x, d.y, 0.2, -14, 180), opacity: 0 },
-          { ...pose(cx, cy + 10, 1.02, -4, 180), opacity: 1, offset: k },
-          { ...pose(cx, cy, 1.16, 2, 90), opacity: 1, offset: k * 1.7 },
+          { ...pose(d.x, d.y, 0.2, figura ? 0 : -14, v), opacity: 0 },
+          { ...pose(cx, cy + 10, 1.02, figura ? 0 : -4, v), opacity: 1, offset: k },
+          { ...pose(cx, cy, 1.16, figura ? 0 : 2, v / 2), opacity: 1, offset: k * 1.7 },
           { ...pose(cx, cy, 1, 0, 0), opacity: 1, offset: k * 2.4 },
           { ...pose(cx, cy, 1.03, 0, 0), opacity: 1, offset: 1 - 300 / ms },
           { ...pose(cx, cy - 60, 0.7, 0, 0), opacity: 0 },

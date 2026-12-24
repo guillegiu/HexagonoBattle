@@ -61,8 +61,8 @@ export function relampagos(k, color, n = 5) {
   return { lanza(x, y, z, largo) { const r = L[v++ % n]; r.t = 0; r.q.position.set(x, y, z); r.q.scale.setScalar(largo); r.q.rotation.y = v * 1.7; }, cuadro(dt) { for (const r of L) { r.t += dt; r.q.visible = r.t < 0.3 && (CALMO.matches || r.t < 0.1 || r.t > 0.15); } } };
 }
 
-export function historia(k, FASES, { foco, alto = 2.4, lejos = 21, toma = null, tomaAlta = null, cielo = 0x0a0a12, brasa = 0xff8a48, colores = [0xffffff], cuadro }) {
-  const S = { fase: -1, dano: 0, T: 0, temblor: 0, luz: 0, calor: 0, sombra: 0, giro: 0, onda: 0, cielo: new THREE.Color(cielo), brasa: new THREE.Color(brasa), posicion: new THREE.Vector3(...foco), alto, lejos, toma, tomaAlta, pedida: false, calmo: false, alSonar: () => {} };
+export function historia(k, FASES, { foco, alto = 2.4, lejos = 21, toma = null, tomaAlta = null, cielo = 0x0a0a12, brasa = 0xff8a48, colores = [0xffffff], farol = null, cuadro }) {
+  const S = { fase: -1, dano: 0, T: 0, temblor: 0, luz: 0, calor: 0, sombra: 0, giro: 0, onda: 0, cielo: new THREE.Color(cielo), brasa: new THREE.Color(brasa), posicion: new THREE.Vector3(...foco), alto, lejos, toma, tomaAlta, farol, pedida: false, calmo: false, alSonar: () => {} };
   const q = [0, 0, 0, 0]; let hechos = new Set(), falta = 40;
   // Chispas, polvo, agua o nieve: saltan(punto, cuántas, velocidad, tamaño, { peso, dir, color }).
   const N = 260, P = Array.from({ length: N }, () => ({ p: new THREE.Vector3(), d: new THREE.Vector3(), t: 9, vida: 1, s: 0, peso: 0 })), im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), N), o = new THREE.Object3D(), tono = new THREE.Color(); let np = 0, vivas = false;

@@ -41,7 +41,7 @@ function avisarSala(s) {
   for (const m of s.miembros) enviar(m, { t: 'sala', sala, tu: m.asiento, direcciones: direcciones() });
 }
 
-const civLibre = (s, salvo = null) => CIVS.find(c => !s.miembros.some(m => m !== salvo && m.civ === c));
+// El imperio se puede repetir; el color no, porque es lo que distingue a cada jugador en el mapa.
 // Color de un jugador: el que pide si está libre; si no, el de su imperio o el primero que quede.
 const colorLibre = (s, ws, pedido) => [pedido, COLOR_DE_CIV[ws.civ], ...Object.keys(COLORES)]
   .find(k => COLORES[k] && !s.miembros.some(x => x !== ws && x.color === k));
@@ -93,7 +93,7 @@ function recibir(ws, m) {
       if (sala.miembros.length >= MAX) return enviar(ws, { t: 'error', texto: 'La sala está llena.' });
       ws.skins = skinsDe(m.skins);
       ws.jugador = texto(m.jugador, 16) || `Jugador ${sala.miembros.length + 1}`;
-      ws.civ = CIVS.includes(m.civ) && !sala.miembros.some(x => x.civ === m.civ) ? m.civ : civLibre(sala);
+      ws.civ = CIVS.includes(m.civ) ? m.civ : CIVS[0];
       ws.color = colorLibre(sala, ws, m.color);
       sala.miembros.push(ws);
       ws.sala = sala;
@@ -103,7 +103,7 @@ function recibir(ws, m) {
       break;
     }
     case 'civ':
-      if (!s || s.enJuego || !CIVS.includes(m.civ) || s.miembros.some(x => x !== ws && x.civ === m.civ)) return;
+      if (!s || s.enJuego || !CIVS.includes(m.civ)) return;
       ws.civ = m.civ;
       avisarSala(s);
       break;

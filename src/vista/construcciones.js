@@ -54,6 +54,14 @@ function barra(g, a, b, r1, r2, m, seg = 5) {
   o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
   return o;
 }
+// Cabeza de calavera de los no-muertos: mira a +x y ocupa lo mismo que la cabeza de un soldado (0.014).
+function carahueso(g, x = 0, y = 0, z = 0) {
+  const q = en(g, x, z, 0, 1, y), h = M(0xf0e8d2), n = M(0x17131c), v = luz(0x0fae5a, 0.55);
+  caja(q, 0.0095, 0.0036, 0.0082, h, 0.0008, -0.0006, 0); caja(q, 0.0098, 0.0016, 0.0072, n, 0.0006, 0.0026, 0); for (const s of [-1, 0, 1]) caja(q, 0.0014, 0.002, 0.0015, h, 0.0055, 0.0024, s * 0.0023);
+  caja(q, 0.0122, 0.0036, 0.0102, h, 0, 0.0042, 0); talud(q, 0.0135, 0.0145, 0.0145, 0.0148, 0.0054, h, -0.0003, 0.0076, 0); talud(q, 0.0145, 0.0148, 0.0095, 0.0098, 0.0034, h, -0.0003, 0.013, 0);
+  for (const s of [-1, 1]) { const o = caja(q, 0.002, 0.0048, 0.005, n, 0.0064, 0.007, s * 0.0036); o.rotation.x = s * 0.22; caja(q, 0.002, 0.0022, 0.0022, v, 0.0071, 0.0082, s * 0.0034); const c = caja(q, 0.0024, 0.0014, 0.0062, h, 0.0072, 0.0118, s * 0.0036); c.rotation.x = s * 0.3; }
+  cono(q, 0.0016, 0.0028, 3, n, 0.0062, 0.0046, 0); fundir(q); return q;
+}
 // Hueco con arco de medio punto, mirando a +z.
 function arco(g, w, h, m, x, y, z, prof = 0.012) {
   caja(g, w, h - w / 2, prof, m, x, y, z);
@@ -607,7 +615,7 @@ export const CONSTRUCCIONES = {
 // Las usan también bloqueos.js, caminos.js y conquista.js.
 export {
   anillo, arco, columna, bulbo, chhatri, casaEgipto, casaRomana, casaChina, choza, casaIndia, carpa, cripta, casaArbol, torreElfa, aguja,
-  mat, luz, oro, agua, en, talud, bola, torno, barra, suelto, fundir, fuego, humo, luces, bandera, farol,
+  mat, luz, oro, agua, en, talud, carahueso, bola, torno, barra, suelto, fundir, fuego, humo, luces, bandera, farol,
   palmera, cipres, copa, bambu, secoArbol, lapida, obelisco, estela, techoChino, craneo, colmillo, estaca, hongo,
 };
 

@@ -8,9 +8,15 @@
 @media (max-width: 840px), (max-height: 520px) { #cinematica { right: calc(6px + env(safe-area-inset-right)); top: calc(206px + env(safe-area-inset-top)); } }
 @media (max-height: 520px) and (orientation: landscape) { #cinematica { right: calc(58px + env(safe-area-inset-right)); top: calc(6px + env(safe-area-inset-top)); } }
 /* Con la vista puesta queda solo el mapa entre dos franjas de cine. */
-#ui.cinematica > *:not(#cinematica, #momento, #logro) { visibility: hidden !important; pointer-events: none !important; }
+#ui.cinematica > *:not(#cinematica, #descanso, #momento, #logro) { visibility: hidden !important; pointer-events: none !important; }
 #ui.cinematica::before, #ui.cinematica::after { content: ''; position: absolute; left: 0; right: 0; height: 7vh; background: #0b0805; animation: franja 0.8s ease-out both; }
 #ui.cinematica::before { top: 0; transform-origin: top; } #ui.cinematica::after { bottom: 0; transform-origin: bottom; }
 #ui.cinematica #cinematica { top: auto; bottom: calc(7vh + 14px); right: 16px; padding: 10px 18px 10px 14px; }
 @keyframes franja { from { transform: scaleY(0); } }
 @media (prefers-reduced-motion: reduce) { #ui.cinematica::before, #ui.cinematica::after { animation: none; } }
+/* Salvapantallas: toda la pantalla es un botón para volver. */
+#ui.descansa #cinematica { display: none; }
+#ui > #descanso { position: fixed; inset: 0; z-index: 30; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; }
+#ui > #descanso[hidden] { display: none; }
+#descanso span { margin-bottom: max(calc(3.5vh - 12px), 6px); padding: 3px 12px; border-radius: 12px; background: rgba(11, 8, 5, 0.8); color: #f6e6bf; font: 600 16px/1.2 var(--texto); }
+#ui > #descanso:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }

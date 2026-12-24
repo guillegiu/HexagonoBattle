@@ -340,6 +340,8 @@ export class Mundo {
   }
 
   cuadro() {
+    // Con el cofre abierto o la página de Tesoros delante, el mapa espera quieto: casi no se ve y así todo va fluido.
+    if (document.getElementById('cofreabre') || document.getElementById('tesoprop')) return;
     const dt = Math.min(this.reloj.getDelta(), 0.05);
     this.tiempo = (this.tiempo || 0) + dt;
     this.uMar.value = this.tiempo;
@@ -1268,17 +1270,23 @@ export class Mundo {
     const p = s.posicion, a = Math.atan2(-p.z, -p.x) + (parada ? -0.12 : -0.42), lejos = (s.lejos || 21) * (parada ? 1.28 : 1), t = new THREE.Vector3(p.x * 0.6, s.alto || 2.4, p.z * 0.6);
     return { t, c: new THREE.Vector3(Math.cos(a) * 0.92, 0.4, Math.sin(a) * 0.92).setLength(lejos).add(t) };
   }
+  // En el mar común no hay historia por fases: las que avisan son la ballena, los delfines y el kraken.
+  visitaDelMar() {
+    const v = this.oceano.visita;
+    return v && { fase: 0, pedida: v.pedida, posicion: new THREE.Vector3(v.x, 0.8, v.z), titulo: { ballena: 'Pasa una ballena', delfines: 'Saltan unos delfines' }[v.cual] || 'Algo se mueve en el mar', falta: v.dur - v.t, alto: 1.6, lejos: 15 };
+  }
   // La fase que está pasando en la partida, para avisar si no se ve: dónde es y cómo se llama. Nada si no hay, o si ya se la está mirando.
   historiaLejos() {
-    const o = this.otroMar, s = o && o.secuencia;
-    if (!s || s.fase < 0 || s.pedida || this.muestra || !this.jugando() || this.paseando || this.enCinematica || (this.seguida && this.seguida.historia) || !this.estado || this.estado.fase === 'fin') return null;
-    return { lugar: s.posicion, titulo: o.fases[s.fase][0], falta: o.fases[s.fase][1] - s.T };
+    const o = this.otroMar, s = o ? o.secuencia : this.visitaDelMar();
+    if (!s || s.fase < 0 || s.pedida || this.muestra || !this.jugando() || this.paseando || this.enCinematica || (this.seguida && this.seguida.historia) || !this.estado || this.estado.fase === 'fin' || s.callada) return null;
+    if (!o) return { lugar: s.posicion, titulo: s.titulo, falta: s.falta };
+    return { lugar: s.origen || s.posicion, titulo: o.fases[s.fase][0], falta: o.fases[s.fase][1] - s.T, invisible: s.invisible };
   }
   // Va a mirar la fase que está pasando y, cuando termina, vuelve a donde estaba.
   mirarHistoria() {
     const h = this.historiaLejos();
     if (!h) return;
-    const s = this.otroMar.secuencia, t = this.ctl.target.clone(), c = this.cam.position.clone(), a = this.tomaDeFase(s, s.fase);
+    const s = this.otroMar ? this.otroMar.secuencia : this.visitaDelMar(), t = this.ctl.target.clone(), c = this.cam.position.clone(), a = this.tomaDeFase(s, s.fase);
     this.ctl.maxDistance = Math.max(this.ctl.maxDistance, a.c.distanceTo(a.t));
     this.porSeguir = null;
     this.seguida = { casa: this.seguida ? this.seguida.casa : { t, c }, de: { t, c }, a, k: 0, dur: CALMO.matches ? 0.01 : 1, queda: Math.max(1.5, h.falta - 0.6), vuelve: false, agarre: null, fija: true, historia: true };

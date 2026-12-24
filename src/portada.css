@@ -52,6 +52,10 @@
 .rival.on .hexa { background: var(--oro); padding: 4px; transform: scale(1.14); }
 .rival.on:hover:not(:disabled) .hexa { background: var(--oro); transform: scale(1.14); }
 .rival b { font: 600 19px/1 var(--titulo); }
+/* En una sala: el borde lleva el color de quien lo eligió, y abajo va su nombre. */
+.portada .rival.elegida .hexa, .portada .rival.elegida.on .hexa { padding: 6px; }
+.rival small { max-width: 100%; font-size: 14px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.elenco:has(small) { align-items: flex-start; }
 .rival.on b { color: var(--oro); }
 .portada .rival:disabled { opacity: 1; cursor: not-allowed; }
 .rival:disabled img { filter: grayscale(1) brightness(0.42); }

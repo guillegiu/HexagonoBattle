@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { M, poner, caja, cil, cono } from './modelos.js';
-import { mat, luz, oro, en, talud, bola, barra } from './construcciones.js';
+import { mat, luz, oro, en, talud, carahueso, bola, barra } from './construcciones.js';
 import { crearPersona, caminantes } from './piezas.js';
 
 const LADOS = [1, -1], TAU = Math.PI * 2;
@@ -12,12 +12,12 @@ const acero = () => M(0xd6dbe2, { metalness: 0.5, roughness: 0.4 });
 
 // ---------- Soldados, a la medida de los caminantes: miran a +x, con el escudo en la izquierda (+z) y el arma en la derecha.
 
-function soldado({ piel, ropa, falda, ancho = 1, viste }, col) {
+function soldado({ piel, ropa, falda, ancho = 1, cabeza = true, viste }, col) {
   const g = new THREE.Group(), patas = [], brazos = [], p = M(piel), L = 0.027, a = ancho;
   for (const z of [0.007, -0.007]) { const c = en(g, 0, z * a, 0, 1, L); caja(c, 0.009 * a, L, 0.009 * a, p, 0, -L, 0); caja(c, 0.012 * a, 0.007, 0.01 * a, M(0x3a2a1c), 0.001, -L, 0); patas.push(c); }
   const t = en(g, 0, 0, 0, 1, L);
   caja(t, 0.017 * a, 0.03, 0.024 * a, ropa === undefined ? p : M(ropa)); if (falda !== undefined) caja(t, 0.02 * a, 0.013, 0.026 * a, M(falda), 0, -0.006, 0);
-  caja(t, 0.014, 0.014, 0.014, p, 0, 0.032, 0);
+  if (cabeza) caja(t, 0.014, 0.014, 0.014, p, 0, 0.032, 0);
   for (const s of LADOS) { const h = en(t, 0, s * 0.0155 * a, 0, 1, 0.029); caja(h, 0.007 * a, 0.025, 0.007 * a, p, 0, -0.025, 0); brazos.push(h); }
   viste(t, col, p);
   return { grupo: g, patas, gesto: k => brazos.forEach((b, i) => { b.rotation.z = Math.sin(k * 9 + i * Math.PI) * 0.25; }) };
@@ -63,13 +63,21 @@ const SOLDADOS = {
     disco(t, 0.018, 0.005, n, 0.025, 0, 0.007, 8); disco(t, 0.0125, 0.006, col, 0.025, 0, 0.007, 8); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; barra(t, [0.026, Math.sin(a) * 0.015, 0.007 + Math.cos(a) * 0.015], [0.03, Math.sin(a) * 0.024, 0.007 + Math.cos(a) * 0.024], 0.0026, 0.0003, h, 4); }
     cil(t, 0.0022, 0.0022, 0.08, 5, n, 0.01, -0.02, -0.028); for (const s of LADOS) { const f = barra(t, [0.01, 0.048, -0.028], [0.01 + s * 0.017, 0.048, -0.028], 0.003, 0.0125, m, 4); f.scale.z = 0.3; }
   } },
-  muertos: { piel: 0xe6dfc8, ropa: 0x25242b, falda: 0x3f3348, viste(t, col, p) {
-    const m = M(0x6b5a48, { metalness: 0.4, roughness: 0.6 }), v = luz(0x6dff9a, 1.1), n = M(0x121016);
-    for (const y of [0.007, 0.0135, 0.02]) caja(t, 0.0185, 0.003, 0.0215, p, 0, y, 0); caja(t, 0.0195, 0.021, 0.0035, p, 0, 0.005, 0);
-    caja(t, 0.011, 0.005, 0.01, p, 0.003, 0.0285, 0); for (const s of LADOS) { caja(t, 0.002, 0.0045, 0.004, n, 0.0066, 0.0375, s * 0.0034); caja(t, 0.0024, 0.0024, 0.0024, v, 0.0072, 0.0385, s * 0.0034); talud(t, 0.012, 0.01, 0.009, 0.006, 0.007, m, 0, 0.024, s * 0.0165); }
-    talud(t, 0.018, 0.018, 0.013, 0.013, 0.008, m, 0, 0.0435, 0); cono(t, 0.0025, 0.014, 4, m, 0, 0.051, 0); caja(t, 0.004, 0.034, 0.024, M(0x3f3348), -0.0115, -0.01, 0);
-    disco(t, 0.015, 0.004, col, 0.021, 0.001, 0.006, 7); disco(t, 0.0045, 0.006, m, 0.021, 0.001, 0.006); caja(t, 0.0046, 0.003, 0.03, m, 0.021, -0.0005, 0.006);
-    caja(t, 0.0035, 0.044, 0.007, m, 0.01, 0.006, MANO); caja(t, 0.005, 0.0025, 0.015, M(0x2a2018), 0.01, 0.005, MANO); caja(t, 0.0042, 0.03, 0.0018, v, 0.01, 0.013, MANO);
+  // Segador: calavera dentro de una capucha rota, costillas a la vista, capa en jirones y guadaña.
+  muertos: { piel: 0xe6dfc8, ropa: 0x25242b, falda: 0x34303f, cabeza: false, viste(t, col, p) {
+    const n = M(0x2b2735), n2 = M(0x3b3648), v = luz(0x2ee884, 0.9), f = acero();
+    for (const y of [0.007, 0.0135, 0.02]) caja(t, 0.0185, 0.003, 0.0205 - (0.02 - y) * 0.25, p, 0, y, 0); caja(t, 0.0195, 0.021, 0.0035, p, 0, 0.005, 0); caja(t, 0.007, 0.004, 0.007, p, 0.001, 0.0285, 0);
+    carahueso(t, 0.0015, 0.0325, 0);
+    // Capucha: fondo, costados y pico caído hacia atrás, con el borde del color del jugador.
+    talud(t, 0.007, 0.022, 0.0065, 0.019, 0.021, n, -0.0088, 0.029, 0); for (const s of LADOS) { talud(t, 0.0165, 0.0032, 0.014, 0.003, 0.02, n, -0.0025, 0.029, s * 0.0098); caja(t, 0.0022, 0.0195, 0.0036, col, 0.0052, 0.0292, s * 0.0099); }
+    talud(t, 0.0185, 0.0228, 0.009, 0.011, 0.0055, n, -0.0025, 0.049, 0); caja(t, 0.0022, 0.0024, 0.0225, col, 0.0062, 0.0484, 0); barra(t, [-0.006, 0.052, 0], [-0.0185, 0.0545, 0], 0.0058, 0.0006, n, 5);
+    for (const s of LADOS) { talud(t, 0.0145, 0.0125, 0.011, 0.008, 0.0065, n2, 0, 0.0245, s * 0.017); cono(t, 0.0022, 0.009, 4, p, 0, 0.03, s * 0.0185); }
+    // Capa y faldón terminados en puntas.
+    caja(t, 0.004, 0.034, 0.026, col, -0.0122, -0.006, 0); for (let i = 0; i < 4; i++) { const k = cono(t, 0.0044, 0.012 + (i % 2) * 0.004, 4, col, -0.0122, 0, (i - 1.5) * 0.0066); k.rotation.set(Math.PI, 0, 0); k.position.y = -0.011 - (i % 2) * 0.002; k.scale.x = 0.45; }
+    caja(t, 0.003, 0.018, 0.0105, col, 0.0112, -0.0125, 0); caja(t, 0.0205, 0.0032, 0.0268, n2, 0, 0.0035, 0); bola(t, 0.0026, v, 0.0112, 0.005, 0);
+    // La guadaña: el filo pasa por encima de la cabeza.
+    const x = 0.0135; cil(t, 0.0017, 0.0019, 0.104, 6, M(0x5a4030), x, -0.026, MANO); barra(t, [x, 0.012, MANO], [x + 0.008, 0.012, MANO], 0.0014, 0.0014, M(0x5a4030)); cil(t, 0.0031, 0.0031, 0.006, 6, col, x, 0.069, MANO);
+    const filo = [[MANO - 0.004, 0.0755], [-0.006, 0.0795], [0.0095, 0.0735], [0.021, 0.059]]; for (let i = 0; i < 3; i++) { const h = barra(t, [x, filo[i][1], filo[i][0]], [x, filo[i + 1][1], filo[i + 1][0]], 0.0062 - i * 0.0013, 0.0049 - i * 0.0022, f, 4); h.scale.x = 0.3; } bola(t, 0.0028, v, x, 0.079, MANO);
   } },
   elfos: { piel: 0xf0d3b4, ropa: 0x2f7a55, falda: 0xe8f0e0, viste(t, col) {
     const d = oro(), pelo = M(0xf0dc94), b = M(0xf4f7f0);
@@ -87,7 +95,7 @@ function legionario(col) {
   cil(s, 0.0016, 0.0016, 0.1, 5, M(0x7a5a36), 0.006, 0.004, -0.021); cono(s, 0.0042, 0.016, 4, acero(), 0.006, 0.104, -0.021);
   return v;
 }
-const tropa = civ => ({ crear: civ === 'roma' ? legionario : col => soldado(SOLDADOS[civ], col) });
+export const tropa = civ => ({ crear: civ === 'roma' ? legionario : col => soldado(SOLDADOS[civ], col) });
 
 // ---------- Generales. El que monta va sin piernas propias: las suyas cuelgan a los costados.
 

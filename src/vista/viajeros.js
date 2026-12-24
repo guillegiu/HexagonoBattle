@@ -225,7 +225,7 @@ function trol(col) {
 
 // ---------- No muertos
 
-const ALMA = 0x7dffb0;
+const ALMA = 0x35ec8e;
 function parca(col) {
   const g = new THREE.Group(), q = en(g, 0, 0), ng = M(0x25222d), n2 = M(0x35313f);
   // Flota: la túnica se deshilacha antes de tocar el piso.

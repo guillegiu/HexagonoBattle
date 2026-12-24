@@ -1,4 +1,5 @@
 // Mares alternativos: lo que rodea la isla, con sus naves en los puertos y su vida alrededor.
+const CALMO = matchMedia('(prefers-reduced-motion: reduce)');
 // Se eligen como fondo de la partida con /admin, y se ven todos en Assets. ponerMar() cambia el piso, el cielo, la luz y los barcos, y devuelve cómo sacarlo todo.
 
 import * as THREE from 'three';
@@ -26,13 +27,13 @@ vec2 celdas(vec2 p, float t){ vec2 i = floor(p), f = fract(p); float a = 9.0, b 
     vec2 o = 0.5 + 0.42 * sin(t + 6.283 * vec2(h(q), h(q + 41.3))); float d = length(g + o - f);
     if (d < a) { b = a; a = d; } else if (d < b) b = d; }
   return vec2(a, b); }
-uniform float uT, uEtapa, uViaje;
+uniform float uT, uEtapa, uViaje, uAlza; uniform vec4 uBulto, uFarol;
 float alto(vec2 p);
 `;
 function crearPiso(def, uT) {
-  // uEtapa: cuánto de lo que cambia su historia ya pasó (1 es el mapa completo). uViaje: cuánto avanzó el piso.
+  // uEtapa: cuánto de lo que cambia su historia ya pasó (1 es el mapa completo). uViaje: cuánto avanzó el piso. uBulto y uAlza: dónde, hacia dónde y cuánto se levanta el piso. uFarol: una luz sobre el piso: x, z, radio y fuerza.
   const alto = `${def.extra || ''} float alto(vec2 p){ ${def.alto || 'return 0.0;'} }`;
-  const u = { uT, uCielo: { value: new THREE.Vector3(...hex(def.cielo)) }, uNiebla: { value: new THREE.Vector2(...def.niebla) }, uSombra: { value: 0 }, uGiro: { value: 0 }, uEtapa: { value: def.etapa ?? 1 }, uViaje: { value: 0 } };
+  const u = { uT, uCielo: { value: new THREE.Vector3(...hex(def.cielo)) }, uNiebla: { value: new THREE.Vector2(...def.niebla) }, uSombra: { value: 0 }, uGiro: { value: 0 }, uEtapa: { value: def.etapa ?? 1 }, uViaje: { value: 0 }, uAlza: { value: 0 }, uBulto: { value: new THREE.Vector4(0, 0, 1, 0) }, uFarol: { value: new THREE.Vector4(0, 0, 1, 0) } };
   const m = new THREE.ShaderMaterial({
     uniforms: u,
     vertexShader: `${COMUN} ${alto}
@@ -41,7 +42,7 @@ function crearPiso(def, uT) {
     fragmentShader: `${COMUN} ${alto}
       varying vec3 vP; uniform vec3 uCielo; uniform vec2 uNiebla; uniform float uSombra, uGiro;
       vec3 pinta(vec2 p, float r){ ${def.pinta} }
-      void main(){ float r = length(vP.xz); vec3 c = pinta(vP.xz, r); if (uGiro > 0.0) { c = mix(c, c.gbr, step(r, uGiro)); c += vec3(0.9, 1.0, 0.7) * exp(-pow((r - uGiro) * 1.3, 2.0)); } c *= 1.0 - uSombra; gl_FragColor = vec4(mix(c, uCielo, smoothstep(uNiebla.x, uNiebla.y, distance(vP, cameraPosition))), 1.0); }`,
+      void main(){ float r = length(vP.xz); vec3 c = pinta(vP.xz, r); if (uGiro > 0.0) { c = mix(c, c.gbr, step(r, uGiro)); c += vec3(0.9, 1.0, 0.7) * exp(-pow((r - uGiro) * 1.3, 2.0)); } c *= 1.0 - uSombra; if (uFarol.w > 0.0) { float b = distance(vP.xz, uFarol.xy) / uFarol.z; c += (vec3(0.05, 0.2, 0.19) + c * vec3(0.9, 2.1, 1.9)) * exp(-b * b) * uFarol.w; } gl_FragColor = vec4(mix(c, uCielo, smoothstep(uNiebla.x, uNiebla.y, distance(vP, cameraPosition))), 1.0); }`,
   });
   const o = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, def.alto ? 180 : 1, def.alto ? 180 : 1).rotateX(-Math.PI / 2), m);
   o.position.y = def.nivel || 0;
@@ -116,7 +117,7 @@ function islaFlotante(k, color, hondo = 1.5) {
     o.position.set(c[i].x, 0.02, c[i].z); o.scale.set(1.03, hondo * (1.15 - r * 0.15) + sr(i) * 0.45, 1.03);
   });
 }
-// Bicho largo que salta de una punta a la otra: sale, arquea y se hunde. Sirve para la serpiente de fuego y el gusano.
+// Bicho largo que salta de una punta a la otra: sale, arquea y se hunde. Lo usa la serpiente de fuego.
 function saltador(k, { n, geo, m, radio, alto, largo, dura, cabeza, cada = 1.7 }) {
   const cuerpo = Array.from({ length: n }, () => { const q = new THREE.Mesh(geo, m); q.castShadow = true; k.g.add(q); return q; });
   k.g.add(cabeza); k.propios.push(geo);
@@ -533,7 +534,7 @@ function vidaAbismo(k) {
       vec3 jabon = 0.6 + 0.4 * cos(f + vec3(0.0, 2.1, 4.2)); vec3 c = mix(vec3(0.62, 0.92, 1.0), jabon, 0.42);
       float brillo = smoothstep(0.955, 0.985, dot(vP, normalize(vec3(-0.5, 0.62, 0.45)))) * 0.5 + smoothstep(0.991, 0.996, dot(vP, normalize(vec3(-0.27, 0.72, 0.5)))) * 0.6;
       gl_FragColor = vec4(mix(c, vec3(1.0), brillo), clamp(0.035 + b * 0.8 + brillo * 0.5, 0.0, 0.9)); }` });
-  const pompa = new THREE.Mesh(new THREE.SphereGeometry(7.8, 64, 40), piel); pompa.renderOrder = 5; k.g.add(pompa); k.propios.push(piel);
+  const pompa = new THREE.Mesh(new THREE.SphereGeometry(7.8, 64, 40), piel); pompa.renderOrder = 5; k.g.add(pompa); k.pompa = pompa; k.propios.push(piel);
   // Burbujitas pegadas a la pared, que suben resbalando.
   enjambre(k, new THREE.IcosahedronGeometry(1, 1), claro(0xd8f8ff, 0.55, { emissive: 0x8ad8f0, emissiveIntensity: 0.5, flatShading: false }), 90, (o, i, t) => {
     const u = (sr(i, 2.4) + t * (0.03 + sr(i, 3) * 0.04)) % 1, h = -0.15 + u * 0.95, a = sr(i) * TAU + Math.sin(t * 0.4 + i) * 0.05, c = Math.sqrt(Math.max(0, 1 - h * h)) * 7.93;
@@ -548,6 +549,22 @@ function vidaAbismo(k) {
     else for (let j = 0; j < 4; j++) { const s = 1 - j * 0.18; const t = cil(q, 0.1 * s, 0.07 * s, 0.6 * s, 8, c, Math.cos(j * 1.7) * 0.15, 0, Math.sin(j * 1.7) * 0.15); t.rotation.x = Math.sin(j) * 0.15; cil(q, 0.07 * s, 0.07 * s, 0.02, 8, M(0x3a1a3a), Math.cos(j * 1.7) * 0.15, 0.59 * s, Math.sin(j * 1.7) * 0.15); }
     fundir(q);
   }
+  // Más allá, el fondo sigue poblado: corales grandes, rocas, arcos, almejas, estrellas y chimeneas. Todo va en una sola pieza.
+  const campo = suelto(k.g), planta = (i, r0, r1, aire, s) => { const [x, z] = lugar(k, i, r0, r1, aire), q = en(campo, x, z, i * 1.7, s, Y); q.userData.suelto = false; return q; }, roca = [M(0x3f5666), M(0x4c6472), M(0x34495a)], limo = M(0x3f7a5a);
+  for (let i = 0; i < 74; i++) { const q = planta(i + 720, 9, 40, 1.2, 0.7 + sr(i, 61) * 1.7); for (let j = 0; j < 3; j++) { const r = 0.55 - j * 0.13, a = i + j * 2.2; const b = poner(q, new THREE.DodecahedronGeometry(r, 0), roca[(i + j) % 3], Math.cos(a) * j * 0.42, r * 0.35, Math.sin(a) * j * 0.42); b.rotation.set(i, j, i * 0.7); b.scale.y = 0.75; } if (i % 2) bola(q, 0.3, limo, 0.05, 0.42, 0, 0.35); }
+  for (let i = 0; i < 96; i++) { const q = planta(i + 820, i < 26 ? 8.6 : 15, i < 26 ? 16 : 40, 1.1, (i < 26 ? 0.8 : 1.4) + sr(i, 62) * (i < 26 ? 0.8 : 2)), c = M(cols[(i * 3) % 5]);
+    if (i % 4 === 0) for (let j = 0; j < 8; j++) { const a = -1.2 + j * 0.34, h = 0.75 + Math.sin(j * 1.9) * 0.14; barra(q, [0, 0, 0], [Math.sin(a) * h * 0.6, h * 0.62, 0], 0.05, 0.035, c, 5); barra(q, [Math.sin(a) * h * 0.6, h * 0.62, 0], [Math.sin(a) * h, h * 1.1, 0.03], 0.035, 0.015, c, 4); }
+    else if (i % 4 === 1) for (let j = 0; j < 6; j++) { const h = 0.5 + (j % 3) * 0.28, a = j * 1.05; const t = cil(q, 0.13, 0.08, h, 9, c, Math.cos(a) * 0.2, 0, Math.sin(a) * 0.2); t.rotation.set(Math.sin(a) * 0.18, 0, -Math.cos(a) * 0.18); }
+    else if (i % 4 === 2) { for (let j = 0; j < 3; j++) { const m = cil(q, 0.52 - j * 0.13, 0.3 - j * 0.07, 0.09, 12, c, (j - 1) * 0.12, 0.22 + j * 0.24, (j % 2) * 0.12); m.rotation.z = (j - 1) * 0.12; } cil(q, 0.07, 0.12, 0.72, 7, c, 0, 0, 0); }
+    else { bola(q, 0.42, c, 0, 0.16, 0, 0.72); for (let j = 0; j < 12; j++) barra(q, [Math.cos(j * 2.4) * 0.2, 0.34, Math.sin(j * 2.4) * 0.2], [Math.cos(j * 2.4) * 0.42, 0.66 + (j % 3) * 0.07, Math.sin(j * 2.4) * 0.42], 0.05, 0.03, M(0xffd8c0), 5); } }
+  for (let i = 0; i < 6; i++) { const q = planta(i + 930, 17, 34, 2, 1.6 + sr(i, 63) * 1.2); for (let j = 0; j < 9; j++) { const a = j / 8 * Math.PI, b = poner(q, new THREE.DodecahedronGeometry(0.52 - Math.sin(a) * 0.12, 0), roca[j % 3], Math.cos(a) * 1.35, Math.sin(a) * 1.75, sr(i * 9 + j) * 0.2); b.rotation.set(j, i, j * 2); if (j > 2 && j < 6) for (let l = 0; l < 2; l++) barra(q, [Math.cos(a) * 1.35 + l * 0.2, Math.sin(a) * 1.75 - 0.2, 0.1], [Math.cos(a) * 1.3 + l * 0.2, Math.sin(a) * 1.75 - 0.95 - l * 0.2, 0.16], 0.05, 0.01, limo, 4); } }
+  for (let i = 0; i < 46; i++) { const q = planta(i + 950, 8.4, 24, 0.9, 0.7 + sr(i, 64) * 0.8), c = M([0xffa04a, 0xff6a7a, 0xf4e2c0][i % 3]); if (i % 3 < 2) for (let j = 0; j < 5; j++) barra(q, [0, 0.05, 0], [Math.cos(j * TAU / 5) * 0.32, 0.03, Math.sin(j * TAU / 5) * 0.32], 0.09, 0.03, c, 5); else torno(q, [[0.001, 0], [0.16, 0.05], [0.13, 0.14], [0.09, 0.2], [0.05, 0.28], [0.001, 0.36]], c, 0, 0, 0, 8).rotation.z = 1.2; }
+  for (let i = 0; i < 6; i++) { const q = planta(i + 1000, 9, 22, 1.4, 1.1 + sr(i, 65) * 0.9), c = M(0x9a7ac0); for (const l of [0, 1]) { const v = poner(q, new THREE.SphereGeometry(0.5, 14, 6, 0, TAU, 0, Math.PI / 2).scale(1, 0.55, 0.8), c, 0, l ? 0.12 : 0.24, l ? 0 : -0.1); v.rotation.x = l ? Math.PI : -0.65; } bola(q, 0.13, luz(0xf4f0ff, 0.6), 0, 0.2, 0.12); }
+  const humo = []; for (let i = 0; i < 5; i++) { const q = planta(i + 1010, 15, 30, 1.6, 1.5 + sr(i, 66)); for (let j = 0; j < 3; j++) { const h = 1.5 - j * 0.42, a = j * 2.1; cil(q, 0.14, 0.34, h, 8, roca[2], Math.cos(a) * j * 0.3, 0, Math.sin(a) * j * 0.3); cil(q, 0.11, 0.11, 0.05, 8, luz(0xff8a3a, 1.2), Math.cos(a) * j * 0.3, h, Math.sin(a) * j * 0.3); } humo.push([q.position.x, q.position.z, 1.5 * q.scale.x]); } fundir(campo); campo.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  enjambre(k, new THREE.IcosahedronGeometry(1, 1), claro(0xbfeaf4, 0.4, { flatShading: false }), 60, (o, i, t) => { const [x, z, h] = humo[i % 5], u = (sr(i) + t * 0.12) % 1; o.position.set(x + Math.sin(t + i) * 0.25 * u, Y + h + u * 5, z + Math.cos(t * 0.8 + i) * 0.25 * u); o.scale.setScalar((0.05 + sr(i, 3) * 0.09) * Math.min(1, u * 6, (1 - u) * 4) + 0.0001); });
+  // Bosques de algas altas que se mecen.
+  const bosque = Array.from({ length: 44 }, (_, i) => { const [x, z] = lugar(k, Math.floor(i / 5) + 1030, 16, 34, 1.4); return [x + (sr(i, 67) - 0.5) * 3.4, z + (sr(i, 68) - 0.5) * 3.4, 0.24 + sr(i, 69) * 0.14]; });
+  enjambre(k, new THREE.SphereGeometry(1, 6, 4), M(0x2a8052), 44 * 15, (o, i, t) => { const [x, z, p] = bosque[i % 44], j = Math.floor(i / 44), v = Math.sin(t * 0.8 + j * 0.35 + i % 44) * 0.05 * j; o.position.set(x + v, Y + 0.1 + j * p, z + v * 0.6); o.rotation.set(0, i % 44 + j * 1.2, Math.sin(j * 2) * 0.5); o.scale.set(0.2, p * 0.8, 0.05); });
   const alga = Array.from({ length: 26 }, (_, i) => lugar(k, i + 380, 8.5, 15, 1.1));
   enjambre(k, new THREE.SphereGeometry(1, 6, 4), M(0x2f9a5a), 260, (o, i, t) => { const [x, z] = alga[i % 26], j = Math.floor(i / 26), v = Math.sin(t * 1.1 + j * 0.5 + i % 26) * 0.045 * j; o.position.set(x + v, Y + 0.1 + j * 0.17, z + v * 0.6); o.rotation.set(0, i + j * 1.2, Math.sin(j * 2) * 0.4); o.scale.set(0.09, 0.13, 0.025); });
   // Medusas.
@@ -573,10 +590,6 @@ function vidaDunas(k) {
   for (let i = 0; i < 4; i++) { const [x, z] = lugar(k, i + 480, 8.2, 13, 2), q = en(k.g, x, z, i * 1.8, 1.1), h = M(0xf0e4c8); for (let j = 0; j < 6; j++) { const s = 1 - Math.abs(j - 2.2) * 0.14; for (const l of [1, -1]) { barra(q, [j * 0.3 - 0.8, -0.1, l * 0.5 * s], [j * 0.3 - 0.8, 0.5 * s, l * 0.42 * s], 0.045, 0.04, h, 5); barra(q, [j * 0.3 - 0.8, 0.5 * s, l * 0.42 * s], [j * 0.3 - 0.8, 0.78 * s, l * 0.1], 0.04, 0.018, h, 5); } } bola(q, 0.3, h, 1.15, 0.12, 0, 0.8).scale.x = 1.35; for (const l of [1, -1]) bola(q, 0.07, M(0x2a1f16), 1.35, 0.2, l * 0.16); fundir(q); }
   for (let i = 0; i < 4; i++) { const [x, z] = lugar(k, i + 520, 8, 13, 1.9), q = en(k.g, x, z, i), p = M(0xd8b078); for (let j = 0; j < 4; j++) { const al = [1.3, 0.8, 1.05, 0.4][j]; const c = cil(q, 0.13, 0.16, al, 8, p, (j - 1.5) * 0.5, -0.12, Math.sin(j) * 0.1); c.rotation.z = j === 1 ? 0.2 : 0; if (j !== 3) caja(q, 0.36, 0.1, 0.36, p, (j - 1.5) * 0.5 - (j === 1 ? 0.14 : 0), al - 0.13, Math.sin(j) * 0.1); } fundir(q); }
   for (let i = 0; i < 14; i++) { const [x, z] = lugar(k, i + 560, 7, 14, 1.2), q = en(k.g, x, z, i, 0.7 + sr(i) * 0.5), v = M(0x5a8a42); cil(q, 0.08, 0.1, 0.8, 7, v, 0, -0.1, 0); bola(q, 0.08, v, 0, 0.7, 0); for (const l of [1, -1]) { barra(q, [0, 0.3, 0], [l * 0.24, 0.36, 0], 0.055, 0.055, v, 6); barra(q, [l * 0.24, 0.34, 0], [l * 0.24, 0.62, 0], 0.055, 0.045, v, 6); } bola(q, 0.045, M(0xff6a9a), 0, 0.79, 0); fundir(q); }
-  // Gusano gigante: boca redonda llena de dientes.
-  const cab = new THREE.Group(), piel = M(0xb07a4a), osc = M(0x5a1f1a); torno(cab, [[1, -0.7], [1.1, 0], [1.22, 0.55], [1.05, 0.72], [0.75, 0.5], [0.35, 0.05], [0.001, -0.1]], piel, 0, 0, 0, 14).rotation.z = -Math.PI / 2; const b = torno(cab, [[0.98, 0.7], [0.72, 0.52], [0.34, 0.08], [0.001, -0.05]], osc, 0.02, 0, 0, 14); b.rotation.z = -Math.PI / 2; b.material = mat(0x5a1f1a, { side: THREE.DoubleSide });
-  for (let f = 0; f < 2; f++) for (let i = 0; i < 12; i++) { const a = i * TAU / 12 + f * 0.26, r = f ? 0.68 : 1.02, x = f ? 0.52 : 0.75; barra(cab, [x, Math.cos(a) * r, Math.sin(a) * r], [x + 0.32, Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5], 0.09, 0.004, M(0xf6ecd2), 5); } fundir(cab);
-  saltador(k, { n: 22, geo: new THREE.TorusGeometry(0.72, 0.42, 7, 14).rotateY(Math.PI / 2), m: M(0xb8845a), radio: 0.42, alto: 2.4, largo: 5, dura: 6, cabeza: cab });
   motas(k, 300, 0xf4dca8, 0.07, { r0: 4, r1: 18, y0: 0, y1: 2.4, vel: 0.12, giro: 0.05, brillo: false, opacidad: 0.6 });
 }
 function vidaNeon(k) {
@@ -684,12 +697,12 @@ export const MARES = [
     cielo: 0x0a3c60, niebla: [25, 54], nivel: -1.2, sol: [0xe8f6ff, 2.5], hemi: [0xc8ecff, 0x2a6a86, 1.4], costa: 0xd8c898, nave: submarino, estela: null, vista: [0, 0.6, 0.8, 19], vida: vidaAbismo,
     pinta: `float a = f4(p * 0.35), borde = 7.72 + 0.07 * sin(atan(p.y, p.x) * 9.0 + uT * 1.4), fuera = smoothstep(borde - 0.08, borde + 0.08, r);
       vec3 seca = mix(vec3(0.68, 0.58, 0.4), vec3(0.86, 0.77, 0.56), a) * (0.95 + 0.05 * sin(p.y * 6.0 + f4(p) * 9.0)); seca *= 0.72 + 0.28 * smoothstep(5.0, 7.2, r);
-      vec3 c = mix(vec3(0.05, 0.24, 0.36), vec3(0.2, 0.44, 0.48), a); c *= 0.93 + 0.07 * sin(p.y * 5.0 + f4(p) * 9.0);
+      vec3 c = mix(vec3(0.05, 0.24, 0.36), vec3(0.2, 0.44, 0.48), a); c = mix(c, vec3(0.07, 0.3, 0.24), smoothstep(0.5, 0.64, f4(p * 0.17 + 9.0)) * 0.6); c = mix(c, vec3(0.42, 0.5, 0.44), smoothstep(0.52, 0.68, f4(p * 0.13 + 31.0)) * 0.55); c += vec3(0.16, 0.2, 0.18) * step(0.985, h(floor(p * 9.0))); c *= 0.93 + 0.07 * sin(p.y * 5.0 + f4(p) * 9.0);
       vec2 v = celdas(p * 1.0 + f4(p * 0.8 + uT * 0.1) * 0.7, uT * 0.9); c += vec3(0.3, 0.62, 0.68) * pow(smoothstep(0.35, 1.0, v.x), 2.0) * 0.6;
       c = mix(seca, c, fuera); float d = r - borde; return c + vec3(0.6, 0.95, 1.0) * (exp(-d * d * 90.0) * 0.75 + exp(-d * d * 4.0) * 0.16);` },
-  { id: 'dunas', nombre: 'Mar de arena', nota: 'Dunas que se mueven como olas, costillares, columnas hundidas, cactus y un gusano gigante que salta. Deslizadores a vela en los puertos.',
+  { id: 'dunas', nombre: 'Mar de arena', nota: 'Dunas que se mueven como olas, costillares, columnas hundidas, cactus y un gran templo a lo lejos. Deslizadores a vela en los puertos.',
     cielo: 0xf0c88a, niebla: [22, 50], sol: [0xffe0a8, 2.8], hemi: [0xfff0d0, 0xc88a4a, 1.15], costa: 0xd8a868, nave: deslizador, estela: 0xf8e4b8, vida: vidaDunas,
-    alto: 'float r = length(p), k = smoothstep(6.2, 11.0, r); vec2 q = p * 0.42 + vec2(uT * 0.05, uT * 0.03); float s = sin(q.x + n(q * 0.7) * 3.5); return k * (pow(s * 0.5 + 0.5, 1.6) * 0.62 + n(q * 1.5) * 0.25) - 0.04;',
+    alto: 'float r = length(p), k = smoothstep(6.2, 11.0, r) * (0.3 + 0.7 * smoothstep(5.0, 8.5, length(p - vec2(0.0, -14.5)))); vec2 q = p * 0.42 + vec2(uT * 0.05, uT * 0.03); float s = sin(q.x + n(q * 0.7) * 3.5), y = k * (pow(s * 0.5 + 0.5, 1.6) * 0.62 + n(q * 1.5) * 0.25) - 0.04; if (uAlza > 0.0) { vec2 d = p - uBulto.xy; float a = dot(d, uBulto.zw), b = dot(d, vec2(-uBulto.w, uBulto.z)) + sin(a * 0.55 + uT * 2.0) * 0.35 * smoothstep(0.0, -4.0, a), f = a > 0.0 ? a / 1.7 : a / 7.5; y += uAlza * smoothstep(5.8, 7.6, r) * exp(-f * f - b * b / 2.6) * (0.86 + 0.28 * n(p * 1.6)); } return y;',
     pinta: `float e = 0.09, a = alto(p); vec3 N = normalize(vec3(a - alto(p + vec2(e, 0.0)), e, a - alto(p + vec2(0.0, e)))); float l = clamp(dot(N, normalize(vec3(7.0, 9.0, 5.0))), 0.0, 1.0);
       vec3 c = mix(vec3(0.62, 0.37, 0.2), vec3(0.98, 0.81, 0.5), smoothstep(0.35, 0.95, l)); c *= 0.965 + 0.035 * sin((p.x + p.y * 0.4) * 9.0 + f4(p * 0.8) * 14.0); return c + step(0.992, h(floor(p * 16.0))) * 0.12;` },
   { id: 'neon', nombre: 'Red de neón', nota: 'Una grilla de luz infinita con pulsos que salen de la isla, prismas de alambre, cubos que flotan y un sol a rayas. Naves de luz que dejan rastro.',
@@ -767,7 +780,7 @@ export function ponerMar(mundo, id) {
           hemi.intensity = d.hemi[2] * (1 - oscuro * 0.42) * (1 + sec.luz * 1.5); hemi.color.copy(claridad.set(d.hemi[0])).lerp(sec.brasa || brasa, Math.min(0.75, sec.luz * 0.6 + sec.calor * 0.28));
           this.tibio = activo;
         }
-        const u = piso.material.uniforms; u.uGiro.value = sec.onda || 0; if (sec.etapa !== undefined) u.uEtapa.value = sec.etapa; if (sec.viaje !== undefined) u.uViaje.value = sec.viaje;
+        const u = piso.material.uniforms; u.uGiro.value = sec.onda || 0; if (sec.etapa !== undefined) u.uEtapa.value = sec.etapa; if (sec.viaje !== undefined) u.uViaje.value = sec.viaje; if (sec.farol) u.uFarol.value.copy(sec.farol); if (sec.bulto) { u.uBulto.value.copy(sec.bulto); u.uAlza.value = sec.alza; }
       }
       for (const { b, n, y } of naves) { n.g.position.y = y; n.animar(t, b.vel); }
     },

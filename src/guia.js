@@ -158,7 +158,7 @@ export function htmlAyuda(meta) {
     <button class="cerrarx" data-a="ayudajuego" data-v="no" aria-label="Cerrar">×</button><h2>Cómo se juega</h2>
     <div class="fichasayuda">
       ${ficha('mover', 'La vista', `<p>${GESTOS().map(([, n, t]) => `<b>${n}:</b> ${t.toLowerCase()}`).join('<br>')}</p>${dedo() ? '' : `<p>${TECLADO}</p>`}`)}
-      ${ficha('ganar', 'Tu turno', `<p>Tirá los dados: cada pueblo que toque ese número cosecha. Después comprá, comerciá o jugá una carta, y terminá el turno. Gana quien llega a ${meta} puntos.</p>`)}
+      ${ficha('ganar', 'Tu turno', `<p>Tirá los dados: cada pueblo que toque ese número cosecha. Después comprá, comerciá o usá un tesoro, y terminá el turno. Gana quien llega a ${meta} puntos.</p>`)}
       ${ficha('pueblo', 'Pueblos y ciudades', '<p>Un pueblo vale 1 punto y una ciudad, 2. Entre dos pueblos tiene que quedar al menos una esquina libre, y tenés que llegar con un camino.</p>')}
       ${ficha('camino', 'Caminos', '<p>Salen de tus pueblos o de otro camino tuyo. La cadena más larga, desde 5 seguidos, puede sumarte 2 puntos.</p>')}
       ${ficha('amenaza', 'La amenaza', '<p>Con un 7 o un Caballero la mandás a un hexágono: deja de producir y le robás una carta a un rival de ahí. Con un 7, además, quien tenga más de 7 cartas pierde la mitad.</p>')}
