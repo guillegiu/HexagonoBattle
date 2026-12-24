@@ -4,14 +4,17 @@
 import * as THREE from 'three';
 import { M, poner, caja, cil, cono } from './modelos.js';
 import { mat, luz, oro, en, talud, bola, torno, barra, suelto, fundir } from './construcciones.js';
+import { naveAbeja, naveJuguete, vidaFlor, vidaMesa } from './mares-nuevos.js';
+import { FASES_PLANETA, planetaCondenado } from './planeta.js';
+import { FASES, HISTORIAS, LUGAR } from './secuencias.js';
 
 const TAU = Math.PI * 2;
-const sr = (i, k = 1) => { const v = Math.sin(i * 127.1 * k + k * 3.7) * 43758.5453; return v - Math.floor(v); };
-const claro = (color, opacity, mas = {}) => mat(color, { transparent: true, opacity, depthWrite: false, ...mas });
+export const sr = (i, k = 1) => { const v = Math.sin(i * 127.1 * k + k * 3.7) * 43758.5453; return v - Math.floor(v); };
+export const claro = (color, opacity, mas = {}) => mat(color, { transparent: true, opacity, depthWrite: false, ...mas });
 
 // ---------- Piso: un plano enorme pintado por código, distinto para cada mar
 
-const COMUN = `
+export const COMUN = `
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
@@ -23,21 +26,22 @@ vec2 celdas(vec2 p, float t){ vec2 i = floor(p), f = fract(p); float a = 9.0, b 
     vec2 o = 0.5 + 0.42 * sin(t + 6.283 * vec2(h(q), h(q + 41.3))); float d = length(g + o - f);
     if (d < a) { b = a; a = d; } else if (d < b) b = d; }
   return vec2(a, b); }
-uniform float uT;
+uniform float uT, uEtapa, uViaje;
 float alto(vec2 p);
 `;
 function crearPiso(def, uT) {
-  const alto = def.alto || 'return 0.0;';
-  const u = { uT, uCielo: { value: new THREE.Vector3(...hex(def.cielo)) }, uNiebla: { value: new THREE.Vector2(...def.niebla) } };
+  // uEtapa: cuánto de lo que cambia su historia ya pasó (1 es el mapa completo). uViaje: cuánto avanzó el piso.
+  const alto = `${def.extra || ''} float alto(vec2 p){ ${def.alto || 'return 0.0;'} }`;
+  const u = { uT, uCielo: { value: new THREE.Vector3(...hex(def.cielo)) }, uNiebla: { value: new THREE.Vector2(...def.niebla) }, uSombra: { value: 0 }, uGiro: { value: 0 }, uEtapa: { value: def.etapa ?? 1 }, uViaje: { value: 0 } };
   const m = new THREE.ShaderMaterial({
     uniforms: u,
-    vertexShader: `${COMUN} float alto(vec2 p){ ${alto} }
+    vertexShader: `${COMUN} ${alto}
       varying vec3 vP;
       void main(){ vec3 q = position; q.y += alto(position.xz); vec4 w = modelMatrix * vec4(q, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `${COMUN} float alto(vec2 p){ ${alto} }
-      varying vec3 vP; uniform vec3 uCielo; uniform vec2 uNiebla;
+    fragmentShader: `${COMUN} ${alto}
+      varying vec3 vP; uniform vec3 uCielo; uniform vec2 uNiebla; uniform float uSombra, uGiro;
       vec3 pinta(vec2 p, float r){ ${def.pinta} }
-      void main(){ vec3 c = pinta(vP.xz, length(vP.xz)); gl_FragColor = vec4(mix(c, uCielo, smoothstep(uNiebla.x, uNiebla.y, distance(vP, cameraPosition))), 1.0); }`,
+      void main(){ float r = length(vP.xz); vec3 c = pinta(vP.xz, r); if (uGiro > 0.0) { c = mix(c, c.gbr, step(r, uGiro)); c += vec3(0.9, 1.0, 0.7) * exp(-pow((r - uGiro) * 1.3, 2.0)); } c *= 1.0 - uSombra; gl_FragColor = vec4(mix(c, uCielo, smoothstep(uNiebla.x, uNiebla.y, distance(vP, cameraPosition))), 1.0); }`,
   });
   const o = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, def.alto ? 180 : 1, def.alto ? 180 : 1).rotateX(-Math.PI / 2), m);
   o.position.y = def.nivel || 0;
@@ -48,7 +52,7 @@ const hex = c => [(c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255];
 // ---------- Ayudas de lo que se mueve
 
 // n copias que se acomodan en cada cuadro.
-function enjambre(k, geo, m, n, fn, sombra = false) {
+export function enjambre(k, geo, m, n, fn, sombra = false) {
   const im = new THREE.InstancedMesh(geo, m, n), o = new THREE.Object3D();
   im.frustumCulled = false; im.castShadow = sombra;
   k.g.add(im);
@@ -60,7 +64,7 @@ function enjambre(k, geo, m, n, fn, sombra = false) {
   return im;
 }
 // Copias quietas, que se ubican una sola vez.
-function sembrar(k, geo, m, n, fn, sombra = true) {
+export function sembrar(k, geo, m, n, fn, sombra = true) {
   const im = new THREE.InstancedMesh(geo, m, n), o = new THREE.Object3D();
   im.castShadow = sombra; im.receiveShadow = sombra; im.frustumCulled = false;
   for (let i = 0; i < n; i++) { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1); fn(o, i); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }
@@ -72,13 +76,14 @@ function sembrar(k, geo, m, n, fn, sombra = true) {
 function lugar(k, i, r0 = 8, r1 = 13, aire = 1.6) {
   for (let j = 0; j < 30; j++) {
     const a = sr(i * 31 + j, 1.3) * TAU, r = r0 + sr(i * 17 + j, 2.1) * (r1 - r0), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (k.reserva && Math.hypot(k.reserva[0] - x, k.reserva[1] - z) < k.reserva[2]) continue;
     if (!k.puertos.some(p => [1, 2.6, 4.2].some(d => Math.hypot(p.x + p.nx * d - x, p.z + p.nz * d - z) < aire))) return [x, z, a, r];
   }
   const a = sr(i, 1.3) * TAU;
   return [Math.cos(a) * r1 * 1.15, Math.sin(a) * r1 * 1.15, a, r1 * 1.15];
 }
 // Puntitos que flotan: vel hacia arriba, giro alrededor de la isla.
-function motas(k, n, color, tam, { r0 = 3, r1 = 16, y0 = 0, y1 = 4, vel = 0.3, giro = 0, brillo = true, opacidad = 0.8 } = {}) {
+export function motas(k, n, color, tam, { r0 = 3, r1 = 16, y0 = 0, y1 = 4, vel = 0.3, giro = 0, brillo = true, opacidad = 0.8 } = {}) {
   const pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const m = new THREE.PointsMaterial({ color, size: tam, transparent: true, opacity: opacidad, depthWrite: false, blending: brillo ? THREE.AdditiveBlending : THREE.NormalBlending });
@@ -92,11 +97,12 @@ function motas(k, n, color, tam, { r0 = 3, r1 = 16, y0 = 0, y1 = 4, vel = 0.3, g
     }
     geo.attributes.position.needsUpdate = true;
   });
+  return p;
 }
 // Burbujas que se inflan en la superficie y revientan.
 function burbujas(k, n, m, tam, y = 0) {
   const pos = Array.from({ length: n }, (_, i) => lugar(k, i + 300, 6.6, 16, 1));
-  enjambre(k, new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2), m, n, (o, i, t) => {
+  return enjambre(k, new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2), m, n, (o, i, t) => {
     const u = (t * (0.18 + sr(i, 2.2) * 0.2) + sr(i)) % 1, s = u < 0.86 ? Math.pow(u / 0.86, 0.7) : Math.max(0, 1 - (u - 0.86) * 12);
     o.position.set(pos[i][0], y, pos[i][1]);
     o.scale.set(s, s * (u < 0.86 ? 0.8 : 1.5), s).multiplyScalar(tam * (0.5 + sr(i, 4.4)) + 0.0001);
@@ -128,6 +134,7 @@ function saltador(k, { n, geo, m, radio, alto, largo, dura, cabeza, cada = 1.7 }
     cuerpo.forEach((o, i) => pone(o, u - 0.035 * (i + 1.2), radio * (1 - Math.pow(i / n, 2.2) * 0.85)));
     pone(cabeza, u, radio);
   });
+  return [...cuerpo, cabeza];
 }
 
 // ---------- Naves. Miran a +x, con el agua en y = 0. animar(t, vel): vel es cuánto avanza.
@@ -244,7 +251,7 @@ function planeta(k, x, y, z, r, color, { anillo = 0, franjas = [0xb06848, 0xf0c8
   p.rotation.z = 0.35; k.vivos.push(t => { p.rotation.y = t * 0.08; });
 }
 function cielo(k) {
-  planeta(k, -13, 0.3, -9, 1.5, 0xd0885a, { anillo: 0xe8c8a0 });
+  planetaCondenado(k, -13, 0.3, -9, 1.5);
   const luna = en(k.g, 0, 0); bola(luna, 0.5, M(0xb8c4d8)); for (const [x, y, z, r] of [[0.3, 0.3, 0.25, 0.12], [-0.2, 0.38, 0.2, 0.09], [0.1, 0.1, 0.46, 0.1]]) bola(luna, r, M(0x8d99b0), x, y, z, 0.6);
   k.vivos.push(t => { const a = t * 0.07 + 1; luna.position.set(Math.cos(a) * 12.5, 0.6, Math.sin(a) * 12.5); luna.rotation.y = t * 0.2; });
   const s = en(k.g, 0, 0); caja(s, 0.24, 0.2, 0.2, M(0xd8dde4)); for (const l of [1, -1]) { caja(s, 0.5, 0.014, 0.2, mat(0x2a56b8, { metalness: 0.4, roughness: 0.3 }), l * 0.42, 0.1, 0); } cono(s, 0.12, 0.08, 10, M(0xf2f4f6), 0, 0.2, 0).rotation.x = Math.PI; bola(s, 0.02, luz(0xff3a3a, 1.5), 0, 0.31, 0); fundir(s);
@@ -294,6 +301,72 @@ function barcoAlado(col) {
   fundir(g);
   return { g, y: 0.2, animar: (t, v) => { alas.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * (0.15 + Math.sin(t * (3 + v * 4)) * 0.42); }); g.rotation.x = Math.sin(t * 1.3) * 0.06; } };
 }
+// El cielo de la tortuga: un sueño. Bóveda de colores que respiran, una luna con estrellas colgadas de hilos, ballenas de luz, medusas y nubes de algodón.
+function sueno(k) {
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uT: k.uT, uVivo: { value: 1 }, uCambio: { value: 0 } },
+    // Va siempre centrada en la cámara: por más que se aleje la vista, no se le ve el borde.
+    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }',
+    fragmentShader: `varying vec3 d; uniform float uVivo, uCambio; ${COMUN} float alto(vec2 p){ return 0.0; }
+      void main(){ vec3 v = normalize(d); float y = v.y, a = atan(v.z, v.x);
+        vec3 c = mix(vec3(0.29, 0.18, 0.47), vec3(0.86, 0.47, 0.64), smoothstep(-0.12, 0.1, y)); c = mix(c, vec3(0.42, 0.3, 0.72), smoothstep(0.08, 0.38, y)); c = mix(c, vec3(0.1, 0.12, 0.36), smoothstep(0.35, 0.9, y));
+        vec2 q = vec2(cos(a), sin(a)) * 2.0; float o = f4(q + vec2(y * 3.0, uT * 0.03)), cinta = exp(-pow((y - 0.24 - o * 0.3 + 0.08 * sin(a * 3.0 + uT * 0.12)) * 7.0, 2.0)), otra = exp(-pow((y - 0.42 - o * 0.35) * 8.0, 2.0));
+        c += uVivo * (cinta * vec3(0.12, 0.62, 0.6) * (0.55 + 0.45 * n(vec2(a * 22.0, y * 2.0 + uT * 0.15))) + otra * vec3(0.55, 0.25, 0.6) * 0.6);
+        vec2 g = vec2(a * 26.0, y * 34.0), i = floor(g); float e = h(i); c += step(0.93, e) * smoothstep(0.16, 0.0, length(fract(g) - 0.5)) * smoothstep(0.12, 0.4, y) * (0.6 + 0.4 * sin(uT * 1.4 + e * 700.0));
+        // El otro sueño: un amanecer de acuarela que sube desde el horizonte.
+        if (uCambio > 0.0) {
+          vec3 q2 = mix(vec3(1.0, 0.83, 0.74), vec3(1.0, 0.91, 0.72), smoothstep(-0.1, 0.1, y)); q2 = mix(q2, vec3(0.99, 0.74, 0.8), smoothstep(0.03, 0.22, y)); q2 = mix(q2, vec3(0.7, 0.84, 0.95), smoothstep(0.2, 0.46, y)); q2 = mix(q2, vec3(0.42, 0.72, 0.9), smoothstep(0.55, 1.0, y));
+          float vel = f4(vec2(cos(a), sin(a)) * 3.0 + vec2(y * 6.0, uT * 0.02)); q2 = mix(q2, vec3(1.0, 0.97, 0.93), smoothstep(0.5, 0.78, vel) * 0.75); q2 += vec3(0.1, -0.02, 0.06) * sin((y + vel * 0.35) * 34.0 + vec3(0.0, 2.1, 4.2)) * smoothstep(0.02, 0.3, y) * 0.55;
+          float sube = uCambio * 1.7 - 0.1 - (y * 0.5 + 0.35) - (o - 0.5) * 0.4, paso2 = smoothstep(0.0, 0.16, sube); c = mix(c, q2, paso2) + vec3(1.0, 0.86, 0.6) * exp(-pow((sube - 0.04) * 11.0, 2.0)) * (1.0 - smoothstep(0.85, 1.0, uCambio)) * 0.7;
+        }
+        gl_FragColor = vec4(c, 1.0); }` });
+  const todoSueno = k.tortuga.sueno = { cielo: m, colgantes: [], seres: [] };
+  const boveda = new THREE.Mesh(new THREE.SphereGeometry(72, 48, 32), m); boveda.renderOrder = -10; boveda.frustumCulled = false; k.g.add(boveda); k.propios.push(m);
+
+  // Luna creciente, con halo y estrellas que cuelgan de hilos como en un móvil de cuna.
+  const luna = en(k.g, -15, -15, 0.7, 1, 6.5), f = new THREE.Shape(); f.absarc(0, 0, 3, 0.55, TAU - 0.55, false); f.absarc(1.25, 0, 2.06, TAU - 0.86, 0.86, true);
+  poner(luna, new THREE.ExtrudeGeometry(f, { depth: 0.5, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.16, bevelSegments: 3, curveSegments: 36 }), luz(0xffe6a8, 0.75)).castShadow = false;
+  const hm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v; void main(){ v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec2 v; void main(){ gl_FragColor = vec4(1.0, 0.8, 0.6, pow(max(0.0, 1.0 - length(v)), 2.0) * 0.55); }' });
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(15, 15), hm); halo.position.z = -0.4; luna.add(halo); k.propios.push(hm);
+  const e5 = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, r = i % 2 ? 0.2 : 0.46; e5[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
+  const estrella = new THREE.ExtrudeGeometry(e5, { depth: 0.12, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2 }), hilo = claro(0xffffff, 0.35), tonos = [luz(0xffd98a, 0.9), luz(0xffa8c8, 0.8), luz(0x9fe8e0, 0.8)];
+  const cuelga = (g, x, y, z, largo, i, s = 1) => { const p = suelto(g, x, y, z); todoSueno.colgantes.push([p, 1]); cil(p, 0.014, 0.014, largo, 4, hilo, 0, -largo, 0).castShadow = false; const o = poner(p, estrella, tonos[i % 3], 0, -largo - 0.42 * s, 0); o.scale.setScalar(s); o.castShadow = false; k.vivos.push(t => { p.rotation.set(Math.sin(t * 0.5 + i) * 0.05, 0, Math.sin(t * 0.7 + i * 1.7) * 0.11); o.rotation.y = t * 0.5 + i; }); };
+  [-1.7, -0.5, 0.7].forEach((x, i) => cuelga(luna, x, -Math.sqrt(9 - x * x), 0.25, 1.1 + (i % 2) * 1.3, i, 1.2));
+  for (let i = 0; i < 11; i++) { const a = -2.75 + i * 0.5 + sr(i, 2) * 0.2, r = 17 + sr(i) * 7; cuelga(k.g, Math.cos(a) * r, 22, Math.sin(a) * r, 13 + sr(i, 3) * 6, i, 1.1 + sr(i, 4) * 0.5); }
+  todoSueno.luna = luna;
+  k.vivos.push(t => { luna.position.y = 6.5 + Math.sin(t * 0.3) * 0.35; luna.rotation.z = -0.35 + Math.sin(t * 0.22) * 0.06; });
+
+  // Ballenas de luz que nadan por el cielo.
+  const cuero = mat(0x86c8f0, { transparent: true, opacity: 0.72, emissive: 0x4a7ae0, emissiveIntensity: 0.55, roughness: 0.5 }), vientre = mat(0xf0d8ff, { transparent: true, opacity: 0.8, emissive: 0xc88ae0, emissiveIntensity: 0.45 });
+  for (let j = 0; j < 3; j++) {
+    const b = suelto(k.g, 0, 0, 0), s = [1.5, 0.75, 1.15][j], cuerpo = bola(b, 1, cuero, 0, 0, 0); cuerpo.scale.set(2.3, 0.86, 0.95); const p = bola(b, 1, vientre, 0.25, -0.18, 0); p.scale.set(1.9, 0.74, 0.86);
+    for (const l of [1, -1]) bola(b, 0.09, M(0x1a1438), 1.65, 0.06, l * 0.68);
+    const cola = suelto(b, -1.9, 0.1, 0), tallo = bola(cola, 0.4, cuero, -0.4, 0, 0); tallo.scale.set(2.2, 0.75, 0.8);
+    for (const l of [1, -1]) { const a = bola(cola, 0.5, cuero, -1.35, 0.05, l * 0.5); a.scale.set(0.7, 0.16, 1.3); a.rotation.y = l * 0.5; }
+    const alas = [1, -1].map(l => { const a = suelto(b, 0.6, -0.3, l * 0.8), o = bola(a, 0.5, cuero, -0.25, 0, l * 0.6); o.scale.set(0.75, 0.14, 1.7); o.rotation.y = -l * 0.4; return [a, l]; });
+    b.traverse(o => { if (o.isMesh) o.castShadow = false; }); b.scale.setScalar(s); todoSueno.seres.push([b, s]);
+    const r = [17.5, 14.5, 21][j], alto = [2.2, 3.6, 6][j], gira = [0.045, 0.07, -0.035][j], sal = [3.6, 5.6, 1.2][j];
+    k.vivos.push(t => {
+      const a = sal + t * gira, y = Math.sin(t * 0.35 + j * 2); b.position.set(Math.cos(a) * r, alto + y * 0.9, Math.sin(a) * r); b.rotation.set(0, -a - Math.sign(gira) * Math.PI / 2, Math.cos(t * 0.35 + j * 2) * 0.14, 'YXZ');
+      cola.rotation.z = Math.sin(t * 1.1 + j) * 0.3; for (const [q, l] of alas) q.rotation.x = l * (0.25 + Math.sin(t * 0.8 + j) * 0.35);
+    });
+  }
+  // Medusas farol.
+  const campana = new THREE.SphereGeometry(1, 18, 10, 0, TAU, 0, Math.PI * 0.56), hebra = new THREE.CylinderGeometry(0.03, 0.008, 1, 4).translate(0, -0.5, 0), piel = [0xff9ad0, 0x9ae8ff, 0xffd0a0].map(c => mat(c, { transparent: true, opacity: 0.6, side: THREE.DoubleSide, emissive: c, emissiveIntensity: 0.55 }));
+  k.propios.push(campana, hebra);
+  for (let j = 0; j < 9; j++) {
+    const a0 = j * 0.7 + sr(j) * 0.4, r = 13.5 + sr(j, 2) * 7, y0 = -1 + sr(j, 3) * 6, s = 0.45 + sr(j, 4) * 0.5, q = suelto(k.g, 0, 0, 0), c = poner(q, campana, piel[j % 3]), hs = [];
+    todoSueno.seres.push([q, s]); c.castShadow = false; bola(q, 0.32, luz(0xfff0d0, 1), 0, 0.25, 0).castShadow = false;
+    for (let i = 0; i < 6; i++) { const w = poner(q, hebra, piel[j % 3], Math.cos(i * TAU / 6) * 0.6, 0, Math.sin(i * TAU / 6) * 0.6); w.scale.y = 1.6 + sr(i + j, 5); w.castShadow = false; hs.push(w); }
+    k.vivos.push(t => { const l = Math.sin(t * 1.5 + j * 1.3), a = a0 + t * 0.012; q.position.set(Math.cos(a) * r, y0 + Math.sin(t * 0.4 + j) * 0.7 + l * 0.08, Math.sin(a) * r); q.scale.setScalar(s); c.scale.set(1 + l * 0.1, 1 - l * 0.14, 1 + l * 0.1); hs.forEach((w, i) => { w.rotation.set(Math.sin(t * 1.2 + i) * 0.22, 0, Math.cos(t * 1.1 + i * 2) * 0.22); }); });
+  }
+  // Nubes de algodón que quedan atrás mientras la tortuga avanza.
+  const nubes = Array.from({ length: 22 }, (_, i) => ({ x: sr(i, 6) * 80, z: (sr(i, 7) - 0.5) * 64, y: -7.4 + sr(i, 8) * 2, s: 1 + sr(i, 9) * 1.4 }));
+  const copos = [[0, 0, 0, 1.15], [-1.15, -0.22, 0.15, 0.82], [1.2, -0.2, -0.1, 0.88], [-0.5, 0.42, -0.35, 0.8], [0.6, 0.5, 0.2, 0.72], [-2.1, -0.4, 0, 0.5], [2.15, -0.4, 0.1, 0.55], [0.1, -0.15, 0.85, 0.75], [-0.3, -0.2, -0.95, 0.7]];
+  [0xffc4dc, 0xc8b8ff].forEach((c, n) => enjambre(k, new THREE.IcosahedronGeometry(1, 2), mat(c, { flatShading: false, roughness: 1, emissive: c, emissiveIntensity: 0.28 }), 99, (o, i, t) => {
+    const b = nubes[Math.floor(i / 9) * 2 + n], q = copos[i % 9], u = 40 - (b.x + (k.tortuga.viaje ?? t) * 0.55) % 80, borde = Math.min(1, (40 - Math.abs(u)) / 9), s = b.s * q[3] * borde;
+    const x = u + q[0] * b.s, z = b.z + q[2] * b.s; o.position.set(x * -0.913 - z * 0.408, b.y + q[1] * b.s, x * 0.408 - z * 0.913); o.scale.set(s, s * 0.78, s);
+  }));
+}
 // La gran tortuga que lleva el mundo encima: un disco de agua sobre el caparazón, que se derrama por el borde.
 function vidaTortuga(todo) {
   const k = { ...todo, g: en(todo.g, 0, 0, 0, 0.86) };
@@ -312,7 +385,8 @@ function vidaTortuga(todo) {
   for (const [x, y, r] of [[9.2, -1.7, 1.55], [10.3, -1.45, 1.4], [11.3, -1.1, 1.3]]) bola(q, r, piel, x, y, 0, 0.88);
   const cab = suelto(q, 12, -0.75, 0), parpados = [];
   const craneo = poner(cab, new THREE.IcosahedronGeometry(1.5, 2), piel, 0.9, 0.2, 0); craneo.scale.set(1.25, 0.86, 0.95);
-  const pico = poner(cab, new THREE.IcosahedronGeometry(1, 2), panza, 2.25, -0.12, 0); pico.scale.set(0.95, 0.66, 0.86); const mand = poner(cab, new THREE.IcosahedronGeometry(1, 1), oscura, 1.85, -0.62, 0); mand.scale.set(1.1, 0.36, 0.8);
+  const pico = poner(cab, new THREE.IcosahedronGeometry(1, 2), panza, 2.25, -0.12, 0); pico.scale.set(0.95, 0.66, 0.86); const quijada = suelto(cab, 0.9, -0.5, 0), mand = poner(quijada, new THREE.IcosahedronGeometry(1, 1), oscura, 0.95, -0.12, 0); mand.scale.set(1.1, 0.36, 0.8);
+  k.tortuga = todo.tortuga = { q, cab, parpados, quijada, aletas: [], piel };
   for (const l of [1, -1]) {
     bola(cab, 0.46, M(0xf8f2dc), 1.55, 0.52, l * 1.02); bola(cab, 0.33, M(0x2a1a10), 1.7, 0.55, l * 1.24); bola(cab, 0.1, luz(0xffffff, 1.2), 1.86, 0.72, l * 1.45); bola(cab, 0.07, M(0x3a2a1a), 3.05, 0.14, l * 0.26);
     const p = suelto(cab, 1.55, 0.52, l * 1.02); poner(p, new THREE.SphereGeometry(0.5, 12, 6, 0, TAU, 0, Math.PI / 2), oscura); parpados.push([p, l]);
@@ -330,7 +404,7 @@ function vidaTortuga(todo) {
     for (let i = 0; i < p.count; i++) { const u = p.getZ(i) / 2, an = 0.55 + Math.sin(Math.min(1, u * 1.25) * Math.PI) * 0.75; p.setXYZ(i, p.getX(i) * an * largo * 0.24 - u * u * largo * 0.42, p.getY(i) * 0.36 * (1.1 - u * 0.75), u * largo * l); }
     geo.computeVertexNormals(); const w = new THREE.Mesh(geo, mat(0x5f8f6a, { side: THREE.DoubleSide })); w.castShadow = w.receiveShadow = true; a.add(w);
     for (let i = 0; i < 16; i++) { const u = 0.16 + (i % 8) * 0.1, o = bola(a, 0.2 + sr(i, 2) * 0.16, oscura, -u * u * largo * 0.42 + (i > 7 ? 0.36 : -0.3) * (1 - u * 0.5), 0.27 * (1.15 - u * 0.75), u * largo * l, 0.3); o.castShadow = false; }
-    fundir(a);
+    fundir(a); todo.tortuga.aletas.push([a, l, ang, fuerza, fase]);
     k.vivos.push(t => { const s = Math.sin(t * 0.75 + fase); a.rotation.set(-l * s * 0.24 * fuerza, -l * (ang + Math.cos(t * 0.75 + fase) * 0.2 * fuerza), 0, 'YXZ'); });
   };
   for (const l of [1, -1]) { aleta(5.6, 6.6, l, 8.2, -0.12, 0, 1); aleta(-6.6, 5.4, l, 4.6, 0.75, 1.6, 0.8); }
@@ -355,36 +429,31 @@ function vidaTortuga(todo) {
   const disco = new THREE.Mesh(new THREE.CircleGeometry(7.5, 72).rotateX(-Math.PI / 2), mar); disco.scale.x = 1.04; disco.rotation.y = RUMBO; disco.position.y = -0.015; k.g.add(disco); k.propios.push(mar);
 
   k.g = todo.g;
-  planeta(k, -15, 1, -13, 1.7, 0xd0885a, { anillo: 0xe8c8a0 }); planeta(k, 16, -3, -8, 0.9, 0x4a8fc0, { franjas: [0x8fd0e8, 0x2f6a9a] });
+  sueno(k);
   // Las estrellas pasan hacia atrás: la tortuga avanza.
   const pasa = new THREE.BufferGeometry(), N = 420, pos = new Float32Array(N * 3), pm = new THREE.PointsMaterial({ color: 0xe8f0ff, size: 0.11, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
   pasa.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const est = new THREE.Points(pasa, pm); est.frustumCulled = false; est.rotation.y = RUMBO; k.g.add(est); k.propios.push(pasa, pm);
-  k.vivos.push(t => { for (let i = 0; i < N; i++) { pos[i * 3] = 32 - (sr(i) * 64 + t * (0.5 + sr(i, 2) * 0.7)) % 64; pos[i * 3 + 1] = -7.5 + sr(i, 3) * 4; pos[i * 3 + 2] = (sr(i, 4) - 0.5) * 60; } pasa.attributes.position.needsUpdate = true; });
-  motas(k, 400, 0xffffff, 0.09, { r0: 20, r1: 52, y0: -4, y1: 30, vel: 0, opacidad: 0.95 });
+  todo.tortuga.estelas = pm;
+  k.vivos.push(t => { const v = todo.tortuga.viaje ?? t; for (let i = 0; i < N; i++) { pos[i * 3] = 32 - (sr(i) * 64 + v * (0.5 + sr(i, 2) * 0.7)) % 64; pos[i * 3 + 1] = -7.5 + sr(i, 3) * 4; pos[i * 3 + 2] = (sr(i, 4) - 0.5) * 60; } pasa.attributes.position.needsUpdate = true; });
+  motas(k, 160, 0xffd8f0, 0.13, { r0: 9, r1: 26, y0: -5, y1: 9, vel: 0.25, opacidad: 0.85 });
 }
 function vidaLava(k) {
-  burbujas(k, 46, luz(0xff7a1e, 0.9), 0.2, 0.02);
+  // Lo que la historia prende cuando la colada cubre todo: las burbujas, la serpiente y las brasas.
+  const hervor = k.lava = { burbujas: burbujas(k, 46, luz(0xff7a1e, 0.9), 0.2, 0.02) };
   const p = Array.from({ length: 24 }, (_, i) => lugar(k, i + 20, 7.4, 17, 1.7));
   sembrar(k, new THREE.ConeGeometry(0.42, 1, 5).translate(0, 0.42, 0), M(0x2b2321), 72, (o, i) => { const [x, z] = p[i % 24], j = Math.floor(i / 24), s = 0.6 + sr(i, 3) * 0.9; o.position.set(x + (j ? Math.cos(i * 2.4) * 0.38 : 0), -0.05, z + (j ? Math.sin(i * 2.4) * 0.38 : 0)); o.rotation.set((sr(i) - 0.5) * 0.4, i, (sr(i, 2) - 0.5) * 0.4); o.scale.set(s, s * (j ? 0.8 : 1.6), s); });
-  // Volcanes que escupen.
-  [0, 1].forEach(j => {
-    const [x, z] = lugar(k, 500 + j * 9, 11, 14, 2.4), v = en(k.g, x, z, j, 1.2, -0.1);
-    torno(v, [[1.5, 0], [1.05, 0.45], [0.66, 1.05], [0.42, 1.6], [0.36, 1.62], [0.28, 1.45]], M(0x3a2c28), 0, 0, 0, 9); cil(v, 0.32, 0.32, 0.04, 9, luz(0xff8a20, 1.3), 0, 1.44, 0);
-    for (let i = 0; i < 5; i++) { const a = i * 1.26 + j; barra(v, [Math.cos(a) * 0.38, 1.6, Math.sin(a) * 0.38], [Math.cos(a + 0.12) * 0.74, 0.95, Math.sin(a + 0.12) * 0.74], 0.05, 0.075, luz(0xff5a14, 1.1), 5); } fundir(v);
-    enjambre(k, new THREE.DodecahedronGeometry(1, 0), luz(0xffa030, 1.3), 16, (o, i, t) => { const u = (t * 0.45 + i / 16 + j * 0.4) % 1, a = i * 2.4 + j, r = u * (0.5 + sr(i) * 1.3); o.position.set(x + Math.cos(a) * r, 1.75 + u * 3.2 - u * u * 5.2, z + Math.sin(a) * r); o.scale.setScalar(0.09 * (1 - u * 0.5)); });
-    enjambre(k, new THREE.IcosahedronGeometry(1, 1), claro(0x3a302e, 0.5), 9, (o, i, t) => { const u = (t * 0.1 + i / 9) % 1; o.position.set(x + Math.sin(i + t * 0.3) * 0.2 + u * 1.2, 2 + u * 2.6, z); o.scale.setScalar((0.25 + u * 0.65) * Math.sin(u * Math.PI) + 0.0001); });
-  });
   // Serpiente de fuego.
   const cab = new THREE.Group(), piel = M(0x8a1f12), brasa = luz(0xffb02a, 1.3);
   bola(cab, 1.15, piel, 0, 0, 0, 0.8).scale.x = 1.35; bola(cab, 0.75, piel, 1.05, -0.12, 0, 0.65).scale.x = 1.3; for (const s of [1, -1]) { bola(cab, 0.2, brasa, 0.75, 0.55, s * 0.55); barra(cab, [-0.5, 0.6, s * 0.5], [-1.9, 1.5, s * 0.9], 0.24, 0.02, M(0xe8d8b0), 6); } for (let i = 0; i < 3; i++) cono(cab, 0.25, 0.8, 5, brasa, -0.6 + i * 0.5, 0.75, 0); fundir(cab);
-  saltador(k, { n: 20, geo: new THREE.IcosahedronGeometry(1, 1), m: mat(0xa82814, { emissive: 0xff5a10, emissiveIntensity: 0.35 }), radio: 0.3, alto: 2, largo: 4.4, dura: 5, cabeza: cab });
-  motas(k, 260, 0xffa040, 0.075, { r0: 5, r1: 18, y0: 0, y1: 5, vel: 0.7 });
+  hervor.serpiente = saltador(k, { n: 20, geo: new THREE.IcosahedronGeometry(1, 1), m: mat(0xa82814, { emissive: 0xff5a10, emissiveIntensity: 0.35 }), radio: 0.3, alto: 2, largo: 4.4, dura: 5, cabeza: cab });
+  hervor.brasas = motas(k, 260, 0xffa040, 0.075, { r0: 5, r1: 18, y0: 0, y1: 5, vel: 0.7 });
 }
 function vidaNubes(k) {
   islaFlotante(k, 0x8a7a66, 1.7);
   // Colchón de nubes alrededor, abajo de la isla.
   const base = Array.from({ length: 70 }, (_, i) => ({ a: sr(i) * TAU, r: 6.2 + sr(i, 2) * 16, s: 0.6 + sr(i, 3) * 0.9 }));
-  enjambre(k, new THREE.IcosahedronGeometry(1, 2), mat(0xffffff, { roughness: 1, flatShading: false, emissive: 0xb8d8f0, emissiveIntensity: 0.35 }), 350, (o, i, t) => {
+  k.nube = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0xb8d8f0, emissiveIntensity: 0.35 }); k.propios.push(k.nube);
+  enjambre(k, new THREE.IcosahedronGeometry(1, 2), k.nube, 350, (o, i, t) => {
     const b = base[i % 70], j = Math.floor(i / 70), a = b.a + t * 0.012, s = b.s * (j ? 0.72 - j * 0.06 : 1);
     o.position.set(Math.cos(a) * b.r + Math.cos(j * 1.9 + i) * b.s * (j ? 0.95 : 0), -1.75 + b.s * 0.15 + Math.sin(t * 0.5 + b.a * 3) * 0.06 + (j % 2) * 0.12, Math.sin(a) * b.r + Math.sin(j * 1.9 + i) * b.s * (j ? 0.95 : 0)); o.scale.set(s, s * 0.62, s);
   });
@@ -526,7 +595,21 @@ function vidaNeon(k) {
 // ---------- Los mares
 
 export const MARES = [
-  { id: 'espacio', nombre: 'Agujero negro', nota: 'La isla flota sobre un agujero negro gigante, con su disco de fuego girando, asteroides, planetas y un satélite. En los puertos, naves y platillos.',
+  { id: 'flor', nombre: 'La gran flor', nota: 'La isla está en el corazón de una flor gigante, sobre un lago de miel rodeado de estambres. Los pétalos se abren alrededor con gotas de rocío y una vaquita de San Antonio pasea. En un costado hay un panal vacío: cuando llegan las abejas y su reina, el campo de abajo se llena de flores y mariposas. En los puertos, abejas de carga.',
+    cielo: 0xa9dcf0, niebla: [44, 80], nivel: -7.5, sol: [0xfff2d0, 2.7], hemi: [0xe8f6ff, 0x9ac06a, 1.4], costa: 0xf6dfa0, nave: naveAbeja, estela: null, vista: [0.2, 0.68, 0.72, 29, [0.12, 0.7]], vida: vidaFlor,
+    pinta: `float a = f4(p * 0.16), b = f4(p * 1.1 + 5.0); vec3 c = mix(vec3(0.25, 0.5, 0.17), vec3(0.52, 0.74, 0.28), smoothstep(0.25, 0.75, a)); c *= 0.82 + b * 0.36; c += vec3(0.07, 0.1, 0.02) * smoothstep(0.6, 1.0, sin(p.x * 9.0 + f4(p * 2.0) * 9.0));
+      // Flores chiquitas pintadas, en manchones de color.
+      for (int i = 0; i < 2; i++) { float s = i == 0 ? 0.85 : 1.6; vec2 q = p * s + float(i) * 9.3, g = floor(q); float e = h(g + 3.0); vec2 d = fract(q) - 0.5 - 0.36 * (vec2(h(g + 11.0), h(g + 23.0)) - 0.5); float l = length(d), an = atan(d.y, d.x) + e * 6.0;
+        float f = 0.21 + 0.075 * cos(an * 5.0), z = f4(g * 0.09 + 4.0); vec3 t = z < 0.4 ? vec3(1.0, 0.82, 0.25) : z < 0.52 ? vec3(0.98, 0.95, 1.0) : z < 0.62 ? vec3(0.95, 0.42, 0.5) : vec3(0.66, 0.5, 0.96);
+        float hay = step(0.34, e) * smoothstep(0.0, 0.05, uEtapa * 1.1 - fract((atan(p.y, p.x) - uViaje) / 6.2831853)); float si = hay * smoothstep(0.0, 0.04, f - l); c = mix(c, t * (0.78 + l * 1.1), si); c = mix(c, vec3(0.98, 0.66, 0.15), hay * smoothstep(0.08, 0.05, l)); } return c;` },
+  { id: 'mesa', nombre: 'La mesa', nota: 'El juego como es de verdad: el tablero desplegado sobre una mesa de madera, en una habitación con chimenea, biblioteca y luna en la ventana. Alrededor están la caja, los mazos, los dados, las piezas y un gato dormido al lado de una taza de café que humea. En los puertos, barquitos de madera.',
+    cielo: 0x2a1c16, niebla: [80, 150], nivel: -16, sol: [0xffe2b4, 2.5], hemi: [0xffe8c8, 0x9a6a48, 1.25], costa: 0xd9c08c, nave: naveJuguete, estela: null, vista: [0.24, 0.6, 0.76, 30, [0.16, 0.76]], vida: vidaMesa,
+    pinta: `vec2 q = vec2(p.x / 3.2, p.y / 15.0); float f = floor(q.x); q.y += h(vec2(f, 3.0)); float e = h(vec2(f, floor(q.y))); vec3 c = mix(vec3(0.3, 0.17, 0.09), vec3(0.44, 0.26, 0.14), e); c *= 0.86 + 0.28 * f4(vec2(p.x * 2.4 + e * 20.0, p.y * 0.18)); vec2 j = abs(fract(q) - 0.5); c *= 1.0 - 0.5 * max(smoothstep(0.485, 0.5, j.x), smoothstep(0.497, 0.5, j.y));
+      // Alfombra tejida debajo de la mesa.
+      vec2 m = abs(p) / vec2(33.0, 25.0); float o = max(m.x, m.y); if (o < 1.0) { vec3 t = vec3(0.56, 0.16, 0.14); vec2 r2 = abs(fract(p * 0.22) - 0.5); float ro = r2.x + r2.y; t = mix(t, vec3(0.86, 0.66, 0.34), smoothstep(0.05, 0.02, abs(ro - 0.36))); t = mix(t, vec3(0.13, 0.24, 0.32), smoothstep(0.19, 0.17, ro)); t = mix(t, vec3(0.13, 0.24, 0.32), step(0.84, o)); t = mix(t, vec3(0.9, 0.74, 0.44), step(0.93, o) + step(0.82, o) * step(o, 0.85)); c = t * (0.88 + 0.12 * sin(p.x * 14.0) * sin(p.y * 14.0)); }
+      // Penumbra de la mesa y luz de la chimenea.
+      c *= 1.0 - 0.5 * smoothstep(1.25, 0.8, max(abs(p.x) / 21.0, abs(p.y) / 14.0)); c += vec3(0.55, 0.24, 0.06) * exp(-length(p - vec2(3.0, -31.0)) * 0.13) * (0.85 + 0.15 * sin(uT * 7.0) * sin(uT * 4.3)); return c;` },
+  { id: 'espacio', fases: FASES_PLANETA, nombre: 'Agujero negro', nota: 'La isla flota sobre un agujero negro gigante, con su disco de fuego girando, asteroides, planetas y un satélite. En los puertos, naves y platillos.',
     cielo: 0x07050f, niebla: [30, 62], nivel: -1.7, sol: [0xffd8b0, 2.3], hemi: [0xb0a8ff, 0x7a3a5a, 1.35], costa: 0x8a84a0, nave: naveEspacial, estela: null, vida: vidaEspacio,
     pinta: `vec3 c = vec3(0.027, 0.02, 0.06) + pow(f4(p * 0.09 + 4.0), 2.5) * vec3(0.5, 0.14, 0.62) + pow(f4(p * 0.07 - 9.0), 3.0) * vec3(0.1, 0.3, 0.7);
       vec2 g = floor(p * 3.2); float e = h(g); c += step(0.982, e) * smoothstep(0.42, 0.0, length(fract(p * 3.2) - 0.5)) * (0.6 + 0.4 * sin(uT * 2.0 + e * 900.0));
@@ -536,7 +619,7 @@ export const MARES = [
       c *= mix(1.0, 0.35, disco); c += fuego * disco * (pow(d, 1.7) * 1.9 + pow(l, 3.0) * 1.1);
       c *= smoothstep(7.1, 8.0, r); c += vec3(1.0, 0.82, 0.55) * exp(-pow((r - 7.75) * 4.2, 2.0)) * 1.1;
       return c;` },
-  { id: 'galaxia', nombre: 'Espacio abierto', nota: 'La isla flota entre nebulosas y estrellas, sin agujero negro: planetas, una luna, asteroides a la deriva y cometas que cruzan. En los puertos, naves y platillos.',
+  { id: 'galaxia', fases: FASES_PLANETA, nombre: 'Espacio abierto', nota: 'La isla flota entre nebulosas y estrellas, sin agujero negro: planetas, una luna, asteroides a la deriva y cometas que cruzan. En los puertos, naves y platillos.',
     cielo: 0x070614, niebla: [34, 70], nivel: -5, sol: [0xfff0e0, 2.4], hemi: [0xb8b4ff, 0x4a3a7a, 1.35], costa: 0x8a84a0, nave: naveEspacial, estela: null, vida: vidaGalaxia,
     pinta: `vec2 w = p + vec2(f4(p * 0.12 + uT * 0.006), f4(p * 0.12 + 7.0 - uT * 0.005)) * 7.0;
       float a = f4(w * 0.085 + 4.0), b = f4(w * 0.11 - 9.0), d = f4(w * 0.3 + 2.0);
@@ -545,20 +628,34 @@ export const MARES = [
       for (int i = 0; i < 2; i++) { float z = i == 0 ? 2.4 : 1.1; vec2 q = p * z + float(i) * 31.0, g = floor(q); float e = h(g); vec2 o = 0.5 + 0.3 * vec2(h(g + 5.0) - 0.5, h(g + 9.0) - 0.5);
         c += step(i == 0 ? 0.95 : 0.975, e) * smoothstep(i == 0 ? 0.2 : 0.13, 0.0, length(q - g - o)) * (0.65 + 0.35 * sin(uT * 1.6 + e * 900.0)) * mix(vec3(1.0), vec3(0.65, 0.8, 1.0), h(g + 2.0)); }
       return c;` },
-  { id: 'tortuga', nombre: 'La gran tortuga', nota: 'El mundo como lo imaginaban los antiguos: la isla y su mar viajan por el espacio sobre el caparazón de una tortuga gigante. El agua se derrama por el borde, las aletas reman despacio y cada tanto la tortuga gira la cabeza para mirarte. En los puertos, barcos con alas.',
-    cielo: 0x080a1c, niebla: [36, 74], nivel: -9, sol: [0xfff0d8, 2.6], hemi: [0xc8d4ff, 0x4a4a80, 1.45], costa: 0xe6d6a4, nave: barcoAlado, estela: null, vista: [-0.16, 0.66, 0.74, 21.5, [-0.66, 0.42]], vida: vidaTortuga,
-    pinta: `vec2 m = p + vec2(-0.913, 0.408) * uT * 0.3, w = m + vec2(f4(m * 0.12), f4(m * 0.12 + 7.0)) * 7.0; float a = f4(w * 0.08 + 14.0), b = f4(w * 0.1 - 5.0), d = f4(w * 0.3 + 2.0);
-      vec3 c = vec3(0.02, 0.024, 0.07) + pow(a, 3.2) * vec3(0.16, 0.34, 0.95) + pow(b, 3.6) * vec3(0.7, 0.32, 0.75) + pow(a * b * 1.7, 4.0) * vec3(0.9, 0.7, 0.4); c *= 0.5 + 0.9 * d;
-      vec2 q = m * 1.5, g = floor(q); float e = h(g); c += step(0.95, e) * smoothstep(0.17, 0.0, length(q - g - 0.5 - 0.3 * vec2(h(g + 5.0) - 0.5, h(g + 9.0) - 0.5))) * (0.65 + 0.35 * sin(uT * 1.6 + e * 900.0)); return c;` },
-  { id: 'lava', nombre: 'Mar de lava', nota: 'Lava líquida que corre, se arremolina y sube en olas lentas y espesas, con burbujas que revientan, volcanes que escupen y una serpiente de fuego que salta. Barcazas de hierro en los puertos.',
+  { id: 'tortuga', nombre: 'La gran tortuga', nota: 'El mundo como lo imaginaban los antiguos: la isla y su mar descansan sobre el caparazón de una tortuga gigante, y el agua se derrama por el borde. Al principio duerme. Cuando despierta y nada, el sueño se llena de ballenas de luz, medusas farol y una luna de la que cuelgan estrellas, hasta que todo amanece distinto. En los puertos, barcos con alas.',
+    cielo: 0x4a2e78, niebla: [34, 70], nivel: -9, sol: [0xfff0d8, 2.6], hemi: [0xdcd0ff, 0x7a5a98, 1.45], costa: 0xe6d6a4, nave: barcoAlado, estela: null, etapa: 0, vista: [-0.16, 0.66, 0.74, 21.5, [-0.66, 0.42]], vida: vidaTortuga,
+    pinta: `vec2 m = p + vec2(-0.913, 0.408) * uViaje * 0.3, w = m + vec2(f4(m * 0.12), f4(m * 0.12 + 7.0)) * 7.0; float a = f4(w * 0.08 + 14.0), b = f4(w * 0.1 - 5.0), d = f4(w * 0.16 + vec2(a, b) * 3.0);
+      // Acuarela: violeta, rosa, durazno y turquesa que se mezclan, con ondas que salen de la tortuga.
+      vec3 c = mix(vec3(0.15, 0.13, 0.42), vec3(0.44, 0.25, 0.66), smoothstep(0.25, 0.7, a)); c = mix(c, vec3(0.88, 0.46, 0.66), smoothstep(0.5, 0.78, b) * 0.75); c = mix(c, vec3(0.2, 0.66, 0.72), smoothstep(0.52, 0.8, d) * 0.6); c = mix(c, vec3(1.0, 0.76, 0.6), smoothstep(0.62, 0.85, a * 0.5 + b * 0.6) * 0.7);
+      c += vec3(0.5, 0.42, 0.6) * smoothstep(0.86, 1.0, sin(r * 0.9 - uT * 0.5 + a * 5.0)) * 0.16 * smoothstep(34.0, 12.0, r);
+      vec2 q = m * 1.5, g = floor(q); float e = h(g); c += step(0.95, e) * smoothstep(0.17, 0.0, length(q - g - 0.5 - 0.3 * vec2(h(g + 5.0) - 0.5, h(g + 9.0) - 0.5))) * (0.65 + 0.35 * sin(uT * 1.6 + e * 900.0));
+      // El otro sueño: pasteles con curvas de oro, que avanzan en ronda desde la tortuga.
+      if (uEtapa > 0.0) { vec3 z = mix(vec3(1.0, 0.92, 0.82), vec3(1.0, 0.77, 0.68), smoothstep(0.3, 0.7, a)); z = mix(z, vec3(0.66, 0.92, 0.86), smoothstep(0.42, 0.72, b) * 0.85); z = mix(z, vec3(0.6, 0.82, 0.96), smoothstep(0.5, 0.78, d) * 0.8); z = mix(z, vec3(1.0, 0.97, 0.94), smoothstep(0.6, 0.85, f4(w * 0.22 + 20.0)) * 0.8);
+        float cu = abs(fract(d * 6.0 + a * 3.0 + uT * 0.02) - 0.5); z = mix(z, vec3(0.96, 0.74, 0.38), smoothstep(0.05, 0.015, cu) * 0.5); float R = uEtapa * 74.0; c = mix(c, z, smoothstep(0.0, 6.0, R - r)) + vec3(1.0, 0.85, 0.55) * exp(-pow((R - r - 1.0) * 0.45, 2.0)) * (1.0 - smoothstep(0.8, 1.0, uEtapa)); }
+      return c;` },
+  { id: 'lava', nombre: 'Mar de lava', nota: 'Una costra de basalto oscuro con grietas encendidas y algunos ríos de lava. Si el gran volcán entra en erupción, la colada cubre todo: un mar de lava líquida con olas espesas, burbujas que revientan y una serpiente de fuego que salta. Barcazas de hierro en los puertos.',
     cielo: 0x3a1712, niebla: [20, 46], sol: [0xffc08a, 2.3], hemi: [0xffb088, 0xff5a1a, 1.25], costa: 0x3e3431, nave: barcazaDeHierro, estela: 0xffe08a, vida: vidaLava,
-    alto: 'float k = smoothstep(6.4, 10.5, length(p)); vec2 q = p * 0.34 + vec2(uT * 0.07, -uT * 0.05); return k * (n(q + n(q * 0.8 - uT * 0.04) * 1.6) - 0.42) * 0.95 - 0.03;',
+    // Dónde hay lava: la orilla y unos ríos siempre; con la erupción, la colada que baja del volcán y cubre todo.
+    extra: `float colada(vec2 p){ float r = length(p), w = n(p * 0.5) * 2.0 + n(p * 1.4) * 0.7, av = uEtapa * 104.0 - length(p - vec2(0.0, -15.0)) - w * 1.6 - 2.0;
+      float rio = abs(n(p * 0.15 + 3.0) + n(p * 0.42 + 8.0) * 0.32 - 0.66); return max(smoothstep(0.0, 1.6, av), max(smoothstep(7.9, 7.2, r + (w - 1.3) * 0.8), smoothstep(0.034, 0.02, rio))); }
+      float costra(vec2 p){ float a = n(p * 0.55 + 30.0), b = n(p * 1.7); return smoothstep(0.25, 0.75, a) * 0.42 + b * 0.16; }`,
+    alto: 'float k = smoothstep(6.4, 10.5, length(p)), m = colada(p); vec2 q = p * 0.34 + vec2(uT * 0.07, -uT * 0.05); float ola = (n(q + n(q * 0.8 - uT * 0.04) * 1.6) - 0.42) * 0.95; return k * mix(costra(p) + 0.05, ola * (0.25 + 0.75 * uEtapa), m) - 0.03;',
     pinta: `vec2 a = vec2(f4(p * 0.3 + uT * 0.05), f4(p * 0.3 + 5.2 - uT * 0.04)), b = vec2(f4(p * 0.34 + a * 3.0 + uT * 0.07), f4(p * 0.34 + a * 3.0 + 8.3 - uT * 0.06));
       float f = f4(p * 0.4 + b * 3.2), veta = 1.0 - abs(f4(p * 0.55 + b * 4.0 - uT * 0.05) * 2.0 - 1.0);
       vec3 c = mix(vec3(0.5, 0.045, 0.01), vec3(0.9, 0.2, 0.015), smoothstep(0.3, 0.68, f)); c = mix(c, vec3(1.0, 0.56, 0.08), smoothstep(0.62, 0.86, f)); c += vec3(0.55, 0.3, 0.06) * pow(veta, 10.0);
       c = mix(c, vec3(0.2, 0.03, 0.015), smoothstep(0.42, 0.22, f) * 0.75);
       float e = 0.16, h0 = alto(p); vec3 N = normalize(vec3(h0 - alto(p + vec2(e, 0.0)), e, h0 - alto(p + vec2(0.0, e))) + vec3(b.x - 0.5, 0.0, b.y - 0.5) * 0.07), V = normalize(cameraPosition - vP);
       c *= 0.82 + 0.5 * clamp(dot(N, normalize(vec3(5.0, 6.0, 3.0))), 0.0, 1.0); c += vec3(1.0, 0.85, 0.55) * pow(max(dot(N, normalize(V + normalize(vec3(4.0, 7.0, -5.0)))), 0.0), 70.0) * 0.55;
+      // La costra: placas oscuras con las juntas encendidas. Al borde de la colada, un filo que quema.
+      float m = colada(p); if (m < 1.0) { vec2 pl = celdas(p * 0.62 + (a - 0.5) * 0.9, 1.7); float gr = pl.y - pl.x, viva = smoothstep(0.42, 0.62, n(p * 0.24 + 11.0) * 0.7 + n(p * 0.6) * 0.3 + 0.06 * sin(uT * 0.8 + p.x));
+        vec3 ro = mix(vec3(0.085, 0.066, 0.068), vec3(0.2, 0.15, 0.14), n(p * 1.1) * 0.6 + n(p * 4.0) * 0.4); ro *= 0.5 + 0.85 * clamp(dot(N, normalize(vec3(5.0, 6.0, 3.0))), 0.0, 1.0); ro *= 0.55 + 0.45 * smoothstep(0.0, 0.12, gr);
+        ro += vec3(1.0, 0.3, 0.04) * smoothstep(0.05, 0.0, gr) * viva * (0.8 + 0.2 * sin(uT * 1.7 + p.y)) + vec3(0.5, 0.09, 0.01) * smoothstep(0.22, 0.0, gr) * viva * 0.55; c = mix(ro, c, m); c += vec3(1.0, 0.5, 0.1) * m * (1.0 - m) * 2.2; }
       return c + vec3(0.5, 0.2, 0.02) * exp(-pow((r - 6.0) * 0.9, 2.0)) * 0.5;` },
   { id: 'nubes', nombre: 'Mar de nubes', nota: 'La isla flota en el cielo sobre un colchón de nubes, con islotes que tienen cascadas y una bandada que pasa. En los puertos, dirigibles y globos.',
     cielo: 0x9fd4f4, niebla: [24, 54], nivel: -3.2, sol: [0xfff2d8, 2.6], hemi: [0xffffff, 0x9fc8e8, 1.4], costa: 0x9ac872, nave: dirigible, estela: null, vida: vidaNubes,
@@ -602,6 +699,8 @@ export const MARES = [
       return vec3(0.055, 0.03, 0.13) + t * (l * (0.55 + o) + o * 0.13) + t * exp(-pow((r - 6.1) * 1.1, 2.0)) * 0.22;` },
 ];
 
+for (const d of MARES) if (FASES[d.id]) d.fases = FASES[d.id];
+
 // Una porción de mar con su vida, para la foto del catálogo.
 export function maquetaMar(d) {
   const g = new THREE.Group(), uT = { value: 3 };
@@ -618,11 +717,13 @@ export function ponerMar(mundo, id) {
   const d = MARES.find(x => x.id === id), e = mundo.estado, { escena, sol, hemi, playa } = mundo;
   if (!d || !e) return null;
   const g = new THREE.Group(), uT = { value: 0 };
-  const k = { g, uT, vivos: [], propios: [], puertos: e.puertos, casillas: e.casillas };
+  const k = { g, uT, vivos: [], propios: [], puertos: e.puertos, casillas: e.casillas, reserva: LUGAR[id] };
   k.cubos = Array.from({ length: 40 }, (_, i) => lugar(k, i + 660, 6.8, 14, 1.2));
   const piso = crearPiso(d, uT);
   g.add(piso);
+  k.piso = piso;
   d.vida(k);
+  if (HISTORIAS[id]) HISTORIAS[id](k, FASES[id]);
   escena.add(g);
 
   const antes = { fondo: escena.background.clone(), niebla: escena.fog.color.clone(), sol: [sol.color.clone(), sol.intensity], hemi: [hemi.color.clone(), hemi.groundColor.clone(), hemi.intensity], playa: playa.color.clone(), espumas: mundo.espumas };
@@ -642,12 +743,32 @@ export function ponerMar(mundo, id) {
     if (d.estela !== null) b.estela.material.color.set(d.estela);
     return { b, n, y };
   });
+  const claridad = new THREE.Color(), brasa = new THREE.Color(0xff8a48), fondo = new THREE.Color(d.cielo), aire = new THREE.Color(), sec = k.secuencia;
+  let visto = 0;
+  if (sec) sec.alSonar = que => mundo.alCataclismo && mundo.alCataclismo(que, sec.pedida);
   return {
-    id, niebla: d.niebla, vista: d.vista,
+    id, niebla: d.niebla, vista: d.vista, secuencia: sec, temblor: 0, planeta: d.fases === FASES_PLANETA,
     alcance(cerca, lejos) { piso.material.uniforms.uNiebla.value.set(cerca, lejos); },
     cuadro(t) {
       uT.value = t;
       for (const f of k.vivos) f(t);
+      if (sec) {
+        sec.cuadro(t, visto ? Math.min(0.1, Math.max(0, t - visto)) : 0, !mundo.muestra && mundo.jugando());
+        visto = t; this.temblor = sec.temblor;
+        // La explosión alumbra la isla, y después la bola de fuego la deja un poco más cálida.
+        const oscuro = sec.sombra || 0;
+        const otro = sec.cambio || 0, nuevo = sec.nuevo, activo = sec.luz > 0.001 || sec.calor > 0.001 || oscuro > 0.001 || otro > 0.001;
+        if (activo || this.tibio) {
+          // Cuando el cielo se cierra se oscurecen el sol, el piso y el fondo, pero la isla se sigue leyendo.
+          sol.intensity = d.sol[1] * (1 - oscuro * 0.6); aire.copy(fondo); sol.color.set(d.sol[0]); hemi.groundColor.set(d.hemi[1]);
+          // Una historia puede dejar el mapa con otro cielo y otra luz.
+          if (otro) { aire.lerp(nuevo.cielo, otro); sol.color.lerp(nuevo.sol, otro); hemi.groundColor.lerp(nuevo.suelo, otro); }
+          escena.background.copy(aire.lerp(sec.cielo || fondo, oscuro).lerp(claridad.set(0xffffff), sec.luz * 0.25)); escena.fog.color.copy(aire); piso.material.uniforms.uCielo.value.set(...hex(aire.getHex())); piso.material.uniforms.uSombra.value = oscuro * 0.62 - sec.luz * 0.4;
+          hemi.intensity = d.hemi[2] * (1 - oscuro * 0.42) * (1 + sec.luz * 1.5); hemi.color.copy(claridad.set(d.hemi[0])).lerp(sec.brasa || brasa, Math.min(0.75, sec.luz * 0.6 + sec.calor * 0.28));
+          this.tibio = activo;
+        }
+        const u = piso.material.uniforms; u.uGiro.value = sec.onda || 0; if (sec.etapa !== undefined) u.uEtapa.value = sec.etapa; if (sec.viaje !== undefined) u.uViaje.value = sec.viaje;
+      }
       for (const { b, n, y } of naves) { n.g.position.y = y; n.animar(t, b.vel); }
     },
     quitar() {

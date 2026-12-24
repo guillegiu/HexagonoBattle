@@ -194,10 +194,12 @@ function dragon(k, g) {
   d.userData.parte = 'dragon';
   nudo(d, 0.12, piel, 0, 0, 0, 0.95, 0.85, 1.75); nudo(d, 0.095, panza, 0, -0.035, 0.03, 0.9, 0.8, 1.75);
   for (let i = 0; i < 6; i++) cono(d, 0.02, 0.06, 4, osc, 0, 0.105 - Math.abs(i - 2.5) * 0.011, -0.15 + i * 0.06);
-  // Patas recogidas hacia atrás.
-  for (const s of [-1, 1]) for (const [z, r] of [[0.11, 0.026], [-0.1, 0.036]]) {
-    barra(d, [s * 0.07, -0.05, z], [s * 0.095, -0.115, z - 0.05], r, r * 0.7, piel, 6); barra(d, [s * 0.095, -0.115, z - 0.05], [s * 0.09, -0.12, z - 0.13], r * 0.7, r * 0.5, piel, 6);
-    for (const e of [-0.018, 0, 0.018]) barra(d, [s * 0.09 + e, -0.12, z - 0.13], [s * 0.09 + e * 1.5, -0.14, z - 0.17], 0.009, 0.001, HUESO(), 4);
+  // Patas: muslo, canilla y garra abierta con uñas curvas, como un ave que está por agarrar.
+  for (const s of [-1, 1]) for (const [z, e] of [[0.1, 0.85], [-0.1, 1.1]]) {
+    const cadera = [s * 0.085, -0.05, z], rodilla = [s * (0.085 + 0.045 * e), -0.05 - 0.075 * e, z + 0.045 * e], tobillo = [s * (0.085 + 0.035 * e), -0.05 - 0.14 * e, z - 0.03 * e];
+    nudo(d, 0.045 * e, piel, s * 0.1, -0.05 - 0.03 * e, z + 0.02 * e, 0.8, 1.25, 1.05); barra(d, cadera, rodilla, 0.036 * e, 0.022 * e, piel, 8); bola(d, 0.023 * e, piel, ...rodilla); cono(d, 0.01 * e, 0.035 * e, 5, osc, rodilla[0] + s * 0.012, rodilla[1], rodilla[2] + 0.015);
+    barra(d, rodilla, tobillo, 0.02 * e, 0.013 * e, piel, 8); bola(d, 0.018 * e, osc, ...tobillo);
+    for (const g of [-0.6, 0, 0.6, Math.PI]) { const atras = g > 2, l = (atras ? 0.024 : 0.038) * e, x = Math.sin(g), w = Math.cos(g), nud = [tobillo[0] + x * l, tobillo[1] - 0.008 * e, tobillo[2] + w * l]; barra(d, tobillo, nud, 0.011 * e, 0.009 * e, osc, 6); bola(d, 0.0095 * e, osc, ...nud); barra(d, nud, [nud[0] + x * 0.016 * e, nud[1] - 0.012 * e, nud[2] + w * 0.016 * e], 0.0085 * e, 0.005 * e, HUESO(), 5); barra(d, [nud[0] + x * 0.016 * e, nud[1] - 0.012 * e, nud[2] + w * 0.016 * e], [nud[0] + x * 0.014 * e, nud[1] - 0.034 * e, nud[2] + w * 0.014 * e], 0.005 * e, 0.0006, HUESO(), 5); }
   }
   // Cola en tramos encadenados, para que ondule.
   const cola = [];

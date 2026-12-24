@@ -12,6 +12,7 @@ import { TALLAS, tallar } from './tallas.js';
 import { ESCALA, PUNTA_GRANDE, radioDe, azarFijo, baseCostera, puertaCiudad } from './despejar.js';
 import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
 import { ponerMar } from './mares.js';
+import { FICHAS, crearFicha } from './fichas.js';
 import { recorrerRuta, duraRuta } from './rutas.js';
 import { caminoMasLargo } from '../juego/reglas.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
@@ -110,13 +111,23 @@ export class Mundo {
       t.x += dx; t.z += dz;
       this.cam.position.x += dx; this.cam.position.z += dz;
     });
-    this.ctl.addEventListener('start', () => this.tomarVista());
+    this.ctl.addEventListener('start', () => {
+      this.tomarVista();
+      if (this.seguida) this.seguida.agarre = this.cam.position.clone();
+    });
+    // Un toque suelto no corta el acompañamiento de una jugada; mover, girar o acercar la vista, sí.
+    this.ctl.addEventListener('end', () => {
+      const s = this.seguida;
+      if (s && s.agarre && s.agarre.distanceTo(this.cam.position) > 0.03) this.seguida = null; else if (s) s.agarre = null;
+    });
+    this.r.domElement.addEventListener('wheel', () => { this.seguida = null; }, { passive: true });
     // Teclado: WASD o flechas mueven, Q y E giran.
     this.teclas = new Set();
     const TECLAS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     window.addEventListener('keydown', ev => {
       if (ev.target instanceof HTMLInputElement || ev.ctrlKey || ev.metaKey || ev.altKey || !TECLAS.includes(ev.code)) return;
       this.teclas.add(ev.code);
+      this.seguida = null;
       this.tomarVista();
       if (ev.code.startsWith('Arrow')) ev.preventDefault();
     });
@@ -136,6 +147,8 @@ export class Mundo {
     this.uMar = { value: 0 };
     this.uBravo = { value: 1 };
     this.mar = crearMar(this.uMar, this.uBravo);
+    // Si hay una partida en juego: ahí las secuencias de los mapas avanzan solas.
+    this.jugando = () => false;
     this.oceano = new Oceano(this.mar, this.uBravo, this.r.domElement);
     this.escena.add(this.mar, this.oceano.g);
 
@@ -187,7 +200,7 @@ export class Mundo {
         const id = m ? m.userData.id : null;
         if (id === null || id !== this.tocada) { this.sobre = null; this.tocada = id; this.mirarCasilla(id); return; }
       }
-      if (m && this.alElegir) { this.alElegir(m.userData.clase, m.userData.id); return; }
+      if (m && this.alElegir) { this.alElegir(m.userData.clase, m.userData.id); if (this.alInspeccionar) this.alInspeccionar(null); return; }
       if (this.muestra) { const id = this.muestraEn(ev); if (id && this.alMuestra) this.alMuestra(id); return; }
       if (this.alInspeccionar) this.alInspeccionar(this.queHay(ev));
     });
@@ -337,6 +350,7 @@ export class Mundo {
       if (k < 1) this.animaciones.push(a);
     }
     for (const f of this.vivos) f(this.tiempo, dt);
+    this.moverSeguida(dt);
     this.moverResalte(dt);
     this.moverTurno(dt);
     if (this.ruta) this.ruta.cuadro(dt);
@@ -360,7 +374,7 @@ export class Mundo {
     this.moverConTeclas(dt);
     this.ctl.update();
     // Con el bramido del kraken todo el mapa se mece y vibra: la vista se tuerce solo para dibujar y vuelve a su lugar.
-    const vibra = CALMO.matches ? 0 : this.oceano.temblor * 0.0055, T = this.tiempo;
+    const vibra = CALMO.matches ? 0 : Math.max(this.oceano.temblor, this.otroMar ? this.otroMar.temblor : 0) * 0.0055, T = this.tiempo;
     if (vibra) {
       const q = this.cam.quaternion.clone();
       this.cam.rotateX((Math.sin(T * 71) + Math.sin(T * 43)) * 0.5 * vibra);
@@ -421,6 +435,8 @@ export class Mundo {
     this.pendientes = new Set();
     // Con esto prendido las piezas nuevas nacen con la aparición de su imperio; si no, caen desde lo alto.
     this.tematico = false;
+    this.acompana = false;
+    this.seguida = this.porSeguir = null;
     this.naciendo = 0;
     this.sacarMar();
     this.cortarRuta();
@@ -713,7 +729,43 @@ export class Mundo {
     return b;
   }
 
+  // Lleva la vista hasta una jugada (x, z), la deja unos segundos y la devuelve adonde estaba.
+  // Si llega otra jugada mientras tanto, va a esa y vuelve al mismo lugar de antes.
+  // Se resuelve en el cuadro siguiente: recién ahí se sabe si queda algo por elegir en el mapa.
+  acompanar(p, dura = 1.5) { this.porSeguir = { x: p.x, z: p.z, dura }; }
+  empezarSeguida({ x, z, dura }) {
+    const p = { x, z };
+    if (!this.acompana || this.muestra || this.paseando || this.alElegir || document.hidden || !this.estado || this.estado.fase === 'fin') return;
+    const t = this.ctl.target, c = this.cam.position, s = this.seguida;
+    if (s && s.agarre) return;
+    const casa = s ? s.casa : { t: t.clone(), c: c.clone() }, lado = casa.c.clone().sub(casa.t), lejos = lado.length();
+    // Con la vista ya cerca y la jugada a la vista no hace falta moverse.
+    const largo = Math.min(lejos, Math.max(6.2, Math.min(lejos * 0.62, 8.2 * (1 + this.lejania() * 0.5))));
+    if (!s && lejos < 8 && Math.hypot(t.x - p.x, t.z - p.z) < 1.8) return;
+    const meta = new THREE.Vector3(p.x, 0, p.z + 0.35);
+    this.seguida = { casa, de: { t: t.clone(), c: c.clone() }, a: { t: meta, c: meta.clone().add(lado.setLength(largo)) }, k: 0, dur: 0.65, queda: dura, vuelve: false, agarre: null };
+  }
+  moverSeguida(dt) {
+    if (this.porSeguir) { const q = this.porSeguir; this.porSeguir = null; this.empezarSeguida(q); }
+    const s = this.seguida;
+    if (!s || s.agarre) return;
+    if (!this.estado || this.estado.fase === 'fin' || this.paseando) { this.seguida = null; return; }
+    // Si toca elegir un lugar en el mapa, se vuelve enseguida para verlo entero.
+    if (this.alElegir && !s.vuelve) s.queda = 0;
+    if (s.k < 1) {
+      s.k = Math.min(1, s.k + dt / s.dur);
+      const q = s.k * s.k * (3 - 2 * s.k);
+      this.ctl.target.lerpVectors(s.de.t, s.a.t, q);
+      this.cam.position.lerpVectors(s.de.c, s.a.c, q);
+      if (s.k >= 1 && s.vuelve) this.seguida = null;
+      return;
+    }
+    s.queda -= dt;
+    if (s.queda <= 0) Object.assign(s, { de: { t: this.ctl.target.clone(), c: this.cam.position.clone() }, a: s.casa, k: 0, dur: 0.9, vuelve: true });
+  }
+
   camaraInicial() {
+    this.seguida = this.porSeguir = null;
     const k = this.lejania();
     // En una pantalla baja el panel de abajo tapa buena parte: la vista se aleja un poco y el tablero sube.
     const b = this.forma === 'baja' ? 1 : 0;
@@ -1034,6 +1086,7 @@ export class Mundo {
   // Acerca la vista a un punto del tablero, dejando lugar para el panel de abajo.
   // desde: hacia dónde queda la cámara (por defecto, al sur).
   mirarPunto(p, dist = 3.7, desde = { x: 0.19, z: 0.98 }) {
+    this.seguida = null;
     const k = dist * (1 + this.lejania() * 0.35), sube = this.cam.aspect < 1 ? 0.95 : 0.12, x = p.x + desde.x * sube, z = p.z + desde.z * sube;
     this.cam.position.set(x + desde.x * k * 0.66, k * 0.86, z + desde.z * k * 0.66);
     this.ctl.target.set(x, 0.1, z);
@@ -1042,6 +1095,7 @@ export class Mundo {
   // Vista general desde una dirección (x, y, z) y a cierta distancia, más lejos en pantallas angostas.
   // En una pantalla vertical se puede mirar desde otro costado (parado: x, z).
   mirarDesde(x, y, z, dist, parado) {
+    this.seguida = this.porSeguir = null;
     if (parado && this.cam.aspect < 0.9) [x, z] = parado;
     const lejos = dist * Math.min(2.1, Math.max(1, 1.25 / this.cam.aspect));
     this.ctl.maxDistance = Math.max(this.ctl.maxDistance, lejos);
@@ -1069,19 +1123,75 @@ export class Mundo {
     this.encuadrar(-col * 1.35, col * 1.35, -filas * 1.9, filas * 1.75, true);
   }
 
+  // Fichas de número de cada imperio, en grande: una común y una de las rojas.
+  galeriaFichas() {
+    const { poner, cartel } = this.mesaMuestra();
+    const lista = Object.keys(FICHAS), col = this.cam.aspect < 1 ? 2 : 4, filas = Math.ceil(lista.length / col);
+    this.mesaVerde(col * 3.2 + 0.3, filas * 2.6 + 0.3);
+    lista.forEach((civ, i) => {
+      const x = ((i % col) - (col - 1) / 2) * 3.2, z = (Math.floor(i / col) - (filas - 1) / 2) * 2.6 - 0.1;
+      [[8, -0.76], [[5, 4, 10, 9, 3, 11, 12, 2][i % 8], 0.76]].forEach(([n, dx]) => poner(crearFicha(civ, n), x + dx, z - 0.1).scale.setScalar(2.5));
+      cartel(FICHAS[civ].material, x, z + 1.05, ALTO + 0.1, 1.5);
+      this.muestra.push({ id: civ, x, z, r: 1.4 });
+    });
+    // En una pantalla ancha se deja aire arriba: ahí va el menú de Assets.
+    this.encuadrar(-col * 1.65, col * 1.65, -filas * 1.35 - (col > 2 ? 2.6 : 0), filas * 1.35, true);
+  }
+  // Cambia las fichas de la isla que esté armada. Sin imperio vuelven las de siempre.
+  cambiarFichas(civ) {
+    for (const [id, q] of this.terrenos) {
+      if (!q.numero.length) continue;
+      q.comunes ||= q.numero;
+      const z = q.numero[0].position.z, color = this.fichas.get(id).color;
+      q.g.remove(...q.numero);
+      if (civ) {
+        const f = crearFicha(civ, this.estado.casillas[id].num);
+        f.position.set(0, ALTO, z);
+        q.numero = [f];
+      } else { q.numero = q.comunes; for (const o of q.numero) o.position.z = z; }
+      q.g.add(...q.numero);
+      const cara = civ ? q.numero[0].userData.cara : q.comunes[1].material;
+      cara.color.copy(color);
+      this.fichas.set(id, cara);
+    }
+  }
+
   // Mares alternativos, sobre la isla que esté armada. Sin id vuelve el de siempre.
   cambiarMar(id) {
     this.sacarMar();
     if (id) this.otroMar = ponerMar(this, id);
     if (this.otroMar && !this.muestra) this.ctl.maxDistance = this.topeLejos();
     this.ponerNiebla();
+    if (this.alCambiarMar) this.alCambiarMar(this.otroMar ? id : null);
   }
   sacarMar() {
     if (this.otroMar && this.otroMar.vista) this.ctl.maxDistance = 22 * (1 + this.lejania() * 0.55);
     if (!this.otroMar) return;
     this.otroMar.quitar();
     this.otroMar = null;
+    if (this.alCambiarMar) this.alCambiarMar(null);
     this.ponerNiebla();
+  }
+
+  // Muestra una fase de la secuencia del mapa. Si donde pasa no se ve en la pantalla, la vista gira hasta encontrarlo.
+  verFase(i) {
+    const s = this.otroMar && this.otroMar.secuencia;
+    if (!s) return;
+    s.ver(i);
+    if (s.toma) {
+      const parada = this.cam.aspect < 0.9, [a, b, c, x, y, z] = (parada && s.tomaAlta && (s.tomaAlta[i].length ? s.tomaAlta[i] : s.tomaAlta)) || s.toma[i] || s.toma[0]; this.seguida = this.porSeguir = null; this.miraFase = true;
+      this.ctl.target.set(x, y, z); this.cam.position.set(a, b, c).sub(this.ctl.target).multiplyScalar(parada && !s.tomaAlta ? 1.45 : 1).add(this.ctl.target);
+      this.ctl.maxDistance = Math.max(this.ctl.maxDistance, this.cam.position.distanceTo(this.ctl.target)); return;
+    }
+    const p = s.posicion, v = p.clone().project(this.cam);
+    if (Math.abs(v.x) < 0.7 && v.y < 0.3 && v.y > -0.6 && v.z < 1) return;
+    // La isla queda adelante y el planeta atrás, corrido hacia el lado libre de menús.
+    const parada = this.cam.aspect < 0.9, a = Math.atan2(-p.z, -p.x) + (parada ? -0.12 : -0.42), lejos = (s.lejos || 21) * (parada ? 1.28 : 1);
+    this.seguida = this.porSeguir = null;
+    this.miraFase = true;
+    this.ctl.maxDistance = Math.max(this.ctl.maxDistance, lejos);
+    this.ctl.target.set(p.x * 0.6, s.alto || 2.4, p.z * 0.6);
+    this.cam.position.set(Math.cos(a) * 0.92, 0.4, Math.sin(a) * 0.92).setLength(lejos).add(this.ctl.target);
   }
 
   // Mudanzas de los bandidos: una isla chica donde el cerco elegido viaja de una casilla a otra.
@@ -1242,6 +1352,7 @@ export class Mundo {
       dura = nacer(this, civ, tipo, obj, { escala, r, color, previo, alTerminar: () => { this.naciendo--; if (tipo !== 'camino') this.polvo(obj.position.x, obj.position.z, escala); } });
     } else this.caer(obj, escala, alto);
     if (this.alNacer) this.alNacer(civ, tipo, dura);
+    this.acompanar(obj.position, Math.max(1.1, dura - 0.3));
   }
 
   // Cuánto tarda en aparecer la pieza que ganó la partida, o 0 si va a caer.
@@ -1515,9 +1626,11 @@ export class Mundo {
     // Cada tipo de bandidos se muda a su manera. El número se apaga recién cuando llegan.
     if (this.alBandidos) this.alBandidos(id);
     b.scale.set(1, 1, 1);
+    // La vista sale con ellos desde donde estaban y los sigue hasta donde se plantan.
+    this.acompanar(e.casillas[antes], 6);
     this.mudando = mudar(this, b, id, e.casillas[antes], c, {
-      suena: (q, fase) => { if (fase === 'viaja') tinte(antes, 0xffffff); if (this.alMudar) this.alMudar(q, fase); },
-      alTerminar: () => { this.mudando = null; tinte(antes, 0xffffff); tinte(c.id, 0x8a8580); },
+      suena: (q, fase) => { if (fase === 'viaja') { tinte(antes, 0xffffff); if (this.seguida && !this.seguida.vuelve) this.acompanar(c, 6); } if (this.alMudar) this.alMudar(q, fase); },
+      alTerminar: () => { this.mudando = null; if (this.seguida) this.seguida.queda = Math.min(this.seguida.queda, 0.6); tinte(antes, 0xffffff); tinte(c.id, 0x8a8580); },
     });
   }
   cortarMudanza() { if (this.mudando) this.mudando(); }
@@ -1665,6 +1778,7 @@ export class Mundo {
   enfocarJugador(e, pid) {
     const suyos = e.vertices.filter(v => v.edificio && v.edificio.dueno === pid);
     if (!suyos.length) return;
+    this.seguida = null;
     const x = suyos.reduce((s, v) => s + v.x, 0) / suyos.length, z = suyos.reduce((s, v) => s + v.z, 0) / suyos.length;
     const t0 = this.ctl.target.clone(), c0 = this.cam.position.clone();
     const dir = c0.clone().sub(t0).setLength(9);

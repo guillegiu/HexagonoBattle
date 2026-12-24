@@ -15,8 +15,11 @@ import { TEMAS_DADO } from './vista/dadostema.js';
 import { CONSTRUCCIONES } from './vista/construcciones.js';
 import { CAMINOS } from './vista/caminos.js';
 import { BLOQUEOS } from './vista/bloqueos.js';
+import { crearCompleta } from './completa.js';
 import { LISTA_MUDANZAS } from './vista/mudanzas.js';
 import { MARES } from './vista/mares.js';
+import { TITULOS } from './vista/secuencias.js';
+import { FICHAS } from './vista/fichas.js';
 import { APARICIONES } from './vista/apariciones.js';
 import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
@@ -131,9 +134,10 @@ const ceroSel = () => Object.fromEntries(RES.map(r => [r, 0]));
 
 export function crearUI(h) {
   const raiz = document.getElementById('ui');
-  raiz.innerHTML = '<div id="jugadores"></div><div id="lateral"></div><div id="memo"></div><div id="panel"></div><div id="tirada"></div><div id="avisos"></div><div id="vuelos"></div><div id="logro"></div><div id="descubre" data-a="descubrecerrar"></div><div id="revela"></div><div id="turno"></div><div id="sorteo"></div><div id="capa"></div><div id="victoria"></div><div id="ayudajuego"></div><button id="ayudaboton" data-a="ayudajuego" data-v="si" title="Cómo se juega" aria-label="Ayuda: cómo se juega">?</button><button id="tuerca" data-a="info" data-v="reg" title="Registro, logros, cartas, mapa, reglas y terminar la partida">' + TUERCA + '</button>';
+  raiz.innerHTML = '<div id="jugadores"></div><div id="lateral"></div><div id="memo"></div><div id="panel"></div><div id="tirada"></div><div id="avisos"></div><div id="vuelos"></div><div id="logro"></div><div id="descubre" data-a="descubrecerrar"></div><div id="revela"></div><div id="centro"></div><div id="turno"></div><div id="sorteo"></div><div id="capa"></div><div id="victoria"></div><div id="ayudajuego"></div><button id="ayudaboton" data-a="ayudajuego" data-v="si" title="Cómo se juega" aria-label="Ayuda: cómo se juega">?</button><button id="tuerca" data-a="info" data-v="reg" title="Registro, logros, cartas, mapa, reglas y terminar la partida">' + TUERCA + '</button>';
   const $ = id => document.getElementById(id);
   const momentos = crearMomentos(raiz);
+  crearCompleta(raiz);
   // Pantalla chica (celular): los jugadores van en una tira arriba y no en una columna a la izquierda.
   const chica = matchMedia('(max-width: 840px), (max-height: 520px)');
   // Ubica un cartelito junto a la tarjeta de un jugador: a su derecha, o debajo (alternando la altura) si van en tira.
@@ -196,16 +200,19 @@ export function crearUI(h) {
   let enInicio = true, civElegida = 'egipto', rivales = 3;
   // elegirRecurso: carta que espera que se elijan materiales ({ tipo: 'invento' | 'monopolio', sel: [] }).
   let comercio = null, ayuda = false, elegirRecurso = null, aviso = '';
-  let manoPrevia = {}, ultimoTiro = -1;
+  let manoPrevia = {};
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'tortuga', mano: 'caballeros', ruta: 'china', nace: 'muertos', nacetipo: 'ciudad', nacemodo: 'nueva', talla: 'prop', tallamodo: 'nueva', tallafoco: 'bosque', tallaciv: 'maya', prop: 'todas' };
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'tortuga', mano: 'caballeros', ficha: 'todas', fichafoco: 'isla', ruta: 'china', nace: 'muertos', nacetipo: 'ciudad', nacemodo: 'nueva', talla: 'prop', tallamodo: 'nueva', tallafoco: 'bosque', tallaciv: 'maya', prop: 'todas' };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
   // Tamaños: 'lado' los compara juntos; con uno elegido, se ve en una isla con partida empezada.
   const verNacer = () => h.muestra('aparicion', { civ: as.nace, tipo: as.nacetipo, modo: as.nacemodo, sonido: as.nacesonido });
   const verTallas = (nueva, armar = true) => (as.talla === 'prop' ? h.muestra('talladem', { civ: as.tallaciv, modo: as.tallamodo, foco: as.tallafoco, nueva, armar }) : as.talla === 'lado' ? h.muestra('tallas', as.tallaciv) : h.muestra('tallaisla', { civ: as.tallaciv, talla: as.talla, nueva }));
+  const verFichas = (nueva, mirar = nueva) => (as.ficha === 'todas' ? h.muestra('fichas') : h.muestra('fichaisla', { civ: as.ficha === 'actual' ? null : as.ficha, foco: as.fichafoco, nueva, mirar }));
+  function elegirFicha(v) { const deTodas = as.ficha === 'todas'; as.ficha = v; sonido.clic(); verFichas(deTodas); pintarCapa(); }
   function elegirMuestra(id) {
+    if (enAssets && as.pag === 'fichas') { if (as.ficha === 'todas') elegirFicha(id); return; }
     if (enAssets && as.pag === 'tallas') { if (as.talla === 'lado') { as.talla = id; sonido.clic(); verTallas(true); pintarCapa(); } return; }
     // En "Mover bandidos", tocar una casilla los manda ahí.
     if (enAssets && as.pag === 'mudanza') { h.muestra('mudar', Number(id.replace('casilla-', ''))); return; }
@@ -304,6 +311,8 @@ export function crearUI(h) {
     return [p.ciudad ? 'construir una ciudad' : '', p.aldea ? 'fundar un pueblo' : '', p.camino ? 'construir un camino' : '',
       p.carta ? 'comprar una carta' : '', ctx.jugables.length ? 'jugar una carta de evolución' : ''].filter(Boolean);
   };
+  // No queda nada para hacer salvo proponerle un cambio a un rival: ni construir, ni cartas, ni cambios con el banco.
+  const sinAcciones = () => ctx.puede.terminar && !ctx.modo && !pendientesDeTurno().length && !RES.some(r => e.jugadores[YO].res[r] >= tasa(e, YO, r));
   // YO es el lugar de quien mira este navegador entre los jugadores de la partida.
   let YO = 0;
   // Menú de salas: lo que informa el servidor y lo que se está escribiendo.
@@ -479,9 +488,25 @@ export function crearUI(h) {
 
   addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && $('ayudajuego').innerHTML) { verAyuda(false); return; }
+    if (ev.key === 'Escape' && e && !enInicio && !$('capa').classList.contains('visible') && (detalle || jugAbierta !== null || recMenu)) { if (recMenu) { recMenu = null; pintarPanel(); return; } jugAbierta = null; if (detalle) h.inspeccionar(null); else pintarJugadores(); return; }
     if (ev.key === 'Escape' && enInicio && !enAssets && (asistente !== null || skinTab)) { asistente = null; skinTab = null; sonido.clic(); pintarCapa(); }
   });
 
+  // El detalle abierto, la tarjeta agrandada y el menú de avisos se cierran al tocar cualquier otra cosa.
+  // Los toques en el mapa sobre el detalle los resuelve mundo.js, que sabe qué se tocó.
+  let alTocar = null;
+  addEventListener('pointerdown', ev => { alTocar = { x: ev.clientX, y: ev.clientY }; }, true);
+  addEventListener('click', ev => { alTocar = { ...alTocar, detalle, jugAbierta, gestosAbierto, recMenu }; }, true);
+  addEventListener('click', ev => {
+    if (!e || enInicio || !alTocar) return;
+    const camino = ev.composedPath().filter(n => n.matches), en = q => camino.some(n => n.matches(q)), antes = alTocar;
+    if (Math.hypot(ev.clientX - antes.x, ev.clientY - antes.y) > 14 && ev.detail) return;
+    if (en('#capa, #ayudajuego')) return;
+    if (antes.detalle && detalle === antes.detalle && !en('canvas, #lateral, [data-a="memo"]')) h.inspeccionar(null);
+    if (antes.jugAbierta !== null && jugAbierta === antes.jugAbierta && !en('#jugadores, #lateral')) { jugAbierta = null; pintarJugadores(); }
+    if (antes.recMenu && recMenu === antes.recMenu && !en('.recmenu')) { recMenu = null; pintarPanel(); }
+    if (antes.gestosAbierto && gestosAbierto && !en('.gestos, [data-a="gestos"]')) { gestosAbierto = false; pintarPanel(); }
+  });
   raiz.addEventListener('click', async ev => {
     sonido.activar();
     const b = ev.target.closest('[data-a]');
@@ -558,6 +583,7 @@ export function crearUI(h) {
       if (as.pag !== v) {
         const habia = as.pag;
         as.pag = v; as.min = false;
+        sonido.probar(null); as.tema = null; sonido.musica.mares(v === 'mares');
         if (habia === 'pantalla') quitarDemo();
         if (v === 'futuros') verFuturos();
         else if (v === 'conquista') { as.conq = null; h.muestra('conquista', 'egipto'); }
@@ -566,8 +592,9 @@ export function crearUI(h) {
         else if (v === 'nacer') verNacer();
         else if (v === 'tallas') verTallas(true);
         else if (v === 'pantalla') verDemo();
+        else if (v === 'fichas') verFichas(true);
         else if (v === 'mares') h.muestra('mar', { id: as.mar, nueva: true });
-        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'tallas', 'mares', 'pantalla'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'tallas', 'mares', 'pantalla', 'fichas'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
@@ -599,14 +626,17 @@ export function crearUI(h) {
     else if (a === 'tallamodo') { as.tallamodo = v; sonido.clic(); verTallas(false); pintarCapa(); }
     else if (a === 'tallafoco') { as.tallafoco = v; sonido.clic(); verTallas(false, false); pintarCapa(); }
     else if (a === 'tallaciv') { as.tallaciv = v; sonido.clic(); verTallas(true); pintarCapa(); }
-    else if (a === 'krakenver') { sonido.clic(); if (innerWidth < 760) { as.min = true; pintarCapa(); } h.muestra('kraken', +v); }
-    else if (a === 'marver') { as.mar = v; sonido.clic(); h.muestra('mar', { id: v }); pintarCapa(); }
+    else if (a === 'fasever') { sonido.clic(); as.fase = +v; as.min = true; pintarCapa(); h.muestra(as.mar === 'actual' ? 'kraken' : 'fasemapa', +v); }
+    else if (a === 'fichaver') elegirFicha(v);
+    else if (a === 'fichafoco') { as.fichafoco = v; sonido.clic(); verFichas(false, true); pintarCapa(); }
+    else if (a === 'temaver') { as.tema = as.tema === v ? null : v; sonido.probar(`musica/${v}`, () => { as.tema = null; if (enAssets && as.pag === 'mares') pintarCapa(); }); pintarCapa(); }
+    else if (a === 'marver') { sonido.probar(null); as.tema = null; as.mar = v; as.fase = null; sonido.clic(); h.muestra('mar', { id: v }); pintarCapa(); }
     else if (a === 'sonprobar') sonido.probar(v || null);
     // Siempre la misma ventana: si el editor ya está abierto, cambia de sonido sin recargar.
     else if (a === 'soneditar') { sonido.probar(null); const w = window.open(`/revision/editor-sonidos.html#${v}`, 'editor-sonidos'); if (w) w.focus(); }
     else if (a === 'propver') { as.prop = v; sonido.clic(); pintarCapa(); }
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
-    else if (a === 'assets') { quitarDemo(); sonido.probar(null); enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
+    else if (a === 'assets') { quitarDemo(); sonido.probar(null); sonido.musica.mares(false); as.tema = null; enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
     else if (a === 'probardados') h.probarDados();
     else if (a === 'info') { if (!e || enInicio) return; info = v; salirConf = false; pintarCapa(); }
     else if (a === 'salirpartida') { salirConf = v === 'si'; pintarCapa(); }
@@ -625,13 +655,14 @@ export function crearUI(h) {
       descarte[r] += Number(d);
       pintarCapa();
     } else if (a === 'descartar') h.descartar(descarte);
-    else if (a === 'tirar') h.tirar();
+    else if (a === 'tirar') { $('centro').innerHTML = ''; h.tirar(); }
     else if (a === 'sorteo') h.sorteo();
     else if (a === 'modo') { construir = false; h.modo(v); pintarCapa(); }
     else if (a === 'terminar') {
       const queda = pendientesDeTurno();
       if (queda.length) { confirmar = queda; sonido.clic(); pintarCapa(); } else h.terminar();
     } else if (a === 'terminarsi') { confirmar = null; h.terminar(); }
+    else if (a === 'seguirjugadas') { h.seguir(); sonido.clic(); pintarCapa(); }
     else if (a === 'centrar') { sonido.clic(); h.centrar(); }
     else if (a === 'bono') { bonoModal = v; pintarCapa(); }
     else if (a === 'tsum' || a === 'tres') {
@@ -695,7 +726,15 @@ export function crearUI(h) {
         else pintarCapa();
       }
     } else if (a === 'recursomenos') { if (elegirRecurso) { elegirRecurso.sel.pop(); sonido.clic(); pintarCapa(); } }
-    else if (a === 'comercio') { comercio = nuevoComercio(); pintarCapa(); }
+    else if (a === 'comercio') { recMenu = null; comercio = nuevoComercio(); pintarPanel(); pintarCapa(); }
+    else if (a === 'tocares') { if (demo) return; recMenu = recMenu === v ? null : v; gestosAbierto = false; sonido.clic(); pintarPanel(); $('panel').querySelector(recMenu ? '.recmenu button' : `[data-a=tocares][data-v=${v}]`)?.focus({ preventScroll: true }); }
+    else if (a === 'recbanco' || a === 'recrival') {
+      // Abre el comercio con lo elegido ya puesto: solo queda completar o confirmar.
+      const [x, y] = v.split(':');
+      comercio = nuevoComercio();
+      if (a === 'recbanco') { comercio.da[x] = tasa(e, YO, x); comercio.rec[y] = 1; } else comercio[x][y] = 1;
+      recMenu = null; sonido.clic(); pintarPanel(); pintarCapa();
+    }
     else if (a === 'cerrar') {
       if (comercio && e && e.oferta && e.oferta.de === YO) h.cancelarOferta();
       // Lo de arriba se cierra primero: la ficha de un logro puede estar abierta sobre la información.
@@ -815,7 +854,7 @@ export function crearUI(h) {
   // Mensajes rápidos ("quiero" / "doy" un recurso, o una carita): un globo al lado de la tarjeta de quien lo manda, por unos segundos.
   const GLOBO_DURA = 6000;
   const globos = {};
-  let gestosAbierto = false;
+  let gestosAbierto = false, recMenu = null;
   let ultimoGesto = 0;
   function verGestos() {
     // Partida nueva: la cuenta de mensajes arranca de cero y se olvidan los globos de la anterior.
@@ -1179,6 +1218,7 @@ export function crearUI(h) {
       <div class="pestanas">${PESTANAS.filter(([k]) => k !== 'fondo' || puedeFondo()).map(([k, n]) => `<button class="${info === k ? 'on' : ''}" data-a="info" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
       <div class="infocuerpo">${cuerpo}</div>
       <div class="volumenes"><label><b>Música</b>${barraVol('musica', sonido.musica.volumen, sonido.musica.apagada, 'Volumen de la música')}</label><label><b>Efectos</b>${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</label></div>
+      <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button></div>
       <div class="dispo" role="group" aria-label="Disposición de la pantalla"><b>Pantalla</b>${DISPOSICIONES.map(([k, n, nota]) => `<button class="${disp === k ? 'on' : ''}" data-a="disp" data-v="${k}" aria-pressed="${disp === k}" title="${nota}">${n}</button>`).join('')}</div>
       <div class="linea fin"><button class="solocel${sonido.callado ? '' : ' on'}" data-a="sonido"><b>Efectos: ${sonido.callado ? 'no' : 'sí'}</b></button>${salir}</div>
     </div>`;
@@ -1279,11 +1319,34 @@ export function crearUI(h) {
     return RES.map(r => {
       const n = yo.res[r];
       const sube = animar && manoPrevia[r] !== undefined && n > manoPrevia[r];
-      return `<div class="contip res"><div class="naipe${n ? '' : ' vacio'}${n > 1 ? ' pila' : ''}${sube ? ' sube' : ''}" style="--c:${RES_INFO[r].color}">
-        <span class="cant">${n}</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>
-        <div class="tip">${foto(`/recursos/${r}.jpeg`, 'lamina')}<b>${RES_INFO[r].nombre}</b>${n ? `Tenés ${n} en la mano.` : 'No tenés ninguno.'}</div></div>`;
+      return `<div class="contip res${recMenu === r ? ' abierto' : ''}"><button data-a="tocares" data-v="${r}" aria-expanded="${recMenu === r}" aria-label="${RES_INFO[r].nombre}: tenés ${n}. Ver qué podés hacer" class="naipe${n ? '' : ' vacio'}${n > 1 ? ' pila' : ''}${sube ? ' sube' : ''}" style="--c:${RES_INFO[r].color}">
+        <span class="cant">${n}</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></button>
+        <div class="tip">${foto(`/recursos/${r}.jpeg`, 'lamina')}<b>${RES_INFO[r].nombre}</b>${n ? `Tenés ${n} en la mano.` : 'No tenés ninguno.'}<i>Tocalo para comerciar o comprar.</i></div></div>`;
     }).join('');
   }
+
+  // Lo que se puede hacer con un recurso de la mano: cambiarlo en el banco, ofrecerlo a la mesa o gastarlo en algo.
+  function menuRecurso(r) {
+    const yo = e.jugadores[YO], n = yo.res[r], t = tasa(e, YO, r), p = ctx.puede, nombre = RES_INFO[r].nombre, min = nombre.toLowerCase();
+    const cabeza = `<header>${icono(r)}<b>${nombre}</b><span>${n ? `tenés ${n}` : 'no tenés'}</span><button data-a="tocares" data-v="${r}" aria-label="Cerrar">×</button></header>`;
+    if (!p.comercio) return `<div class="recmenu" role="dialog" aria-label="${nombre}">${cabeza}<p>${e.actual === YO ? 'Primero tirá los dados: después vas a poder comerciar y comprar.' : 'En tu turno vas a poder comerciarlo o gastarlo desde acá.'}</p></div>`;
+    const usos = [...TIPOS, ['carta', 'Carta']].filter(([q]) => costoDe(yo.civ, q)[r]);
+    return `<div class="recmenu" role="dialog" aria-label="${nombre}: qué podés hacer">${cabeza}
+      <section><h5>Banco: ${t} por 1</h5>${n >= t
+    ? `<div class="recbanco">${RES.filter(q => q !== r).map(q => `<button data-a="recbanco" data-v="${r}:${q}" title="Cambiar ${t} de ${min} por 1 de ${RES_INFO[q].nombre.toLowerCase()}" aria-label="Cambiar ${t} de ${min} por 1 de ${RES_INFO[q].nombre.toLowerCase()}">${icono(q)}<small>${RES_INFO[q].nombre}</small></button>`).join('')}</div>`
+    : `<p>Te ${t - n === 1 ? 'falta 1' : `faltan ${t - n}`} de ${min} para cambiar.</p>`}</section>
+      <section><h5>Rivales</h5><div class="recfila">${n ? `<button data-a="recrival" data-v="da:${r}"><b>Ofrecer</b></button>` : ''}<button data-a="recrival" data-v="rec:${r}"><b>Pedir</b></button></div></section>
+      ${usos.length ? `<section><h5>Sirve para comprar</h5><div class="recfila">${usos.map(([q, nom]) => `<button data-a="${q === 'carta' ? 'carta' : 'modo'}" data-v="${q}" class="${p[q] ? 'listo' : ''}" ${p[q] ? '' : 'disabled'} title="${p[q] ? `Comprar: ${nom}` : 'Todavía no te alcanza o no tenés dónde ponerlo'}"><b>${nom}</b></button>`).join('')}</div></section>` : ''}</div>`;
+  }
+  // El menú se apoya justo arriba de su naipe, sin salirse de la pantalla.
+  function ubicarMenu() {
+    const m = $('panel').querySelector('.recmenu'), n = $('panel').querySelector('.contip.abierto');
+    if (!m || !n) return;
+    const p = $('panel').getBoundingClientRect(), c = n.getBoundingClientRect(), w = m.offsetWidth;
+    m.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, c.left + c.width / 2 - w / 2)) - p.left - $('panel').clientLeft}px`;
+    m.style.bottom = `${p.bottom - c.top + 12 - $('panel').clientTop}px`;
+  }
+  addEventListener('resize', ubicarMenu);
 
   function desarrolloHtml(yo) {
     const grupos = {};
@@ -1308,7 +1371,7 @@ export function crearUI(h) {
   function pintarDemo() {
     const de = [e, ctx, YO, aviso];
     e = demo; YO = 0; aviso = '';
-    ctx = { yo: 0, modo: null, tiro: ultimoTiro, pista: 'Construí, comprá o jugá una carta, comerciá o terminá el turno.', puede: { comercio: true, terminar: true, camino: true, aldea: true, carta: true }, jugables: ['explorador'], reloj: null };
+    ctx = { yo: 0, modo: null, pista: 'Construí, comprá o jugá una carta, comerciá o terminá el turno.', puede: { comercio: true, terminar: true, camino: true, aldea: true, carta: true }, jugables: ['explorador'], reloj: null };
     try { ponerPantalla(as.disp); pintarJugadores(); pintarPanel(); } finally { [e, ctx, YO, aviso] = de; }
   }
   function verDemo() {
@@ -1325,12 +1388,20 @@ export function crearUI(h) {
     ponerPantalla();
   }
 
+  // Tirar es lo único que hay que hacer al empezar el turno: el botón va en el medio y no se redibuja mientras espera.
+  function pintarCentro() {
+    const el = $('centro'), si = !demo && ctx.puede.tirar;
+    if (!!el.innerHTML === !!si) return;
+    el.innerHTML = si ? `<button class="principal" data-a="tirar"><i>${BOTON.dados}</i><b>Tirar dados</b></button>` : '';
+  }
+
   function pintarPanel() {
+    pintarCentro();
+    if (panelMin || demo || ctx.modo || e.fase === 'fin') recMenu = null;
+    const nadaMas = !demo && sinAcciones();
     const yo = e.jugadores[YO];
     const mano = manoHtml(yo, true);
     manoPrevia = { ...yo.res };
-    const rodar = ctx.tiro !== ultimoTiro;
-    ultimoTiro = ctx.tiro;
     const p = ctx.puede;
     const des = desarrolloHtml(yo);
     // Tus logros van con tus posesiones, al lado de los materiales.
@@ -1383,17 +1454,15 @@ export function crearUI(h) {
     if (panelMin) {
       panel.innerHTML = `${esquina}
         <div class="resumen">
-          <div class="dados chicos"><span>${e.dados[0]}</span><span>${e.dados[1]}</span></div>
-          <span class="pista">${aviso || ctx.pista}</span>
+          <span class="pista">${aviso || (nadaMas ? 'No te alcanza para nada más: terminá el turno.' : ctx.pista)}</span>
           ${misPuntos}
           <span class="minis">${RES.map(r => `<span>${icono(r)}<b>${yo.res[r]}</b></span>`).join('')}</span>
-          ${p.tirar ? '<button class="principal" data-a="tirar"><b>Tirar dados</b></button>' : ''}
-          ${p.terminar ? '<button class="principal" data-a="terminar"><b>Terminar turno</b></button>' : ''}
+          ${p.terminar ? `<button class="principal${nadaMas ? ' toca' : ''}" data-a="terminar"><b>Terminar turno</b></button>` : ''}
         </div>`;
       return;
     }
-    panel.innerHTML = `${esquina}
-      <div class="pista">${aviso || ctx.pista}</div>
+    panel.innerHTML = `${esquina}${recMenu ? menuRecurso(recMenu) : ''}
+      <div class="pista">${aviso || (nadaMas ? 'No te alcanza para nada más: terminá el turno.' : ctx.pista)}</div>
       <div class="manofila">
         ${misPuntos}
         <span class="totalmano${totalRes(yo) > LIMITE_MANO ? ' rojo' : ''}" title="Recursos que tenés en la mano${totalRes(yo) > LIMITE_MANO ? `: más de ${LIMITE_MANO}. Si sale un 7 perdés ${Math.floor(totalRes(yo) / 2)}` : `. Con más de ${LIMITE_MANO}, un 7 te hace perder la mitad`}">${GL.mano}<b>${totalRes(yo)}</b></span>
@@ -1403,13 +1472,12 @@ export function crearUI(h) {
         </table>
       </div>
       <div class="fila">
-        <div class="dados${rodar ? ' rodar' : ''}"><span>${e.dados[0]}</span><span>${e.dados[1]}</span></div>
-        <button class="principal conico" data-a="tirar" ${p.tirar ? '' : 'disabled'}><i class="icb">${BOTON.dados}</i><b>Tirar dados</b></button>
         <button data-a="construir" class="conico ${ctx.modo ? 'on' : algo ? 'listo' : ''}" ${algo || ctx.modo ? '' : 'disabled'}>
           <i class="icb">${BOTON.comprar}</i><b>${ctx.modo ? `Colocando: ${nombreModo}` : 'Comprar'}</b><span class="costo">${ctx.modo ? 'tocá para cancelar' : 'camino, pueblo, ciudad o carta'}</span></button>
         <button class="conico" data-a="comercio" ${p.comercio ? '' : 'disabled'}><i class="icb">${BOTON.comerciar}</i><b>Comerciar</b><span class="costo">banco o rivales</span></button>
-        <button class="principal" data-a="terminar" ${p.terminar ? '' : 'disabled'}><b>Terminar turno</b></button>
+        <button class="principal${nadaMas ? ' toca' : ''}" data-a="terminar" ${p.terminar ? '' : 'disabled'}><b>Terminar turno</b></button>
       </div>`;
+    ubicarMenu();
   }
 
   // Portada: la ilustración del imperio elegido ocupa la pantalla. Abajo se elige entre todos; a la derecha cuelga
@@ -1538,15 +1606,15 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['logros', 'Logros animados'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['propuestas', 'Propuestas']];
-    const barra = `<div class="barra abarra">
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['logros', 'Logros animados'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['fichas', 'Fichas de números'], ['sonidos', 'Sonidos'], ['propuestas', 'Propuestas']];
+    const barra = `<div class="barra abarra ${as.min && as.pag === 'mares' && as.fase != null ? 'solo' : ''}">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
         <button class="principal" data-a="assets" data-v="no"><b>Volver</b></button>
       </div>`;
-    const panel = (titulo, cuerpo, { extra = '', clase = '' } = {}) => `<div class="apanel ${clase} ${as.min ? 'min' : ''}">
+    const panel = (titulo, cuerpo, { extra = '', clase = '', fijo = '' } = {}) => `<div class="apanel ${clase} ${as.min ? 'min' : ''}">
         <div class="acab"><h3>${titulo}</h3>${as.min ? '' : extra}<button class="aminimo" data-a="assetsmin">${as.min ? 'Mostrar' : 'Minimizar'}</button></div>
-        ${as.min ? '' : `<div class="rollo">${cuerpo}</div>`}
+        ${as.min ? fijo : `<div class="rollo">${cuerpo}</div>`}
       </div>`;
     const chips = (accion, lista, on) => `<div class="achips">${lista.map(([k, n]) => `<button class="${on === k ? 'on' : ''}" data-a="${accion}" data-v="${k}">${n}</button>`).join('')}</div>`;
     if (as.pag === 'sonidos') {
@@ -1564,7 +1632,7 @@ export function crearUI(h) {
           <div class="achips">${n ? `<button class="on" data-a="sonprobar" data-v="${n}" title="${n}.mp3">En la partida</button>` : g.id === 'dado' ? '' : '<span>Falta</span>'}${hoy(g) ? `<button data-a="sonprobar" data-v="${hoy(g)}" title="El del material, sin skin">Original</button>` : ''}${n ? editar(n) : ''}</div>${nuevos.map(([a, nombre], i) => `<div class="achips"><button data-a="sonprobar" data-v="${a}" title="${a}.mp3">${i + 1}. ${nombre}</button>${editar(a)}</div>`).join('')}</article>`;
       }).join('')}</div></section>`).join('');
       const alConstruir = Object.entries(CIVS).map(([k, c]) => `<div class="sonciv"><b style="--c:${c.color}">${c.nombre}</b>${chips('sonprobar', TIPOS.map(([t, n]) => [`nacer-${k}-${t}`, n]), null)}</div>${TIPOS.filter(([t]) => NACER_PROPUESTOS[`${k}-${t}`]).map(([t, n]) => `<div class="sonciv otros"><b>${n}: opciones</b>${chips('sonprobar', NACER_PROPUESTOS[`${k}-${t}`].map(([a, nombre], i) => [a, `${i + 1}. ${nombre}`]), null)}</div>`).join('')}`).join('');
-      const nuevos = [['musica/menu', 'Música del menú'], ['musica/fondo', 'Partida 1'], ['musica/partida2', 'Partida 2'], ['musica/final', 'Alguien por ganar'], ['inicio', 'Empieza la partida'], ['saqueo', 'Saqueo'], ['alerta', 'A un punto de ganar'], ['vitoreo', 'Festejo al ganar'], ['descubrir', 'Descubrir una carta'], ['monumento', 'Descubrir un monumento']];
+      const nuevos = [['musica/menu', 'Música del menú'], ['musica/fondo', 'Partida 1'], ['musica/partida2', 'Partida 2'], ['musica/final', 'Alguien por ganar'], ['musica/espacio', 'Mapas del espacio'], ['musica/sueno', 'La gran tortuga'], ['inicio', 'Empieza la partida'], ['saqueo', 'Saqueo'], ['alerta', 'A un punto de ganar'], ['vitoreo', 'Festejo al ganar'], ['descubrir', 'Descubrir una carta'], ['monumento', 'Descubrir un monumento']];
       return barra + panel('Sonidos', `<section class="songrupo"><h4>Música y momentos</h4>${chips('sonprobar', nuevos, null)}</section><section class="songrupo"><h4>Al construir</h4><p class="anota">Para oírlos junto con la animación, andá a la pestaña "Construir".</p>${alConstruir}</section><h4>Skins</h4><p class="anota">${hechos} de ${total} con sonido propio${propuestos ? `. Hay ${propuestos} opciones nuevas para elegir (borde punteado)` : ''}. En la partida suenan al tocar la casilla o la amenaza. "Original" es el que suena sin skin. Tocar el mismo otra vez lo corta.${import.meta.env.DEV ? ' "Editar" lo abre en el editor de pistas.' : ''}</p>${cuerpo}`, { clase: 'alto', extra: '<button data-a="sonprobar" data-v="">Cortar</button>' });
     }
     if (as.pag === 'marcos') {
@@ -1604,10 +1672,27 @@ export function crearUI(h) {
         <p class="anota">${d[2]}</p>
         <p class="anota solocel">En el celular la pantalla ya tiene su propio diseño y esto no la cambia.</p></div>`);
     }
+    if (as.pag === 'fichas') {
+      const d = FICHAS[as.ficha];
+      return barra + panel('Fichas de números', `${chips('fichaver', [['todas', 'Todas'], ['actual', 'La de siempre'], ...Object.keys(FICHAS).map(k => [k, FICHAS[k].material])], as.ficha)}
+        ${as.ficha === 'todas' ? '' : chips('fichafoco', [['isla', 'Isla entera'], ['cerca', 'De cerca']], as.fichafoco)}
+        <p class="anota">${d ? `<b>${d.material}, para ${CIVS[as.ficha].nombre}.</b> ${d.nota}` : as.ficha === 'todas' ? 'Un material por imperio, en grande. El número va tallado y oscuro en todas, y tallado en rojo en el 6 y el 8. Los puntos de abajo se mantienen. Tocá una para verla en una isla. En las partidas siguen las de siempre hasta que las apruebes.' : 'La ficha que se usa hoy en las partidas, para comparar sobre la misma isla.'}</p>`);
+    }
     if (as.pag === 'mares') {
       const d = MARES.find(x => x.id === as.mar);
+      // Lo que pasa en cada mapa, por partes. En los que todavía no tienen se dice dónde ver las que ya están.
+      const fases = !d ? ['El chorro', 'Un tentáculo', 'Hunde un barco', 'El kraken entero'] : d.fases && d.fases.map(f => f[0]);
+      const secuencia = fases ? `<h4>${d ? TITULOS[d.id] || 'El fin del planeta' : 'El kraken'}, por fases</h4><div class="achips fases">${fases.map((n, i) => `<button class="${as.fase === i ? 'on' : ''}" data-a="fasever" data-v="${i}">Fase ${i + 1} <small>${n}</small></button>`).join('')}</div>`
+        : '<p class="anota">Este mapa todavía no tiene su secuencia. Ya la tienen El de siempre, Agujero negro y Espacio abierto.</p>';
+      // Qué canción suena en cada mapa. La de este ya suena de fondo; el botón la pone fuerte y desde el principio.
+      const mus = sonido.musica.deMapa(as.mar), TEMAS = { fondo: 'Partida 1', partida2: 'Partida 2', espacio: 'Espacio', sueno: 'Sueño de la tortuga' };
+      const propias = MARES.filter(x => sonido.musica.deMapa(x.id).propia).map(x => x.nombre);
+      const musica = `<h4>Música de este mapa</h4><div class="achips fases">${mus.temas.map(t => `<button class="${as.tema === t ? 'on' : ''}" data-a="temaver" data-v="${t}" aria-pressed="${as.tema === t}">${as.tema === t ? 'Parar' : 'Escuchar'} <small>${TEMAS[t] || t}</small></button>`).join('')}</div>
+        <p class="anota">${mus.propia ? '<b>Tiene música propia.</b>' : '<b>No tiene música propia:</b> suenan las dos canciones de siempre, una después de la otra.'} Con música propia están ${propias.join(', ').replace(/, ([^,]*)$/, ' y $1')}.${sonido.musica.apagada ? ' Ahora tenés la música apagada, pero con el botón se escucha igual.' : ''}</p>`;
       return barra + panel('Mares alternativos', `${chips('marver', [['actual', 'El de siempre'], ...MARES.map(x => [x.id, x.nombre])], as.mar)}
-        <p class="anota">${d ? `<b>${d.nombre}.</b> ${d.nota}` : 'El mar que se usa hoy en las partidas, para comparar.'} Girá y acercate para ver las naves de los puertos.</p>${d ? '' : '<p class="anota"><b>El kraken.</b> En la partida aparece cada tanto y cada vez muestra un poco más, en este orden. Tocá una para verla ya.</p><div class="achips">' + ['1. El chorro', '2. Un tentáculo', '3. Hunde un barco', '4. El kraken entero'].map((n, i) => `<button data-a="krakenver" data-v="${i}">${n}</button>`).join('') + '</div>'}`);
+        ${secuencia}
+        ${musica}
+        <p class="anota">${d ? `<b>${d.nombre}.</b> ${d.nota}` : 'El mar que se usa hoy en las partidas, para comparar.'} Girá y acercate para ver las naves de los puertos.</p>`, { fijo: fases ? secuencia : '' });
     }
     if (as.pag === 'propuestas') {
       const lista = PROPUESTAS.filter(g => as.prop === 'todas' || g.id === as.prop);
@@ -1622,7 +1707,7 @@ export function crearUI(h) {
         <p class="anota">${hz === id ? `<b>${tabla[hc].nombre}.</b> ${tabla[hc].nota} Tocalo de nuevo para repetirla.` : `<b>${HAZANAS[id].nombre}.</b> ${HAZANAS[id].nota} Elegí un imperio para ver la suya.`}</p>
         <p class="anota"><b>Otras propuestas</b>, solo para mirar:</p>${chips('hazana', Object.entries(HAZANAS).filter(([k, x]) => x.clave === clave && k !== id).map(([k, x]) => [k, x.nombre]), as.hazana)}
         ${hz !== id && HAZANAS[hz] && HAZANAS[hz].clave === clave ? `<p class="anota"><b>${HAZANAS[hz].nombre}.</b> ${HAZANAS[hz].nota}</p>` : ''}`;
-      return barra + panel('Logros animados', `<h4>Mayor Ejército: en las partidas</h4>${grupo('ejercito', 'marcha', HUESTES)}
+      return barra + panel('Logros animados', `<p class="anota"><b>Sonidos nuevos para revisar.</b> Cada imperio tiene ahora su llamada, su paso, su golpe de escudos y su montura en la marcha, y su propia voz en la ola. Prendé los efectos y tocá un imperio.</p><h4>Mayor Ejército: en las partidas</h4>${grupo('ejercito', 'marcha', HUESTES)}
         <h4>Mayor Puerto: en las partidas</h4>${grupo('puerto', 'ola', MAREAS)}
         <h4>Mayor Ruta Comercial</h4>${chips('rutaciv', Object.keys(CORREDORES).map(k => [k, CIVS[k].nombre]), as.ruta)}
         <p class="anota"><b>${d.nombre}.</b> ${d.nota}</p>
@@ -2324,7 +2409,7 @@ export function crearUI(h) {
     faltaEscena: () => momentos.falta(),
     enCola: () => momentos.enCola(),
     // Al arrancar otra partida no queda nada de la anterior.
-    limpiar() { momentos.limpiar(); colaLogros.length = 0; turnoLogro++; $('logro').className = ''; $('logro').innerHTML = ''; $('avisos').innerHTML = ''; desdeRobo = null; jugAbierta = null; },
+    limpiar() { momentos.limpiar(); colaLogros.length = 0; turnoLogro++; $('logro').className = ''; $('logro').innerHTML = ''; $('avisos').innerHTML = ''; $('centro').innerHTML = ''; recMenu = null; desdeRobo = null; jugAbierta = null; },
     // Robo: todos ven quién a quién. Qué carta es, solo quien roba y quien la pierde.
     // practica: el estado del tutorial, donde quien mira es siempre el primero.
     robo(r, practica = null) {

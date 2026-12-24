@@ -1023,9 +1023,10 @@ function montana(g, rnd) {
   const tonos = [0x7f868d, 0x6c7379, 0x8f969c];
   const nieve = M(0xf4f6f8);
   const picos = [[0.02, -0.27, 0.44, 0.8], [-0.4, -0.02, 0.25, 0.42], [0.42, -0.06, 0.23, 0.36], [-0.2, -0.5, 0.2, 0.5]];
+  let mayor;
   picos.forEach(([x, z, r, h], i) => {
-    const rot = rnd() * 3;
-    cono(g, r, h, 6, M(tonos[i % 3]), x, 0, z, rot);
+    const rot = rnd() * 3, cerro = cono(g, r, h, 6, M(tonos[i % 3]), x, 0, z, rot);
+    mayor ||= cerro;
     if (h > 0.4) cono(g, r * 0.38, h * 0.37, 6, nieve, x, h * 0.64, z, rot);
   });
   for (const [x, z] of lugares(6, rnd, { sep: 0.14, evitar: picos.map(([px, pz, pr]) => [px, pz, pr * 0.9]) })) {
@@ -1034,13 +1035,16 @@ function montana(g, rnd) {
     m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
   }
   // Piedras que se desprenden del pico mayor y ruedan por la ladera que mira al frente.
+  // Siguen al pico: junto a una ciudad se corre o se achica (ver despejar.js).
   const [px, pz, pr, ph] = picos[0];
   const rocas = [];
   for (let i = 0; i < 5; i++) {
     const m = poner(g, new THREE.DodecahedronGeometry(0.036 + rnd() * 0.02, 0), M(tonos[i % 3]), px, ph, pz);
+    m.userData.guiado = true;
     rocas.push({ m, ang: Math.PI * (0.12 + 0.76 * ((i + rnd() * 0.6) / 5)), dur: 2.6 + rnd() * 1.6, fase: rnd() * 1.6 });
   }
   g.userData.animar = (t, dt) => {
+    const { x: cx, z: cz } = mayor.position, s = mayor.scale.x;
     for (const r of rocas) {
       const u = (t / r.dur + r.fase) % 1.6;
       r.m.visible = u <= 1;
@@ -1048,7 +1052,7 @@ function montana(g, rnd) {
       const caida = u * u * 0.5 + u * 0.5;
       const d = caida * pr * 1.08;
       const y = ph * (1 - caida) + Math.abs(Math.sin(u * Math.PI * 5)) * 0.07 * (1 - u * 0.6) + 0.02;
-      r.m.position.set(px + Math.cos(r.ang) * d, y, pz + Math.sin(r.ang) * d);
+      r.m.position.set(cx + Math.cos(r.ang) * d * s, y * s, cz + Math.sin(r.ang) * d * s);
       r.m.rotation.x += dt * 9;
       r.m.rotation.z += dt * 6;
       r.m.scale.setScalar(Math.max(0.001, u < 0.08 ? u / 0.08 : u > 0.9 ? (1 - u) / 0.1 : 1));

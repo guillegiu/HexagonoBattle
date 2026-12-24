@@ -1,0 +1,14 @@
+{
+  "name": "Imperios del Hexágono",
+  "short_name": "Imperios",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "background_color": "#1c1812",
+  "theme_color": "#1c1812",
+  "icons": [
+    { "src": "/app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -117,13 +117,14 @@ export function verHazana(mundo, e, id, { pid = 0, civ = e.jugadores[pid].civ, c
   if (entrega) alistar(H.clave, civ);
   if (CALMO.matches) return espera + 400;
   const S = tablado(mundo, e, { civ, color, clave: H.clave, suena, pid, antes, colorAntes, entrega }), nace = performance.now() + espera;
+  suena('prepara', id);
   S.previo();
   const mover = H.crear(S, e);
   mundo.escena.add(S.g);
   S.g.visible = false;
   mundo.r.compileAsync(S.g, mundo.cam, mundo.escena).catch(() => {});
   const yo = {
-    quitar() { S.quitar(); if (mundo.ruta === yo) mundo.ruta = null; },
+    quitar() { suena('corta'); S.quitar(); if (mundo.ruta === yo) mundo.ruta = null; },
     cuadro(dt) {
       const t = (performance.now() - nace) / 1000;
       if (t < 0) return;
@@ -258,7 +259,7 @@ function marcha(S, e) {
       S.carta.position.addScaledVector(S.arr, ((1 - baja * baja) * 1.3 - 0.3 * (1 - tramo(t, 4.95, 5.4))) * S.alto2(CERCA));
       S.hoja.scale.y = Math.max(0.02, abre + Math.sin(abre * Math.PI) * 0.06); S.aura.material.opacity = 0.75 * abre;
       if (baja >= 1) S.carta.rotateZ(Math.sin((t - 4.8) * 34) * 0.03 * Math.exp(-(t - 4.8) * 5));
-      S.una(t, 4.8, 'clava', () => { S.suena('clava'); S.temblar(16); S.rociar(40, S.frente(2.2, 0, -0.2), { abre: 1.1, lugar: 0.25, tam: 0.5, color: [ORO, FOGON], vida: 0.7 }); });
+      S.una(t, 4.8, 'clava', () => { S.suena('planta'); S.temblar(16); S.rociar(40, S.frente(2.2, 0, -0.2), { abre: 1.1, lugar: 0.25, tam: 0.5, color: [ORO, FOGON], vida: 0.7 }); });
     }
   };
 }

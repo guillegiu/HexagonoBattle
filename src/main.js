@@ -33,27 +33,32 @@ const SONIDO_DE = { carta: 'jugarCarta', compra: 'carta' };
 const espera = ms => new Promise(r => setTimeout(r, ms));
 
 const mundo = new Mundo(document.getElementById('escena'));
+// Cada mapa puede tener su propia música de fondo.
+mundo.alCambiarMar = id => sonido.musica.mapa(id);
 // Un dado especial que saca un 1 despierta con su propio sonido, en todos los navegadores.
 mundo.dados.alDespertar = id => sonido.dadoUno(id);
 // Cuando el cerco de los bandidos cambia de casilla, suenan los bandidos en todos los navegadores.
 mundo.alBandidos = id => { if (id === 'actual') sonido.material('ladron'); };
-// La amenaza que tiene grabación suena solo con ella, al llegar. Las demás hacen su ruido hecho por código al mudarse.
+// La amenaza que tiene grabación suena solo con ella, desde que empieza a moverse. Las demás hacen su ruido hecho por código al mudarse.
 mundo.alMudar = (id, fase) => {
-  const propio = SONIDOS_SKIN.bandidos[id];
-  if (!propio) sonido.mudanza(id, fase);
-  else if (fase === 'entra') sonido.material('ladron', propio);
+  if (!SONIDOS_SKIN.bandidos[id]) sonido.mudanza(id, fase);
+  else if (fase === 'sale') sonido.mudarGrabado(id);
 };
 // Suena una casilla o la amenaza ('bandidos') con la skin que se ve en esta pantalla.
 function sonarSkin(grupo) {
   const v = skinDe(mundo.skins, grupo);
   sonido.material(grupo === 'bandidos' ? 'ladron' : TERRENOS[grupo].res || 'desierto', v && (SONIDOS_SKIN[grupo] || {})[v.id]);
 }
+let seguirJugadas = true;
+try { seguirJugadas = localStorage.getItem('imperios-seguir') !== 'no'; } catch { /* sin almacenamiento */ }
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 // Cada navegador hace sonar lo que ve construirse: la aparición de su imperio o, si cae, el golpe.
 // En Assets se puede oír la animación con otro sonido, sin cambiar el de las partidas.
 const muestraNace = {};
 mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dura, muestraNace.estado === mundo.estado && muestraNace.tipo === tipo ? muestraNace.sonido : null); else sonido[tipo === 'aldea' ? 'pueblo' : tipo](); };
 // En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
+mundo.jugando = () => !!e;
+mundo.alCataclismo = (que, pedida) => { if (e || pedida) (mundo.otroMar && mundo.otroMar.planeta ? sonido.planeta : sonido.secuencia)(que); };
 mundo.oceano.alSonar = que => { const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
 // La ruta más larga recorriéndose en el mapa. Si trae el logro, el nombre y la cantidad salen en la carta.
 mundo.alRuta = (p, n, entrega) => {
@@ -112,6 +117,13 @@ const ui = crearUI({
   cambiarFondo,
   // Marca en el mapa todo lo del jugador de este navegador y lleva la vista ahí.
   pasear: si => mundo.pasear(si),
+  // La vista que va a cada jugada y vuelve: se puede apagar desde Información.
+  siguiendo: () => seguirJugadas,
+  seguir() {
+    seguirJugadas = !seguirJugadas;
+    mundo.acompana = seguirJugadas && !calmo.matches;
+    try { localStorage.setItem('imperios-seguir', seguirJugadas ? 'si' : 'no'); } catch { /* sin almacenamiento */ }
+  },
   ubicar: () => { if (!e) return; inspeccionar({ clase: 'jugador', id: YO }); mundo.enfocarJugador(e, YO); },
   fotoCasilla: id => mundo.fotoCasilla(id),
   fotoPuerto: id => mundo.fotoPuerto(id),
@@ -132,7 +144,7 @@ const guia = crearGuia(raizUI, {
 });
 mundo.alMoverVista = como => { pistaCursor.quitar(); guia.vista(como); };
 // Tocar en el mapa lo mismo que ya está abierto lo cierra.
-mundo.alInspeccionar = sel => inspeccionar(sel && visto && sel.clase === visto.clase && sel.id === visto.id ? null : sel);
+mundo.alInspeccionar = sel => (!sel && !visto ? null : inspeccionar(sel && visto && sel.clase === visto.clase && sel.id === visto.id ? null : sel));
 // Mientras se elige adónde van los bandidos, el cartel cuenta a quién frena la casilla que se mira.
 mundo.alMirarCasilla = (id, tocada) => { if (e) ui.previaBandidos(id, tocada); };
 mundo.alMuestra = id => ui.muestraElegida(id);
@@ -154,6 +166,8 @@ function fondo() {
 
 // Muestrario de piezas para revisar cómo quedaron.
 function assets(abrir) {
+  // Después de mirar una fase, la vista vuelve a la isla.
+  if (!abrir && mundo.miraFase) { mundo.miraFase = false; mundo.camaraInicial(); }
   cortarDemoRuta();
   if (!abrir) return fondo();
   mundo.girarSolo(false);
@@ -196,10 +210,18 @@ function muestra(que, v) {
   }
   else if (que === 'mar') {
     if (v.nueva) { mundo.girarSolo(false); mundo.construir(partidaPorGanar('egipto').e); mundo.camaraInicial(); }
-    const lejos = mundo.otroMar && mundo.otroMar.vista;
+    const lejos = (mundo.otroMar && mundo.otroMar.vista) || mundo.miraFase;
+    mundo.miraFase = false;
     mundo.cambiarMar(v.id === 'actual' ? null : v.id);
     // Hay mares que se entienden de lejos, como la tortuga: la vista se aleja, y vuelve al salir.
     if (mundo.otroMar && mundo.otroMar.vista) mundo.mirarDesde(...mundo.otroMar.vista); else if (lejos) mundo.camaraInicial();
+  }
+  else if (que === 'fichas') mundo.galeriaFichas();
+  else if (que === 'fichaisla') {
+    // La misma isla para todas, así se comparan: se arma solo al entrar.
+    if (v.nueva) { mundo.girarSolo(false); mundo.construir(partidaPorGanar('egipto').e); }
+    mundo.cambiarFichas(v.civ);
+    if (v.mirar) { if (v.foco === 'cerca') mundo.mirarPunto({ x: 0, z: 0.4 }, 5); else mundo.camaraInicial(); }
   }
   else if (que === 'pantalla') {
     // Partida de muestra a medio jugar, para ver cómo queda la pantalla: la mano y las cartas de un turno común.
@@ -210,6 +232,7 @@ function muestra(que, v) {
     g.cartas = [{ tipo: Object.keys(CARTAS)[0], turno: 0 }, { tipo: 'monumento', turno: 0 }];
     return Object.assign(d, { turno: 9, dados: [3, 5] });
   }
+  else if (que === 'fasemapa') mundo.verFase(v);
   else if (que === 'kraken') mundo.oceano.llamar('kraken', mundo.cam, v);
   else if (que === 'aparicion') probarAparicion(v);
   else if (que === 'ruta') probarRuta(v);
@@ -500,7 +523,8 @@ function cambiarFondo(id, paraTodos) {
   for (const p of e.jugadores) if (p.id === YO || paraTodos) p.skins = skinsDe({ ...(p.skins || {}), mar: id });
   refrescar();
 }
-function armarMapa() { sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); }
+// La cámara viene paseando por el fondo del menú: al empezar se centra, como con el botón Centrar.
+function armarMapa() { sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); mundo.camaraInicial(); }
 
 function nueva() {
   reiniciar();

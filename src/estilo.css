@@ -388,7 +388,6 @@ button.naipe:not(.des):hover { transform: translateY(-6px); background: linear-g
   width: 38px; height: 38px; border-radius: 8px; background: #f6ecd2; color: #2c241a;
   display: grid; place-items: center; font: bold 20px Georgia, serif; box-shadow: inset 0 -3px 0 #cdbf9b;
 }
-.dados.rodar span { animation: rodar 0.5s; }
 @keyframes rodar { 0% { transform: rotate(-200deg) scale(0.4); } 70% { transform: rotate(15deg) scale(1.15); } 100% { transform: none; } }
 
 #capa { position: absolute; inset: 0; display: none; place-items: center; background: rgba(12, 16, 22, 0.45); }
@@ -759,7 +758,7 @@ button.peligro:hover:not(:disabled) { background: #8a352b; border-color: #ff9c8f
   position: absolute; top: 0; left: 0; font: 700 9.5px/1 system-ui, sans-serif; font-style: normal; letter-spacing: 1px; text-transform: uppercase;
   background: #f6d98a; color: #2c241a; padding: 3px 7px; border-radius: 0 0 8px 0; z-index: 1;
 }
-#turno { position: absolute; inset: 0; display: none; place-items: center; pointer-events: none !important; z-index: 38; }
+#turno { position: absolute; inset: 0; display: none; place-items: center; padding-bottom: 34vh; pointer-events: none !important; z-index: 38; }
 #turno.visible { display: grid; }
 #turno > div {
   display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 64px 22px; border-radius: 18px;
@@ -826,7 +825,6 @@ button.peligro:hover:not(:disabled) { background: #8a352b; border-color: #ff9c8f
 #panel .resumen .minis { display: inline-flex; gap: 9px; font: 600 14px Georgia, serif; }
 #panel .resumen .minis span { display: inline-flex; align-items: center; gap: 2px; }
 #panel .resumen button { padding: 6px 12px; }
-.dados.chicos span { transform: scale(0.72); margin: -5px -4px; }
 .fila button.listo { border-color: #e0b040; box-shadow: 0 0 10px rgba(246, 217, 138, 0.45); }
 
 /* Modal de construcción: piezas girando en 3D. */
@@ -971,8 +969,6 @@ html, body { height: 100dvh; }
   #panel .mano .tip { position: fixed; left: 8px; right: 8px; bottom: auto; top: calc(92px + env(safe-area-inset-top)); width: auto; transform: none; }
   #panel .mano .tip .lamina { max-height: 26vh; object-fit: cover; }
   #panel .fila { flex-wrap: nowrap; gap: 5px; }
-  #panel .fila .dados { flex: none; gap: 3px; }
-  #panel .fila .dados span { width: 28px; height: 28px; border-radius: 6px; font-size: 16px; }
   #panel .fila button, #panel .fila button.conico { flex: 1 1 0; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 2px; font-size: 11px; line-height: 1.1; text-align: center; }
   #panel .fila button.conico .icb { width: 24px; height: 24px; }
   #panel .fila button .costo { display: none; }
@@ -1172,6 +1168,13 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .apags button, .achips button, .acab button { padding: 6px 11px; font-size: 13.5px; min-height: 0; }
 .apags button.on, .achips button.on { background: #f6d98a; color: #2c241a; border-color: #f6d98a; }
 .achips small { opacity: 0.7; font-size: 11px; }
+/* Fases de lo que pasa en cada mapa: con el panel minimizado quedan a mano, sin el nombre. */
+.apanel .rollo > h4 { margin: 14px 0 8px; }
+.achips.fases button { min-height: 40px; }
+.apanel.min > h4, .abarra.solo .apags { display: none; }
+.apanel.min .achips.fases { margin-top: 8px; }
+.apanel.min .achips.fases button { flex: 1; min-height: 44px; padding: 6px 4px; }
+.apanel.min .achips.fases small { display: none; }
 .apanel { align-self: end; display: flex; flex-direction: column; box-sizing: border-box; width: max-content; max-width: min(1040px, calc(100vw - 24px)); max-height: 100%; margin-bottom: 0; padding: 10px 14px; background: rgba(28, 24, 18, 0.93); border: 1px solid #6b5a3c; border-bottom: 0; border-radius: 12px 12px 0 0; }
 .apanel.alto { width: min(1040px, calc(100vw - 24px)); max-height: calc(100% - 12px); }
 .apanel.alto.min { width: max-content; }
@@ -1672,7 +1675,7 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 #panel .trofeos .ejercito > b { font: bold 16px Georgia, serif; color: #f6d98a; }
 #panel .trofeos .ejercito svg { width: 18px; height: 18px; }
 #panel .trofeos.cerrada .ejercito { border-radius: 9px 9px 0 0; border-bottom: none; }
-#panel .trofeos.abierta .ejercito { align-self: flex-end; }
+#panel .trofeos.abierta .ejercito { align-self: center; }
 .sellos { display: inline-flex; align-items: center; align-self: center; height: auto; min-height: 0; padding: 0 0 0 4px; border: none; background: none; box-shadow: none; cursor: pointer; }
 .sellos .sello { width: 34px; height: 34px; border-width: 2px; flex: none; } .sellos .sello + .sello { margin-left: -13px; }
 .sellos .sello svg { width: 100%; height: 100%; }

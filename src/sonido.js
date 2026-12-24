@@ -11,6 +11,11 @@ const VOLUMEN = 0.55;
 // Música de fondo: archivos de public/musica. Cada momento tiene su lista y las pistas se cruzan de a poco.
 // Tiene su propio volumen y su propio apagado.
 const LISTAS = { menu: ['menu'], partida: ['fondo', 'partida2'], final: ['final'] };
+// Música propia de algunos mapas (los mares de mares.js). Reemplaza a la de la partida; cuando alguien está por ganar suena la tensa de siempre.
+const ESPACIO = ['espacio'], DE_MAPA = { espacio: ESPACIO, galaxia: ESPACIO, tortuga: ['sueno'] };
+let mapa = null, cambioMapa = 0, enMares = false;
+// En Assets > Mares suena lo mismo que sonaría en una partida en ese mapa.
+const listaActual = () => (enMares || momento !== 'final') && DE_MAPA[mapa] || LISTAS[enMares ? 'partida' : momento];
 const CRUCE = 3;
 // Volumen con el que se emparejaron los temas de los imperios: siguen al control de la música.
 const NORMAL = 0.35;
@@ -31,13 +36,13 @@ const volTema = v => (musicaOff ? 0 : Math.min(1, v * musicaVol / NORMAL));
 let momento = 'menu', sonando = null, saliendo = [], latido = 0, antes = 0, baja = 1;
 const bajas = new Set();
 function siguiente() {
-  const lista = LISTAS[momento], i = sonando ? lista.indexOf(sonando.nombre) : -1;
+  const lista = listaActual(), i = sonando ? lista.indexOf(sonando.nombre) : -1;
   const nombre = i >= 0 ? lista[(i + 1) % lista.length] : lista[Math.floor(Math.random() * lista.length)];
   if (sonando) saliendo.push(sonando);
   const a = new Audio(`/musica/${nombre}.mp3`);
   a.addEventListener('ended', () => { if (sonando && sonando.a === a) siguiente(); });
   // La primera arranca a su volumen; las que siguen entran mientras se va la anterior.
-  sonando = { a, nombre, momento, nivel: sonando ? 0 : 1 };
+  sonando = { a, nombre, lista, nivel: sonando ? 0 : 1 };
   a.volume = musicaVol * baja * sonando.nivel;
   a.play().catch(() => {});
 }
@@ -67,7 +72,7 @@ function sonarMusica() {
     return;
   }
   if (!latido) { antes = performance.now(); latido = setInterval(pulso, 60); }
-  if (!sonando || sonando.momento !== momento) siguiente();
+  if (!sonando || sonando.lista !== listaActual()) siguiente();
   else if (sonando.a.paused && !sonando.a.ended) sonando.a.play().catch(() => {});
 }
 
@@ -79,6 +84,20 @@ const musica = {
   momento(m) {
     if (m === momento) return;
     momento = m;
+    if (latido) sonarMusica();
+  },
+  // En qué mapa se está: null es el mar de siempre. Espera un instante, porque al armar una partida el mar se saca y se pone.
+  mapa(id) {
+    mapa = id;
+    cortarPlaneta();
+    clearTimeout(cambioMapa);
+    cambioMapa = setTimeout(() => { if (latido) sonarMusica(); }, 60);
+  },
+  // Las canciones que le tocan a un mapa en la partida, y si son propias o las de siempre.
+  deMapa: id => ({ propia: !!DE_MAPA[id], temas: DE_MAPA[id] || LISTAS.partida }),
+  mares(si) {
+    if (enMares === si) return;
+    enMares = si;
     if (latido) sonarMusica();
   },
   fijar(v) {
@@ -192,6 +211,9 @@ function oleaje() {
   lfo.start();
 }
 
+// Si se cambia de fase o de mapa, lo que venía sonando del planeta se corta.
+const deSecuencia = new Set(['planeta-carga', 'planeta-explota']);
+function cortarPlaneta() { for (const n of deSecuencia) if (deHazana.has(n)) deHazana.get(n).pause(); }
 const con = fn => (...a) => { if (ctx && !callado) fn(...a); };
 
 // Efectos grabados de public/sonidos. Si el archivo falta, no suena nada.
@@ -200,6 +222,17 @@ function archivo(nombre, vol = 0.5) {
   if (callado) return;
   const a = grabados[nombre] || (grabados[nombre] = new Audio(`/sonidos/${nombre}.mp3`));
   a.volume = volEfecto(vol);
+  a.currentTime = 0;
+  a.play().catch(() => {});
+}
+// Las grabaciones de las dos escenas de logro, de cada imperio. Se bajan antes de empezar, para que cada una entre justo, y se cortan juntas si la escena se corta.
+const deHazana = new Map();
+const tomaDe = n => deHazana.get(n) || deHazana.set(n, Object.assign(new Audio(`/sonidos/${n.split('#')[0]}.mp3`), { preload: 'auto' })).get(n);
+function toma(nombre, vol, ritmo = 1) {
+  const a = tomaDe(nombre);
+  a.volume = volEfecto(vol);
+  a.preservesPitch = false;
+  a.playbackRate = ritmo;
   a.currentTime = 0;
   a.play().catch(() => {});
 }
@@ -226,7 +259,8 @@ function puerto() {
   }, 5000);
 }
 // propio: el sonido de la skin que tiene puesta esa casilla o amenaza, si tiene uno.
-function material(r, propio = null) {
+// desde: segundos que se saltean al principio; hasta: cuándo empieza a apagarse, en milisegundos.
+function material(r, propio = null, { desde = 0, hasta = propio ? 3600 : 3000 } = {}) {
   if (callado) return;
   const turno = ++turnoAmbiente;
   if (ambiente) ambiente.pause();
@@ -234,6 +268,7 @@ function material(r, propio = null) {
   const a = ambiente = new Audio(`/sonidos/${propio || 'res-' + r}.mp3`);
   // La arcilla está grabada más baja que el resto: suena al doble.
   a.volume = volEfecto(propio ? (FUERTES.has(propio) ? 0.5 : 0.9) : r === 'arcilla' ? 1 : 0.5);
+  if (desde) a.currentTime = desde;
   a.play().catch(() => {});
   // El del trigo es muy corto (menos de un segundo): suena dos veces seguidas.
   if (r === 'grano' && !propio) {
@@ -248,7 +283,7 @@ function material(r, propio = null) {
       if (turno !== turnoAmbiente || a.volume <= 0.05) { a.pause(); clearInterval(baja); return; }
       a.volume = Math.max(0, a.volume - 0.05);
     }, 60);
-  }, propio ? 3600 : 3000);
+  }, hasta);
 }
 // Baja la música un rato para que se luzca otro sonido. Devuelve cómo soltarla antes de tiempo.
 function bajarMusica(seg, nivel = 0.25) {
@@ -319,20 +354,24 @@ export const SONIDOS_SKIN = {
   montana: hexes('cristales volcan mina glaciar'),
   desierto: hexes('agujero movedizas oasis ovni gusano'),
   // Suenan cuando sale un 1 y la figura despierta.
-  dado: Object.fromEntries('muertos orcos elfos egipto roma china maya india halloween cerezo lava hielo'.split(' ').map(id => [id, 'dado-' + id])),
+  dado: { muertos: 'dado-muertos-risa', ...Object.fromEntries('orcos elfos egipto roma china maya india halloween cerezo lava hielo'.split(' ').map(id => [id, 'dado-' + id])) },
   bandidos: { dragon: 'bandido-dragon', tormenta: 'bandido-tormenta', tornado: 'bandido-tornado', helada: 'bandido-helada', goblins: 'bandido-goblins', incendio: 'bandido-incendio', toxica: 'bandido-toxica', aranas: 'bandido-aranas', lobos: 'bandido-lobos', selva: 'bandido-selva' },
 };
 // Las que esperan revisión en Assets: varias por skin, cada una con su archivo y su nombre. La elegida pasa a la lista de arriba.
 // Por ejemplo: { bandidos: { tornado: [['bandido-tornado-2', 'Rugido grave']] } }.
-export const SONIDOS_PROPUESTOS = {};
+export const SONIDOS_PROPUESTOS = { dado: { muertos: [['dado-muertos-risa-2', 'Otra risa, más rápida'], ['dado-muertos', 'El de antes']] } };
 // Lo mismo para lo que suena al construir, por imperio y pieza.
 // Por ejemplo: { 'roma-ciudad': [['nacer-roma-ciudad-2', 'Bloques de mármol']] }.
 export const NACER_PROPUESTOS = {};
+// Silencio con el que arranca cada grabación: al mudarse se saltea, para que suene con el primer movimiento.
+// Las que suenan un rato después de empezar a moverse, en milisegundos.
+const ESPERAN = { incendio: 1000, goblins: 1000 };
+const MUDOS = { aranas: 0.08, dragon: 0.09, lobos: 0.14, tornado: 0.13 };
 // Grabados más fuerte que el resto: suenan a la mitad para quedar parejos.
 const FUERTES = new Set(['hex-corral', 'hex-zombis', 'hex-volcan', 'hex-ovni', 'hex-gusano', 'bandido-tormenta', 'bandido-helada']);
 // Prueba de un archivo entero, sin recortes. Tocar el mismo otra vez lo corta; con null se corta el que suene.
 let enPrueba = null;
-function probar(nombre) {
+function probar(nombre, alTerminar) {
   const igual = enPrueba && enPrueba.nombre === nombre && !enPrueba.a.paused && !enPrueba.a.ended;
   if (enPrueba) { enPrueba.a.pause(); enPrueba.soltar(); }
   enPrueba = null;
@@ -342,7 +381,7 @@ function probar(nombre) {
   const b = { nivel: 0.05 };
   bajas.add(b);
   enPrueba = { nombre, a, soltar: () => bajas.delete(b) };
-  a.addEventListener('ended', enPrueba.soltar);
+  a.addEventListener('ended', () => { bajas.delete(b); if (alTerminar) alTerminar(); });
   a.play().catch(() => {});
 }
 
@@ -473,6 +512,50 @@ export const sonido = {
     } else if (viaja) pasos(12, 0.13, 300, 0.24);
     else { pasos(9, 0.07, 800, 0.2); if (!sale) llegada(); }
   }),
+  // El planeta de los mapas del espacio: meteoritos, la rajadura y la explosión.
+  // Las secuencias de los demás mapas. '@archivo:volumen' es una grabación, y '@archivo:volumen:3' puede sonar hasta tres veces encimada; el resto está hecho por código.
+  secuencia: con(que => {
+    if (que[0] === '@') { const [n, v, voces] = que.slice(1).split(':'); let clave = n; if (voces) { const L = Array.from({ length: +voces }, (_, i) => `${n}#${i}`); clave = L.find(c => tomaDe(c).paused || tomaDe(c).ended) || L[Math.floor(Math.random() * L.length)]; } deSecuencia.add(clave); bajarMusica(4, 0.35); toma(clave, +v || 0.7, voces ? 0.9 + Math.random() * 0.2 : 1); return; }
+    const r = Math.random, tri = 'triangle', sie = 'sawtooth';
+    ({
+      temblor() { tono(42, 0, 2.8, { vol: 0.34, hasta: 30 }); golpe(0, 2.8, { vol: 0.3, f: 170, q: 0.6, filtro: 'lowpass', hasta: 50 }); for (let i = 0; i < 9; i++) golpe(i * 0.28 + r() * 0.15, 0.16, { vol: 0.09, f: 180 + r() * 380, q: 2 }); },
+      cruje() { for (let i = 0; i < 12; i++) golpe(i * 0.09 + r() * 0.1, 0.09, { vol: 0.12 + r() * 0.14, f: 500 + r() * 1900, q: 3.2 }); golpe(0, 0.6, { vol: 0.2, f: 300, q: 0.8, hasta: 80 }); },
+      impacto() { golpe(0, 0.9, { vol: 0.42, f: 480, q: 0.5, filtro: 'lowpass', hasta: 45 }); tono(86, 0, 0.8, { vol: 0.34, hasta: 30 }); },
+      viento() { for (const [t, a, b] of [[0, 260, 820], [0.9, 820, 300], [1.9, 300, 640]]) golpe(t, 1.5, { vol: 0.13, f: a, q: 1.6, hasta: b }); },
+      trueno() { golpe(0, 0.12, { vol: 0.34, f: 3000, q: 0.5, hasta: 900 }); golpe(0.04, 2.1, { vol: 0.4, f: 420, q: 0.5, filtro: 'lowpass', hasta: 45 }); golpe(0.35, 1.7, { vol: 0.22, f: 200, q: 0.7, filtro: 'lowpass', hasta: 50 }); },
+      rugido() { bajarMusica(4, 0.2); for (const [f, v] of [[96, 0.2], [101, 0.17], [143, 0.12], [72, 0.2]]) { tono(f, 0, 0.5, { tipo: sie, vol: v * 0.8, hasta: f * 1.5 }); tono(f * 1.5, 0.35, 2.4, { tipo: sie, vol: v, hasta: f * 0.5 }); } golpe(0, 2.7, { vol: 0.34, f: 900, q: 0.8, hasta: 180 }); for (let i = 0; i < 26; i++) golpe(0.2 + i * 0.085, 0.07, { vol: 0.15 * (1 - i / 30), f: 420 + r() * 240, q: 2 }); },
+      'gruñido'() { for (let i = 0; i < 20; i++) golpe(i * 0.065, 0.07, { vol: 0.17 * Math.sin((i + 1) / 21 * Math.PI), f: 190 + r() * 80, q: 2.4 }); tono(58, 0, 1.3, { tipo: sie, vol: 0.13, hasta: 40 }); },
+      latido() { for (const t of [0, 0.26, 1.05, 1.31]) tono(62, t, 0.24, { vol: 0.42, hasta: 36 }); },
+      canto() { tono(210, 0, 1.3, { vol: 0.13, hasta: 390 }); tono(390, 1.1, 1.7, { vol: 0.13, hasta: 165 }); tono(105, 0.2, 2.4, { tipo: tri, vol: 0.09, hasta: 82 }); },
+      maullido() { tono(520, 0, 0.2, { tipo: tri, vol: 0.12, hasta: 860 }); tono(860, 0.14, 0.52, { tipo: tri, vol: 0.17, hasta: 430 }); tono(1720, 0.14, 0.4, { vol: 0.04, hasta: 880 }); golpe(0.1, 0.4, { vol: 0.03, f: 1500, q: 3, hasta: 800 }); },
+      ronroneo() { for (let i = 0; i < 44; i++) golpe(i * 0.052, 0.05, { vol: 0.16 * Math.sin((i + 1) / 45 * Math.PI), f: 130, q: 1.6 }); },
+      toque() { golpe(0, 0.09, { vol: 0.22, f: 700, q: 1.4, hasta: 260 }); },
+      dado() { for (const t of [0, 0.16, 0.3, 0.4, 0.62]) golpe(t, 0.06, { vol: 0.24 - t * 0.2, f: 1700 + r() * 500, q: 3 }); },
+      vidrio() { golpe(0, 0.12, { vol: 0.24, f: 2600, q: 2 }); tono(2350, 0, 0.7, { vol: 0.09 }); tono(3160, 0.02, 0.5, { vol: 0.06 }); golpe(0.12, 1.1, { vol: 0.14, f: 900, q: 0.8, hasta: 420 }); for (let i = 0; i < 6; i++) tono(500 + r() * 500, 0.3 + i * 0.12, 0.09, { vol: 0.06, hasta: 900 }); },
+      burbuja() { tono(130, 0, 0.2, { vol: 0.24, hasta: 480 }); golpe(0.16, 0.16, { vol: 0.14, f: 800, q: 1.5, hasta: 260 }); tono(90, 0.2, 0.2, { vol: 0.18, hasta: 260 }); },
+      brillo() { [784, 988, 1319, 1760].forEach((f, i) => tono(f, i * 0.07, 0.8, { vol: 0.07 })); },
+      zumbido() { for (let i = 0; i < 4; i++) { const f = 190 + r() * 60; tono(f, i * 0.5, 0.9, { tipo: sie, vol: 0.045, hasta: f * (0.86 + r() * 0.3) }); tono(f * 1.01, i * 0.5, 0.9, { tipo: sie, vol: 0.035, hasta: f * 0.95 }); } },
+      celda() { tono(620 + r() * 260, 0, 0.12, { tipo: tri, vol: 0.12, hasta: 1100 }); golpe(0, 0.05, { vol: 0.12, f: 1300, q: 2 }); },
+      fanfarria() { bajarMusica(3, 0.3); [[523, 0], [659, 0.16], [784, 0.32], [1047, 0.5]].forEach(([f, t]) => { tono(f, t, t > 0.4 ? 1.1 : 0.22, { tipo: sie, vol: 0.075 }); tono(f / 2, t, t > 0.4 ? 1.1 : 0.22, { tipo: tri, vol: 0.12 }); }); },
+      aleteo() { golpe(0, 0.8, { vol: 0.3, f: 190, q: 0.7, hasta: 520 }); golpe(0.6, 0.7, { vol: 0.2, f: 480, q: 0.8, hasta: 130 }); },
+      falla() { for (let i = 0; i < 9; i++) tono(120 + Math.floor(r() * 14) * 130, i * 0.045, 0.04, { tipo: 'square', vol: 0.06 }); golpe(0.1, 0.25, { vol: 0.1, f: 4200, q: 0.6 }); },
+      apagon() { tono(420, 0, 1.6, { tipo: sie, vol: 0.13, hasta: 26 }); tono(210, 0, 1.6, { tipo: 'square', vol: 0.06, hasta: 24 }); golpe(0, 0.4, { vol: 0.25, f: 700, q: 0.6, hasta: 90 }); },
+      virus() { for (let i = 0; i < 8; i++) { tono(i % 2 ? 92 : 87, i * 0.2, 0.17, { tipo: 'square', vol: 0.1 }); tono(i % 2 ? 370 : 392, i * 0.2, 0.09, { tipo: sie, vol: 0.05 }); } tono(46, 0, 1.8, { tipo: sie, vol: 0.12 }); },
+      reinicio() { bajarMusica(3, 0.3); golpe(0, 1.6, { vol: 0.34, f: 300, q: 0.6, hasta: 3600 }); tono(65, 0, 1.6, { vol: 0.35, hasta: 34 }); [262, 392, 523, 784, 1047, 1568].forEach((f, i) => tono(f, 0.15 + i * 0.09, 1.4, { tipo: tri, vol: 0.09 })); },
+    })[que]?.();
+  }),
+  planeta: con(que => {
+    if (que !== 'explota') cortarPlaneta();
+    const r = Math.random;
+    if (que === 'silbido') { tono(1500 + r() * 500, 0, 1.4, { tipo: 'sine', vol: 0.035, hasta: 260 }); golpe(0, 1.4, { vol: 0.05, f: 2600, q: 1.2, hasta: 500 }); }
+    else if (que === 'impacto') { golpe(0, 0.75, { vol: 0.24, f: 420, q: 0.6, filtro: 'lowpass', hasta: 55 }); tono(88 + r() * 24, 0, 0.5, { tipo: 'sine', vol: 0.16, hasta: 36 }); golpe(0.03, 0.4, { vol: 0.07, f: 2200, q: 0.7, hasta: 700 }); }
+    else if (que === 'viene') { bajarMusica(9); tono(720, 0, 2.6, { tipo: 'sawtooth', vol: 0.045, hasta: 90 }); golpe(0, 2.6, { vol: 0.2, f: 300, q: 0.6, hasta: 1900 }); }
+    else if (que === 'grande') { golpe(0, 2.4, { vol: 0.5, f: 520, q: 0.5, filtro: 'lowpass', hasta: 40 }); tono(74, 0, 2.2, { tipo: 'sine', vol: 0.36, hasta: 26 }); golpe(0.05, 1.1, { vol: 0.16, f: 1900, q: 0.5, hasta: 300 }); }
+    else if (que === 'grieta') { for (let i = 0; i < 16; i++) golpe(i * 0.22 + r() * 0.14, 0.14, { vol: 0.1 + r() * 0.12, f: 260 + r() * 900, q: 2.6 }); tono(40, 0, 4, { tipo: 'triangle', vol: 0.13, hasta: 54 }); }
+    // Crece, se corta de golpe, queda un instante de silencio y revienta.
+    else if (que === 'carga') { bajarMusica(15, 0.06); tomaDe('planeta-explota').load(); toma('planeta-carga', 0.75); }
+    else if (que === 'explota') { toma('planeta-explota', 0.94); golpe(0, 1.6, { vol: 0.5, f: 700, q: 0.4, filtro: 'lowpass', hasta: 34 }); tono(58, 0, 3.2, { tipo: 'sine', vol: 0.4, hasta: 22 }); }
+  }),
   // Los momentos del kraken en el mar.
   kraken: con(que => {
     const r = Math.random;
@@ -586,11 +669,21 @@ export const sonido = {
       [587, 622, 740, 880, 1175].forEach((f, i) => tono(f, d * 0.8 + i * 0.07, 0.6, { tipo: 'triangle', vol: 0.09 }));
     }
   }),
+  // La grabación de una amenaza cuando empieza a moverse, o un poco después (ESPERAN). El incendio sale con un disparo de flecha y enseguida arde.
+  mudarGrabado(id) {
+    const propio = SONIDOS_SKIN.bandidos[id], turno = ++turnoAmbiente, espera = ESPERAN[id] || 0;
+    // Si en el medio empieza otra cosa, lo que faltaba ya no suena.
+    const luego = (ms, f) => { if (ms) setTimeout(() => { if (turno === turnoAmbiente) f(); }, ms); else f(); };
+    if (ambiente) ambiente.pause();
+    if (id !== 'incendio') { luego(espera, () => material('ladron', propio, { desde: MUDOS[id] || 0, hasta: 4200 })); return; }
+    luego(espera, () => archivo('flecha-fuego', 0.85));
+    luego(espera + 550, () => material('ladron', propio, { hasta: 3800 }));
+  },
   // Una loseta que cae al dar la vuelta, en la conquista de la isla.
   loseta: con(() => golpe(0, 0.13, { vol: 0.2, f: 240 + Math.random() * 160, q: 0.8, filtro: 'lowpass', hasta: 90 })),
   fuego: con(() => { golpe(0, 0.35, { vol: 0.13, f: 500 + Math.random() * 500, q: 0.8, hasta: 160 }); for (let i = 0; i < 4; i++) golpe(0.12 + Math.random() * 0.4, 0.04, { vol: 0.05, f: 3500, q: 2 }); }),
   // Cuando despierta la figura de un dado especial.
-  dadoUno(id) { archivo('dado-' + id, 0.6); },
+  dadoUno(id) { archivo(SONIDOS_SKIN.dado[id] || 'dado-' + id, id === 'muertos' ? 0.85 : 0.6); },
   // Un logro que arde: la llamarada al empezar y el crepitar hasta que se deshace.
   quema: con(() => {
     golpe(0.55, 1.1, { vol: 0.26, f: 300, q: 0.6, hasta: 1500 }); golpe(1.2, 2, { vol: 0.17, f: 900, q: 0.5, hasta: 180 });
@@ -629,23 +722,19 @@ export const sonido = {
     const r = Math.random, bronce = (f, t, d, vol) => { tono(f, t, d, { tipo: 'sawtooth', vol }); tono(f * 1.005, t, d, { tipo: 'sawtooth', vol: vol * 0.7 }); tono(f / 2, t, d, { tipo: 'square', vol: vol * 0.4 }); };
     const bombo = (t, vol = 0.5) => { tono(95, t, 0.4, { vol, hasta: 32 }); golpe(t, 0.18, { vol: vol * 0.5, f: 420, q: 0.7, filtro: 'lowpass' }); };
     const agua = (t, d, vol) => { golpe(t, d, { vol, f: 1500, q: 0.4, hasta: 260 }); golpe(t, d * 1.3, { vol: vol * 0.6, f: 260, q: 0.6, filtro: 'lowpass', hasta: 70 }); };
-    if (que === 'cuerno') {
-      // La llamada de cada imperio: trompetas, gong, caracolas, cuernos o campanas.
-      bajarMusica(9, 0.1);
-      const caracola = (f, t, d) => { tono(f * 0.94, t, d, { tipo: 'triangle', vol: 0.2, hasta: f }); tono(f * 1.5, t + 0.05, d * 0.9, { tipo: 'sine', vol: 0.07 }); golpe(t, d * 0.8, { vol: 0.05, f: f * 3, q: 1.5 }); };
-      if (civ === 'egipto') { bronce(294, 0, 0.3, 0.07); bronce(294, 0.34, 0.3, 0.07); bronce(392, 0.68, 1.3, 0.09); for (let i = 0; i < 10; i++) golpe(0.7 + i * 0.09, 0.05, { vol: 0.09, f: 6200, q: 5 }); }
-      else if (civ === 'china') { for (const [f, v] of [[110, 0.24], [163, 0.15], [247, 0.1], [391, 0.06]]) tono(f, 0, 2.6, { tipo: 'triangle', vol: v, hasta: f * 0.97 }); golpe(0, 1.4, { vol: 0.18, f: 900, q: 0.6, hasta: 300 }); for (let i = 0; i < 6; i++) bombo(0.7 + i * (0.2 - i * 0.02), 0.3 + i * 0.04); }
-      else if (civ === 'maya') { caracola(233, 0, 0.7); caracola(311, 0.75, 1.4); for (let i = 0; i < 5; i++) tono(180 + (i % 2) * 60, 0.8 + i * 0.16, 0.14, { tipo: 'sine', vol: 0.2, hasta: 150 }); }
-      else if (civ === 'india') { caracola(262, 0, 1.9); for (let i = 0; i < 9; i++) tono(i % 3 ? 210 : 130, 0.5 + i * 0.13, 0.16, { tipo: 'sine', vol: 0.22, hasta: i % 3 ? 260 : 90 }); }
-      else if (civ === 'orcos') { bronce(73, 0, 1.9, 0.14); bronce(98, 0.7, 1.4, 0.12); bombo(0, 0.7); bombo(0.7, 0.8); }
-      else if (civ === 'muertos') { for (const t of [0, 1]) for (const [k, v] of [[1, 0.2], [2.01, 0.1], [2.4, 0.09], [3.76, 0.05]]) tono(131 * k, t, 2, { tipo: 'sine', vol: v }); golpe(0, 2.2, { vol: 0.12, f: 240, q: 0.9, hasta: 800 }); }
-      else if (civ === 'elfos') { for (const [f, t, d] of [[392, 0, 0.45], [494, 0.4, 0.45], [587, 0.8, 1.5]]) { tono(f, t, d, { tipo: 'triangle', vol: 0.15 }); tono(f / 2, t, d, { tipo: 'sawtooth', vol: 0.035 }); tono(f * 2, t + 0.02, d, { tipo: 'sine', vol: 0.04 }); } }
-      else { bronce(147, 0, 0.5, 0.09); bronce(220, 0.42, 1.5, 0.11); }
+    if (que === 'prepara') {
+      const propias = n === 'marcha' ? ['llama', 'pasos', 'golpe', 'carga'].map(x => `marcha-${x}-${civ}`).concat('estandarte') : n === 'ola' ? [`ola-voz-${civ}`, 'ola-crece', 'ola-rompe', 'ola-escurre'] : [];
+      for (const x of propias) tomaDe(x).load();
     }
-    else if (que === 'pasos') for (let i = 0; i < 13; i++) { bombo(i * 0.16, 0.2 + i * 0.012); golpe(i * 0.16 + 0.03, 0.07, { vol: 0.2, f: 900 + r() * 500, q: 1.5 }); }
-    else if (que === 'escudos') { bombo(0, 0.6 + n * 0.1); golpe(0, 0.3, { vol: 0.4, f: 1900, q: 2.2, hasta: 700 }); for (const f of [523, 790, 1240]) tono(f, 0, 0.5, { tipo: 'triangle', vol: 0.06 }); if (n === 2) archivo('impacto', 0.7); }
+    else if (que === 'corta') for (const a of deHazana.values()) a.pause();
+    // La marcha: la llamada de cada imperio, su paso, su golpe de escudos y la montura de su jefe.
+    else if (que === 'cuerno') { bajarMusica(9, 0.1); toma(`marcha-llama-${civ}`, 0.75); }
+    else if (que === 'pasos') toma(`marcha-pasos-${civ}`, 0.75);
+    // Tres golpes: cada uno más fuerte y más grave que el anterior.
+    else if (que === 'escudos') { toma(`marcha-golpe-${civ}`, 0.7 + n * 0.12, 1.08 - n * 0.08); bombo(0, 0.3 + n * 0.12); if (n === 2) archivo('impacto', 0.5); }
     else if (que === 'quiebra') for (let i = 0; i < 6; i++) golpe(0.05 + i * 0.05 + r() * 0.03, 0.08, { vol: 0.25, f: 700 + r() * 900, q: 2.5 });
-    else if (que === 'galope') { for (let i = 0; i < 9; i++) for (const d of [0, 0.05, 0.1]) golpe(i * 0.15 + d, 0.05, { vol: 0.14 + i * 0.03, f: 520 + r() * 260, q: 1.4 }); golpe(0.4, 1, { vol: 0.35, f: 380, q: 0.8, hasta: 4600 }); archivo(`dado-${civ}`, 0.5); }
+    else if (que === 'galope') { toma(`marcha-carga-${civ}`, 0.95); golpe(0.4, 1, { vol: 0.2, f: 380, q: 0.8, hasta: 4600 }); }
+    else if (que === 'planta') { toma('estandarte', 0.9); archivo('impacto', 0.6); [1, 1.25, 1.5, 2].forEach((k, j) => tono(392 * k, 0.05 + j * 0.05, 1.4, { tipo: 'triangle', vol: 0.06 })); }
     else if (que === 'clava') { archivo('impacto', 0.95); tono(82, 0, 1.3, { vol: 0.6, hasta: 26 }); golpe(0, 0.7, { vol: 0.45, f: 2400, q: 0.5, filtro: 'lowpass', hasta: 80 }); [1, 1.25, 1.5, 2].forEach((k, j) => tono(392 * k, 0.05 + j * 0.05, 1.4, { tipo: 'triangle', vol: 0.08 })); }
     else if (que === 'cae') { bajarMusica(8.5, 0.1); golpe(0, 0.5, { vol: 0.35, f: 3000, q: 0.9, hasta: 300 }); golpe(0.3, 0.5, { vol: 0.3, f: 3400, q: 0.9, hasta: 340 }); }
     else if (que === 'pisa') { bombo(0, 0.7); golpe(0, 0.5, { vol: 0.4, f: 700, q: 0.5, filtro: 'lowpass', hasta: 80 }); }
@@ -664,10 +753,11 @@ export const sonido = {
     else if (que === 'hierve') { if (civ === 'muertos') bajarMusica(8.5, 0.1); golpe(0, 1.6, { vol: 0.3, f: 120, q: 0.7, filtro: 'lowpass', hasta: 420 }); for (let i = 0; i < 12; i++) tono(120 + r() * 160, i * 0.1, 0.12, { vol: 0.07, hasta: 300 + r() * 200 }); }
     else if (que === 'coloso') { agua(0, 1.8, 0.42); tono(48, 0, 2, { tipo: 'sawtooth', vol: 0.24, hasta: 66 }); archivo(`dado-${civ}`, 0.6); bombo(0, 0.7); }
     else if (que === 'alza') { bronce(196, 0, 1.2, 0.07); bronce(294, 0.05, 1.2, 0.07); golpe(0.3, 0.9, { vol: 0.35, f: 420, q: 0.8, hasta: 5000 }); }
-    else if (que === 'ola') { bajarMusica(8.5, 0.08); golpe(0, 2.8, { vol: 0.34, f: 180, q: 0.5, filtro: 'lowpass', hasta: 900 }); golpe(0, 2.8, { vol: 0.16, f: 700, q: 0.5, hasta: 2600 }); archivo(`dado-${civ}`, 0.45); }
-    else if (que === 'viene') { golpe(0, 0.85, { vol: 0.5, f: 300, q: 0.5, hasta: 3600 }); tono(50, 0, 0.85, { tipo: 'sawtooth', vol: 0.2, hasta: 150 }); }
-    else if (que === 'rompe') { archivo('impacto', 0.9); agua(0, 1.6, 0.55); golpe(0.05, 1.8, { vol: 0.3, f: 5200, q: 0.4, filtro: 'highpass', hasta: 1800 }); }
-    else if (que === 'escurre') { for (let i = 0; i < 10; i++) tono(900 + r() * 1100, i * 0.09, 0.07, { vol: 0.05, hasta: 500 }); [1, 1.25, 1.5, 2].forEach((k, j) => tono(440 * k, 0.45 + j * 0.06, 1.3, { tipo: 'triangle', vol: 0.09 })); }
+    // La gran ola: el mar que crece, con la voz de lo que cada imperio trae adentro.
+    else if (que === 'ola') { bajarMusica(8.5, 0.08); toma('ola-crece', 0.85); toma(`ola-voz-${civ}`, 0.8); }
+    else if (que === 'viene') tono(50, 0, 0.85, { tipo: 'sawtooth', vol: 0.14, hasta: 150 });
+    else if (que === 'rompe') { toma('ola-rompe', 1); archivo('impacto', 0.55); }
+    else if (que === 'escurre') { toma('ola-escurre', 0.8); [1, 1.25, 1.5, 2].forEach((k, j) => tono(440 * k, 0.45 + j * 0.06, 1.3, { tipo: 'triangle', vol: 0.07 })); }
     else if (que === 'tentaculo') { sonido.kraken('chorro'); sonido.kraken('tentaculo'); }
     else if (que === 'ruge') { bocina(0, 1, 0.45); tono(46, 0, 1.1, { vol: 0.3, hasta: 36 }); }
     else if (que === 'escupe') { bombo(0, 0.8); tono(70, 0, 0.35, { tipo: 'square', vol: 0.2, hasta: 260 }); agua(0, 0.8, 0.35); golpe(0.1, 0.75, { vol: 0.3, f: 380, q: 0.9, hasta: 3000 }); }

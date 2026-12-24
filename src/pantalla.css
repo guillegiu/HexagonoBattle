@@ -20,6 +20,8 @@
 
 /* Elegir la disposición desde la tuerca. */
 .dispo { display: none; }
+.dispo.camara { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; }
+.dispo.camara button { min-height: 44px; padding: 6px 12px; }
 
 /* Assets: la muestra usa el panel y las tarjetas de verdad. */
 #ui.en-inicio.demo-hud #jugadores { display: flex; }
@@ -97,16 +99,12 @@
     .fila button.conico :is(.icb, b:last-child, b) { grid-row: 1; }
     .fila button.conico .icb { width: 24px; height: 24px; }
     .fila button .costo { display: none; }
-    .dados span { width: 32px; height: 32px; font-size: 17px; border-radius: 7px; }
-    /* Tirar y terminar nunca se usan a la vez: se ve solo el que toca. */
-    .fila [data-a="tirar"]:disabled { display: none; }
-    .fila:has([data-a="tirar"]:not(:disabled)) [data-a="terminar"] { display: none; }
   }
   #ui:not([data-disp="clasica"]) #panel:has(.contip.antes) .pista { margin-bottom: 0; }
   #ui:not([data-disp="clasica"]) #panel.min { padding: 6px 12px; }
 
   /* ---- Barra: una sola fila abajo ---- */
-  #ui[data-disp="barra"] #panel { left: 66px; right: 66px; }
+  #ui[data-disp="barra"] #panel { left: 12px; right: 12px; }
   #ui[data-disp="barra"] #panel:not(.min) {
     display: grid; grid-template-columns: auto auto; grid-template-rows: 1fr auto; column-gap: 16px; row-gap: 5px; align-items: center;
     .manofila { grid-row: 1 / span 2; grid-column: 1; }
@@ -124,7 +122,7 @@
   @media (max-width: 1330px) {
     #ui:is([data-disp="barra"], [data-disp="esquinas"]) #panel:not(.min):has(.mano > .contip:nth-of-type(8)) {
       .fila button.conico .icb { display: none; }
-      .fila button.conico:not([data-a="tirar"]:disabled) { display: flex; }
+      .fila button.conico { display: flex; }
     }
   }
   @media (max-width: 1150px) {
@@ -161,8 +159,6 @@
     .precios td:last-child { text-align: right; }
     .fila { flex-wrap: wrap; }
     .fila > button { flex: 1 1 40%; }
-    .fila > .dados { flex: 0 0 auto; }
-    .fila > [data-a="tirar"] { flex: 1 1 50%; }
     .fila > [data-a="construir"], .fila > [data-a="comercio"] { padding: 4px 6px; }
     .fila > [data-a="terminar"] { flex: 1 1 100%; }
     .contip .tip { left: auto; right: calc(100% + 10px); bottom: 0; transform: none; }
@@ -175,7 +171,7 @@
 
   /* ---- Esquinas: la mano a la izquierda, las acciones a la derecha y el medio libre ---- */
   #ui[data-disp="esquinas"] #panel:not(.min) {
-    left: 66px; right: 12px; width: auto; max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none;
+    left: 12px; right: 12px; width: auto; max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none;
     display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: end; pointer-events: none !important;
     > * { pointer-events: auto; }
     .manofila, .fila { background: rgba(28, 24, 18, 0.9); border: 1px solid var(--tinta, #6b5a3c); border-radius: 12px; padding: 8px 12px; }
@@ -198,3 +194,54 @@
   #ui[data-disp="barra"] #panel:not(.min), #ui[data-disp="esquinas"] #panel:not(.min) { --nw: 58px; --nh: 78px; }
 }
 
+
+/* Tirar los dados: en el medio de la pantalla, porque es lo primero de cada turno. El mapa se sigue moviendo alrededor. */
+#centro { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 12vh; pointer-events: none !important; z-index: 20; }
+#ui.en-inicio #centro { display: none; }
+#centro button {
+  pointer-events: auto; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 26px 8px 16px; border: 2px solid #f6d98a; border-radius: 16px; cursor: pointer;
+  background: linear-gradient(#a86d22, #7d4e14); color: #fff8e6; box-shadow: 0 0 0 4px rgba(28, 24, 18, 0.55), 0 10px 26px rgba(0, 0, 0, 0.5); animation: centroEntra 0.35s 0.2s both, centroLate 1.8s 0.6s ease-in-out infinite;
+}
+#centro button:hover { background: linear-gradient(#bd7d2b, #8f5b1a); }
+#centro button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#centro i { width: 46px; height: 46px; display: block; }
+#centro i svg { width: 100%; height: 100%; display: block; }
+#centro b { font: 700 22px Georgia, serif; text-shadow: 0 2px 0 #2c241a; white-space: nowrap; }
+@keyframes centroEntra { from { opacity: 0; transform: scale(0.7); } }
+@keyframes centroLate { 50% { box-shadow: 0 0 0 4px rgba(28, 24, 18, 0.55), 0 0 30px 8px rgba(246, 217, 138, 0.75); } }
+
+/* Terminar turno cuando no queda nada más para hacer. */
+#ui #panel [data-a="terminar"].toca { background: #f6d98a; border-color: #fff4d2; color: #2c1d08; text-shadow: none; animation: tocaTerminar 1.3s ease-in-out infinite; }
+#ui #panel [data-a="terminar"].toca:hover { background: #ffe7a6; }
+@keyframes tocaTerminar { 0%, 100% { box-shadow: 0 0 0 0 rgba(246, 217, 138, 0.9); } 60% { box-shadow: 0 0 0 9px rgba(246, 217, 138, 0), 0 0 20px 4px rgba(246, 217, 138, 0.7); } }
+@media (prefers-reduced-motion: reduce) {
+  #centro button { animation: none; }
+  #ui #panel [data-a="terminar"].toca { animation: none; box-shadow: 0 0 0 3px #fff4d2; }
+}
+
+/* Menú de un recurso de la mano: banco, rivales y en qué se gasta. */
+#ui #panel .recmenu { position: absolute; z-index: 12; width: 268px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 10px 12px 12px; border-radius: 12px; background: rgba(28, 22, 14, 0.98); border: 1px solid #f6d98a; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6); display: grid; gap: 10px; animation: aparece 0.15s; }
+#panel .recmenu header { display: flex; align-items: center; gap: 8px; }
+#panel .recmenu header .mi, #panel .recmenu header .ico { width: 26px; height: 26px; }
+#panel .recmenu header b { font: 700 17px Georgia, serif; color: #f6d98a; }
+#panel .recmenu header span { font-size: 13px; opacity: 0.9; }
+#panel .recmenu header > button { margin-left: auto; width: 36px; height: 36px; min-height: 0; padding: 0; font-size: 20px; line-height: 1; }
+#panel .recmenu p { margin: 0; font-size: 13px; line-height: 1.4; }
+#panel .recmenu h5 { margin: 0 0 5px; font: 600 12.5px sans-serif; color: #e6d3a4; }
+#panel .recbanco { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#panel .recbanco button { display: grid; justify-items: center; gap: 2px; padding: 5px 2px; min-height: 52px; }
+#panel .recbanco small { font-size: 11px; }
+#panel .recfila { display: flex; flex-wrap: wrap; gap: 6px; }
+#panel .recfila button { flex: 1 1 auto; min-height: 40px; padding: 4px 10px; font-size: 13.5px; }
+#panel .recfila button.listo { border-color: #e0b040; box-shadow: 0 0 10px rgba(246, 217, 138, 0.45); }
+#panel .contip.abierto .tip, #panel:has(.recmenu) .contip .tip { display: none; }
+#panel .contip.abierto .naipe { outline: 3px solid #f6d98a; outline-offset: 1px; opacity: 1; filter: none; }
+#panel .contip.res .naipe:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+
+/* Tus logros abiertos salen de la misma caja que la mano, sin separarse. */
+@media (min-width: 900px) {
+  #ui:is([data-disp="esquinas"], [data-disp="barra"]) #panel:not(.min) .trofeos.abierta { bottom: calc(100% - 1px); left: 0; padding: 10px 12px 12px; border-radius: 12px 12px 0 0; border: 1px solid var(--tinta, #6b5a3c); border-bottom: 0; background: rgba(28, 24, 18, 0.9); box-shadow: none; }
+  #ui:is([data-disp="esquinas"], [data-disp="barra"]) #panel.miturno:not(.min) .trofeos.abierta { border-color: #f6d98a; }
+  #ui:is([data-disp="esquinas"], [data-disp="barra"]) #panel:not(.min) .trofeos.abierta::before { display: none; }
+  #ui[data-disp="esquinas"] #panel:not(.min):has(.trofeos.abierta) .manofila { border-top-left-radius: 0; }
+}
