@@ -230,8 +230,8 @@ function cerezos(g, rnd) {
 function bosqueHalloween(g, rnd) {
   const mat = M(0x3a2c30), mat2 = M(0x4a3a3c), arboles = [];
   const calas = [[0.46, 0.02], [-0.44, 0.14], [0.05, -0.02]];
-  for (const [x, z] of lugares(9, rnd, { sep: 0.23, rmax: 0.68, evitar: calas.map(([a, b]) => [a, b, 0.14]) })) {
-    const a = grupo(g, x, z, rnd() * TAU), h = 0.4 + rnd() * 0.18, m = rnd() < 0.5 ? mat : mat2;
+  for (const [x, z] of lugares(18, rnd, { sep: 0.165, rmax: 0.76, evitar: calas.map(([a, b]) => [a, b, 0.12]) })) {
+    const a = grupo(g, x, z, rnd() * TAU), h = 0.36 + rnd() * 0.24, m = rnd() < 0.5 ? mat : mat2;
     const d = 0.03 + rnd() * 0.03;
     palo(a, [0, 0, 0], [d, h * 0.5, 0], 0.034, 0.022, m);
     palo(a, [d, h * 0.5, 0], [-d * 0.6, h, 0], 0.022, 0.005, m);
@@ -243,6 +243,7 @@ function bosqueHalloween(g, rnd) {
       palo(a, c, [c[0] * 1.45, c[1] - 0.01, c[2] * 1.4], 0.006, 0.002, m);
     }
     for (let i = 0; i < 3; i++) palo(a, [0, 0.03, 0], [Math.cos(i * 2.1) * 0.06, 0, Math.sin(i * 2.1) * 0.06], 0.014, 0.005, m);
+    fundir(a);
     arboles.push({ a, f: rnd() * 6 });
   }
   calas.forEach(([x, z], i) => calabaza(g, [0.075, 0.062, 0.05][i], x, z, (rnd() - 0.5) * 0.8));
@@ -532,9 +533,10 @@ function calabazar(g, rnd) {
   for (const s of [-1, 1]) { caja(e, 0.09, 0.04, 0.04, M(0x7a3a8a), s * 0.095, 0.228, 0); cono(e, 0.024, 0.05, 5, paja, s * 0.155, 0.226, 0).rotation.z = -s * 1.57; }
   calabaza(e, 0.05, 0, 0, 0).position.y = 0.29;
   cil(e, 0.07, 0.07, 0.008, 10, M(0x2a2024), 0, 0.36, 0); cono(e, 0.042, 0.1, 8, M(0x2a2024), 0, 0.365, 0).rotation.z = 0.15;
-  const cal = lugares(9, rnd, { sep: 0.19, rmax: 0.68, evitar: [esp] });
-  cal.forEach(([x, z], i) => calabaza(g, 0.045 + rnd() * 0.035, x, z, (rnd() - 0.5) * 1.2, i % 2 === 0));
-  const tallos = lugares(9, rnd, { sep: 0.13, rmax: 0.76, evitar: [esp, ...cal.map(([x, z]) => [x, z, 0.12])] }).map(([x, z]) => {
+  const cal = lugares(38, rnd, { sep: 0.112, rmax: 0.78, evitar: [esp] });
+  // Unas pocas grandes y muchas chicas. Las de cara encendida son una de cada tres.
+  cal.forEach(([x, z], i) => fundir(calabaza(g, i < 7 ? 0.072 + rnd() * 0.016 : 0.038 + rnd() * 0.028, x, z, (rnd() - 0.5) * 1.2, i % 3 === 0)));
+  const tallos = lugares(9, rnd, { sep: 0.1, rmax: 0.8, evitar: [esp, ...cal.map(([x, z]) => [x, z, 0.06])] }).map(([x, z]) => {
     const a = grupo(g, x, z, rnd() * 3), h = 0.2 + rnd() * 0.08;
     cil(a, 0.006, 0.008, h, 4, M(0xb89a4a)); for (let i = 0; i < 4; i++) palo(a, [0, h * (0.3 + i * 0.18), 0], [(i % 2 ? 1 : -1) * 0.06, h * (0.26 + i * 0.18), 0.01], 0.006, 0.002, M(0xc8aa5a));
     return { a, f: rnd() * 6 };
