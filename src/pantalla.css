@@ -1,0 +1,200 @@
+/* Pantalla de la partida: controles que se achican y las cuatro formas de acomodar el panel (DISPOSICIONES en ui.js).
+   Va última: retoca lo de estilo.css. El celular tiene su propio diseño y solo cambia el botón de sonido. */
+
+/* Música y efectos: un botón redondo, y las perillas en un globo que se abre al tocarlo. */
+#ui #audio { left: auto; right: 64px; top: 10px; display: block; padding: 0; border: 0; border-radius: 0; background: none; transform: none; }
+#ui.en-inicio #audio { right: 12px; }
+#ui #audio .abreaudio { width: 44px; height: 44px; padding: 10px; border-radius: 50%; display: grid; place-items: center; background: rgba(28, 22, 14, 0.88); border: 1px solid #8a7446; color: #f6d98a; }
+#ui #audio .abreaudio.on { background: #6a5320; border-color: #f6d98a; }
+#ui #audio .abreaudio svg { width: 100%; height: 100%; display: block; }
+#ui #audio .perillas { display: none; }
+#ui #audio.abierto .perillas {
+  position: absolute; top: calc(100% + 8px); right: 0; display: grid; grid-template-columns: auto auto; align-items: center; gap: 6px 10px; padding: 8px 12px 8px 8px;
+  border-radius: 14px; background: rgba(28, 22, 14, 0.97); border: 1px solid #8a7446; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+}
+#ui #audio .perillas button { display: flex; align-items: center; min-height: 36px; padding: 4px 12px; font-size: 13px; }
+#ui #audio .perillas button span { display: inline; }
+#ui #audio .perillas input { display: block; width: 120px; height: 28px; }
+#ui #audio .perillas .efe { display: contents; }
+#ui :is(#audio, #jugadores, #panel) button:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+
+/* Elegir la disposición desde la tuerca. */
+.dispo { display: none; }
+
+/* Assets: la muestra usa el panel y las tarjetas de verdad. */
+#ui.en-inicio.demo-hud #jugadores { display: flex; }
+#ui.en-inicio.demo-hud #panel { display: block; }
+.apantalla .achips small { opacity: 0.85; }
+
+@media (max-width: 840px), (max-height: 520px) {
+  #ui:not(.en-inicio) #audio { top: calc(56px + env(safe-area-inset-top)); right: calc(6px + env(safe-area-inset-right)); }
+  #ui.en-inicio #audio { top: calc(6px + env(safe-area-inset-top)); right: calc(6px + env(safe-area-inset-right)); }
+  #ui.en-inicio.demo-hud #capa > .apantalla { align-self: center; }
+  #ui.en-inicio.demo-hud #jugadores { display: none; }
+}
+
+@media (min-width: 841px) and (min-height: 521px) {
+  .dispo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 14px; }
+  .dispo b { min-width: 58px; }
+  .dispo button { padding: 6px 12px; }
+  #ui.en-inicio.demo-hud #capa { grid-template-rows: auto auto 1fr; }
+  #ui.en-inicio.demo-hud #capa > .abarra { max-width: calc(100vw - 80px); flex-wrap: nowrap; margin-top: 6px; padding: 5px 12px; }
+  #ui.demo-hud .abarra .apags { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
+  #ui.demo-hud .abarra .apags button { flex: none; }
+  #ui.en-inicio.demo-hud #capa > .apantalla { align-self: start; margin-top: 6px; padding: 6px 10px; width: max-content; max-width: min(700px, calc(100vw - 500px)); }
+  #ui.demo-hud .apantalla .acab { flex-wrap: wrap; gap: 6px; }
+  #ui.demo-hud .apantalla .anota { margin: 4px 0 0; font-size: 13px; }
+  #ui.en-inicio.demo-hud #jugadores { top: 72px; }
+
+  /* ---- Tarjetas de los jugadores: cara, nombre y puntos. Al tocar una se agranda con el resto (.abierta) ---- */
+  #ui #jugadores { width: 204px; gap: 6px; }
+  #ui #jugadores .jug, #ui #jugadores .jug.yo { grid-template-columns: 32px 1fr auto; padding: 5px 7px 5px 6px; gap: 0 8px; border-width: 1px; border-radius: 10px; }
+  #ui #jugadores .jug.yo::before, #ui #jugadores .jug.yo::after { display: none; }
+  #ui #jugadores .jug .cara { width: 32px; height: 32px; grid-row: 1; }
+  #ui #jugadores .jug .nom span, #ui #jugadores .jug .juega { display: none; }
+  #ui #jugadores .jug .pts { height: 26px; padding: 0 6px 0 2px; font-size: 19px; border-radius: 7px; }
+  #ui #jugadores .jug .pts .pv { width: 21px; height: 21px; }
+  #ui #jugadores .insignia { width: 26px; height: 26px; border-width: 1.5px; }
+  #ui #jugadores .jug .chips, #ui #jugadores .jug .stock { grid-column: 1 / -1; }
+  #ui #jugadores .jug:not(.abierta) .chips, #ui #jugadores .jug:not(.abierta) .stock > span { display: none; }
+  /* Sin abrir, el segundo renglón aparece solo para el reloj de quien juega. */
+  #ui #jugadores .jug:not(.abierta) .stock { border: 0; padding: 2px 0 0; }
+  #ui #jugadores .jug:not(.abierta) .stock:not(:has(#reloj)) { display: none; }
+  #ui #jugadores .jug.abierta .chips { margin-top: 6px; }
+  #ui #jugadores .jug.abierta .chips span { font-size: 13px; }
+  #ui #jugadores .jug.abierta .stock { margin-top: 5px; padding-top: 5px; opacity: 1; font-size: 13px; justify-content: space-between; }
+  #ui #jugadores .jug.abierta .stock .insig { margin-left: 0; }
+  #ui #jugadores .jug.abierta .stock .insig:empty { display: none; }
+  .verficha { grid-column: 1 / -1; margin-top: 6px; min-height: 30px; padding: 3px 8px; font-size: 12.5px; }
+
+  /* ---- Lo común a las tres disposiciones nuevas: sin guarda ni emblemas, naipes chicos y botones de un renglón ---- */
+  #ui:not([data-disp="clasica"]) #panel { background-image: none; padding: 8px 12px; border-width: 1px; border-radius: 12px; bottom: 8px; }
+  #ui:not([data-disp="clasica"]) #panel.miturno { border-color: #f6d98a; box-shadow: 0 0 0 1px var(--c), 0 0 16px 1px var(--c); }
+  #ui:not([data-disp="clasica"]) #panel::before, #ui:not([data-disp="clasica"]) #panel::after { display: none; }
+  #ui:not([data-disp="clasica"]) #panel .esquina [data-a="sonido"] { display: none; }
+  #ui:not([data-disp="clasica"]) #panel:not(.min) {
+    --nw: 50px; --nh: 66px;
+    .pista { margin: 0; min-height: 0; font-size: 13px; line-height: 1.2; }
+    .manofila { margin: 0; gap: 12px; }
+    .mano { gap: 6px; flex-wrap: nowrap; }
+    .naipe { width: var(--nw); height: var(--nh); padding: 4px 3px 3px; border-width: 1.5px; }
+    .naipe.des { width: calc(var(--nw) + 6px); }
+    .naipe .arte ~ small { margin: 0 -3px -3px; padding: 1px 0 2px; font-size: 10.5px; }
+    .naipe .cant { top: -6px; right: -6px; min-width: 21px; height: 21px; font-size: 13px; border-width: 1.5px; }
+    .mano .sep { margin: 0 1px; }
+    .mispv { flex-direction: row; padding: 3px 9px 3px 4px; gap: 2px; border-width: 1px; border-radius: 9px; box-shadow: none; }
+    .mispv .pv { width: 28px; height: 28px; }
+    .mispv b { font-size: 26px; }
+    .mispv small { padding-bottom: 2px; }
+    .sellos .sello { width: 26px; height: 26px; }
+    .precios { font-size: 11px; }
+    .precios td { padding: 0 0 0 8px; line-height: 16px; }
+    .precios td:first-child { font-size: 11.5px; }
+    .precios .mi, .precios .mi:has(.ico) { width: 16px; height: 16px; vertical-align: -4px; }
+    .fila { gap: 6px; flex-wrap: nowrap; }
+    .fila button { min-height: 42px; min-width: 0; padding: 4px 12px; white-space: nowrap; font-size: 14px; }
+    .fila button.conico { column-gap: 7px; row-gap: 0; }
+    .fila button.conico :is(.icb, b:last-child, b) { grid-row: 1; }
+    .fila button.conico .icb { width: 24px; height: 24px; }
+    .fila button .costo { display: none; }
+    .dados span { width: 32px; height: 32px; font-size: 17px; border-radius: 7px; }
+    /* Tirar y terminar nunca se usan a la vez: se ve solo el que toca. */
+    .fila [data-a="tirar"]:disabled { display: none; }
+    .fila:has([data-a="tirar"]:not(:disabled)) [data-a="terminar"] { display: none; }
+  }
+  #ui:not([data-disp="clasica"]) #panel:has(.contip.antes) .pista { margin-bottom: 0; }
+  #ui:not([data-disp="clasica"]) #panel.min { padding: 6px 12px; }
+
+  /* ---- Barra: una sola fila abajo ---- */
+  #ui[data-disp="barra"] #panel { left: 66px; right: 66px; }
+  #ui[data-disp="barra"] #panel:not(.min) {
+    display: grid; grid-template-columns: auto auto; grid-template-rows: 1fr auto; column-gap: 16px; row-gap: 5px; align-items: center;
+    .manofila { grid-row: 1 / span 2; grid-column: 1; }
+    .pista { grid-column: 2; grid-row: 1; max-width: 430px; justify-self: center; }
+    .fila { grid-column: 2; grid-row: 2; }
+    .totalmano { left: -6px; top: -4px; }
+    .manofila .mispv { margin-top: 18px; }
+  }
+  /* Con muchas cartas en la mano, la tabla de precios cede su lugar: los costos están también en Comprar. */
+  @media (max-width: 1500px) { #ui[data-disp="barra"] #panel .manofila:has(.des) .precios { display: none; } }
+  @media (max-width: 1150px) { #ui[data-disp="barra"] #panel .precios { display: none; } }
+
+  /* Ventanas angostas. Con tres o más cartas de evolución los botones van sin dibujo, y si falta más lugar las cartas
+     se montan una sobre otra: al pasar por encima, la señalada queda adelante. */
+  @media (max-width: 1330px) {
+    #ui:is([data-disp="barra"], [data-disp="esquinas"]) #panel:not(.min):has(.mano > .contip:nth-of-type(8)) {
+      .fila button.conico .icb { display: none; }
+      .fila button.conico:not([data-a="tirar"]:disabled) { display: flex; }
+    }
+  }
+  @media (max-width: 1150px) {
+    #ui[data-disp="barra"] #panel { right: 12px; }
+    #ui:is([data-disp="barra"], [data-disp="esquinas"]) #panel:not(.min) {
+      --nw: 46px; column-gap: 8px;
+      .manofila { gap: 8px; } .pista { max-width: 360px; }
+      .fila button { padding: 4px 9px; font-size: 13px; } .fila button b { max-width: 104px; overflow: hidden; text-overflow: ellipsis; }
+      .mano:has(> .contip:nth-of-type(8)) > .contip:has(.des) + .contip { margin-left: -28px; }
+      .mano > .contip:hover { z-index: 5; }
+    }
+    #ui[data-disp="esquinas"] #panel:not(.min) :is(.manofila, .fila) { padding: 8px; }
+    #ui[data-disp="esquinas"] #panel:not(.min) .mano:has(> .contip:nth-of-type(8)) > .contip:has(.des) + .contip { margin-left: -34px; }
+  }
+
+  /* ---- Columna a la derecha ---- */
+  #ui[data-disp="lateral"] #panel { left: auto; right: 12px; margin: 0; }
+  #ui[data-disp="lateral"] #panel:not(.min) {
+    --nw: 38px; --nh: 52px; width: 232px; padding: 8px;
+    display: grid; gap: 9px; max-height: calc(100dvh - 100px);
+    .esquina { left: 0; right: 0; width: auto; }
+    .esquina button { flex: 1 1 auto; justify-content: center; padding: 0 5px; }
+    .esquina .foco, .esquina .flechita { min-width: 26px; width: 26px; }
+    .trofeos, .trofeos.cerrada { left: 0; bottom: calc(100% + 34px); }
+    .manofila { display: grid; grid-template-columns: auto 1fr; gap: 9px; justify-items: center; }
+    .manofila .mispv { grid-column: 1; }
+    .totalmano { position: static; justify-self: end; }
+    .mano { grid-column: 1 / -1; flex-wrap: wrap; gap: 8px 5px; }
+    .mano .sep { display: none; }
+    .naipe small { font-size: 9.5px; }
+    .naipe.des { width: 66px; height: 62px; }
+    .precios { grid-column: 1 / -1; border-left: 0; border-top: 1px solid #6b5a3c; width: 100%; }
+    .precios td { padding: 1px 4px; line-height: 18px; }
+    .precios td:last-child { text-align: right; }
+    .fila { flex-wrap: wrap; }
+    .fila > button { flex: 1 1 40%; }
+    .fila > .dados { flex: 0 0 auto; }
+    .fila > [data-a="tirar"] { flex: 1 1 50%; }
+    .fila > [data-a="construir"], .fila > [data-a="comercio"] { padding: 4px 6px; }
+    .fila > [data-a="terminar"] { flex: 1 1 100%; }
+    .contip .tip { left: auto; right: calc(100% + 10px); bottom: 0; transform: none; }
+    .antesde { display: none; }
+  }
+  #ui[data-disp="lateral"] #panel .gestos { right: calc(100% + 10px); bottom: auto; top: 0; }
+  #ui[data-disp="lateral"] #panel .ofertamin { left: auto; right: 0; transform: none; animation: none; white-space: normal; width: 232px; bottom: calc(100% + 70px); }
+  #ui[data-disp="lateral"] :is(#memo, #lateral) { right: 256px; }
+  #ui[data-disp="lateral"] #memo { max-height: calc(100dvh - 78px); }
+
+  /* ---- Esquinas: la mano a la izquierda, las acciones a la derecha y el medio libre ---- */
+  #ui[data-disp="esquinas"] #panel:not(.min) {
+    left: 66px; right: 12px; width: auto; max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; backdrop-filter: none;
+    display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: end; pointer-events: none !important;
+    > * { pointer-events: auto; }
+    .manofila, .fila { background: rgba(28, 24, 18, 0.9); border: 1px solid var(--tinta, #6b5a3c); border-radius: 12px; padding: 8px 12px; }
+    .manofila { grid-column: 1; grid-row: 1 / span 2; }
+    .fila { grid-column: 2; grid-row: 2; border-radius: 0 0 12px 12px; border-top: 0; justify-content: flex-end; }
+    .pista { grid-column: 2; grid-row: 1; justify-self: stretch; box-sizing: border-box; background: rgba(28, 24, 18, 0.9); border: 1px solid var(--tinta, #6b5a3c); border-bottom: 0; border-radius: 12px 12px 0 0; padding: 6px 12px 0; }
+    .totalmano { left: 4px; top: -11px; }
+    .trofeos { left: 24px; }
+  }
+  #ui[data-disp="esquinas"] #panel.miturno:not(.min) :is(.manofila, .fila, .pista) { border-color: #f6d98a; }
+  @media (max-width: 1400px) { #ui[data-disp="esquinas"] #panel .precios { display: none; } }
+
+  /* Ayudamemoria y fichas: con la barra finita les queda más alto. */
+  #ui[data-disp="barra"] #memo, #ui[data-disp="esquinas"] #memo { max-height: calc(100dvh - 200px); }
+  html #ui[data-disp="barra"] #lateral, html #ui[data-disp="esquinas"] #lateral { max-height: calc(100dvh - 200px); }
+}
+
+/* Monitores altos: hay lugar para naipes un poco más grandes. */
+@media (min-width: 1300px) and (min-height: 860px) {
+  #ui[data-disp="barra"] #panel:not(.min), #ui[data-disp="esquinas"] #panel:not(.min) { --nw: 58px; --nh: 78px; }
+}
+

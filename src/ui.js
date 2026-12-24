@@ -111,6 +111,14 @@ const BOTON = {
   comprar: svg(`<g stroke="#3b2413" stroke-width="1.4" stroke-linejoin="round"><path d="M14 12c-6 5-9 11-9 16 0 6 5 8 13 8s13-2 13-8c0-5-3-11-9-16z" fill="#b27a3c"/><path d="M13 6h10l-1.5 6h-7z" fill="#8a5a2b"/><path d="M12.5 12h11" stroke="#f6d98a" stroke-width="2.2" stroke-linecap="round"/></g><circle cx="30" cy="27" r="7.5" fill="#f6d98a" stroke="#8a6a12" stroke-width="1.6"/><path d="M30 23v8M27.5 25.5c0-1.5 5-1.5 5 0s-5 1.5-5 3 5 1.500 5 0" fill="none" stroke="#8a6a12" stroke-width="1.4" stroke-linecap="round"/>`),
   comerciar: svg(`<g fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14h24" stroke="#f6d98a"/><path d="M24 7l7 7-7 7" stroke="#f6d98a"/><path d="M34 27H10" stroke="#7fc4ee"/><path d="M16 20l-7 7 7 7" stroke="#7fc4ee"/></g>`),
 };
+const PARLANTE = si => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" fill-opacity="0.25"/>${si ? '<path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg>`;
+// Formas de acomodar la pantalla de la partida en una computadora (ver pantalla.css). La primera es la que viene puesta.
+const DISPOSICIONES = [
+  ['esquinas', 'Esquinas', 'Tu mano abajo a la izquierda y las acciones a la derecha. El medio queda libre. Es la que viene puesta.'],
+  ['barra', 'Barra', 'Todo en una sola fila finita, abajo.'],
+  ['lateral', 'Columna', 'Una columna a la derecha, de arriba a abajo. Deja libre todo el alto del mapa, a cambio de ancho.'],
+  ['clasica', 'Clásica', 'El panel grande de antes, con la guarda del imperio. Para monitores altos.'],
+];
 const BARCO = `<svg class="barco" viewBox="0 0 40 30" aria-hidden="true"><path d="M4 20h32l-5 7H9z" fill="#7a5a3a" stroke="#2c241a" stroke-width="1.2"/><path d="M20 3v17" stroke="#2c241a" stroke-width="1.6"/><path d="M21.5 4.5c7 2 9 8 9 13h-9z" fill="#f6ecd2" stroke="#2c241a" stroke-width="1.2"/><path d="M18.5 7c-5 2-7 6-7 10.5h7z" fill="#e7d9b4" stroke="#2c241a" stroke-width="1.2"/></svg>`;
 const CORONA = `<svg class="corona" viewBox="0 0 60 36" aria-hidden="true"><path d="M5 31L2 8l14 11L30 3l14 16L58 8l-3 23z" fill="#f6d98a" stroke="#8a6a12" stroke-width="2" stroke-linejoin="round"/><circle cx="30" cy="3.5" r="3" fill="#e0483a"/><circle cx="2.5" cy="8" r="2.5" fill="#4fb0e0"/><circle cx="57.5" cy="8" r="2.5" fill="#4fb0e0"/></svg>`;
 const BONOS = {
@@ -139,19 +147,35 @@ export function crearUI(h) {
     }
   };
 
-  // Controles de música y efectos: quedan fijos arriba y no se redibujan con el resto, así se puede arrastrar el volumen.
+  // Cómo se acomoda la pantalla. Queda guardado en este navegador.
+  const leido = clave => { try { return localStorage.getItem(clave); } catch { return null; } };
+  const guardado = (clave, valor) => { try { localStorage.setItem(clave, valor); } catch { /* sin almacenamiento */ } };
+  let disp = DISPOSICIONES.some(([k]) => k === leido('imperios-panel')) ? leido('imperios-panel') : DISPOSICIONES[0][0];
+  // En una computadora las tarjetas muestran cara, nombre y puntos: esta es la que está agrandada con el resto.
+  let jugAbierta = null;
+  const ponerPantalla = (cual = disp) => { raiz.dataset.disp = cual; };
+  ponerPantalla();
+
+  // Controles de música y efectos: un botón redondo que los abre. Quedan fijos arriba y no se redibujan con el resto, así se puede arrastrar el volumen.
   const barraVol = (cual, vol, off, nombre) => `<input type="range" min="0" max="100" step="1" value="${Math.round(vol * 100)}" data-vol="${cual}" title="${nombre}" aria-label="${nombre}" ${off ? 'disabled' : ''}>`;
   const audio = document.createElement('div');
   audio.id = 'audio';
   raiz.appendChild(audio);
+  let audioAbierto = false;
   const pintarAudio = () => {
-    const m = sonido.musica;
-    audio.innerHTML = `<button data-a="musica" class="${m.apagada ? '' : 'on'}" title="Prender o apagar la música"><b>Música</b><span>${m.apagada ? 'apagada' : 'prendida'}</span></button>
+    const m = sonido.musica, suena = !(m.apagada && sonido.callado);
+    audio.classList.toggle('abierto', audioAbierto);
+    audio.innerHTML = `<button class="abreaudio${audioAbierto ? ' on' : ''}" data-a="audioabrir" aria-expanded="${audioAbierto}" aria-label="Música y efectos" title="Música y efectos">${PARLANTE(suena)}</button>
+      <div class="perillas"><button data-a="musica" class="${m.apagada ? '' : 'on'}" title="Prender o apagar la música"><b>Música</b><span>${m.apagada ? 'apagada' : 'prendida'}</span></button>
       ${barraVol('musica', m.volumen, m.apagada, 'Volumen de la música')}
       <div class="efe"><button data-a="sonido" class="${sonido.callado ? '' : 'on'}" title="Prender o apagar los efectos"><b>Efectos</b></button>
-      ${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</div>`;
+      ${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</div></div>`;
   };
   pintarAudio();
+  // Se cierra solo al tocar afuera o con Escape.
+  const cerrarAudio = () => { if (audioAbierto) { audioAbierto = false; pintarAudio(); } };
+  window.addEventListener('pointerdown', ev => { if (!audio.contains(ev.target)) cerrarAudio(); }, true);
+  window.addEventListener('keydown', ev => { if (ev.key === 'Escape') cerrarAudio(); });
   // Las mismas barras están arriba y en Información. Mientras se arrastra una, la capa no se redibuja.
   let arrastrando = false, capaPendiente = false;
   raiz.addEventListener('input', ev => {
@@ -467,7 +491,13 @@ export function crearUI(h) {
     if (['civ', 'rivales', 'info', 'ayuda', 'cerrar', 'comercio', 'desc', 'construir', 'minimizar', 'bono', 'salirpartida'].includes(a)) sonido.clic();
     if ((a === 'civ' || a === 'civsala') && civBloqueada(v)) return;
     if (a === 'assets' && v === 'si' && !desbloqueado()) return;
-    if (a === 'civ') { if ($('minombre')) leerNombre(); civElegida = v; sonido.muestra(v); pintarCapa(); }
+    // La muestra de Assets es solo para mirar: responden los botones que la acomodan.
+    if (demo && b.closest('#panel, #jugadores') && !['verjug', 'minimizar', 'repisa'].includes(a)) return;
+    if (a === 'audioabrir') { audioAbierto = !audioAbierto; sonido.clic(); pintarAudio(); audio.querySelector('.abreaudio').focus({ preventScroll: true }); }
+    else if (a === 'verjug' && !chica.matches) { jugAbierta = jugAbierta === Number(v) ? null : Number(v); sonido.clic(); if (demo) pintarDemo(); else pintarJugadores(); }
+    else if (a === 'dispver') { as.disp = v; sonido.clic(); panelMin = false; pintarDemo(); pintarCapa(); }
+    else if (a === 'disp') { disp = v; guardado('imperios-panel', v); sonido.clic(); panelMin = false; if (demo) pintarDemo(); else { ponerPantalla(); pintarPanel(); } pintarCapa(); }
+    else if (a === 'civ') { if ($('minombre')) leerNombre(); civElegida = v; sonido.muestra(v); pintarCapa(); }
     else if (a === 'rivales') { rivales = Number(v); pintarCapa(); }
     else if (a === 'opmeta' || a === 'opseg' || a === 'oplogro' || a === 'opclasica') cambiarOpcion(a, v);
     else if (a === 'nada') return;
@@ -517,7 +547,7 @@ export function crearUI(h) {
     else if (a === 'civsala') { sonido.muestra(v); h.salas('civ', { civ: v }); }
     else if (a === 'botsala') h.salas('bots', { n: Number(v) });
     else if (a === 'iniciarsala') h.salas('iniciar', {});
-    else if (a === 'repisa') { repisaMin = !repisaMin; repisaVista = firmaRepisa; sonido.clic(); pintarPanel(); }
+    else if (a === 'repisa') { repisaMin = !repisaMin; repisaVista = firmaRepisa; sonido.clic(); if (demo) pintarDemo(); else pintarPanel(); }
     else if (a === 'ofertamin' || a === 'ofertaver') { ofertaMin = a === 'ofertamin'; sonido.clic(); pintarPanel(); pintarCapa(); }
     else if (a === 'descubrecerrar') cerrarDescubre();
     else if (a === 'descubrever') { sonido.clic(); descubrir(v, civElegida, true); }
@@ -528,14 +558,16 @@ export function crearUI(h) {
       if (as.pag !== v) {
         const habia = as.pag;
         as.pag = v; as.min = false;
+        if (habia === 'pantalla') quitarDemo();
         if (v === 'futuros') verFuturos();
         else if (v === 'conquista') { as.conq = null; h.muestra('conquista', 'egipto'); }
         else if (v === 'logros') h.muestra('ruta', as.ruta);
         else if (v === 'mudanza') h.muestra('mudanza', as.mud);
         else if (v === 'nacer') verNacer();
         else if (v === 'tallas') verTallas(true);
+        else if (v === 'pantalla') verDemo();
         else if (v === 'mares') h.muestra('mar', { id: as.mar, nueva: true });
-        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'tallas', 'mares'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'tallas', 'mares', 'pantalla'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
@@ -574,7 +606,7 @@ export function crearUI(h) {
     else if (a === 'soneditar') { sonido.probar(null); const w = window.open(`/revision/editor-sonidos.html#${v}`, 'editor-sonidos'); if (w) w.focus(); }
     else if (a === 'propver') { as.prop = v; sonido.clic(); pintarCapa(); }
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
-    else if (a === 'assets') { sonido.probar(null); enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
+    else if (a === 'assets') { quitarDemo(); sonido.probar(null); enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
     else if (a === 'probardados') h.probarDados();
     else if (a === 'info') { if (!e || enInicio) return; info = v; salirConf = false; pintarCapa(); }
     else if (a === 'salirpartida') { salirConf = v === 'si'; pintarCapa(); }
@@ -582,9 +614,9 @@ export function crearUI(h) {
       // Con una pieza ya elegida, el mismo botón cancela la colocación.
       if (ctx.modo) h.modo(ctx.modo); else { construir = true; pintarCapa(); }
     }
-    else if (a === 'minimizar') { panelMin = !panelMin; pintarPanel(); }
+    else if (a === 'minimizar') { panelMin = !panelMin; if (demo) pintarDemo(); else pintarPanel(); }
     else if (a === 'ubicar') h.ubicar();
-    else if (a === 'verjug') h.inspeccionar(detalle && detalle.clase === 'jugador' && detalle.id === Number(v) ? null : { clase: 'jugador', id: Number(v) });
+    else if (a === 'verjug' || a === 'fichajug') h.inspeccionar(detalle && detalle.clase === 'jugador' && detalle.id === Number(v) ? null : { clase: 'jugador', id: Number(v) });
     else if (a === 'cerrardet') h.inspeccionar(null);
     else if (a === 'musica') { sonido.musica.alternar(); sonido.clic(); pintarAudio(); if (info) pintarCapa(); }
     else if (a === 'sonido') { sonido.alternar(); sonido.clic(); pintarAudio(); if (e && ctx && !enInicio) pintarPanel(); if (info) pintarCapa(); }
@@ -861,7 +893,7 @@ export function crearUI(h) {
       const sel = detalle && detalle.clase === 'jugador' && detalle.id === p.id;
       const piezas = [['camino', 'Caminos', caminosDe(e, p.id)], ['aldea', 'Pueblos', cuenta(e, p.id, 1)], ['ciudad', 'Ciudades', cuenta(e, p.id, 2)]]
         .map(([t, n, usadas]) => `<span class="${usadas >= LIMITES[t] ? 'agotado' : ''}" title="${n} que le quedan por construir: ${LIMITES[t] - usadas} de ${LIMITES[t]}">${GL[t]}<b>${LIMITES[t] - usadas}</b></span>`).join('');
-      return `<div class="jug${activo ? ' activo' : ''}${sel ? ' sel' : ''}${p.id === YO ? ' yo' : ''}" data-a="verjug" data-v="${p.id}" style="--c:${civ.color}" title="Tocá para ver sus piezas en el mapa y sus cartas.">
+      return `<div class="jug${activo ? ' activo' : ''}${sel ? ' sel' : ''}${p.id === YO ? ' yo' : ''}${jugAbierta === p.id ? ' abierta' : ''}" data-a="verjug" data-v="${p.id}" style="--c:${civ.color}" title="${chica.matches ? 'Tocá para ver sus piezas en el mapa y sus cartas.' : jugAbierta === p.id ? 'Tocá para achicarla.' : 'Tocá para ver sus cartas y piezas.'}">
         ${cara(p.civ)}
         <div class="nom"><b>${nombreDe(p)}</b><span>${civ.nombre}${p.esBot ? ' · bot' : ''}</span></div>
         <div class="pts" title="Puntos de victoria${p.id !== YO && !fin ? ' a la vista' : ''}: se gana con ${metaJ()}${secretos(p) ? `. Tenés ${secretos(p)} en secreto por tus monumentos: los rivales no los ven.` : ''}">${PV}<b>${puntos(e, p.id, fin)}</b>${secretos(p) ? `<i class="secreto">+${secretos(p)}</i>` : ''}</div>
@@ -872,6 +904,7 @@ export function crearUI(h) {
           <span class="${e.granRuta === p.id ? 'oro' : ''}" title="Cadena de caminos más larga${e.granRuta === p.id ? ': tiene la Mayor Ruta Comercial' : ''}">${GL.ruta}<b>${rutaMasLarga(e, p.id)}</b></span>
         </div>
         <div class="stock">${piezas}${activo && ctx.reloj ? '<u id="reloj" title="Tiempo que le queda para jugar"></u>' : ''}<span class="insig">${insignias(p)}</span></div>
+        ${jugAbierta === p.id && !chica.matches ? `<button class="verficha" data-a="fichajug" data-v="${p.id}">${sel ? 'Cerrar ficha' : 'Ver ficha y mapa'}</button>` : ''}
         ${activo ? `<em class="juega">${p.id === YO ? 'Tu turno' : 'Juega'}</em>` : ''}
       </div>${globo(p)}`;
     }).join('');
@@ -958,7 +991,7 @@ export function crearUI(h) {
   // Ayudamemoria: qué cosechás y de dónde pueden salir los puntos. Queda a la derecha, en el lugar de la ficha.
   let memo = false;
   // Arranca abierto si hay lugar al costado del mapa; después se respeta lo que se haya elegido.
-  const holgada = innerWidth >= 1200;
+  const holgada = innerWidth >= 1200 && innerHeight >= 800;
   try { const g = localStorage.getItem('imperios-memo'); memo = !chica.matches && (g ? g === 'si' : holgada); } catch { memo = !chica.matches && holgada; }
   function memoBono(k) {
     const yo = e.jugadores[YO], mio = valorBono(k, yo), dueno = duenoBono(k), otros = Math.max(...e.jugadores.filter(p => p.id !== YO).map(p => valorBono(k, p)));
@@ -1146,6 +1179,7 @@ export function crearUI(h) {
       <div class="pestanas">${PESTANAS.filter(([k]) => k !== 'fondo' || puedeFondo()).map(([k, n]) => `<button class="${info === k ? 'on' : ''}" data-a="info" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
       <div class="infocuerpo">${cuerpo}</div>
       <div class="volumenes"><label><b>Música</b>${barraVol('musica', sonido.musica.volumen, sonido.musica.apagada, 'Volumen de la música')}</label><label><b>Efectos</b>${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</label></div>
+      <div class="dispo" role="group" aria-label="Disposición de la pantalla"><b>Pantalla</b>${DISPOSICIONES.map(([k, n, nota]) => `<button class="${disp === k ? 'on' : ''}" data-a="disp" data-v="${k}" aria-pressed="${disp === k}" title="${nota}">${n}</button>`).join('')}</div>
       <div class="linea fin"><button class="solocel${sonido.callado ? '' : ' on'}" data-a="sonido"><b>Efectos: ${sonido.callado ? 'no' : 'sí'}</b></button>${salir}</div>
     </div>`;
   }
@@ -1267,6 +1301,28 @@ export function crearUI(h) {
         ${g.n > 1 ? `<u class="veces">×${g.n}</u>` : ''}${arteCarta(tipo, yo.civ)}<small>${CARTAS[tipo].nombre}</small><em>${nota}</em></button>
         <div class="tip">${lamina(tipo, yo.civ) ? foto(lamina(tipo, yo.civ), 'lamina') : ''}<b>${CARTAS[tipo].nombre}</b>${CARTAS[tipo].texto}<i>${estadoCarta(tipo, g)}</i></div></div>`;
     }).join('');
+  }
+
+  // Muestra de la pantalla de la partida en Assets: una partida armada, dibujada con lo mismo que se usa al jugar.
+  let demo = null;
+  function pintarDemo() {
+    const de = [e, ctx, YO, aviso];
+    e = demo; YO = 0; aviso = '';
+    ctx = { yo: 0, modo: null, tiro: ultimoTiro, pista: 'Construí, comprá o jugá una carta, comerciá o terminá el turno.', puede: { comercio: true, terminar: true, camino: true, aldea: true, carta: true }, jugables: ['explorador'], reloj: null };
+    try { ponerPantalla(as.disp); pintarJugadores(); pintarPanel(); } finally { [e, ctx, YO, aviso] = de; }
+  }
+  function verDemo() {
+    as.disp = disp;
+    demo = h.muestra('pantalla');
+    raiz.classList.add('demo-hud');
+    pintarDemo();
+  }
+  function quitarDemo() {
+    if (!demo) return;
+    demo = null; panelMin = false; repisaMin = true; repisaVista = ''; manoPrevia = {};
+    raiz.classList.remove('demo-hud');
+    $('jugadores').innerHTML = ''; $('panel').innerHTML = '';
+    ponerPantalla();
   }
 
   function pintarPanel() {
@@ -1482,7 +1538,7 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   function htmlAssets() {
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['logros', 'Logros animados'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['caritas', 'Caritas'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['propuestas', 'Propuestas']];
+    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['logros', 'Logros animados'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['propuestas', 'Propuestas']];
     const barra = `<div class="barra abarra">
         <b>Assets</b>
         <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
@@ -1538,6 +1594,15 @@ export function crearUI(h) {
         ${chips('tallaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.tallaciv)}
         ${as.talla === 'prop' ? `<div class="dosfilas">${chips('tallamodo', [['hoy', 'Antes'], ['nueva', 'Después']], as.tallamodo)}${chips('tallafoco', [['bosque', 'Bosque'], ['puerto', 'Puerto'], ['numero', 'Número'], ['isla', 'Isla entera']], as.tallafoco)}</div>` : ''}
         <p class="anota">${as.talla === 'prop' && as.tallamodo === 'hoy' ? 'Así era antes, sobre la misma isla.' : as.talla === 'prop' ? { bosque: 'La ciudad tiene prioridad: árboles, cerros y la amenaza le dejan su círculo libre.', puerto: 'Un malecón de piedra baja hasta el mar, el muelle se corre y la pasarela sale de la ciudad.', numero: 'El número se corre hacia el centro para que la ciudad de abajo no lo tape.', isla: 'Pueblos un 35 % y ciudades un 30 % más grandes, todo junto.' }[as.tallafoco] : t ? `<b>${t.nombre}.</b> ${t.nota} Cambiá de tamaño para comparar sobre la misma isla.` : 'Los cuatro tamaños sobre casillas de verdad. Tocá uno para verlo en una isla entera.'}</p>`, { clase: 'fijo' });
+    }
+    if (as.pag === 'pantalla') {
+      const d = DISPOSICIONES.find(([k]) => k === as.disp) || DISPOSICIONES[0], usada = d[0] === disp;
+      // Sin título y en un renglón: lo que hay que mirar es la pantalla de atrás.
+      const minimo = `<button class="aminimo" data-a="assetsmin">${as.min ? 'Mostrar opciones' : 'Minimizar'}</button>`;
+      return barra + (as.min ? `<div class="apanel apantalla min">${minimo}</div>` : `<div class="apanel apantalla">
+        <div class="acab">${chips('dispver', DISPOSICIONES.map(([k, n]) => [k, k === disp ? `${n} <small>en uso</small>` : n]), d[0])}<button class="principal" data-a="disp" data-v="${d[0]}" ${usada ? 'disabled' : ''}>Usar en mis partidas</button>${minimo}</div>
+        <p class="anota">${d[2]}</p>
+        <p class="anota solocel">En el celular la pantalla ya tiene su propio diseño y esto no la cambia.</p></div>`);
     }
     if (as.pag === 'mares') {
       const d = MARES.find(x => x.id === as.mar);
@@ -2259,7 +2324,7 @@ export function crearUI(h) {
     faltaEscena: () => momentos.falta(),
     enCola: () => momentos.enCola(),
     // Al arrancar otra partida no queda nada de la anterior.
-    limpiar() { momentos.limpiar(); colaLogros.length = 0; turnoLogro++; $('logro').className = ''; $('logro').innerHTML = ''; $('avisos').innerHTML = ''; desdeRobo = null; },
+    limpiar() { momentos.limpiar(); colaLogros.length = 0; turnoLogro++; $('logro').className = ''; $('logro').innerHTML = ''; $('avisos').innerHTML = ''; desdeRobo = null; jugAbierta = null; },
     // Robo: todos ven quién a quién. Qué carta es, solo quien roba y quien la pierde.
     // practica: el estado del tutorial, donde quien mira es siempre el primero.
     robo(r, practica = null) {

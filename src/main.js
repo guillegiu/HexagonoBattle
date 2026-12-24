@@ -13,6 +13,7 @@ import './galardon.css';
 import { HAZANAS, EN_JUEGO, verHazana } from './vista/hazanas.js';
 import './guia.css';
 import './comercio.css';
+import './pantalla.css';
 import { Mundo } from './vista/mundo.js';
 import { crearUI } from './ui.js';
 import { crearGuia, crearPista } from './guia.js';
@@ -24,7 +25,7 @@ import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
-import { CIVS, TERRENOS, colorDe, skinsDe } from './juego/consts.js';
+import { CIVS, CARTAS, TERRENOS, colorDe, skinsDe } from './juego/consts.js';
 
 const TIPOS = ['camino', 'aldea', 'ciudad'];
 const NOMBRE = { camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' };
@@ -199,6 +200,15 @@ function muestra(que, v) {
     mundo.cambiarMar(v.id === 'actual' ? null : v.id);
     // Hay mares que se entienden de lejos, como la tortuga: la vista se aleja, y vuelve al salir.
     if (mundo.otroMar && mundo.otroMar.vista) mundo.mirarDesde(...mundo.otroMar.vista); else if (lejos) mundo.camaraInicial();
+  }
+  else if (que === 'pantalla') {
+    // Partida de muestra a medio jugar, para ver cómo queda la pantalla: la mano y las cartas de un turno común.
+    const d = partidaPorGanar('egipto').e, g = d.jugadores[0];
+    mundo.girarSolo(false); mundo.construir(d); mundo.camaraInicial();
+    Object.assign(g.res, { madera: 2, arcilla: 1, grano: 3, carne: 0, piedra: 1 });
+    d.jugadores.forEach((p, i) => { if (i) { p.cartas = i > 1 ? [] : [{ tipo: 'monumento', turno: 0 }]; for (const r of Object.keys(p.res)) p.res[r] = (i + r.length) % 3; } });
+    g.cartas = [{ tipo: Object.keys(CARTAS)[0], turno: 0 }, { tipo: 'monumento', turno: 0 }];
+    return Object.assign(d, { turno: 9, dados: [3, 5] });
   }
   else if (que === 'kraken') mundo.oceano.llamar('kraken', mundo.cam, v);
   else if (que === 'aparicion') probarAparicion(v);

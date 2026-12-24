@@ -25,8 +25,8 @@
 .mercado .pasitos button { min-width: 0; height: 44px; padding: 0; border: 0; border-radius: 3px; font: 700 28px/1 var(--texto); color: #fff6df; background: var(--t); }
 .mercado .pasitos button:hover:not(:disabled) { filter: brightness(1.25); } .mercado .pasitos button:disabled { background: #cdb486; color: #7b613a; opacity: 1; }
 .celda > span { font-size: 15px; line-height: 1.15; color: #4c3316; } .celda > span b { white-space: nowrap; } .celda > span.puerto b { color: var(--recibe); } .celda > span.cambio b { color: #fff6df; background: #6b4b25; padding: 0 5px; border-radius: 3px; }
-.resumen { min-height: 30px; margin: 14px 0 0; padding: 10px 14px; text-align: center; font-size: 21px; line-height: 1.25; background: #fff7e2; border-left: 5px solid #b8934f; border-right: 5px solid #b8934f; }
-.resumen .d { color: var(--da); } .resumen .r { color: var(--recibe); } .resumen small { display: block; margin-top: 3px; font-size: 16px; color: #4c3316; } .resumen small.si { color: var(--recibe); font-weight: 700; } .resumen small.no { color: var(--da); font-weight: 700; }
+p.resumen { min-height: 30px; margin: 14px 0 0; padding: 10px 14px; text-align: center; font-size: 21px; line-height: 1.25; background: #fff7e2; border-left: 5px solid #b8934f; border-right: 5px solid #b8934f; }
+p.resumen .d { color: var(--da); } p.resumen .r { color: var(--recibe); } p.resumen small { display: block; margin-top: 3px; font-size: 16px; color: #4c3316; } p.resumen small.si { color: var(--recibe); font-weight: 700; } p.resumen small.no { color: var(--da); font-weight: 700; }
 .reglamento.mercado footer { flex-direction: row; gap: 10px; justify-content: flex-end; margin-top: 14px; padding-top: 12px; } .reglamento.mercado footer button { min-height: 46px; } .mercado footer .izq { margin-right: auto; }
 .mercado footer .avanzar { display: inline-flex; align-items: center; justify-content: center; gap: 9px; } .mercado footer .barco { width: 28px; height: 21px; animation: none; }
 .reglamento.mercado footer button.avanzar:disabled { background: #cdb486; color: #5a4424; opacity: 1; }
@@ -57,7 +57,7 @@
   .mesas { grid-template-columns: 1fr; gap: 9px; margin-top: 8px; } .mesas section { padding: 7px 7px 8px; } .celdas { gap: 5px; margin-top: 6px; }
   /* Cada carta suma al tocarla, así que abajo alcanza con el botón de restar, a todo el ancho. */
   .celda .naipito { aspect-ratio: 0.86; } .pasitos { grid-template-columns: 1fr; } .pasitos .mas { display: none; } .celda > span { font-size: 14px; } .naipito small { font-size: 13.5px; } .celda .naipito em { min-width: 40px; height: 40px; font-size: 30px; }
-  .resumen { margin-top: 9px; padding: 7px 8px; font-size: 19px; } .resumen small { font-size: 15.5px; }
+  p.resumen { margin-top: 9px; padding: 7px 8px; font-size: 19px; } p.resumen small { font-size: 15.5px; }
   .reglamento.mercado footer { flex-wrap: wrap; gap: 7px; margin-top: 9px; padding-top: 9px; } .reglamento.mercado footer > * { flex: 1 1 auto; margin: 0; padding-left: 12px; padding-right: 12px; } .reglamento.mercado footer .avanzar { font-size: 19px; }
   .reglamento.mercado footer .izq.flechita { flex: 0 0 46px; }
   .acuerdo { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr); } .acuerdo section { padding: 9px 5px; } .acuerdo > svg { width: 24px; } .pilas { gap: 8px; } .pila { width: 74px; font-size: 15px; }
@@ -67,7 +67,7 @@
   .reglamento.mercado { padding: 8px 16px; } .mercado > h2, .mercado > .rival2 h2 { font-size: 23px; } .mercado .bajada { font-size: 15px; } .rival2 .cara { width: 36px; height: 36px; }
   .mesas { margin-top: 5px; gap: 10px; } .mesas section { padding: 5px 6px; } .mercado h3 { font-size: 20px; } .mercado h3 small { display: none; } .celdas { margin-top: 5px; }
   .celda .naipito { aspect-ratio: 1.05; } .celda .naipito em { min-width: 34px; height: 34px; font-size: 25px; } .celda > span { font-size: 13.5px; }
-  .resumen { margin-top: 6px; padding: 4px 8px; font-size: 17px; } .resumen small { font-size: 14.5px; } .reglamento.mercado footer { margin-top: 6px; padding-top: 6px; } .pila { width: 66px; } .acuerdo { margin-top: 6px; } .tumano { margin-top: 5px; }
+  p.resumen { margin-top: 6px; padding: 4px 8px; font-size: 17px; } p.resumen small { font-size: 14.5px; } .reglamento.mercado footer { margin-top: 6px; padding-top: 6px; } .pila { width: 66px; } .acuerdo { margin-top: 6px; } .tumano { margin-top: 5px; }
 }
 @media (prefers-reduced-motion: reduce) { .mercado { animation: none; } }
 /* En tabletas la carta ya suma al tocarla: un solo botón, el de restar, a todo el ancho. */
