@@ -14,6 +14,7 @@ import { HAZANAS, EN_JUEGO, verHazana } from './vista/hazanas.js';
 import './guia.css';
 import './comercio.css';
 import './pantalla.css';
+import './costos.css';
 import { Mundo } from './vista/mundo.js';
 import { crearUI } from './ui.js';
 import { crearGuia, crearPista } from './guia.js';
@@ -387,6 +388,8 @@ async function ponerUltimoCamino() {
 // Escena del Mayor Ejército o del Mayor Puerto en el mapa. Devuelve en cuántos milisegundos sale la carta.
 function escenaLogro(d, id, pid, antes, espera, entrega) {
   const p = d.jugadores[pid];
+  // El Mayor Puerto se gana construyendo: la vista va a esa construcción, después se centra y recién ahí llega la escena.
+  if (HAZANAS[id].clave === 'puerto') espera = mundo.acompanarLogro(HAZANAS[id].dura, espera) || espera;
   return verHazana(mundo, d, id, { pid, color: colorDe(p), antes, colorAntes: antes === null ? undefined : colorDe(d.jugadores[antes]), espera, entrega, suena: (que, n) => sonido.hazana(que, n, p.civ) });
 }
 
@@ -403,12 +406,22 @@ async function probarHazana(v) {
   d.jugadores.slice(2).forEach((p, i) => { p.civ = Object.keys(CIVS).filter(c => c !== H.civ && c !== H.rival)[i]; });
   d.jugadores.forEach(p => { p.color = undefined; });
   Object.assign(d.jugadores[0], { exploradores: 4 }); d.jugadores[1].exploradores = 3;
+  // El Mayor Puerto arranca con la construcción que lo consigue, como en las partidas.
+  const ultima = H.clave === 'puerto' ? d.vertices.find(x => x.edificio && x.edificio.dueno === 0 && x.edificio.nivel === 1) : null, pieza = ultima && ultima.edificio;
+  if (ultima) ultima.edificio = null;
   mundo.girarSolo(false);
   mundo.construir(d);
   ui.entibiar(d);
   mundo.tematico = !calmo.matches;
   mundo.camaraInicial();
   ui.despejarMuestra();
+  if (ultima) {
+    await espera(700);
+    if (demoRuta !== mia) return;
+    mundo.acompana = !calmo.matches;
+    ultima.edificio = pieza;
+    mundo.sincronizar(d, true);
+  }
   const demora = escenaLogro(d, id, 0, 1, 900, true);
   ui.logro(H.clave, d.jugadores[0], d.jugadores[1], demora, d);
   await espera(demora + 4300);

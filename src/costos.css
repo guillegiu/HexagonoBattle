@@ -1,0 +1,24 @@
+/* Tabla de costos: se abre con el botón Costos, sobre el panel de acciones. Los materiales que tenés van encendidos. */
+#panel .costos { position: absolute; bottom: calc(100% + 36px); right: 10px; z-index: 5; display: flex; align-items: flex-start; gap: 2px; padding: 7px 4px 7px 11px; border-radius: 12px; border: 1px solid #8a7446; background: rgba(28, 22, 14, 0.95); box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4); color: #fff4d8; animation: aparece 0.18s both; }
+#panel .costos table { border-collapse: collapse; }
+#panel .costos :is(th, td) { padding: 2px 0; height: 26px; vertical-align: middle; white-space: nowrap; }
+#panel .costos tr + tr :is(th, td) { border-top: 1px solid rgba(255, 255, 255, 0.09); }
+#panel .costos th { padding-right: 14px; text-align: left; font: 600 14px Georgia, serif; }
+#panel .costos th .gl { width: 17px; height: 17px; margin-right: 7px; vertical-align: -3px; opacity: 0.85; }
+#panel .costos .mi { display: inline-block; width: 24px; height: 24px; margin: 0 1px; vertical-align: middle; opacity: 0.55; filter: grayscale(0.6); }
+#panel .costos .mi.tengo { opacity: 1; filter: none; }
+#panel .costos .alcanza th { color: #f6d98a; }
+#panel .costos .paga { width: 24px; text-align: right; color: #9be08a; }
+#panel .costos .paga .gl { width: 17px; height: 17px; vertical-align: middle; }
+#panel .costos .x { width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #d9c9a3; font-size: 20px; line-height: 1; cursor: pointer; }
+#panel .costos .x:hover { color: #fff; }
+/* Donde la tabla chica ya está en el panel (monitores anchos) el botón sobra. */
+#panel.conprecios :is(.costos, [data-a="costos"]) { display: none; }
+#ui[data-disp="lateral"] #panel .costos { right: calc(100% + 10px); bottom: auto; top: 0; }
+#ui:has(#colocar.bandidos.visible) #panel .costos { display: none; }
+@media (max-width: 840px), (max-height: 520px) {
+  #ui #panel .costos { left: auto; top: auto; right: 6px; bottom: calc(100% + 42px); }
+  #panel .costos .x { width: 44px; height: 44px; margin: -4px 0 0; }
+}
+/* Celular acostado: a la izquierda de la columna de botones redondos. */
+@media (max-height: 520px) and (orientation: landscape) { #ui #panel .costos { right: calc(58px + env(safe-area-inset-right)); } }

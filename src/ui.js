@@ -526,6 +526,7 @@ export function crearUI(h) {
     else if (a === 'rivales') { rivales = Number(v); pintarCapa(); }
     else if (a === 'opmeta' || a === 'opseg' || a === 'oplogro' || a === 'opclasica') cambiarOpcion(a, v);
     else if (a === 'nada') return;
+    else if (a === 'costos') { costos = !costos; gestosAbierto = false; if (!chica.matches) guardado('imperios-costos', costos ? 'si' : 'no'); sonido.clic(); pintarPanel(); $('panel').querySelector('.esquina [data-a=costos]').focus({ preventScroll: true }); }
     else if (a === 'gestos') { gestosAbierto = !gestosAbierto; sonido.clic(); pintarPanel(); }
     else if (a === 'gesto') { const [t, r] = v.split(':'); gestosAbierto = false; sonido.clic(); h.gesto(t, r); pintarPanel(); }
     else if (a === 'copiar') copiarInvitacion(b);
@@ -855,6 +856,11 @@ export function crearUI(h) {
   const GLOBO_DURA = 6000;
   const globos = {};
   let gestosAbierto = false, recMenu = null;
+  // Tabla de costos: se abre con su botón y queda a la vista hasta que se cierra. En la computadora se recuerda.
+  // Si la tabla chica ya entra en el panel, el botón no hace falta.
+  const verPrecios = () => { const q = $('panel').querySelector('.precios'); $('panel').classList.toggle('conprecios', !!q && getComputedStyle(q).display !== 'none'); };
+  addEventListener('resize', verPrecios);
+  let costos = !chica.matches && leido('imperios-costos') === 'si';
   let ultimoGesto = 0;
   function verGestos() {
     // Partida nueva: la cuenta de mensajes arranca de cero y se olvidan los globos de la anterior.
@@ -1435,12 +1441,17 @@ export function crearUI(h) {
     // Botones chicos sobre la esquina del panel: vista, sonido, dónde estoy y minimizar.
     // Tus logros quedan siempre a la vista, en una repisa propia sobre el panel, y no mezclados con la mano.
     const conteo = contadorHtml(yo);
+    const tablaCostos = `<section class="costos" aria-label="Lo que cuesta cada cosa"><table>${[...TIPOS, ['carta', 'Carta']].map(([t, n]) => {
+      const si = puedePagar(yo, costoDe(yo.civ, t));
+      return `<tr class="${si ? 'alcanza' : ''}"><th scope="row">${GL[t]}${n}</th><td>${costoTengo(yo, t)}</td><td class="paga">${si ? `<span title="Te alcanza">${glifo('<path d="M4 10.5l4 4 8-9"/>')}</span>` : ''}</td></tr>`;
+    }).join('')}</table><button class="x" data-a="costos" aria-label="Cerrar los costos" title="Cerrar. Se vuelve a abrir con el botón Costos.">×</button></section>`;
     const esquina = `${ofertaChica}${repisa || conteo ? `<div class="trofeos${repisaMin || !repisa ? ' cerrada"' : ' abierta" data-a="repisa" title="Tocá el fondo para esconder tus logros"'}>${conteo}${repisa}</div>` : ''}${gestosAbierto ? `<div class="gestos" data-a="nada">
           ${[['quiero', 'Quiero'], ['doy', 'Doy']].map(([t, n]) => `<div><span>${n}</span>${RES.map(r => `<button data-a="gesto" data-v="${t}:${r}" title="${n} ${RES_INFO[r].nombre.toLowerCase()}">${icono(r)}<small>${RES_INFO[r].nombre}</small></button>`).join('')}</div>`).join('')}
           <div class="caras"><span>Caritas</span>${Object.keys(CARITAS).map(k => `<button data-a="gesto" data-v="cara:${k}" title="${CARITAS[k]}">${carita(k)}</button>`).join('')}</div>
-        </div>` : ''}<div class="esquina">
+        </div>` : ''}${costos && !gestosAbierto && !recMenu ? tablaCostos : ''}<div class="esquina">
         <button data-a="gestos" class="${gestosAbierto ? 'on' : ''}" title="Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una carita. Aparece al lado de tu tarjeta."><b>Avisar</b></button>
         <button data-a="memo" class="${memo ? 'on' : ''}" title="Ayudamemoria: qué recursos cosechás y de qué formas podés sumar puntos."><b>Puntos</b></button>
+        <button data-a="costos" class="${costos ? 'on' : ''}" aria-expanded="${costos}" title="Qué materiales lleva cada cosa. Queda abierta hasta que la cierres."><b>Costos</b></button>
         <button data-a="centrar" title="Arrastrar mueve el mapa, el botón derecho lo gira y la rueda acerca. Con el teclado: W A S D o las flechas mueven, Q y E giran. Este botón vuelve a centrar el mapa."><b>Centrar</b></button>
         <button data-a="sonido" class="${sonido.callado ? '' : 'on'}" title="Activar o silenciar los efectos de sonido"><b>Sonido</b><span>${sonido.callado ? 'no' : 'sí'}</span></button>
         <button data-a="ubicar" class="foco" title="¿Dónde estoy? Ilumina tus pueblos, ciudades y caminos y lleva la vista ahí.">${FOCO}</button>
@@ -1459,6 +1470,7 @@ export function crearUI(h) {
           <span class="minis">${RES.map(r => `<span>${icono(r)}<b>${yo.res[r]}</b></span>`).join('')}</span>
           ${p.terminar ? `<button class="principal${nadaMas ? ' toca' : ''}" data-a="terminar"><b>Terminar turno</b></button>` : ''}
         </div>`;
+      verPrecios();
       return;
     }
     panel.innerHTML = `${esquina}${recMenu ? menuRecurso(recMenu) : ''}
@@ -1477,6 +1489,7 @@ export function crearUI(h) {
         <button class="conico" data-a="comercio" ${p.comercio ? '' : 'disabled'}><i class="icb">${BOTON.comerciar}</i><b>Comerciar</b><span class="costo">banco o rivales</span></button>
         <button class="principal${nadaMas ? ' toca' : ''}" data-a="terminar" ${p.terminar ? '' : 'disabled'}><b>Terminar turno</b></button>
       </div>`;
+    verPrecios();
     ubicarMenu();
   }
 
