@@ -11,7 +11,6 @@ const VERSION = `${partes.year}${partes.month}${partes.day} ${partes.hour}:${par
 export default defineConfig({
   define: { __VERSION__: JSON.stringify(VERSION) },
   plugins: [salasVite()],
-  // datos/ es la base de las cuentas: ni se vigila ni se entrega a nadie. La lista de deny repite la de Vite y le suma datos/.
-  server: { host: true, watch: { ignored: ['**/datos/**'] }, fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/datos/**'] } },
+  server: { host: true },
   preview: { host: true },
 });

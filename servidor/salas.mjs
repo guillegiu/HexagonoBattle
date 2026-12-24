@@ -4,9 +4,7 @@
 
 import { WebSocketServer } from 'ws';
 import os from 'node:os';
-import crypto from 'node:crypto';
 import { opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
-import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida } from './cuentas.mjs';
 
 const CIVS = Object.keys(IMPERIOS);
 const MAX = 4;
@@ -54,7 +52,6 @@ function salir(ws) {
   if (!s) return;
   ws.sala = null;
   s.miembros = s.miembros.filter(m => m !== ws);
-  if (s.mesa) for (const m of s.mesa) if (m.asiento === ws.asiento) m.abandono = true;
   if (ws.asiento === s.anfitrion || !s.miembros.length) {
     for (const m of s.miembros) { m.sala = null; enviar(m, { t: 'cerrada' }); }
     salas.delete(s.codigo);
@@ -70,12 +67,6 @@ function recibir(ws, m) {
   const s = ws.sala;
   const soyAnfitrion = s && s.anfitrion === ws.asiento;
   switch (m.t) {
-    // Quién es, si entró con su cuenta. Sirve para anotarle los resultados; sin cuenta se juega igual.
-    case 'soy': {
-      const u = cuentaDe(m.token);
-      ws.cuenta = u ? { usuario: u.id, nombre: u.nombre } : null;
-      break;
-    }
     case 'listar':
       avisarLista();
       break;
@@ -148,8 +139,6 @@ function recibir(ws, m) {
       if (!soyAnfitrion || s.enJuego) return;
       ajustarBots(s);
       s.enJuego = true;
-      s.clave = crypto.randomUUID();
-      s.mesa = s.miembros.map(x => ({ asiento: x.asiento, usuario: x.cuenta ? x.cuenta.usuario : null, nombre: x.jugador, abandono: false }));
       for (const x of s.miembros) {
         enviar(x, { t: 'iniciar', asientos: s.miembros.map(y => y.asiento), humanos: s.miembros.map(y => ({ nombre: y.jugador, civ: y.civ, color: y.color, skins: y.skins })), bots: s.bots, op: s.op });
       }
@@ -163,12 +152,6 @@ function recibir(ws, m) {
     case 'ev':
       if (!soyAnfitrion) return;
       for (const x of s.miembros) if (x !== ws) enviar(x, m);
-      break;
-    // Resultado final: lo manda el anfitrión, una vez por partida. Quién ocupaba cada lugar lo pone el servidor.
-    case 'resultado':
-      if (!soyAnfitrion || !s.mesa) return;
-      try { guardarPartida({ clave: s.clave, modo: 'sala', r: m.r, mesa: s.mesa }); } catch (err) { console.error('Resultado sin guardar:', err.message); }
-      s.mesa = null;
       break;
     case 'accion':
       if (!s || soyAnfitrion) return;
@@ -220,19 +203,11 @@ export function adjuntarSalas(httpServer, op = {}) {
   }, 25000).unref();
 }
 
-function conTodo(server) {
-  adjuntarSalas(server.httpServer);
-  if (!server.httpServer) return;
-  abrirCuentas();
-  server.httpServer.on('close', cerrarCuentas);
-  server.middlewares.use((req, res, sigue) => { if (!atenderCuentas(req, res)) sigue(); });
-}
-
-// Complemento de Vite: las salas y las cuentas viven en el mismo servidor y puerto que el juego.
+// Complemento de Vite: las salas viven en el mismo servidor y puerto que el juego.
 export function salasVite() {
   return {
     name: 'salas',
-    configureServer: conTodo,
-    configurePreviewServer: conTodo,
+    configureServer(server) { adjuntarSalas(server.httpServer); },
+    configurePreviewServer(server) { adjuntarSalas(server.httpServer); },
   };
 }
