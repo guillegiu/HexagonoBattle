@@ -36,9 +36,9 @@ El sorteo, los precios y los saldos los decide el servidor. El navegador solo mu
 
 ## Railway, antes de publicar las cuentas
 
-1. Servicio "juego": agregar un volumen con ruta de montaje `/data`. Sin volumen las cuentas quedan apagadas y el juego sigue como hoy.
+1. Hecho: volumen `cuentas` montado en `/data`. Si al publicar la construcción queda trabada, relanzar la última que anduvo.
 2. Dejarlo en una sola réplica: los volúmenes no admiten más.
-3. En la pestaña Backups, activar copias programadas.
+3. Hecho: copias diarias y semanales.
 4. Publicar la rama. En los registros aparece un enlace `/#alta=...`: con ese se crea el administrador, una sola vez.
 5. Desde "Accesos a la beta" se crean las invitaciones.
 
