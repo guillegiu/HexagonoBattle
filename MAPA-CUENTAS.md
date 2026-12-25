@@ -1,0 +1,53 @@
+# Cuentas, tienda y salas: mapa del trabajo
+
+Rama `cuentas`. La rama `libre` es el juego de siempre, sin cuentas, para probar cosas nuevas.
+
+## Qué hay
+
+| Parte | Estado | Dónde |
+|---|---|---|
+| Entrar, invitaciones, accesos (beta cerrada, sin registro abierto) | Hecho | `servidor/cuentas.mjs`, `src/cuenta.js` |
+| Perfil, historial, estadísticas, lo que llevás puesto | Hecho | `src/cuenta.js` |
+| Perfil de otros jugadores y buscador | Hecho | `src/cuenta.js` |
+| Hexans, tienda, colección, cofres | Hecho | `src/juego/catalogo.js`, `src/tienda.js`, `src/tesoro.js` |
+| Compra con dinero real | Simulada, solo para el administrador | `recargar` en `servidor/cuentas.mjs` |
+| Salas: crear y buscar en una ventana, privadas, código | Hecho | `src/ui.js`, `servidor/salas.mjs` |
+| Volver a una partida, y que otro la siga llevando | Hecho | `src/main.js`, `servidor/salas.mjs` |
+| Ventana única para todos los avisos y opciones | Hecho | `src/ventana.js`, `src/ventana.css` |
+
+## Economía
+
+- Siempre libres: Anukar, Augustia, Shenru, Ixara e Indrala. Nada de lo que se compra da ventaja.
+- Precios, de menor a mayor: caritas 400 a 900, fichas 500 a 1.000, hexágonos 600 a 6.000, dados 1.500 a 7.000, amenazas 1.600 a 7.500, mapas 8.000 a 14.000, imperios 18.000.
+- Cofre: 1.500 hexans, 5 objetos. Común 60 %, raro 28 %, épico 10 %, legendario 2 %. El quinto es raro o mejor. Tras 15 cofres sin legendario, el siguiente lo trae.
+- Repetidos: devuelven 60, 150, 450 o 1.800 según la rareza. Un cofre todo repetido devuelve cerca de dos tercios de lo que costó.
+- Se gana jugando: con amigos 250 por ganar y 100 por terminar; contra bots 60 y 25. Hay topes por día.
+- Todo está en `src/juego/catalogo.js`. Después de tocar un número: `node pruebas/economia.mjs`.
+
+El sorteo, los precios y los saldos los decide el servidor. El navegador solo muestra.
+
+## Reconexión
+
+- En la espera de una sala, el lugar se guarda 45 segundos.
+- En plena partida, un bot juega por quien se cortó hasta que vuelva.
+- La partida corre en el navegador del anfitrión. Si se corta, los demás esperan 60 segundos y después la lleva otro.
+- Si se cortan todos, la sala espera 5 minutos.
+- Si el servidor se reinicia (por ejemplo, al publicar), las salas abiertas se pierden: no se guardan en disco.
+
+## Railway, antes de publicar las cuentas
+
+1. Servicio "juego": agregar un volumen con ruta de montaje `/data`. Sin volumen las cuentas quedan apagadas y el juego sigue como hoy.
+2. Dejarlo en una sola réplica: los volúmenes no admiten más.
+3. En la pestaña Backups, activar copias programadas.
+4. Publicar la rama. En los registros aparece un enlace `/#alta=...`: con ese se crea el administrador, una sola vez.
+5. Desde "Accesos a la beta" se crean las invitaciones.
+
+## Falta decidir
+
+- Cobro real: con qué medio, precios definitivos y las reglas de cada país sobre cofres pagos al azar.
+- Quien juega contra bots informa su propio resultado, así que se puede falsear. Por eso ahí el premio es bajo y con tope diario. En una sala lo informa el anfitrión.
+- Amigos agregados, avisos y partidas por puntaje.
+
+## Pruebas
+
+`node pruebas/sim.mjs`, `node pruebas/economia.mjs`, `node pruebas/servidor.mjs`.

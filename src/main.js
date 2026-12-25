@@ -16,6 +16,7 @@ import './guia.css';
 import './comercio.css';
 import './pantalla.css';
 import './costos.css';
+import './salas.css';
 import { crearOnda } from './onda.js';
 import { crearCinematica } from './cinematica.js';
 import { Mundo } from './vista/mundo.js';
@@ -101,11 +102,25 @@ let sala = null;
 let reintento = 0, intentos = 0;
 let miAsiento = null;
 let pidDe = new Map();
+// Lugar en una sala: con su llave se vuelve a entrar si se corta la conexión o se recarga la página.
+// El de esta pestaña se retoma solo; el que quedó de otra se ofrece en "Con amigos".
+const LUGAR = 'imperios-lugar';
+let lugar = null, cortado = false, dejando = false;
+function anotarLugar(l) {
+  lugar = l;
+  for (const donde of ['sessionStorage', 'localStorage']) try { if (l) window[donde].setItem(LUGAR, JSON.stringify(l)); else window[donde].removeItem(LUGAR); } catch { /* sin almacenamiento */ }
+}
+function leerLugar(donde) {
+  try { const l = JSON.parse(window[donde].getItem(LUGAR) || 'null'); return l && l.codigo && l.llave && Date.now() - l.cuando < 6 * 3600e3 ? l : null; } catch { return null; }
+}
 let nPedido = 0;
 const pendientes = new Map();
 
 const ui = crearUI({
   guia: civ => { mundo.girarSolo(false); guia.abrir(civ); },
+  volver: () => { if (red && lugar) red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave }); },
+  // Deja el lugar guardado: vuelve un instante solo para avisar que se va.
+  dejar: () => { if (red && lugar) { dejando = true; red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave }); red.enviar({ t: 'salir' }); } anotarLugar(null); ui.sala({ vuelta: null }); },
   empezar, nueva, assets, muestra, probarDados, inspeccionar, salas,
   tirar: () => pedir({ t: 'tirar' }),
   sorteo: () => pedir({ t: 'sorteo' }),
@@ -171,7 +186,8 @@ fondo();
 document.body.insertAdjacentHTML('beforeend', `<div id="version" title="Versión">v${__VERSION__}</div>`);
 if (enAdmin()) pantallaAdmin();
 // Al entrar o salir de la cuenta, el servidor de salas también se entera.
-cuenta.empezar(() => { if (red) red.enviar({ t: 'soy', token: cuenta.token }); ui.cuenta(); });
+cuenta.empezar(() => { if (red) red.enviar({ t: 'soy', token: cuenta.token }); ui.cuenta(); }, n => ui.premio(n));
+retomarLugar();
 if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, reloj, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
 
 // Tablero de muestra que gira detrás de la pantalla de inicio.
@@ -556,12 +572,15 @@ function cambiarFondo(id, paraTodos) {
   refrescar();
 }
 // La cámara viene paseando por el fondo del menú: al empezar se centra, como con el botón Centrar.
-function armarMapa() { comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); mundo.camaraInicial(); }
+function armarMapa() { comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); mundo.camaraInicial(); }
 
 function nueva() {
   reiniciar();
   e = null;
   if (rol !== 'solo' && red) red.enviar({ t: 'salir' });
+  if (rol !== 'solo') { anotarLugar(null); if (cortado) { clearTimeout(reintento); if (red) red.cerrar(); } }
+  cortado = false;
+  ui.conexion(null);
   rol = 'solo';
   sala = null;
   fondo();
@@ -575,7 +594,19 @@ function salas(que, dato) {
     if (!red) ui.sala({ pausa: false });
     if (!red) red = conectar(recibir, (motivo, codigo) => {
       red = null;
-      if (rol !== 'solo' && e) { ui.salaAviso('Se cortó la conexión con la sala.'); nueva(); return; }
+      soltarPedidos();
+      // 4001: el mismo lugar se abrió en otra pestaña.
+      if (codigo === 4001) { lugar = null; try { sessionStorage.removeItem(LUGAR); } catch { /* sin almacenamiento */ } if (rol !== 'solo') { rol = 'solo'; nueva(); } sala = null; ui.sala({ conectado: false, sala: null, pausa: true }); ui.salaAviso('Seguís jugando en otra pestaña.'); return; }
+      if (rol !== 'solo') {
+        // Partida terminada: queda el mapa para mirar.
+        if (e && e.fase === 'fin' && !lugar) { rol = 'solo'; sala = null; return; }
+        cortado = true;
+        ui.conexion('Se cortó la conexión. Volviendo a entrar', true);
+        if (intentos++ < 90) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 4000));
+        else { ui.salaAviso('No se pudo volver a la partida.'); nueva(); }
+        return;
+      }
+      if (sala) cortado = true;
       sala = null;
       // 4000: el servidor cortó por inactividad. No se reintenta sola, para dejarlo descansar.
       if (codigo === 4000) { ui.sala({ conectado: false, sala: null, pausa: true }); return; }
@@ -584,11 +615,17 @@ function salas(que, dato) {
       if (intentos++ < 20) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 5000));
     });
     if (cuenta.token) red.enviar({ t: 'soy', token: cuenta.token });
-    red.enviar({ t: 'listar' });
+    if (cortado && lugar) red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave });
+    else {
+      red.enviar({ t: 'listar' });
+      if (ui.invitacion) red.enviar({ t: 'mirar', codigo: ui.invitacion });
+      if (lugar && !sala) red.enviar({ t: 'mirar', codigo: lugar.codigo });
+    }
     return;
   }
+  if (que === 'salir') anotarLugar(null);
   if (!red) return;
-  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins, impone: dato.impone });
+  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins, impone: dato.impone, bots: dato.bots, privada: dato.privada });
   else if (que === 'unirse') red.enviar({ t: 'unirse', codigo: dato.codigo, jugador: dato.jugador, civ: dato.civ, color: dato.color, skins: dato.skins });
   else red.enviar({ t: que, ...dato });
 }
@@ -596,11 +633,36 @@ function salas(que, dato) {
 function recibir(m) {
   intentos = 0;
   if (m.t === 'salas') { if (!sala) ui.sala({ conectado: true, salas: m.salas, direcciones: m.direcciones, sala: null }); }
-  else if (m.t === 'sala') { sala = m.sala; miAsiento = m.tu; if (!e) ui.sala({ conectado: true, sala: m.sala, tu: m.tu, direcciones: m.direcciones }); }
+  else if (m.t === 'sala') {
+    if (dejando) return;
+    sala = m.sala; miAsiento = m.tu; cortado = cortado && m.sala.enJuego;
+    if (!(e && e.fase === 'fin')) anotarLugar({ codigo: m.sala.codigo, llave: m.llave, nombre: m.sala.nombre, enJuego: m.sala.enJuego, cuando: Date.now() });
+    if (!e && !m.sala.enJuego) ui.sala({ conectado: true, sala: m.sala, tu: m.tu, direcciones: m.direcciones, vuelta: null });
+  }
+  else if (m.t === 'mirada') {
+    if (lugar && m.codigo === lugar.codigo && !sala) { if (m.sala) ui.sala({ vuelta: { ...lugar, enJuego: m.sala.enJuego } }); else { anotarLugar(null); ui.sala({ vuelta: null }); } }
+    ui.sala({ mirada: m });
+  }
+  else if (m.t === 'novuelve') {
+    const jugaba = rol !== 'solo' || (lugar && lugar.enJuego), dejo = dejando;
+    dejando = false; cortado = false; anotarLugar(null); ui.sala({ vuelta: null });
+    if (rol !== 'solo') { rol = 'solo'; nueva(); }
+    if (!dejo) ui.salaAviso(jugaba ? 'Esa partida ya terminó o se cerró.' : 'La sala ya no está abierta.');
+    red.enviar({ t: 'listar' });
+  }
+  else if (m.t === 'volviste') volviste(m);
+  else if (m.t === 'mando') tomarMando(m);
+  else if (m.t === 'espera') { soltarPedidos(); esperando = true; ui.conexion(`Se cortó la conexión de ${m.nombre}, que lleva la partida. En un momento sigue`, true); }
+  else if (m.t === 'sigue') { soltarPedidos(); esperando = false; ui.conexion(null); }
+  else if (m.t === 'volvio') alVolver(m.asiento);
+  else if (m.t === 'premio') cuenta.cobrar();
   else if (m.t === 'error') ui.salaAviso(m.texto);
   else if (m.t === 'cerrada') {
-    sala = null;
-    if (e) { ui.salaAviso('El anfitrión cerró la sala.'); nueva(); }
+    sala = null; dejando = false; anotarLugar(null);
+    // Con la partida terminada, cada uno se queda mirando el mapa todo lo que quiera.
+    if (e && e.fase === 'fin') rol = 'solo';
+    else if (e && rol !== 'solo') {
+      rol = 'solo'; ui.salaAviso('El anfitrión cerró la sala.'); nueva(); }
     red.enviar({ t: 'listar' });
   } else if (m.t === 'iniciar') iniciarSala(m);
   else if (m.t === 'estado') recibirEstado(m.e);
@@ -616,8 +678,91 @@ function recibir(m) {
   } else if (m.t === 'salio') alIrse(m.asiento);
 }
 
+// Al dejar la página se corta enseguida, así los demás no esperan a que el servidor se dé cuenta.
+addEventListener('pagehide', () => { if (red) red.cerrar(); });
+
+function soltarPedidos() { for (const ok of pendientes.values()) ok(null); pendientes.clear(); }
+let esperando = false;
+
+// Al abrir la página: si esta pestaña estaba en una sala, vuelve sola; si el lugar quedó de otra, se ofrece.
+function retomarLugar() {
+  const mio = leerLugar('sessionStorage');
+  lugar = mio || leerLugar('localStorage');
+  if (!lugar || enAdmin() || ui.invitacion) return;
+  if (mio) cortado = true;
+  if (mio || lugar.enJuego) ui.irASalas();
+}
+
+// Pone o saca bots según quiénes están conectados. Solo en el navegador que lleva la partida.
+function acomodar(asientos, presentes) {
+  pidDe = new Map(asientos.map((a, i) => [a, i]));
+  asientos.forEach((a, i) => {
+    if (i === YO) return;
+    if (presentes.includes(a)) alVolver(a); else if (!e.jugadores[i].esBot) alIrse(a);
+  });
+}
+// Volvió alguien que se había cortado: deja de jugar el bot.
+function alVolver(asiento) {
+  const pid = asientosDe.indexOf(asiento);
+  if (!e || pid < 0 || rol !== 'anfitrion') return;
+  pidDe.set(asiento, pid);
+  const p = e.jugadores[pid];
+  if (p.esBot && p.persona) {
+    p.esBot = false; p.nombre = p.persona; delete p.persona;
+    if (e.oferta && e.oferta.de === pid) e.oferta = null;
+    ui.cartel(`<span class="pj" style="--c:${colorDe(p)}">${p.nombre}</span> volvió a la partida`, 3200);
+  }
+  if (!ocupado) refrescar(); else difundir({ t: 'estado', e });
+}
+let asientosDe = [];
+
+// Volví a la partida después de un corte o de recargar la página.
+function volviste(m) {
+  if (dejando) { dejando = false; return; }
+  cortado = false; intentos = 0;
+  asientosDe = m.asientos;
+  const pid = m.asientos.indexOf(miAsiento);
+  if (m.manda && e && rol === 'anfitrion') {
+    // La partida siguió viva acá: vale lo que hay en este navegador.
+    ui.conexion(null);
+    if (e.fase === 'fin') { difundir({ t: 'estado', e }); anotarResultado(); return; }
+    acomodar(m.asientos, m.presentes);
+    reloj.clave = null;
+    refrescar();
+    return;
+  }
+  // Quien la llevaba y volvió tarde, o una página recargada, arman todo de nuevo.
+  if (!e || rol === 'anfitrion') { reiniciar(); e = null; mundo.girarSolo(false); ui.enJuego(); }
+  YO = pid;
+  rol = 'invitado';
+  esperando = m.falta > 0;
+  ui.conexion(esperando ? 'Se cortó la conexión de quien lleva la partida. En un momento sigue' : null, true);
+  if (m.manda) { tomarMando(m); return; }
+  if (m.e) recibirEstado(m.e);
+}
+
+// Paso a llevar la partida, desde el último estado que se conoció.
+function tomarMando(m) {
+  if (!m.e) { rol = 'solo'; nueva(); return; }
+  soltarPedidos();
+  if (e !== m.e) recibirEstado(m.e);
+  e.rng = Math.random;
+  rol = 'anfitrion';
+  asientosDe = m.asientos;
+  esperando = false; ocupado = false; finLocal = null; reloj.clave = null;
+  ui.conexion(null);
+  if (e.fase === 'fin') return;
+  if (e.oferta && e.jugadores[e.oferta.de].esBot) e.oferta = null;
+  if (e.fase === 'descartar') alDescartar = () => avanzar();
+  acomodar(m.asientos, m.presentes);
+  if (e.fase === 'sorteo') { refrescar(); botsSortean(); }
+  else if (e.fase === 'descartar') { for (const p of e.jugadores) if (p.esBot) botDescartar(e, p.id); revisarDescartes(); refrescar(); }
+  else avanzar();
+}
+
 function iniciarSala(m) {
   reiniciar();
+  asientosDe = m.asientos; esperando = false;
   YO = m.asientos.indexOf(miAsiento);
   pidDe = new Map(m.asientos.map((a, i) => [a, i]));
   mundo.girarSolo(false);
@@ -639,6 +784,7 @@ function iniciarSala(m) {
 // Invitado: llega el estado nuevo desde el anfitrión.
 function recibirEstado(nuevo) {
   if (rol !== 'invitado') return;
+  if (esperando) { esperando = false; ui.conexion(null); }
   const antes = e;
   const primero = !e;
   e = nuevo;
@@ -677,6 +823,7 @@ function alIrse(asiento) {
   if (!e || pid === undefined || e.fase === 'fin') return;
   const p = e.jugadores[pid];
   p.esBot = true;
+  p.persona = p.nombre;
   p.nombre = CIVS[p.civ].nombre + (e.jugadores.some(x => x !== p && x.civ === p.civ) ? ` ${COLORES[p.color].nombre.toLowerCase()}` : '');
   if (e.oferta && e.oferta.resp[pid] === null) R.responderOferta(e, pid, botAcepta(e, pid, e.oferta.de, e.oferta.da, e.oferta.recibe));
   if (e.oferta && e.oferta.de === pid) e.oferta = null;
@@ -693,7 +840,7 @@ function alIrse(asiento) {
   refrescar();
 }
 
-const difundir = msg => { if (rol === 'anfitrion' && red) red.enviar(msg); };
+const difundir = msg => { if (rol === 'anfitrion' && red && !cortado) red.enviar(msg); };
 // Suena acá y en los demás navegadores de la sala.
 function son(n) {
   sonido[n]();
@@ -704,6 +851,7 @@ function son(n) {
 function pedir(a) {
   if (!e) return Promise.resolve(null);
   if (rol !== 'invitado') return Promise.resolve(aplicar(YO, a));
+  if (!red || cortado || esperando) return Promise.resolve(null);
   return new Promise(ok => {
     const id = ++nPedido;
     pendientes.set(id, ok);
@@ -983,13 +1131,13 @@ function pintar() {
 // Resultado final para el historial. En una sala lo manda el anfitrión para todos; contra bots, cada uno el suyo.
 let comienzo = 0;
 function anotarResultado() {
-  if (rol === 'invitado') return;
+  if (rol === 'invitado') { anotarLugar(null); return; }
   const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto };
   const r = {
     meta: R.puntosMeta(e), turnos: e.turno, segundos: Math.round((Date.now() - comienzo) / 1000),
     jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, puntos: R.puntos(e, p.id), gano: p.id === e.ganador, logros: Object.keys(duenos).filter(k => duenos[k] === p.id) })),
   };
-  if (rol === 'anfitrion') { if (red) red.enviar({ t: 'resultado', r }); } else cuenta.registrar(r);
+  if (rol === 'anfitrion') { if (red && !cortado) { red.enviar({ t: 'resultado', r }); anotarLugar(null); } } else cuenta.registrar(r);
 }
 
 // Final en todas las pantallas: la cámara va a la jugada que dio la victoria, la pieza aparece y el imperio ganador conquista la isla.
@@ -1082,7 +1230,7 @@ function vencer() {
   } finally { venciendo = false; }
 }
 setInterval(() => {
-  if (rol !== 'anfitrion' || !e || e.fase === 'fin' || !reloj.fin || ocupado || venciendo || Date.now() < reloj.fin) return;
+  if (rol !== 'anfitrion' || !e || e.fase === 'fin' || !reloj.fin || ocupado || venciendo || cortado || Date.now() < reloj.fin) return;
   vencer();
 }, 400);
 
@@ -1198,7 +1346,8 @@ async function obras() {
 
 async function jugarBots() {
   const id = partida;
-  const sigue = () => id === partida && e && e.fase !== 'fin';
+  // Si la persona vuelve en pleno turno, el bot suelta los controles ahí mismo.
+  const sigue = () => id === partida && e && e.fase !== 'fin' && e.jugadores[e.actual].esBot;
   // Las escenas (carta jugada, robo, ruta, logro) se ven enteras antes de la próxima jugada.
   const pausa = async () => { while (sigue() && ui.faltaEscena() > 0) await espera(Math.min(400, ui.faltaEscena() + 20)); };
   while (sigue() && e.jugadores[e.actual].esBot) {

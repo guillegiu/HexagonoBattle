@@ -1,6 +1,7 @@
 // Recorrido para quien entra por primera vez, sobre una isla de práctica: mover la vista, fundar un pueblo, abrir un camino
 // y mandar la amenaza. También la ayuda corta de la partida y el cartelito que acompaña al cursor al empezar.
 
+import { ventana } from './ventana.js';
 import * as R from './juego/reglas.js';
 import { botPreparar } from './juego/bot.js';
 
@@ -154,15 +155,13 @@ export const guiaDescartada = anotarVista;
 // Ayuda de la partida: lo mismo, en fichas para leer de un vistazo.
 export function htmlAyuda(meta) {
   const ficha = (d, n, t) => `<article>${DIBUJO[d]()}<div><h3>${n}</h3>${t}</div></article>`;
-  return `<div class="velo" data-a="ayudajuego" data-v="no"><div class="reglamento ayudajuego" role="dialog" aria-modal="true" aria-label="Cómo se juega" data-a="nada">
-    <button class="cerrarx" data-a="ayudajuego" data-v="no" aria-label="Cerrar">×</button><h2>Cómo se juega</h2>
-    <div class="fichasayuda">
+  return ventana({ id: 'ayuda', titulo: 'Cómo se juega', cerrar: ['ayudajuego', 'no'], cuerpo: `<div class="fichasayuda">
       ${ficha('mover', 'La vista', `<p>${GESTOS().map(([, n, t]) => `<b>${n}:</b> ${t.toLowerCase()}`).join('<br>')}</p>${dedo() ? '' : `<p>${TECLADO}</p>`}`)}
       ${ficha('ganar', 'Tu turno', `<p>Tirá los dados: cada pueblo que toque ese número cosecha. Después comprá, comerciá o usá un tesoro, y terminá el turno. Gana quien llega a ${meta} puntos.</p>`)}
       ${ficha('pueblo', 'Pueblos y ciudades', '<p>Un pueblo vale 1 punto y una ciudad, 2. Entre dos pueblos tiene que quedar al menos una esquina libre, y tenés que llegar con un camino.</p>')}
       ${ficha('camino', 'Caminos', '<p>Salen de tus pueblos o de otro camino tuyo. La cadena más larga, desde 5 seguidos, puede sumarte 2 puntos.</p>')}
       ${ficha('amenaza', 'La amenaza', '<p>Con un 7 o un Caballero la mandás a un hexágono: deja de producir y le robás una carta a un rival de ahí. Con un 7, además, quien tenga más de 7 cartas pierde la mitad.</p>')}
-    </div></div></div>`;
+    </div>` });
 }
 
 // Cartelito que sigue al cursor al empezar cada partida. Se va solo, o apenas se mueve la vista.

@@ -6,7 +6,7 @@ import { WebSocketServer } from 'ws';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
-import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida } from './cuentas.mjs';
+import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, armarioDe } from './cuentas.mjs';
 
 const CIVS = Object.keys(IMPERIOS);
 const MAX = 4;
@@ -15,6 +15,9 @@ const conectados = new Set();
 let nAsiento = 0;
 let puerto = 0;
 const OCIO = Number(process.env.OCIO_MS) || 10 * 60 * 1000; // sin partida y sin mover nada: se corta a los 10 minutos
+// Reconexión: a quien se le corta se le guarda el lugar. En la espera, un rato corto. En plena partida, mientras dure:
+// lo sigue un bot hasta que vuelva. Si se corta quien la lleva, la partida espera y después la toma otra persona.
+const GRACIA_ESPERA = Number(process.env.GRACIA_ESPERA_MS) || 45000, GRACIA_MANDO = Number(process.env.GRACIA_MANDO_MS) || 60000, GRACIA_VACIA = Number(process.env.GRACIA_VACIA_MS) || 5 * 60000;
 let publico = false; // en internet no se anuncian las direcciones de la red local
 
 const enviar = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -29,18 +32,19 @@ function direcciones() {
   return lista;
 }
 
+const resumen = s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: MAX, enJuego: s.enJuego, meta: s.op.meta, segundos: s.op.segundos, privada: s.privada });
 function avisarLista() {
-  const lista = [...salas.values()].map(s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: MAX, enJuego: s.enJuego }));
+  const lista = [...salas.values()].filter(s => !s.privada).map(resumen);
   const msg = { t: 'salas', salas: lista, direcciones: direcciones() };
   for (const ws of conectados) if (!ws.sala) enviar(ws, msg);
 }
 
 function avisarSala(s) {
   const sala = {
-    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone,
-    jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color })),
+    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, privada: s.privada,
+    jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color, usuario: m.cuenta ? m.cuenta.usuario : null, ausente: !!m.ausente })),
   };
-  for (const m of s.miembros) enviar(m, { t: 'sala', sala, tu: m.asiento, direcciones: direcciones() });
+  for (const m of s.miembros) enviar(m, { t: 'sala', sala, tu: m.asiento, llave: m.llave, direcciones: direcciones() });
 }
 
 // El imperio se puede repetir; el color no, porque es lo que distingue a cada jugador en el mapa.
@@ -49,21 +53,107 @@ const colorLibre = (s, ws, pedido) => [pedido, COLOR_DE_CIV[ws.civ], ...Object.k
   .find(k => COLORES[k] && !s.miembros.some(x => x !== ws && x.color === k));
 const ajustarBots = s => { s.bots = Math.max(s.miembros.length < 2 ? 1 : 0, Math.min(MAX - s.miembros.length, s.bots)); };
 
+// La partida sigue en juego mientras no llegó su resultado.
+const viva = s => s.enJuego && !!s.mesa;
+const presentes = s => s.miembros.filter(m => !m.ausente);
+// Quiénes están y quiénes no, para que el navegador que lleva la partida ponga o saque bots.
+const quienes = s => ({ presentes: presentes(s).map(m => m.asiento) });
+const anfitrionDe = s => s.miembros.find(m => m.asiento === s.anfitrion);
+const marcarMesa = (s, asiento, si) => { const l = s.mesa && s.mesa.find(m => m.asiento === asiento); if (l) l.abandono = si; };
+function cerrar(s) {
+  for (const m of s.miembros) { m.sala = null; enviar(m, { t: 'cerrada' }); }
+  salas.delete(s.codigo);
+}
+// Otra persona pasa a llevar la partida, desde el último estado que mandó quien la llevaba.
+function pasarMando(s, a) {
+  const antes = s.anfitrion;
+  s.anfitrion = a.asiento;
+  s.espera = null;
+  enviar(a, { t: 'mando', antes, asientos: s.asientos, e: s.ultimo, ausentes: s.miembros.filter(m => m.ausente).map(m => m.asiento), ...quienes(s) });
+  for (const m of s.miembros) if (m !== a) enviar(m, { t: 'sigue', nombre: a.jugador });
+  avisarSala(s);
+}
+
+// Se fue porque quiso.
 function salir(ws) {
   const s = ws.sala;
   if (!s) return;
   ws.sala = null;
   s.miembros = s.miembros.filter(m => m !== ws);
-  if (s.mesa) for (const m of s.mesa) if (m.asiento === ws.asiento) m.abandono = true;
-  if (ws.asiento === s.anfitrion || !s.miembros.length) {
-    for (const m of s.miembros) { m.sala = null; enviar(m, { t: 'cerrada' }); }
-    salas.delete(s.codigo);
-  } else {
-    if (s.enJuego) enviar(s.miembros.find(m => m.asiento === s.anfitrion), { t: 'salio', asiento: ws.asiento });
+  marcarMesa(s, ws.asiento, true);
+  const quedan = presentes(s);
+  if (ws.asiento === s.anfitrion && viva(s) && s.ultimo && quedan.length) pasarMando(s, quedan[0]);
+  else if (ws.asiento === s.anfitrion || !quedan.length) cerrar(s);
+  else {
+    if (s.enJuego) enviar(anfitrionDe(s), { t: 'salio', asiento: ws.asiento });
     ajustarBots(s);
     avisarSala(s);
   }
   avisarLista();
+}
+
+// Se cortó la conexión: el lugar queda guardado.
+function cortar(ws) {
+  const s = ws.sala;
+  if (!s) return;
+  if (s.enJuego && !viva(s)) { salir(ws); return; }
+  ws.ausente = Date.now();
+  marcarMesa(s, ws.asiento, true);
+  if (!presentes(s).length) s.vacia = Date.now();
+  if (s.enJuego) {
+    if (ws.asiento === s.anfitrion) {
+      s.espera = Date.now() + GRACIA_MANDO;
+      for (const m of s.miembros) enviar(m, { t: 'espera', nombre: ws.jugador, falta: GRACIA_MANDO });
+    } else enviar(anfitrionDe(s), { t: 'salio', asiento: ws.asiento });
+  }
+  avisarSala(s);
+  avisarLista();
+}
+
+// Vuelve quien se había cortado, con la llave de su lugar.
+function volver(ws, m) {
+  const s = salas.get(String(m.codigo)), antes = s && typeof m.llave === 'string' && s.miembros.find(x => x.llave === m.llave);
+  if (ws.sala || !antes) return enviar(ws, { t: 'novuelve' });
+  // Si la conexión vieja todavía figura abierta (otra pestaña, o una que no terminó de cortarse), se cierra.
+  if (antes.readyState <= 1) { antes.sala = null; antes.close(4001, 'reemplazada'); }
+  for (const k of ['asiento', 'jugador', 'civ', 'color', 'skins', 'llave']) ws[k] = antes[k];
+  ws.cuenta ||= antes.cuenta;
+  ws.sala = s;
+  s.miembros[s.miembros.indexOf(antes)] = ws;
+  s.vacia = null;
+  marcarMesa(s, ws.asiento, false);
+  const manda = ws.asiento === s.anfitrion;
+  avisarSala(s);
+  if (s.enJuego) {
+    enviar(ws, { t: 'volviste', manda, asientos: s.asientos, e: s.ultimo, ausentes: s.miembros.filter(x => x.ausente).map(x => x.asiento), ...quienes(s), falta: s.espera && !manda ? Math.max(0, s.espera - Date.now()) : 0 });
+    if (manda) { s.espera = null; for (const x of s.miembros) if (x !== ws) enviar(x, { t: 'sigue' }); }
+    else enviar(anfitrionDe(s), { t: 'volvio', asiento: ws.asiento });
+    // Todos se habían cortado y volvió primero un invitado: si quien la llevaba no vuelve, vencerEsperas le pasa la partida.
+  }
+  avisarLista();
+}
+
+// Lugares guardados que ya vencieron.
+function vencerEsperas() {
+  const ya = Date.now();
+  for (const s of [...salas.values()]) {
+    if (s.vacia && ya - s.vacia > (s.enJuego ? GRACIA_VACIA : GRACIA_ESPERA)) { cerrar(s); avisarLista(); continue; }
+    if (s.enJuego) {
+      const otro = presentes(s)[0];
+      if (s.espera && ya > s.espera && otro) { if (s.ultimo) pasarMando(s, otro); else cerrar(s); }
+    } else for (const m of s.miembros.filter(x => x.ausente && ya - x.ausente > GRACIA_ESPERA)) salir(m);
+  }
+}
+
+// Lo que cada uno puede usar: con cuenta, lo libre y lo que tiene; sin cuenta no hay inventario que mirar.
+const puedeUsar = (ws, civ) => !ws.cuenta || armarioDe(ws.cuenta.id).civ(civ);
+const skinsPara = (ws, s) => (ws.cuenta ? armarioDe(ws.cuenta.id).skins(s) : skinsDe(s));
+const nombreDe = (ws, m) => texto(ws.cuenta ? ws.cuenta.nombre : m.jugador, 16);
+function vestir(ws, m) {
+  ws.skins = skinsPara(ws, m.skins);
+  ws.civ = CIVS.includes(m.civ) && puedeUsar(ws, m.civ) ? m.civ : CIVS[0];
+  ws.llave = crypto.randomUUID();
+  ws.ausente = null;
 }
 
 function recibir(ws, m) {
@@ -73,20 +163,29 @@ function recibir(ws, m) {
     // Quién es, si entró con su cuenta. Sirve para anotarle los resultados; sin cuenta se juega igual.
     case 'soy': {
       const u = cuentaDe(m.token);
-      ws.cuenta = u ? { usuario: u.id, nombre: u.nombre } : null;
+      ws.cuenta = u ? { id: u.id, usuario: u.usuario, nombre: u.nombre } : null;
       break;
     }
+    case 'volver':
+      volver(ws, m);
+      break;
     case 'listar':
       avisarLista();
       break;
+    // Mira una sala por su código, también si es privada: sirve para las invitaciones.
+    case 'mirar': {
+      const x = salas.get(String(m.codigo));
+      enviar(ws, { t: 'mirada', codigo: String(m.codigo).slice(0, 4), sala: x ? resumen(x) : null });
+      break;
+    }
     case 'crear': {
       if (s) return;
       let codigo;
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
-      ws.jugador = texto(m.jugador, 16) || 'Anfitrión';
-      ws.skins = skinsDe(m.skins);
-      ws.civ = CIVS.includes(m.civ) ? m.civ : CIVS[0];
-      const sala = { codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: 2, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true };
+      ws.jugador = nombreDe(ws, m) || 'Anfitrión';
+      vestir(ws, m);
+      const sala = { codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: 2, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true };
+      if (Number.isInteger(m.bots)) { sala.bots = m.bots; ajustarBots(sala); }
       ws.color = colorLibre(sala, ws, m.color);
       salas.set(codigo, sala);
       ws.sala = sala;
@@ -100,9 +199,8 @@ function recibir(ws, m) {
       if (!sala) return enviar(ws, { t: 'error', texto: 'Esa sala ya no existe.' });
       if (sala.enJuego) return enviar(ws, { t: 'error', texto: 'Esa partida ya empezó.' });
       if (sala.miembros.length >= MAX) return enviar(ws, { t: 'error', texto: 'La sala está llena.' });
-      ws.skins = skinsDe(m.skins);
-      ws.jugador = texto(m.jugador, 16) || `Jugador ${sala.miembros.length + 1}`;
-      ws.civ = CIVS.includes(m.civ) ? m.civ : CIVS[0];
+      ws.jugador = nombreDe(ws, m) || `Jugador ${sala.miembros.length + 1}`;
+      vestir(ws, m);
       ws.color = colorLibre(sala, ws, m.color);
       sala.miembros.push(ws);
       ws.sala = sala;
@@ -112,7 +210,7 @@ function recibir(ws, m) {
       break;
     }
     case 'civ':
-      if (!s || s.enJuego || !CIVS.includes(m.civ)) return;
+      if (!s || s.enJuego || !CIVS.includes(m.civ) || !puedeUsar(ws, m.civ)) return;
       ws.civ = m.civ;
       avisarSala(s);
       break;
@@ -124,7 +222,13 @@ function recibir(ws, m) {
     // Skins propios: no se anuncian en la sala, viajan recién con la partida.
     case 'skins':
       if (!s || s.enJuego) return;
-      ws.skins = skinsDe(m.skins);
+      ws.skins = skinsPara(ws, m.skins);
+      break;
+    case 'privada':
+      if (!soyAnfitrion || s.enJuego) return;
+      s.privada = m.si === true;
+      avisarSala(s);
+      avisarLista();
       break;
     case 'bots':
       if (!soyAnfitrion || s.enJuego) return;
@@ -146,10 +250,13 @@ function recibir(ws, m) {
       break;
     case 'iniciar':
       if (!soyAnfitrion || s.enJuego) return;
+      // Quien está sin conexión no entra a la partida.
+      for (const x of s.miembros.filter(y => y.ausente)) salir(x);
       ajustarBots(s);
       s.enJuego = true;
+      s.asientos = s.miembros.map(x => x.asiento);
       s.clave = crypto.randomUUID();
-      s.mesa = s.miembros.map(x => ({ asiento: x.asiento, usuario: x.cuenta ? x.cuenta.usuario : null, nombre: x.jugador, abandono: false }));
+      s.mesa = s.miembros.map(x => ({ asiento: x.asiento, usuario: x.cuenta ? x.cuenta.id : null, nombre: x.jugador, abandono: false }));
       for (const x of s.miembros) {
         enviar(x, { t: 'iniciar', asientos: s.miembros.map(y => y.asiento), humanos: s.miembros.map(y => ({ nombre: y.jugador, civ: y.civ, color: y.color, skins: y.skins })), bots: s.bots, op: s.op });
       }
@@ -162,12 +269,13 @@ function recibir(ws, m) {
     case 'estado':
     case 'ev':
       if (!soyAnfitrion) return;
+      if (m.t === 'estado') s.ultimo = m.e;
       for (const x of s.miembros) if (x !== ws) enviar(x, m);
       break;
     // Resultado final: lo manda el anfitrión, una vez por partida. Quién ocupaba cada lugar lo pone el servidor.
     case 'resultado':
       if (!soyAnfitrion || !s.mesa) return;
-      try { guardarPartida({ clave: s.clave, modo: 'sala', r: m.r, mesa: s.mesa }); } catch (err) { console.error('Resultado sin guardar:', err.message); }
+      try { if (guardarPartida({ clave: s.clave, modo: 'sala', r: m.r, mesa: s.mesa })) for (const x of s.miembros) if (x.cuenta) enviar(x, { t: 'premio' }); } catch (err) { console.error('Resultado sin guardar:', err.message); }
       s.mesa = null;
       break;
     case 'accion':
@@ -204,10 +312,11 @@ export function adjuntarSalas(httpServer, op = {}) {
       try { m = JSON.parse(datos.toString()); } catch { return; }
       if (m && typeof m.t === 'string') { ws.ultimo = Date.now(); recibir(ws, m); }
     });
-    ws.on('close', codigo => { conectados.delete(ws); salir(ws); if (publico) console.log(`sala- ${ws.asiento} codigo ${codigo}`); });
+    ws.on('close', codigo => { conectados.delete(ws); cortar(ws); if (publico) console.log(`sala- ${ws.asiento} codigo ${codigo}`); });
     ws.on('error', () => {});
     avisarLista();
   });
+  setInterval(vencerEsperas, Math.min(3000, GRACIA_ESPERA / 4)).unref();
   // Latido: mantiene viva la conexión en redes de celular y suelta las que quedaron colgadas.
   setInterval(() => {
     for (const ws of conectados) {

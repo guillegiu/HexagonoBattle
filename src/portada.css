@@ -58,8 +58,8 @@
 .elenco:has(small) { align-items: flex-start; }
 .rival.on b { color: var(--oro); }
 .portada .rival:disabled { opacity: 1; cursor: not-allowed; }
-.rival:disabled img { filter: grayscale(1) brightness(0.42); }
-.rival:disabled b { opacity: 0.6; }
+.rival.bloqueada img { filter: grayscale(1) brightness(0.42); }
+.rival.bloqueada b { opacity: 0.6; }
 .rival .candado { position: absolute; top: 34%; left: 50%; translate: -50% -50%; width: 24px; height: 24px; }
 .portada .rival:focus-visible { outline-offset: 6px; }
 

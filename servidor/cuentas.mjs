@@ -11,7 +11,8 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CIVS, COLORES, LOGROS, META_MIN, META_MAX } from '../src/juego/consts.js';
+import { CIVS, COLORES, LOGROS, META_MIN, META_MAX, skinsDe } from '../src/juego/consts.js';
+import { OBJETOS, COFRE, RAREZAS, PAQUETES, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeCiv, skinsPropios } from '../src/juego/catalogo.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIA = 24 * 3600 * 1000;
@@ -45,7 +46,20 @@ const TABLAS = `
     nombre TEXT NOT NULL, civ TEXT NOT NULL, color TEXT, puntos INTEGER NOT NULL, bot INTEGER NOT NULL, gano INTEGER NOT NULL, abandono INTEGER NOT NULL DEFAULT 0, logros TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (partida, lugar)
   );
-  CREATE INDEX IF NOT EXISTS lugares_usuario ON lugares (usuario, partida);`;
+  CREATE INDEX IF NOT EXISTS lugares_usuario ON lugares (usuario, partida);
+  CREATE TABLE IF NOT EXISTS objetos (usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, objeto TEXT NOT NULL, origen TEXT NOT NULL, cuando INTEGER NOT NULL, PRIMARY KEY (usuario, objeto));
+  CREATE TABLE IF NOT EXISTS movimientos (id INTEGER PRIMARY KEY, usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, hexans INTEGER NOT NULL, saldo INTEGER NOT NULL, motivo TEXT NOT NULL, detalle TEXT NOT NULL DEFAULT '', cuando INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS movimientos_usuario ON movimientos (usuario, id);`;
+// Columnas que se sumaron después: se agregan a las bases que ya existían.
+const COLUMNAS = { hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0' };
+function ponerAlDia() {
+  const hay = db.prepare('PRAGMA table_info(usuarios)').all().map(c => c.name);
+  for (const [k, tipo] of Object.entries(COLUMNAS)) if (!hay.includes(k)) db.exec(`ALTER TABLE usuarios ADD COLUMN ${k} ${tipo}`);
+}
+// Regalo de bienvenida, una sola vez por cuenta.
+function regalar() {
+  junto(() => { for (const u of q("SELECT id FROM usuarios WHERE id NOT IN (SELECT usuario FROM movimientos WHERE motivo = 'bienvenida')").all()) mover(u.id, BIENVENIDA, 'bienvenida'); });
+}
 
 // Abre la base. publico: servidor de internet, que solo guarda si tiene un disco permanente.
 export function abrirCuentas({ publico = false, carpeta = null } = {}) {
@@ -58,9 +72,11 @@ export function abrirCuentas({ publico = false, carpeta = null } = {}) {
     db = new DatabaseSync(path.join(donde, 'cuentas.db'));
     db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
     db.exec(TABLAS);
+    ponerAlDia();
     q('DELETE FROM sesiones WHERE vence < ?').run(Date.now());
   } catch (e) { console.error('Cuentas apagadas:', e.message); db = null; hechas.clear(); return false; }
   primerAdmin();
+  regalar();
   return true;
 }
 export function cerrarCuentas() { if (db) { hechas.clear(); db.close(); db = null; } }
@@ -96,6 +112,32 @@ export function cuentaDe(token) {
   return q('SELECT u.* FROM sesiones s JOIN usuarios u ON u.id = s.usuario WHERE s.huella = ? AND s.vence > ? AND u.activo = 1').get(huella(token), Date.now()) || null;
 }
 const publica = u => ({ usuario: u.usuario, nombre: u.nombre, rol: u.rol, civ: u.civ, color: u.color, creado: u.creado });
+const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
+// Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
+const mia = u => ({ ...publica(u), hexans: u.hexans, sinleg: u.sinleg, objetos: objetosDe(u.id), skins: skinsDeCuenta(u) });
+
+// ---- Hexans y objetos. Todo cambio de saldo pasa por mover, que deja su renglón en movimientos.
+
+const objetosDe = id => q('SELECT objeto FROM objetos WHERE usuario = ? ORDER BY cuando, objeto').all(id).map(o => o.objeto);
+const tieneObjeto = id => { const s = new Set(objetosDe(id)); return x => s.has(x); };
+function mover(id, hexans, motivo, detalle = '') {
+  const { hexans: hay } = q('SELECT hexans FROM usuarios WHERE id = ?').get(id), saldo = hay + hexans;
+  if (saldo < 0) falla(409, `Te faltan ${-saldo} hexans.`);
+  q('UPDATE usuarios SET hexans = ? WHERE id = ?').run(saldo, id);
+  q('INSERT INTO movimientos (usuario, hexans, saldo, motivo, detalle, cuando) VALUES (?, ?, ?, ?, ?, ?)').run(id, hexans, saldo, motivo, detalle, Date.now());
+}
+const dar = (id, objeto, origen) => !!q('INSERT OR IGNORE INTO objetos (usuario, objeto, origen, cuando) VALUES (?, ?, ?, ?)').run(id, objeto, origen, Date.now()).changes;
+// Paga lo que dejó una partida, hasta el tope del día. Devuelve cuánto fue.
+function premiar(id, modo, fila, clave) {
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const { n } = q('SELECT COALESCE(SUM(hexans), 0) AS n FROM movimientos WHERE usuario = ? AND motivo = ? AND cuando >= ?').get(id, modo, hoy.getTime());
+  const premio = Math.min(premioDe(modo, fila), Math.max(0, PREMIOS[modo].dia - n));
+  if (premio > 0) mover(id, premio, modo, clave);
+  return premio;
+}
+function skinsDeCuenta(u) { try { return skinsDe(skinsPropios(skinsDe(JSON.parse(u.skins || 'null')), tieneObjeto(u.id))); } catch { return null; } }
+// Para las salas: qué puede usar esa cuenta.
+export const armarioDe = id => { const tiene = tieneObjeto(id); return { civ: c => puedeCiv(c, tiene), skins: s => skinsDe(skinsPropios(skinsDe(s), tiene)) }; };
 
 // Intentos fallidos: por dirección y por usuario, para frenar a quien prueba claves.
 const fallos = new Map();
@@ -124,8 +166,10 @@ export function guardarPartida({ clave, modo, r, mesa }) {
   return junto(() => {
     const p = q('INSERT OR IGNORE INTO partidas (clave, modo, meta, turnos, segundos, fin) VALUES (?, ?, ?, ?, ?, ?)').run(clave, modo, meta, entero(r.turnos, 0, 9999), entero(r.segundos, 0, DIA / 1000), Date.now());
     if (!p.changes) return true; // ya estaba: el mismo resultado mandado dos veces
-    filas.forEach((f, i) => q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros));
+    filas.forEach((f, i) => { q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros);
+      if (f.usuario) premiar(f.usuario, modo, { ...f, logros: f.logros ? f.logros.split(',').length : 0 }, clave);
+    });
     return true;
   });
 }
@@ -144,13 +188,13 @@ function estadisticas(id) {
   return { jugadas: filas.length, ganadas, racha, mejor, promedio: filas.length ? Math.round(puntos / filas.length * 10) / 10 : 0, modos, civs, logros };
 }
 
-function historial(id, antes) {
-  const ps = q('SELECT p.*, l.lugar AS yo FROM lugares l JOIN partidas p ON p.id = l.partida WHERE l.usuario = ? AND p.id < ? ORDER BY p.id DESC LIMIT ?').all(id, antes || Number.MAX_SAFE_INTEGER, PAGINA + 1);
-  const lista = ps.slice(0, PAGINA).map(p => ({
+function historial(id, antes, cuantas = PAGINA) {
+  const ps = q('SELECT p.*, l.lugar AS yo FROM lugares l JOIN partidas p ON p.id = l.partida WHERE l.usuario = ? AND p.id < ? ORDER BY p.id DESC LIMIT ?').all(id, antes || Number.MAX_SAFE_INTEGER, cuantas + 1);
+  const lista = ps.slice(0, cuantas).map(p => ({
     id: p.id, modo: p.modo, meta: p.meta, turnos: p.turnos, segundos: p.segundos, fin: p.fin,
-    jugadores: q('SELECT lugar, nombre, civ, color, puntos, bot, gano, abandono FROM lugares WHERE partida = ? ORDER BY gano DESC, puntos DESC, lugar').all(p.id).map(({ lugar, ...j }) => ({ ...j, yo: lugar === p.yo })),
+    jugadores: q('SELECT l.lugar, l.nombre, l.civ, l.color, l.puntos, l.bot, l.gano, l.abandono, u.usuario FROM lugares l LEFT JOIN usuarios u ON u.id = l.usuario AND u.activo = 1 WHERE l.partida = ? ORDER BY l.gano DESC, l.puntos DESC, l.lugar').all(p.id).map(({ lugar, ...j }) => ({ ...j, yo: lugar === p.yo })),
   }));
-  return { lista, mas: ps.length > PAGINA };
+  return { lista, mas: ps.length > cuantas };
 }
 
 // ---- Pedidos
@@ -170,7 +214,14 @@ const LIBRES = {
     const u = q('SELECT * FROM usuarios WHERE usuario = ?').get(usuario);
     if (!(await coincide(d.clave, u && u.clave)) || !u.activo) { anotarFallo(kIp); anotarFallo(kUs); falla(401, 'El usuario o la clave no coinciden.'); }
     q('UPDATE usuarios SET visto = ? WHERE id = ?').run(Date.now(), u.id);
-    return { token: abrirSesion(u.id), yo: publica(u) };
+    return { token: abrirSesion(u.id), yo: mia(u) };
+  },
+  // Solo en la computadora donde corre el juego en desarrollo: entra como el administrador sin pedir clave.
+  // No existe en el servidor de internet ni para los demás equipos de la red.
+  local(d, { esLocal }) {
+    if (!esLocal) falla(404, 'No existe.');
+    const u = q("SELECT * FROM usuarios WHERE rol = 'admin' AND activo = 1 ORDER BY id").get();
+    return { token: abrirSesion(u.id), yo: mia(u) };
   },
   altaver: d => { const u = porAlta(d.alta); return { usuario: u.usuario, nombre: u.nombre, nueva: !u.clave }; },
   async alta(d) {
@@ -179,20 +230,21 @@ const LIBRES = {
     const clave = await cifrar(d.clave), u = porAlta(d.alta); // se vuelve a mirar: el enlace sirve una sola vez
     q('UPDATE usuarios SET clave = ?, nombre = ?, alta = NULL, altavence = NULL, visto = ? WHERE id = ?').run(clave, limpio(d.nombre, 16) || u.nombre, Date.now(), u.id);
     q('DELETE FROM sesiones WHERE usuario = ?').run(u.id);
-    return { token: abrirSesion(u.id), yo: publica(q('SELECT * FROM usuarios WHERE id = ?').get(u.id)) };
+    return { token: abrirSesion(u.id), yo: mia(q('SELECT * FROM usuarios WHERE id = ?').get(u.id)) };
   },
 };
 // Con sesión: reciben los datos y el usuario.
 const PROPIOS = {
-  yo(d, { u }) { q('UPDATE usuarios SET visto = ? WHERE id = ?').run(Date.now(), u.id); return { yo: publica(u) }; },
+  yo(d, { u }) { q('UPDATE usuarios SET visto = ? WHERE id = ?').run(Date.now(), u.id); return { yo: mia(u) }; },
   salir(d, { token }) { q('DELETE FROM sesiones WHERE huella = ?').run(huella(token)); return {}; },
-  perfil: (d, { u }) => ({ yo: publica(u), est: estadisticas(u.id) }),
+  perfil: (d, { u }) => ({ yo: mia(u), est: estadisticas(u.id) }),
   historial: (d, { u }) => historial(u.id, entero(d.antes, 1, Number.MAX_SAFE_INTEGER)),
   editar(d, { u }) {
     const nombre = d.nombre === undefined ? u.nombre : limpio(d.nombre, 16);
     if (!nombre) falla(400, 'Escribí un nombre.');
+    if (d.civ !== undefined && d.civ !== u.civ && !puedeCiv(d.civ, tieneObjeto(u.id))) falla(403, 'Todavía no tenés ese imperio.');
     q('UPDATE usuarios SET nombre = ?, civ = ?, color = ? WHERE id = ?').run(nombre, Object.hasOwn(CIVS, d.civ) ? d.civ : u.civ, Object.hasOwn(COLORES, d.color) ? d.color : u.color, u.id);
-    return { yo: publica(q('SELECT * FROM usuarios WHERE id = ?').get(u.id)) };
+    return { yo: mia(q('SELECT * FROM usuarios WHERE id = ?').get(u.id)) };
   },
   async clave(d, { u, token }) {
     const k = `clave ${u.id}`;
@@ -203,10 +255,54 @@ const PROPIOS = {
     q('DELETE FROM sesiones WHERE usuario = ? AND huella <> ?').run(u.id, huella(token)); // se cierran las demás
     return {};
   },
+  // El perfil de otro jugador: lo que se puede mostrar, sin saldo ni datos de acceso.
+  ficha(d) {
+    const u = q('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1 AND clave IS NOT NULL').get(String(d.usuario ?? '').slice(0, 40)) || falla(404, 'No encontramos a ese jugador.');
+    return { jugador: { ...publica(u), rol: undefined, skins: skinsDeCuenta(u), objetos: objetosDe(u.id).length }, est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
+  },
+  jugadores(d) {
+    const texto = limpio(d.texto, 20).toLowerCase().replace(/[%_\\]/g, ''), como = `%${texto}%`;
+    return { jugadores: q(`SELECT usuario, nombre, civ, color, (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u
+      WHERE activo = 1 AND clave IS NOT NULL AND (usuario LIKE ? OR lower(nombre) LIKE ?) ORDER BY visto DESC LIMIT 20`).all(como, como) };
+  },
+  // ---- Tienda. Los precios y el sorteo los pone siempre el servidor.
+  movimientos: (d, { u }) => ({ lista: q('SELECT hexans, saldo, motivo, detalle, cuando FROM movimientos WHERE usuario = ? ORDER BY id DESC LIMIT 30').all(u.id) }),
+  comprar(d, { u }) {
+    const o = Object.hasOwn(OBJETOS, d.objeto) ? OBJETOS[d.objeto] : falla(404, 'Eso no está en la tienda.');
+    junto(() => { if (!dar(u.id, o.id, 'compra')) falla(409, 'Ya lo tenés.'); mover(u.id, -o.precio, 'compra', o.id); });
+    return { yo: mia(porId(u.id)) };
+  },
+  // Un administrador los abre sin pagar, para poder probar.
+  cofre(d, { u }) {
+    const salen = junto(() => {
+      const { sinleg } = porId(u.id);
+      if (u.rol !== 'admin') mover(u.id, -COFRE.precio, 'cofre');
+      const lista = sortearCofre(sinleg, () => crypto.randomInt(2 ** 32) / 2 ** 32).map(o => {
+        const nuevo = dar(u.id, o.id, 'cofre');
+        if (!nuevo) mover(u.id, RAREZAS[o.rareza].repetido, 'repetido', o.id);
+        return { id: o.id, nuevo, vuelto: nuevo ? 0 : RAREZAS[o.rareza].repetido };
+      });
+      q('UPDATE usuarios SET sinleg = ? WHERE id = ?').run(lista.some(o => OBJETOS[o.id].rareza === 'legendario') ? 0 : sinleg + 1, u.id);
+      return lista;
+    });
+    return { salen, yo: mia(porId(u.id)) };
+  },
+  // La compra con dinero todavía no existe: solo un administrador puede simularla.
+  recargar(d, { u }) {
+    const p = PAQUETES.find(x => x.id === d.paquete) || falla(404, 'Ese paquete no existe.');
+    if (u.rol !== 'admin') falla(403, 'La compra de hexans todavía no está abierta.');
+    junto(() => mover(u.id, p.hexans, 'simulada', p.id));
+    return { yo: mia(porId(u.id)) };
+  },
+  // Guarda lo que lleva puesto. Lo que no es suyo se descarta.
+  vestir(d, { u }) {
+    q('UPDATE usuarios SET skins = ? WHERE id = ?').run(JSON.stringify(skinsDe(skinsPropios(skinsDe(d.skins), tieneObjeto(u.id)))), u.id);
+    return { yo: mia(porId(u.id)) };
+  },
   // Contra bots la partida corre entera en el navegador del jugador, y él mismo trae el resultado.
   partida(d, { u }) {
     if (!guardarPartida({ clave: `b${u.id}-${String(d.clave).slice(0, 50)}`, modo: 'bots', r: d.r, mesa: [{ usuario: u.id, nombre: u.nombre }] })) falla(400, 'Ese resultado no se puede guardar.');
-    return {};
+    return { yo: mia(porId(u.id)) };
   },
 };
 const DE_ADMIN = {
@@ -215,6 +311,7 @@ const DE_ADMIN = {
     const usuario = usuarioDe(d.usuario) || falla(400, 'El usuario lleva de 3 a 20 letras, números, puntos o guiones, sin espacios.');
     if (q('SELECT 1 FROM usuarios WHERE usuario = ?').get(usuario)) falla(409, 'Ese usuario ya existe.');
     const id = Number(q('INSERT INTO usuarios (usuario, nombre, creado) VALUES (?, ?, ?)').run(usuario, limpio(d.nombre, 16) || usuario.slice(0, 16), Date.now()).lastInsertRowid);
+    regalar();
     return { alta: nuevaAlta(id), usuario, usuarios: listaUsuarios() };
   },
   enlace(d) {
@@ -231,6 +328,11 @@ const DE_ADMIN = {
 };
 
 const tiene = (o, k) => Object.hasOwn(o, k);
+// El pedido sale de esta misma computadora y de la propia página del juego (no de otro sitio abierto en el navegador).
+function desdeAca(req) {
+  const ip = req.socket.remoteAddress || '', host = req.headers.host || '';
+  return /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(ip) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) && req.headers.origin === `http://${host}` && !req.headers['x-forwarded-for'];
+}
 function leer(req) {
   return new Promise((ok, mal) => {
     let s = '', n = 0;
@@ -254,7 +356,7 @@ export function atenderCuentas(req, res, { publico = false } = {}) {
     if (!db) falla(503, 'Las cuentas todavía no están activas en este servidor.');
     const que = m[1], d = await leer(req);
     const ip = (publico && req.headers['x-real-ip']) || req.socket.remoteAddress || '';
-    if (tiene(LIBRES, que)) return LIBRES[que](d, { ip });
+    if (tiene(LIBRES, que)) return LIBRES[que](d, { ip, esLocal: !publico && desdeAca(req) });
     if (!tiene(PROPIOS, que) && !tiene(DE_ADMIN, que)) falla(404, 'No existe.');
     const token = (/^Bearer (.+)$/.exec(req.headers.authorization || '') || [])[1], u = cuentaDe(token);
     if (!u) falla(401, 'La sesión venció. Entrá de nuevo.');

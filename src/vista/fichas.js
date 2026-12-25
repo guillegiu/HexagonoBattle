@@ -123,6 +123,9 @@ function pedirLetra(id) {
   return letras.get(id);
 }
 
+// Se cumple cuando las fichas de ese imperio ya se pueden dibujar con su letra.
+export const letraLista = civ => pedirLetra(FICHAS[civ].letra);
+
 // El número y sus puntos, como máscara de 0 a 1.
 let hoja = null;
 function mascara(id, num) {

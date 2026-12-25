@@ -3,12 +3,14 @@
 // Los dados los ven todos cuando tira. Acá está el catálogo y el taller que saca las fotos.
 
 import * as THREE from 'three';
-import { TERRENOS } from '../juego/consts.js';
+import { TERRENOS, CIVS } from '../juego/consts.js';
 import { crearAdornos, crearBloqueo } from './piezas.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
 import { TEMAS_DADO, crearDado } from './dadostema.js';
 import { MARES, maquetaMar } from './mares.js';
+import { FICHAS, crearFicha, letraLista } from './fichas.js';
+import { IMPERIOS_CARITAS } from '../caritas.js';
 
 // Grupos que se pueden personalizar, en el orden en que se muestran. id null = el original.
 export const GRUPOS = [
@@ -16,6 +18,9 @@ export const GRUPOS = [
   { id: 'dado', nombre: 'Dados', lista: TEMAS_DADO.filter(d => d.id !== 'clasico') },
   { id: 'bandidos', nombre: 'Amenaza', lista: BLOQUEOS },
   { id: 'mar', nombre: 'Fondo', lista: MARES },
+  { id: 'ficha', nombre: 'Fichas', lista: Object.entries(FICHAS).map(([id, f]) => ({ id, nombre: f.material, nota: f.nota })) },
+  // Las caritas son dibujos planos: no pasan por el taller de fotos.
+  { id: 'caritas', nombre: 'Caritas', lista: IMPERIOS_CARITAS.map(id => ({ id, nombre: CIVS[id].nombre, nota: `Enojo, risa y tristeza con la cara de ${CIVS[id].nombre}. Las ven todos cuando las mandás.` })) },
 ];
 const lista = que => (GRUPOS.find(g => g.id === que) || { lista: [] }).lista;
 const idDe = (skins, que) => (!skins ? null : TERRENOS[que] ? skins.hex && skins.hex[que] : skins[que]) || null;
@@ -73,6 +78,21 @@ function sacar(clave) {
     if (d.userData.vida) for (let i = 0; i < 12; i++) d.userData.vida(1 + i * 0.05, 0.6);
     g.add(d);
     cam.position.set(0, 2.3, 3.1); cam.lookAt(0, 0.12, 0);
+  } else if (que === 'ficha') {
+    // Dos fichas paradas apenas de costado: una común y una de las rojas.
+    [[8, -0.31], [5, 0.31]].forEach(([n, x]) => {
+      let f;
+      if (v) f = crearFicha(v.id, n);
+      else {
+        f = new THREE.Group();
+        f.add(new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 28), new THREE.MeshStandardMaterial({ color: 0xf6ecd2 })));
+        const l = document.createElement('canvas'); l.width = l.height = 128;
+        const p = l.getContext('2d'); p.fillStyle = n === 8 ? '#b3261e' : '#2a1d0e'; p.font = 'bold 84px Georgia'; p.textAlign = 'center'; p.textBaseline = 'middle'; p.fillText(n, 64, 68);
+        const cara = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(l), transparent: true })); cara.position.y = 0.022; f.add(cara);
+      }
+      f.position.x = x; f.rotation.x = 0.25; g.add(f);
+    });
+    cam.position.set(0, 1.75, 1.05); cam.lookAt(0, 0, 0.02);
   } else if (!mar) {
     const terreno = que === 'bandidos' ? 'pradera' : que;
     const pie = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.2, ALTO / 2, 6), new THREE.MeshStandardMaterial({ color: 0xe6d6a4, roughness: 1 }));
@@ -92,7 +112,7 @@ function sacar(clave) {
   const src = r.domElement.toDataURL('image/webp', 0.85);
   escena.remove(g);
   if (mar) mar.volver();
-  g.traverse(o => {
+  if (que !== 'ficha') g.traverse(o => {
     if (o.geometry) o.geometry.dispose();
     for (const m of [o.material].flat()) if (m) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); }
   });
@@ -100,20 +120,36 @@ function sacar(clave) {
 }
 
 const pedidas = clave => document.querySelectorAll(`img[data-skin="${clave}"]`);
-function seguir() {
-  // Lo que ya no está en pantalla no se fotografía.
-  let clave;
-  do clave = cola.shift(); while (clave && (fotos.has(clave) || !pedidas(clave).length));
+// Cada foto cuesta un rato de placa: se sacan solo las que están a la vista, y mientras se abre un cofre, solo las suyas.
+function aLaVista(im) {
+  const cofre = document.getElementById('cofreabre');
+  if (cofre) return cofre.contains(im);
+  const r = im.getBoundingClientRect();
+  return r.width > 0 && r.bottom > -120 && r.top < innerHeight + 120;
+}
+let porMirar = 0;
+document.addEventListener('scroll', () => {
+  if (andando || !cola.length || porMirar) return;
+  porMirar = setTimeout(() => { porMirar = 0; if (!andando) { andando = true; seguir(); } }, 120);
+}, { capture: true, passive: true });
+async function seguir() {
+  // Lo que ya no está en la página no se fotografía; lo que quedó más abajo espera a que se llegue.
+  for (let i = cola.length - 1; i >= 0; i--) if (fotos.has(cola[i]) || cola.indexOf(cola[i]) < i || !pedidas(cola[i]).length) cola.splice(i, 1);
+  const cual = cola.findIndex(k => [...pedidas(k)].some(aLaVista)), clave = cual < 0 ? null : cola.splice(cual, 1)[0];
   if (!clave) { andando = false; return; }
+  const [que, id] = clave.split(':');
+  if (que === 'ficha' && FICHAS[id]) await letraLista(id);
   fotos.set(clave, sacar(clave));
   for (const im of pedidas(clave)) im.src = fotos.get(clave);
-  setTimeout(seguir, 10);
+  setTimeout(seguir, 40);
 }
 // Completa los <img data-skin="grupo:variante"> que haya dentro de "raiz". Las que faltan se sacan de a una, sin trabar la pantalla.
-export function ponerFotos(raiz) {
+// primero: pasan adelante de las que ya estaban esperando.
+export function ponerFotos(raiz, primero = false) {
+  const pide = primero ? k => cola.unshift(k) : k => cola.push(k);
   for (const im of raiz.querySelectorAll('img[data-skin]')) {
     const k = im.dataset.skin;
-    if (fotos.has(k)) im.src = fotos.get(k); else cola.push(k);
+    if (fotos.has(k)) im.src = fotos.get(k); else pide(k);
   }
   if (cola.length && !andando) { andando = true; setTimeout(seguir, 30); }
 }

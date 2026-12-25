@@ -1,0 +1,39 @@
+/* La ventana de siempre, sobre el pergamino de las reglas: cabecera y pie quietos, el medio se desplaza. */
+.reglamento.ventana { display: flex; flex-direction: column; overflow: hidden; padding: 0; width: min(720px, calc(100vw - 32px)); }
+.reglamento.ventana.grande { width: min(980px, calc(100vw - 32px)); } .reglamento.ventana.chica { width: min(500px, calc(100vw - 32px)); }
+.ventana > * { flex: none; }
+.ventana > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 22px 10px 34px; }
+.ventana > header h2 { font-size: 34px; font-weight: 700; line-height: 1; color: #2c1d0d; min-width: 0; overflow-wrap: anywhere; }
+.reglamento.ventana .cerrarx { position: static; flex: none; min-width: 44px; min-height: 44px; }
+.ventana > .vrollo { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 34px 22px; outline: 0; }
+.ventana > .vrollo > * + * { margin-top: 20px; }
+.reglamento.ventana > footer { margin: 0; padding: 14px 34px 18px; box-shadow: 0 -8px 14px -10px rgba(80, 45, 10, 0.5); }
+.reglamento.ventana > footer button { min-height: 46px; }
+.reglamento h3 { margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font: 600 23px/1.1 var(--titulo); color: #2c1d0d; letter-spacing: 0; } .reglamento h3 > span { font: 400 16px var(--texto); }
+.vrollo p { margin: 0; }
+/* Barra de desplazamiento igual en todas: madera sobre pergamino, y clara sobre el estandarte. */
+.reglamento, .reglamento * { scrollbar-width: auto; scrollbar-color: auto; }
+.reglamento::-webkit-scrollbar, .reglamento ::-webkit-scrollbar { width: 12px; height: 12px; }
+.reglamento::-webkit-scrollbar-thumb, .reglamento ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 8px; background: #a67d42 padding-box; } .reglamento ::-webkit-scrollbar-thumb:hover { background-color: #8a2a18; }
+.reglamento ::-webkit-scrollbar-track { margin: 4px 0; }
+
+.reglamento label.rotulo, .reglamento .rotulo { display: block; margin-bottom: 7px; font: 600 23px/1.1 var(--titulo); color: #2c1d0d; }
+.reglamento input:not([type=checkbox]) { width: 100%; min-width: 0; min-height: 46px; box-sizing: border-box; font: 400 18px var(--texto); color: #2a1d0e; background: #fff9ea; border: 2px solid #b8934f; border-radius: 3px; padding: 9px 12px; }
+.reglamento .avisosala, .reglamento .avisobien { margin: 0; }
+/* Opciones cortas, una al lado de la otra. */
+.tanda { display: flex; flex-wrap: wrap; gap: 8px; }
+.reglamento .tanda button { min-width: 54px; min-height: 46px; padding: 6px 16px; background: #fff7e2; border: 2px solid #b8934f; border-radius: 3px; font-size: 18px; color: #2c1d0d; } .reglamento .tanda button:hover:not(:disabled) { background: #fffdf3; border-color: #8a2a18; }
+.reglamento .tanda button.on { background: #8a2a18; border-color: #8a2a18; color: #fff2d2; } .reglamento .tanda button:disabled { opacity: 0.5; }
+.reglamento .tilde { width: 100%; min-height: 46px; padding: 8px 0; background: none; border: 0; font-weight: 400; } .reglamento .tilde > i { width: 24px; height: 24px; line-height: 24px; border-color: #8a6a3a; background: #fff9ea; color: #fff2d2; } .reglamento .tilde.on > i { background: #8a2a18; border-color: #8a2a18; } .reglamento .tilde small { font-size: 15px; opacity: 1; } .reglamento .tilde b { font-size: 18px; }
+.reglamento .avisosala, .reglamento .avisobien { padding: 9px 12px; }
+
+.hexan { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; } .monto .hexan { margin-right: 0.3em; } .monto { position: relative; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 840px) and (min-height: 521px) {
+  .reglamento.ventana, .reglamento.ventana.grande, .reglamento.ventana.chica { width: calc(100vw - 16px); padding: 0; }
+  .ventana > header { padding: 14px 10px 6px 18px; } .ventana > header h2 { font-size: 29px; } .ventana > .vrollo { padding: 6px 18px 18px; } .reglamento.ventana > footer { padding: 12px 18px 14px; }
+}
+@media (max-height: 520px) {
+  .reglamento.ventana, .reglamento.ventana.grande, .reglamento.ventana.chica { padding: 0; } .ventana > header { padding: 6px 8px 0 22px; } .ventana > header h2 { font-size: 24px; } .ventana > .vrollo { padding: 4px 22px 12px; } .ventana > .vrollo > * + * { margin-top: 12px; }
+  .reglamento.ventana > footer { padding: 6px 22px 8px; margin: 0; } .reglamento.ventana > footer button { min-height: 44px; }
+}

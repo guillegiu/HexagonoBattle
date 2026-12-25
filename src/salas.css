@@ -1,0 +1,40 @@
+/* Salas, volver a una partida, perfiles de otros y avisos de conexión. */
+.dosen { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.buscador { display: flex; gap: 10px; padding: 4px 34px 12px; } .buscador .avanzar { flex: none; min-height: 46px; font-size: 21px; padding: 8px 20px; }
+.solapas2 { display: grid; gap: 10px; padding: 2px 34px 12px; } .solapas2 .tanda button { position: relative; } .solapas2 .tanda i { display: inline-block; width: 8px; height: 8px; margin-left: 7px; border-radius: 50%; background: var(--oro); vertical-align: 2px; } .solapas2 .tanda button:not(.on) i { background: #8a2a18; }
+.reglamento .salas { list-style: none; margin: 0; padding: 0; } .reglamento .salas li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid #c9a968; min-height: 58px; } .reglamento .salas li:first-child { border: 0; } .reglamento .salas b { font-size: 19px; } .reglamento .salas small { font-size: 16px; opacity: 1; }
+.portada .reglamento .salas button, .reglamento .salas button { background: #8a2a18; color: #fff2d2; border: 0; min-height: 44px; padding: 8px 18px; } .reglamento .salas button:hover { background: #a93a24; } .reglamento .pips i { background: #cdb486; } .reglamento .pips i.on { background: #8a2a18; }
+
+.caminos2 { display: grid; gap: 12px; } .portada .caminos2 button { display: grid; gap: 5px; padding: 17px 18px; min-height: 84px; text-align: left; background: linear-gradient(100deg, rgba(246, 201, 97, 0.2), rgba(0, 0, 0, 0.3)); border: 2px solid var(--oro); border-radius: 4px; color: var(--papel); }
+.portada .caminos2 button:hover { background: var(--oro); color: #2a1a05; } .caminos2 b { font: 700 27px/1 var(--titulo); } .caminos2 small { font-size: 16px; line-height: 1.25; font-weight: 400; }
+.pendiente { padding: 14px 16px; background: #f5e6bd; color: #2a1d0e; border-radius: 4px; } .pendiente h3 { color: inherit; } .pendiente p { margin: 0 0 12px; font-size: 17px; } .pendiente > div { display: flex; align-items: center; gap: 18px; } .portada .pendiente .enlace { color: #7a2415; min-height: 44px; } .pendiente .avanzar { min-height: 46px; }
+.codigo { font: 700 23px/1 var(--titulo); letter-spacing: 0.08em; color: var(--oro); } .invita .tilde { background: none; border: 0; color: inherit; padding: 6px 0; min-height: 44px; } .ausente { opacity: 0.55; }
+
+.skinslista { overflow: visible; min-height: 0; margin: 0; padding: 0; gap: 12px; }
+.reglamento .skinslista .skin { position: relative; display: grid; grid-template-rows: auto auto; gap: 5px; padding: 5px 5px 9px; background: #fff7e2; border: 3px solid #cdb486; border-radius: 5px; color: #2c1d0d; text-align: center; align-content: start; } .reglamento .skinslista .skin:hover { border-color: #8a6a3a; } .reglamento .skinslista .skin.on { border-color: #8a2a18; box-shadow: 0 0 0 2px #8a2a18; }
+.skinslista .skin b { font-size: 17px; line-height: 1.1; } .skinslista .skin small { font-size: 15px; } .skinslista .lacara { display: grid; place-items: center; width: 100%; aspect-ratio: 264 / 190; } .skinslista .lacara > * { width: 74px; height: 74px; } .skinslista .lacara svg { width: 100%; height: 100%; }
+.reglamento .skinslista .cerrado { background: #e2cd9c; } .skinslista .cerrado :is(img, .lacara) { opacity: 0.5; } .skinslista .cerrado > svg { position: absolute; right: 9px; top: 9px; width: 24px; height: 24px; }
+
+.gente, .puestos { list-style: none; margin: 0; padding: 0; } .reglamento .gente button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 6px 4px; background: none; border: 0; border-top: 1px solid #c9a968; text-align: left; color: #2c1d0d; } .reglamento .gente li:first-child button { border-top: 0; } .reglamento .gente button:hover { background: #fff3d3; } .gente b { display: block; font-size: 19px; } .gente small { font-size: 16px; font-weight: 400; } .gente .hexa { --t: 46px; flex: none; }
+.puestos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; } .puestos li { display: flex; align-items: center; gap: 10px; min-width: 0; } .puestos :is(img, .trio) { width: 78px; aspect-ratio: 264 / 190; object-fit: cover; border-radius: 3px; background: rgba(0, 0, 0, 0.22); flex: none; display: grid; place-items: center; } .puestos .carita, .puestos .carita svg { width: 46px; height: 46px; } .puestos b { display: block; font-size: 17px; line-height: 1.1; } .puestos small { font-size: 15px; }
+/* El perfil de otro usa las mismas piezas que el propio, sobre pergamino. */
+.reglamento .vrollo ul { list-style: none; margin: 0; padding: 0; max-width: none; } .reglamento .cronica { list-style: none; margin: 0; padding: 0; max-width: none; } .reglamento .cronica > li { border-color: #c9a968; } .reglamento .cronica ul { margin: 10px 0 8px !important; } .reglamento .cronica .gane header b { color: #8a2a18; }
+.reglamento .cifras .regla { display: grid; justify-items: start; gap: 5px; }
+.reglamento .cifras .regla b, .reglamento .cifras i { color: #8a2a18; } .reglamento :is(.cifras, .cronica, .renglones, .imperios) small { opacity: 1; } .reglamento .enlace.quienes { justify-self: start; }
+.vacio { margin: 0; } .quienes2 { display: flex; align-items: center; gap: 18px; } .quienes2 .hexa { --t: 88px; flex: none; } .quienes2 p { font-size: 18px; line-height: 1.35; }
+.portada .quienes, .reglamento .quienes { font-size: 14px; padding: 12px 2px; margin: -12px 0; }
+.encasa { padding: 14px 16px; background: rgba(0, 0, 0, 0.3); } .encasa p { margin: 0 0 12px; }
+.portada .irtienda { font-size: 17px; min-height: 44px; } .irtienda .monto { margin-right: 6px; }
+
+#conexion, #premiohex { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px 20px; background: #f5e6bd; color: #2a1d0e; border-radius: 4px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); font: 400 18px/1.25 var(--texto); pointer-events: auto; }
+#conexion { top: calc(14px + env(safe-area-inset-top)); } #conexion .ruedita { width: 22px; height: 22px; margin: 0; flex: none; } #conexion button { min-height: 44px; flex: none; background: none; border: 2px solid #8a2a18; border-radius: 3px; color: #7a2415; font: 700 16px var(--texto); padding: 6px 14px; }
+#premiohex { white-space: nowrap; bottom: calc(26px + env(safe-area-inset-bottom)); animation: premiohex 0.4s ease-out; } #premiohex b { white-space: nowrap; font: 700 26px/1 var(--titulo); }
+@keyframes premiohex { from { opacity: 0; transform: translate(-50%, 24px); } }
+@media (prefers-reduced-motion: reduce) { #premiohex { animation: none; } }
+@media (max-width: 840px) and (min-height: 521px) {
+  .dosen { grid-template-columns: 1fr; } .buscador, .solapas2 { padding-left: 18px; padding-right: 18px; } .solapas2 .tanda { flex-wrap: nowrap; overflow-x: auto; margin-right: -18px; scrollbar-width: none; } .solapas2 .tanda button { flex: none; } .skinslista { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  #conexion { width: calc(100vw - 24px); }
+}
+@media (max-height: 520px) { .portada .micuenta b { display: none; } .portada > header { gap: 10px !important; } #ui:has(.vestibulo.amplio) #completa { display: none; } .buscador, .solapas2 { padding: 2px 22px 8px; } .solapas2 { gap: 6px; } .solapas2 .tanda { flex-wrap: nowrap; overflow-x: auto; } .solapas2 .tanda button { flex: none; } }
+/* La carita del primero de la lista, entera dentro de la pantalla. */
+@media (min-width: 841px) { #jugadores > .globoancla:nth-child(2) .concarita { top: -18px; } }

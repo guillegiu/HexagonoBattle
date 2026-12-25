@@ -293,11 +293,12 @@ function vuelta(ahora) {
 const sua = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rebota = x => { if (x >= 1) return 1; const c = 1.7; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
 // caja: el elemento donde se dibuja. suena(nombre, volumen). cuando: { abre, muestra }. Devuelve { saltar, salir, fin }.
-export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, suena = () => {}, cuando = {} }) {
+// tipo 'nada': el cofre se abre solo, sin figura adentro (los de la tienda). luz: color de lo que sale.
+export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, luz = null, suena = () => {}, cuando = {} }) {
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, relic = tipo === 'monumento';
-  const [c, o] = await Promise.all([pieza('cofre', civ, color), pieza(tipo, civ, color)]);
+  const [c, o] = await Promise.all([pieza('cofre', civ, color), tipo === 'nada' ? { g: new THREE.Group(), vivos: [], frente: 0 } : pieza(tipo, civ, color)]);
   motor(); await libre(); if (!marco.isConnected) return null; ocupado = true;
-  const S = new THREE.Group(), figura = grupo(S), cof = grupo(S), lz = new THREE.Color(relic ? 0xffd45c : c.luz); sitio.clear(); sitio.rotation.y = 0; sitio.add(S);
+  const S = new THREE.Group(), figura = grupo(S), cof = grupo(S), lz = new THREE.Color(luz || (relic ? 0xffd45c : c.luz)); sitio.clear(); sitio.rotation.y = 0; sitio.add(S);
   cof.add(c.g); figura.add(o.g); c.g.position.set(0, 0, 0); c.cerr.userData.p = c.cerr.position.clone();
   // Columna de luz, resplandor, polvo y monedas que saltan.
   const lc = document.createElement('canvas'); lc.width = lc.height = 128; { const x = lc.getContext('2d'), d = x.createImageData(128, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const v = j / 127, q = Math.abs(i / 63.5 - 1) / (0.5 + 0.5 * (1 - v)), a = Math.max(0, 1 - q * q) ** 1.6 * v ** 1.1; d.data.set([255, 255, 255, a * 255], (j * 128 + i) * 4); } x.putImageData(d, 0, 0); }
@@ -344,9 +345,9 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, su
     giro = o.frente + (calmo ? 0 : (1 - sua(0, 1, e)) * -6.2 + (dada ? Math.sin((t - listo) * 0.55) * 0.5 : 0)) + mano; figura.rotation.y = giro;
     for (const f of c.vivos) f(t); if (figura.visible) for (const f of o.vivos) f(t);
     // Cámara: arranca cerca del cofre y se aleja para que entre todo. El texto ocupa la derecha, o el pie si la pantalla es angosta.
-    const w = lz2.width, h = lz2.height, an = w / h, ladeado = an > 1.15, alto = 1.95 + 1.85 * le, ancho = 2.1 + 0.4 * le, tg = Math.tan((cam.fov * Math.PI) / 360), uh = ladeado ? 0.93 : 0.6 + 0.2 * (1 - le), uw = ladeado ? 0.6 : 0.94;
+    const w = lz2.width, h = lz2.height, an = w / h, ladeado = an > 1.15 && tipo !== 'nada', alto = 1.95 + 1.85 * le, ancho = 2.1 + 0.4 * le, tg = Math.tan((cam.fov * Math.PI) / 360), uh = ladeado ? 0.93 : 0.6 + 0.2 * (1 - le), uw = ladeado ? 0.6 : 0.94;
     const dist = Math.max(alto / 2 / tg / uh, ancho / 2 / (tg * an) / uw) + 0.6, my = 0.55 + 1.14 * le, tr = calmo ? 0 : Math.max(0, 1 - Math.abs(t - 0.4) / 0.18) * 0.04; cam.position.set(Math.sin(t * 60) * tr, my + dist * (0.26 - le * 0.12), dist); cam.lookAt(0, my + Math.sin(t * 77) * tr, 0);
-    cam.setViewOffset(w, h, ladeado ? w * 0.17 * le : 0, ladeado ? 0 : h * 0.17 * le, w, h);
+    cam.setViewOffset(w, h, ladeado ? w * 0.17 * le : 0, ladeado || tipo === 'nada' ? 0 : h * 0.17 * le, w, h);
     r.render(esc, cam);
     if (sal && ahora - sal > 420) limpiar();
   }

@@ -1,6 +1,8 @@
 // Tesoros en las partidas: nombres, figuras para la interfaz y la apertura del cofre a pantalla completa.
 // Lo pesado (los modelos 3D) se trae recién cuando hace falta.
 import './tesoros.css';
+import { HEXAN } from './ventana.js';
+import { ponerFotos } from './vista/skins.js';
 import { CIVS, CARTAS } from './juego/consts.js';
 
 export const QUE = {
@@ -48,15 +50,71 @@ export function encender(raiz, color) {
 
 // ---------- El cofre a pantalla completa
 let abierto = null;
+function tapar(color, clase) {
+  const el = document.createElement('div'), vuelve = document.activeElement;
+  abierto = el; el.id = 'cofreabre'; el.className = clase; el.style.setProperty('--c', color);
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Abriendo un tesoro');
+  el.innerHTML = '<div class="crayos"></div><p class="cespera">Trayendo el cofre…</p><div class="cdice" aria-live="polite"></div>';
+  document.body.append(el);
+  return { el, vuelve };
+}
+// Un cofre de la tienda: se abre y las cartas se dan vuelta de a una, de la más común a la mejor.
+// cartas: [{ rareza, html }]. otra: texto del botón para abrir otro, o vacío. Devuelve true si se pidió otro.
+// Si este equipo no puede dibujar el cofre, se muestran las cartas igual.
+const LUCES = { raro: 0x5fb4f0, epico: 0xc78bf2, legendario: 0xffb52e };
+export function abrirPremios({ civ, color, cartas, otra, saldo, suena }) {
+  if (abierto) return Promise.resolve(false);
+  const { el, vuelve } = tapar(color, 'premios'), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Las fotos se van sacando mientras el cofre se abre.
+  el.insertAdjacentHTML('beforeend', `<div hidden>${cartas.map(x => x.html).join('')}</div>`);
+  ponerFotos(el, true);
+  return new Promise(si => {
+    let a = null, fuera = false, vistas = 0, reloj = 0, contado = false;
+    const irse = async otro => {
+      if (fuera) return; fuera = true;
+      clearTimeout(reloj); el.classList.add('sale'); removeEventListener('keydown', tecla, true);
+      if (a) await a.salir();
+      el.remove(); abierto = null; si(otro);
+      if (!otro && vuelve && vuelve.isConnected) vuelve.focus({ preventScroll: true });
+    };
+    const dar = () => {
+      const x = el.querySelectorAll('.premiocarta')[vistas];
+      if (!x || fuera) return;
+      x.classList.add('vista'); x.removeAttribute('aria-hidden');
+      const r = cartas[vistas++].rareza;
+      suena(r === 'legendario' ? 'monumento' : r === 'epico' ? 'cofre-abre' : 'carta', r === 'comun' ? 0.45 : 0.6);
+      if (vistas < cartas.length) { clearTimeout(reloj); reloj = setTimeout(dar, cartas[vistas].rareza === 'legendario' ? 1300 : 620); return; }
+      reloj = setTimeout(() => {
+        el.querySelector('.premiospie').innerHTML = `${saldo}<button class="avanzar" data-si="no">Guardar todo</button>${otra ? `<button class="borde" data-si="si">${otra}</button>` : ''}`;
+        el.querySelector('.premiospie button').focus({ preventScroll: true });
+      }, calmo ? 0 : 500);
+    };
+    const mostrar = () => {
+      if (contado || fuera) return; contado = true;
+      el.classList.add('contado');
+      el.querySelector('.cdice').innerHTML = `<div class="premioslista">${cartas.map(x => `<div class="premiocarta ${x.rareza}" aria-hidden="true"><div><div class="frente">${x.html}</div><div class="dorsoc">${HEXAN}</div></div></div>`).join('')}</div><div class="premiospie" style="min-height:50px"></div>`;
+      ponerFotos(el, true);
+      if (calmo) while (vistas < cartas.length) dar(); else reloj = setTimeout(dar, 550);
+    };
+    // Tocar en cualquier lado apura: primero el cofre, después cada carta.
+    const tocar = () => { if (!contado) { if (a) a.saltar(); } else if (vistas < cartas.length) dar(); };
+    const tecla = e => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (contado) irse(false); else tocar(); }
+      else if (['Enter', ' '].includes(e.key) && !e.target.closest('.premiospie button')) { e.preventDefault(); e.stopPropagation(); tocar(); }
+      else if (e.key === 'Tab' && !el.querySelector('.premiospie button')) e.preventDefault();
+    };
+    el.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-si]'); if (b) irse(b.dataset.si === 'si'); else tocar(); });
+    addEventListener('keydown', tecla, true);
+    const tope = setTimeout(mostrar, 9000);
+    traer().then(m => m.abrirCofre(el, { tipo: 'nada', civ, color, luz: LUCES[cartas.at(-1).rareza], suena, cuando: { abre: () => el.classList.add('abierto'), muestra: () => { clearTimeout(tope); mostrar(); } } }))
+      .then(x => { a = x; if (fuera && a) a.salir(); else el.classList.add('corre'); }, err => { console.error(err); clearTimeout(tope); mostrar(); });
+  });
+}
 // solo: milisegundos que queda a la vista antes de cerrarse sin que lo toquen. corta(): si devuelve true, se cierra enseguida.
 // Devuelve true al cerrarse, o false si este equipo no lo pudo mostrar.
 export function abrirTesoro({ tipo, civ, color, suena, solo = 0, corta, espera = 0 }) {
   if (abierto) return Promise.resolve(true);
-  const rel = tipo === 'monumento', el = document.createElement('div'), vuelve = document.activeElement;
-  abierto = el; el.id = 'cofreabre'; el.className = rel ? 'relic' : ''; el.style.setProperty('--c', color);
-  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Abriendo un tesoro');
-  el.innerHTML = '<div class="crayos"></div><p class="cespera">Trayendo el cofre…</p><div class="cdice" aria-live="polite"></div>';
-  document.body.append(el);
+  const rel = tipo === 'monumento', { el, vuelve } = tapar(color, rel ? 'relic' : '');
   return new Promise(si => {
     let a = null, fuera = false, reloj = 0, px = 0;
     const irse = async (bien = true) => {

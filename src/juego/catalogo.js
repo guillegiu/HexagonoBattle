@@ -1,0 +1,93 @@
+// Catálogo de la tienda y economía de los hexans. Lo usan el navegador y el servidor: acá no hay nada de dibujo.
+// Cada objeto se llama grupo:variante ("mar:lava", "bosque:cerezos", "civ:orcos"). Lo que no figura acá es de todos.
+
+import { CIVS, CIVS_RESERVADAS, TERRENOS } from './consts.js';
+
+export const RAREZAS = {
+  comun: { nombre: 'Común', plural: 'comunes', color: '#c9c2b2', repetido: 60 },
+  raro: { nombre: 'Raro', plural: 'raros', color: '#5fb4f0', repetido: 150 },
+  epico: { nombre: 'Épico', plural: 'épicos', color: '#c78bf2', repetido: 450 },
+  legendario: { nombre: 'Legendario', plural: 'legendarios', color: '#ffb52e', repetido: 1800 },
+};
+
+// Precio directo según qué es y qué tan raro es. Los imperios y los mapas son lo más caro.
+const PRECIOS = {
+  caritas: { comun: 400, raro: 900 },
+  ficha: { comun: 500, raro: 1000 },
+  hex: { comun: 600, raro: 1200, epico: 2500, legendario: 6000 },
+  dado: { raro: 1500, epico: 3000, legendario: 7000 },
+  bandidos: { raro: 1600, epico: 3200, legendario: 7500 },
+  mar: { epico: 8000, legendario: 14000 },
+  civ: { legendario: 18000 },
+};
+// Dentro de una misma rareza, cuánto más o menos sale cada grupo.
+const PESO = { caritas: 1.5, ficha: 1.5, mar: 0.5, civ: 0.4 };
+
+const GRUPO = {
+  bosque: { comun: 'otono nevado', raro: 'cerezos halloween' },
+  barrial: { comun: 'alfareria pantano', raro: 'canon', epico: 'volcanico' },
+  campos: { comun: 'maiz girasoles arrozal', raro: 'bambu calabazar' },
+  pradera: { comun: 'corral llamas', raro: 'chanchos', epico: 'unicornios zombis' },
+  montana: { raro: 'mina glaciar', epico: 'cristales', legendario: 'volcan' },
+  desierto: { comun: 'movedizas', raro: 'oasis', epico: 'ovni gusano', legendario: 'agujero' },
+  ficha: { comun: 'roma china maya india elfos', raro: 'egipto orcos muertos' },
+  caritas: { comun: 'egipto roma china maya india', raro: 'orcos muertos elfos' },
+  dado: { raro: 'egipto roma china maya india orcos muertos elfos', epico: 'halloween cerezo', legendario: 'lava hielo' },
+  bandidos: { raro: 'goblins incendio aranas lobos', epico: 'toxica tormenta tornado selva helada', legendario: 'dragon' },
+  mar: { epico: 'dunas nubes hielo pantano flor neon', legendario: 'mesa espacio galaxia tortuga lava abismo' },
+  civ: { legendario: CIVS_RESERVADAS.join(' ') },
+};
+
+// { 'mar:lava': { id, grupo, variante, rareza, precio, peso } }
+export const OBJETOS = {};
+for (const [grupo, por] of Object.entries(GRUPO)) for (const [rareza, lista] of Object.entries(por)) for (const variante of lista.split(' ')) {
+  const id = `${grupo}:${variante}`, clase = TERRENOS[grupo] ? 'hex' : grupo;
+  OBJETOS[id] = { id, grupo, variante, rareza, precio: PRECIOS[clase][rareza], peso: PESO[clase] || 1 };
+}
+
+// Cofres: 5 objetos distintos entre sí. El último es raro o mejor. Si pasan TOPE cofres sin un legendario, el siguiente lo trae seguro.
+export const COFRE = { precio: 1500, objetos: 5, tope: 15, chances: { comun: 60, raro: 28, epico: 10, legendario: 2 } };
+export const BIENVENIDA = 1500;
+// Lo que se gana jugando. Contra bots el resultado lo informa el navegador del jugador, por eso rinde menos y tiene un tope por día.
+export const PREMIOS = {
+  sala: { ganar: 250, terminar: 100, logro: 25, dia: 2000 },
+  bots: { ganar: 60, terminar: 25, logro: 5, dia: 300 },
+};
+// Compra con dinero: por ahora es una maqueta y no cobra nada. Los precios son de ejemplo.
+export const PAQUETES = [
+  { id: 'bolsa', nombre: 'Bolsa', hexans: 1500, precio: 'US$ 2' },
+  { id: 'arcon', nombre: 'Arcón', hexans: 5000, precio: 'US$ 5' },
+  { id: 'boveda', nombre: 'Bóveda', hexans: 12000, precio: 'US$ 10' },
+];
+
+export const premioDe = (modo, { gano, abandono, logros }) => (abandono ? 0 : (gano ? PREMIOS[modo].ganar : PREMIOS[modo].terminar) + logros * PREMIOS[modo].logro);
+
+const ORDEN = Object.keys(RAREZAS);
+const porRareza = Object.fromEntries(ORDEN.map(r => [r, Object.values(OBJETOS).filter(o => o.rareza === r)]));
+const alAzar = (lista, peso, azar) => {
+  let n = azar() * lista.reduce((s, x) => s + peso(x), 0);
+  return lista.find(x => (n -= peso(x)) < 0) || lista[lista.length - 1];
+};
+// Sortea un cofre. sinLegendario: cuántos cofres seguidos lleva sin uno. azar() devuelve de 0 a 1.
+export function sortearCofre(sinLegendario, azar) {
+  const salen = [];
+  for (let i = 0; i < COFRE.objetos; i++) {
+    const ultimo = i === COFRE.objetos - 1;
+    const seguro = ultimo && sinLegendario >= COFRE.tope && !salen.some(o => o.rareza === 'legendario');
+    const rareza = seguro ? 'legendario' : alAzar(ultimo ? ORDEN.slice(1) : ORDEN, r => COFRE.chances[r], azar);
+    salen.push(alAzar(porRareza[rareza].filter(o => !salen.includes(o)), o => o.peso, azar));
+  }
+  return salen;
+}
+
+// ---- Qué puede usar cada cuenta. tiene(id) dice si el objeto es suyo.
+export const civLibre = civ => !CIVS_RESERVADAS.includes(civ);
+export const puedeCiv = (civ, tiene) => Object.hasOwn(CIVS, civ) && (civLibre(civ) || tiene(`civ:${civ}`));
+// Deja en los skins solo lo que es suyo.
+export function skinsPropios(s, tiene) {
+  if (!s) return null;
+  const r = { hex: {} };
+  for (const [t, v] of Object.entries(s.hex || {})) if (tiene(`${t}:${v}`)) r.hex[t] = v;
+  for (const g of ['dado', 'bandidos', 'mar', 'ficha', 'caritas']) if (s[g] && tiene(`${g}:${s[g]}`)) r[g] = s[g];
+  return r;
+}
