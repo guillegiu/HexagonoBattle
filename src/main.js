@@ -782,7 +782,8 @@ function iniciarSala(m) {
     e = R.crearPartida({ humanos: m.humanos, bots: m.bots, opciones: m.op, skinsBots: ui.skinsBots() });
     // Superponer como admin: todos llevan los mismos skins, así cada uno ve igual el tablero, los bandidos y los dados.
     const impone = ui.imponer();
-    if (impone) for (const p of e.jugadores) p.skins = impone.skins;
+    // El retrato es de cada uno y no se impone.
+    if (impone) for (const p of e.jugadores) p.skins = { ...impone.skins, retrato: (p.skins && p.skins.retrato) || null };
     armarMapa();
     arrancar();
   } else {

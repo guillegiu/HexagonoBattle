@@ -161,3 +161,7 @@ svg:has(+ .tesimg.lista) { display: none; }
 #victoria .cae:has(.figfin) { aspect-ratio: 1; border: 0; box-shadow: none; background: none; overflow: visible; } #victoria .cae .figfin { width: 100%; height: 100%; filter: drop-shadow(0 0 22px rgba(255, 208, 96, 0.8)); } #victoria .cae .figfin img { position: absolute; inset: 0; object-fit: contain; }
 /* Sobre la partida, el texto lleva su propio fondo para no mezclarse con los controles. */
 #cofreabre.sobremapa .cdice { box-sizing: border-box; padding: 16px 24px 20px; border-radius: 10px; background: rgba(20, 14, 8, 0.82); }
+/* Lo que salió del cofre se suma al panel recién al terminar la animación, y se marca un momento. */
+@keyframes llegatesoro { 0% { box-shadow: 0 0 0 3px #f2c14e, 0 0 26px 8px rgba(242, 193, 78, 0.9); filter: brightness(1.5); } 100% { box-shadow: 0 0 0 3px transparent, 0 0 26px 8px transparent; filter: none; } }
+#panel .llega { animation: llegatesoro 1.4s ease-out; }
+@media (prefers-reduced-motion: reduce) { #panel .llega { animation: none; } }

@@ -109,7 +109,7 @@ function cabezaGoblin(q, y = 0, piel = 0x6fae3a, z = 0) {
   caja(q, 0.062, 0.013, 0.012, M(0x3a1210), 0, y - 0.036, z + 0.044);
   for (const x of [-0.022, -0.008, 0.008, 0.022]) cono(q, 0.0045, 0.012, 4, HUESO(), x, y - 0.034, z + 0.05);
 }
-function goblin(k, g, x, z, rot, s, i) {
+export function goblin(k, g, x, z, rot, s, i) {
   const gorro = [0x8a3020, 0x4a3a6a, 0x7a5a2c, 0x2e5a4a][i % 4], cuero = M(0x6b4526), piel = M(0x6fae3a);
   let brazos;
   const q = figura(g, x, z, rot, s, q => {
@@ -332,7 +332,7 @@ function nubeToxica(k, g) {
 
 // ---------- Arañas
 
-function arana(q, color, marca) {
+export function arana(q, color, marca) {
   const c = M(color), p = M(0x2a1f2e);
   bola(q, 0.062, c, 0, 0.075, -0.06, 0.9).scale.z = 1.2; bola(q, 0.038, c, 0, 0.06, 0.02, 0.85);
   for (const [x, z] of [[0, -0.03], [0, -0.075], [-0.02, -0.052], [0.02, -0.052]]) bola(q, 0.013, luz(marca, 0.5), x, 0.127 - Math.abs(z + 0.05) * 0.3, z);

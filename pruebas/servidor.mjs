@@ -41,13 +41,12 @@ try {
   ok('doble clic compra una vez', [x.s, y.s].sort().join() === '200,409', [x, y]);
   r = await api('yo', {}, ana); ok('cobra una vez', r.yo.hexans === BIENVENIDA - OBJETOS['ficha:roma'].precio, r);
   r = await api('cofre', {}, ana); ok('cofre sin saldo', r.s === 409, r);
-  r = await api('recargar', { paquete: 'boveda' }, ana); ok('un jugador no simula compras', r.s === 403, r);
-  r = await api('recargar', { paquete: 'boveda' }, A); ok('el administrador sí', r.yo.hexans === BIENVENIDA + 12000, r);
+  r = await api('recargar', { paquete: 'boveda' }, A); ok('el polvo no se compra, ni siendo administrador', r.s === 404, r);
   r = await api('cofre', {}, beto); ok('cofre pagado', r.salen.length === COFRE.objetos && r.yo.hexans === 0 && r.yo.objetos.length === 5 && r.salen.every(o => o.nuevo), r);
   let repetidos = 0;
   const copias = () => r.yo.repetidos.reduce((s, x) => s + x.n, 0), vale = o => RAREZAS[OBJETOS[o].rareza].repetido;
   for (let i = 0; i < 60; i++) { r = await api('cofre', {}, A); repetidos += r.salen.filter(o => !o.nuevo).length; }
-  ok('cofres del administrador, gratis, y los repetidos quedan guardados', r.yo.hexans === BIENVENIDA + 12000 && repetidos > 50 && copias() === repetidos && new Set(r.yo.objetos).size === r.yo.objetos.length, [r.yo.hexans, copias(), repetidos]);
+  ok('cofres del administrador, gratis, y los repetidos quedan guardados', r.yo.hexans === BIENVENIDA && repetidos > 50 && copias() === repetidos && new Set(r.yo.objetos).size === r.yo.objetos.length, [r.yo.hexans, copias(), repetidos]);
   const uno = r.yo.repetidos[0].objeto; let antes = r.yo.hexans;
   r = await api('convertir', { objetos: [uno, uno, 'mar:inventado'] }, A); ok('convierte uno en polvo', r.yo.hexans === antes + vale(uno) && copias() === repetidos - 1, r.hechos);
   antes = r.yo.hexans; const resto = r.yo.repetidos.reduce((s, x) => s + x.n * vale(x.objeto), 0);

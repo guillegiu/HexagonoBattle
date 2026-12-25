@@ -265,7 +265,7 @@ export function crearPersona(civ, col, papel) {
   return { grupo: g, patas, gesto };
 }
 
-function crearAnimal(civ, col) {
+export function crearAnimal(civ, col) {
   const g = new THREE.Group();
   const patas = [];
   // Cuatro patas con el eje en la cadera, para que se balanceen al caminar.
@@ -931,7 +931,7 @@ function bosque(g, rnd) {
 }
 
 // Los animales miran hacia +x; la cabeza es un grupo aparte para poder bajarla al pastar.
-function oveja() {
+export function oveja() {
   const g = new THREE.Group();
   const lana = M(0xf3f0e6), oscuro = M(0x2e2a28);
   const cuerpo = poner(g, new THREE.IcosahedronGeometry(0.05, 1), lana, 0, 0.068, 0);

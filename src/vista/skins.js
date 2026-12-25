@@ -11,6 +11,7 @@ import { TEMAS_DADO, crearDado } from './dadostema.js';
 import { MARES, maquetaMar } from './mares.js';
 import { FICHAS, crearFicha, letraLista } from './fichas.js';
 import { IMPERIOS_CARITAS } from '../caritas.js';
+import { RETRATOS } from './retratos.js';
 
 // Grupos que se pueden personalizar, en el orden en que se muestran. id null = el original.
 export const GRUPOS = [
@@ -21,6 +22,8 @@ export const GRUPOS = [
   { id: 'ficha', nombre: 'Fichas', lista: Object.entries(FICHAS).map(([id, f]) => ({ id, nombre: f.material, nota: f.nota })) },
   // Las caritas son dibujos planos: no pasan por el taller de fotos.
   { id: 'caritas', nombre: 'Caritas', lista: IMPERIOS_CARITAS.map(id => ({ id, nombre: CIVS[id].nombre, nota: `Enojo, risa y tristeza con la cara de ${CIVS[id].nombre}. Las ven todos cuando las mandás.` })) },
+  // Tampoco: su imagen ya está hecha, en public/retratos.
+  { id: 'retrato', nombre: 'Retrato', lista: RETRATOS },
 ];
 const lista = que => (GRUPOS.find(g => g.id === que) || { lista: [] }).lista;
 const idDe = (skins, que) => (!skins ? null : TERRENOS[que] ? skins.hex && skins.hex[que] : skins[que]) || null;

@@ -45,7 +45,7 @@ function aleta(g, mat, puntos, x, y, z, grueso = 0.04) {
   return poner(g, new THREE.ExtrudeGeometry(f, { depth: grueso, bevelEnabled: false }).translate(0, 0, -grueso / 2).rotateX(-Math.PI / 2), mat, x, y, z);
 }
 
-function crearBallena() {
+export function crearBallena() {
   const g = new THREE.Group(), cuerpo = new THREE.Group(), lomo = M(0x3f6284), panza = M(0xdfe8ec), negro = M(0x14202c);
   g.add(cuerpo);
   poner(cuerpo, huso([[-1.25, 0.001], [-1.2, 0.09], [-0.7, 0.24], [0, 0.44], [0.6, 0.47], [1.02, 0.34], [1.22, 0.14], [1.26, 0.001]]), lomo);
@@ -65,7 +65,7 @@ function crearBallena() {
   return g;
 }
 
-function crearDelfin() {
+export function crearDelfin() {
   const g = new THREE.Group(), gris = M(0x6f93ad), claro = M(0xe6eef2);
   poner(g, huso([[-0.42, 0.001], [-0.38, 0.03], [-0.1, 0.1], [0.15, 0.115], [0.3, 0.075], [0.34, 0.032], [0.45, 0.02], [0.46, 0.001]]), gris);
   poner(g, huso([[-0.2, 0.001], [0.1, 0.1], [0.28, 0.062], [0.42, 0.012], [0.43, 0.001]]), claro, 0, -0.025, 0);

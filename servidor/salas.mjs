@@ -43,7 +43,7 @@ function avisarLista() {
 function avisarSala(s) {
   const sala = {
     codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, privada: s.privada,
-    jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color, usuario: m.cuenta ? m.cuenta.usuario : null, ausente: !!m.ausente })),
+    jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color, retrato: (m.skins && m.skins.retrato) || null, usuario: m.cuenta ? m.cuenta.usuario : null, ausente: !!m.ausente })),
   };
   for (const m of s.miembros) enviar(m, { t: 'sala', sala, tu: m.asiento, llave: m.llave, direcciones: direcciones() });
 }

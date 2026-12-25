@@ -105,7 +105,7 @@ export function abrirPremios({ civ, color, premios, otra, saldo, suena, converti
       ocupado = true; error = ''; pintarFinal(false);
       try {
         await convertir(cuales.map(i => premios[i].id));
-        for (const i of cuales) { hecho.add(i); if (a) a.deshacer(i, dice.querySelector('.tengo .hexan')); }
+        for (const i of cuales) { hecho.add(i); if (a) a.deshacer(i, dice.querySelector('.tengo .hexan'), premios[i].polvo); }
         suena('magia', 0.45);
       } catch (e) { error = e.message; }
       ocupado = false; if (!fuera) pintarFinal();

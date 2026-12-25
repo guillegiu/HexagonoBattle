@@ -140,7 +140,7 @@ function cuadrupedo({ cuerpo, patas = cuerpo, cara = cuerpo, largo = 0.1, alto =
   return { g, cabeza, vel };
 }
 
-function calabaza(g, r, x, z, giro, cara = true) {
+export function calabaza(g, r, x, z, giro, cara = true) {
   const c = grupo(g, x, z, giro);
   for (let i = 0; i < 6; i++) {
     const m = poner(c, new THREE.SphereGeometry(r * 0.62, 7, 6), M(i % 2 ? 0xe8781e : 0xd9661a), Math.cos((i / 6) * TAU) * r * 0.42, r * 0.62, Math.sin((i / 6) * TAU) * r * 0.42);
@@ -277,6 +277,11 @@ function bosqueNevado(g, rnd) {
   vida(g, mecer(arboles, 0.5), lluvia(g, 34, [0xffffff], rnd, { nieve: true, tam: 0.02 }), humo(g, cab[0] + 0.04, 0.24, cab[1] - 0.05));
 }
 
+export const zorro = () => cuadrupedo({ cuerpo: 0xe0702a, patas: 0x3a2420, largo: 0.09, alto: 0.036, ancho: 0.036, pata: 0.03, vel: 0.13, extra: (d, cab) => {
+  for (const z of [-0.012, 0.012]) cono(cab, 0.01, 0.024, 3, M(0x3a2420), 0.01, 0.024, z);
+  caja(cab, 0.02, 0.016, 0.02, M(0xffffff), 0.052, -0.01, 0);
+  palo(d, [-0.045, 0.05, 0], [-0.1, 0.065, 0], 0.012, 0.02, M(0xe0702a)); bola(d, 0.018, M(0xffffff), -0.108, 0.067, 0);
+} });
 function bosqueOtono(g, rnd) {
   const hojas = [0xe0762a, 0xc8482a, 0xeaa72e, 0xb5371f, 0xf0c040];
   const arboles = lugares(10, rnd, { sep: 0.23, rmax: 0.7, evitar: [[0.38, 0.05, 0.2]] }).map(([x, z]) => arbolCopa(g, x, z, 0.32 + rnd() * 0.12, 0x6a4630, hojas, rnd));
@@ -287,11 +292,6 @@ function bosqueOtono(g, rnd) {
     cupula(g, 0.026, M(0xc8302a), x, 0.03, z, 0.8);
   }
   for (const [x, z] of lugares(36, rnd, { sep: 0.05, rmax: 0.76 })) cil(g, 0.02, 0.02, 0.004, 4, M(uno(hojas, rnd)), x, 0, z).rotation.y = rnd() * 3;
-  const zorro = () => cuadrupedo({ cuerpo: 0xe0702a, patas: 0x3a2420, largo: 0.09, alto: 0.036, ancho: 0.036, pata: 0.03, vel: 0.13, extra: (d, cab) => {
-    for (const z of [-0.012, 0.012]) cono(cab, 0.01, 0.024, 3, M(0x3a2420), 0.01, 0.024, z);
-    caja(cab, 0.02, 0.016, 0.02, M(0xffffff), 0.052, -0.01, 0);
-    palo(d, [-0.045, 0.05, 0], [-0.1, 0.065, 0], 0.012, 0.02, M(0xe0702a)); bola(d, 0.018, M(0xffffff), -0.108, 0.067, 0);
-  } });
   vida(g, mecer(arboles), lluvia(g, 22, hojas, rnd, { tam: 0.024 }), pasear(g, [zorro(), zorro()], rnd));
 }
 
@@ -418,7 +418,7 @@ function pantano(g, rnd) {
 
 // ---------- Campos (trigo)
 
-const gallina = (rnd, color = uno([0xffffff, 0xb5622e, 0xf0e2c0, 0x3a2c28], rnd), s = 1) => {
+export const gallina = (rnd, color = uno([0xffffff, 0xb5622e, 0xf0e2c0, 0x3a2c28], rnd), s = 1) => {
   const g = new THREE.Group(), d = new THREE.Group();
   d.scale.setScalar(s * 1.25);
   g.add(d);
@@ -576,6 +576,11 @@ function praderaGallinas(g, rnd) {
   vida(g, pasear(g, aves, rnd, [gal], 0.68));
 }
 
+export const cerdo = (color, s, vel) => cuadrupedo({ cuerpo: color, largo: 0.105, alto: 0.06, ancho: 0.062, pata: 0.024, s, vel, extra: (d, cab) => {
+  const h = cil(cab, 0.013, 0.013, 0.014, 8, M(0xe8869a), 0.052, -0.006, 0); h.rotation.z = Math.PI / 2; h.position.y = 0.004;
+  for (const z of [-0.013, 0.013]) cono(cab, 0.01, 0.018, 3, M(0xe8869a), 0.014, 0.024, z);
+  poner(d, new THREE.TorusGeometry(0.01, 0.003, 4, 8), M(0xe8869a), -0.056, 0.065, 0);
+} });
 function chanchos(g, rnd) {
   const chiq = [-0.38, -0.36, 0.24], charco = [0.3, -0.26, 0.26];
   const c = grupo(g, chiq[0], chiq[1], 0.5);
@@ -583,11 +588,6 @@ function chanchos(g, rnd) {
   caja(g, 0.17, 0.035, 0.06, M(0x6b4a2f), -0.08, 0, -0.12); caja(g, 0.15, 0.038, 0.04, M(0xe0b84a), -0.08, 0, -0.12);
   cil(g, charco[2], charco[2] * 1.05, 0.01, 14, M(0x6a4a30), charco[0], 0, charco[1]); cil(g, charco[2] * 0.8, charco[2] * 0.8, 0.013, 14, M(0x523622, { roughness: 0.3 }), charco[0], 0, charco[1]);
   for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; if (Math.sin(a) > 0.45) continue; cil(g, 0.01, 0.01, 0.08, 5, M(0x8a6a48), Math.cos(a) * 0.77, 0, Math.sin(a) * 0.77); caja(g, 0.18, 0.012, 0.01, M(0x9a7a58), Math.cos(a) * 0.765, 0.05, Math.sin(a) * 0.765).rotation.y = -(a + Math.PI / 2); }
-  const cerdo = (color, s, vel) => cuadrupedo({ cuerpo: color, largo: 0.105, alto: 0.06, ancho: 0.062, pata: 0.024, s, vel, extra: (d, cab) => {
-    const h = cil(cab, 0.013, 0.013, 0.014, 8, M(0xe8869a), 0.052, -0.006, 0); h.rotation.z = Math.PI / 2; h.position.y = 0.004;
-    for (const z of [-0.013, 0.013]) cono(cab, 0.01, 0.018, 3, M(0xe8869a), 0.014, 0.024, z);
-    poner(d, new THREE.TorusGeometry(0.01, 0.003, 4, 8), M(0xe8869a), -0.056, 0.065, 0);
-  } });
   const quieto = cerdo(0xf4a6b4, 1.15, 0); quieto.g.position.set(charco[0], -0.012, charco[1]); quieto.g.rotation.y = -2.4; g.add(quieto.g);
   for (const [x, z] of [[0.02, 0.03], [-0.03, -0.025]]) caja(quieto.g, 0.04, 0.004, 0.03, M(0x523622), x, 0.099, z);
   vida(g, pasear(g, [cerdo(0xf4a6b4, 1.1, 0.05), cerdo(0xf0b8a8, 1.1, 0.05), cerdo(0x5a4644, 1.05, 0.055), cerdo(0xf8bcc8, 0.6, 0.1), cerdo(0xf8bcc8, 0.6, 0.1), cerdo(0xf8bcc8, 0.6, 0.1)], rnd, [chiq, charco, [-0.08, -0.12, 0.14]]),
@@ -610,6 +610,14 @@ function unicornios(g, rnd) {
     lluvia(g, 20, [0xfff3a0, 0xffb0e0, 0xb0e8ff], rnd, { sube: true, brilla: true, tam: 0.014, vel: 0.1, alto: 0.6 }));
 }
 
+export function ovejaZombi(rnd) {
+  const o = new THREE.Group(), cu = bola(o, 0.052, M(uno([0x9ab88a, 0x8aa87a], rnd)), 0, 0.068, 0, 1); cu.scale.set(1.35, 1, 1);
+  const hueso = M(0xe6dfc8); for (const x of [-0.02, 0.005, 0.03]) poner(o, new THREE.TorusGeometry(0.043, 0.005, 4, 8, Math.PI * 0.8), hueso, x, 0.066, 0.012).rotation.y = Math.PI / 2;
+  for (const x of [-0.035, 0.035]) for (const z of [-0.022, 0.022]) cil(o, 0.007, 0.007, 0.04, 5, M(0x3a4034), x, 0, z);
+  const cabeza = new THREE.Group(); cabeza.position.set(0.06, 0.08, 0); caja(cabeza, 0.042, 0.036, 0.034, M(0x4a5a44), 0.022, -0.018, 0);
+  for (const z of [-0.011, 0.011]) bola(cabeza, 0.0065, luz(0xff5040, 0xff2010, 2), 0.044, 0.004, z); o.add(cabeza);
+  return { g: o, cabeza, vel: 0.032 + rnd() * 0.015 };
+}
 function ovejasZombi(g, rnd) {
   const cripta = [-0.36, -0.36, 0.23];
   const c = grupo(g, cripta[0], cripta[1], 0.45), p = M(0x6f6d7a);
@@ -618,29 +626,22 @@ function ovejasZombi(g, rnd) {
   const tumbas = lugares(5, rnd, { sep: 0.25, rmax: 0.68, evitar: [cripta] }); tumbas.forEach(([x, z]) => lapida(g, x, z, (rnd() - 0.5) * 0.7));
   for (const [x, z] of lugares(9, rnd, { sep: 0.12, evitar: [cripta] })) cono(g, 0.018, 0.05, 4, M(0x5a6a42), x, 0, z, rnd() * 3);
   const manos = lugares(2, rnd, { sep: 0.4, rmax: 0.5, evitar: [cripta] }).map(([x, z]) => { const m = grupo(g, x, z), v = M(0x7aa06a); cil(m, 0.013, 0.015, 0.06, 6, v); for (let i = -1; i < 2; i++) palo(m, [i * 0.007, 0.055, 0], [i * 0.018, 0.092, 0.006], 0.005, 0.004, v); return m; });
-  const zombi = () => {
-    const o = new THREE.Group(), cu = bola(o, 0.052, M(uno([0x9ab88a, 0x8aa87a], rnd)), 0, 0.068, 0, 1); cu.scale.set(1.35, 1, 1);
-    const hueso = M(0xe6dfc8); for (const x of [-0.02, 0.005, 0.03]) poner(o, new THREE.TorusGeometry(0.043, 0.005, 4, 8, Math.PI * 0.8), hueso, x, 0.066, 0.012).rotation.y = Math.PI / 2;
-    for (const x of [-0.035, 0.035]) for (const z of [-0.022, 0.022]) cil(o, 0.007, 0.007, 0.04, 5, M(0x3a4034), x, 0, z);
-    const cabeza = new THREE.Group(); cabeza.position.set(0.06, 0.08, 0); caja(cabeza, 0.042, 0.036, 0.034, M(0x4a5a44), 0.022, -0.018, 0);
-    for (const z of [-0.011, 0.011]) bola(cabeza, 0.0065, luz(0xff5040, 0xff2010, 2), 0.044, 0.004, z); o.add(cabeza);
-    return { g: o, cabeza, vel: 0.032 + rnd() * 0.015 };
-  };
+  const zombi = () => ovejaZombi(rnd);
   vida(g, pasear(g, Array.from({ length: 5 }, zombi), rnd, [cripta, ...tumbas.map(([x, z]) => [x, z, 0.09])]), niebla(g, 0x9ae0b0, rnd, 7), murcielagos(g, 2, rnd),
     t => manos.forEach((m, i) => { m.position.y = -0.03 + Math.sin(t * 1.1 + i * 2) * 0.03; m.rotation.z = Math.sin(t * 2.3 + i) * 0.25; }));
 }
 
+export const llama = (cuerpo, manta, s) => cuadrupedo({ cuerpo, cara: cuerpo, largo: 0.1, alto: 0.055, ancho: 0.05, pata: 0.055, cuello: 0.075, s, vel: 0.055, extra: (d, cab, y) => {
+  caja(d, 0.05, 0.03, 0.056, M(manta), -0.005, y - 0.022, 0); caja(d, 0.012, 0.031, 0.057, M(0xf8d84a), -0.005, y - 0.022, 0);
+  for (const z of [-0.011, 0.011]) { cono(cab, 0.006, 0.026, 4, M(cuerpo), 0.008, 0.098, z); bola(cab, 0.007, M(manta), 0.008, 0.094, z * 1.7); }
+  caja(cab, 0.03, 0.01, 0.032, M(manta), 0.004, 0.025, 0);
+} });
 function llamas(g, rnd) {
   const casa = [-0.4, -0.36, 0.21];
   const c = grupo(g, casa[0], casa[1], 0.4); cil(c, 0.12, 0.13, 0.11, 10, M(0x9a8a72)); cono(c, 0.165, 0.13, 10, M(0xc8a24a), 0, 0.11, 0); caja(c, 0.05, 0.08, 0.02, M(0x3a2418), 0, 0, 0.122);
   // Pirca: muro bajo de piedras.
   for (let i = 0; i < 19; i++) { const a = 4.6 + i * 0.105; for (let y = 0; y < 2; y++) caja(g, 0.07, 0.035, 0.05, M(uno([0x9a9488, 0x85807a, 0xaaa498], rnd)), Math.cos(a + y * 0.05) * 0.75, y * 0.033, Math.sin(a + y * 0.05) * 0.75).rotation.y = -(a + Math.PI / 2) + (rnd() - 0.5) * 0.2; }
   for (const [x, z] of lugares(12, rnd, { sep: 0.12, evitar: [casa] })) for (let i = 0; i < 4; i++) cono(g, 0.007, 0.07, 3, M(0xd8c060), x + Math.cos(i * 1.6) * 0.012, 0, z + Math.sin(i * 1.6) * 0.012).rotation.set(Math.sin(i * 1.6) * 0.3, 0, -Math.cos(i * 1.6) * 0.3);
-  const llama = (cuerpo, manta, s) => cuadrupedo({ cuerpo, cara: cuerpo, largo: 0.1, alto: 0.055, ancho: 0.05, pata: 0.055, cuello: 0.075, s, vel: 0.055, extra: (d, cab, y) => {
-    caja(d, 0.05, 0.03, 0.056, M(manta), -0.005, y - 0.022, 0); caja(d, 0.012, 0.031, 0.057, M(0xf8d84a), -0.005, y - 0.022, 0);
-    for (const z of [-0.011, 0.011]) { cono(cab, 0.006, 0.026, 4, M(cuerpo), 0.008, 0.098, z); bola(cab, 0.007, M(manta), 0.008, 0.094, z * 1.7); }
-    caja(cab, 0.03, 0.01, 0.032, M(manta), 0.004, 0.025, 0);
-  } });
   vida(g, pasear(g, [llama(0xf6eedc, 0xd8304a, 1.1), llama(0x9a6a42, 0x2d7dd2, 1.1), llama(0xf6eedc, 0x8a3ab0, 1.05), llama(0xc8a27a, 0x1e9e7a, 1), llama(0xffffff, 0xf08a2a, 0.65)], rnd, [casa], 0.6));
 }
 
@@ -729,12 +730,12 @@ function minaOro(g, rnd) {
   vida(g, t => { const u = 0.5 - 0.5 * Math.cos(t * 0.6), p = via(u), q = via(Math.min(1, u + 0.02)), r = via(Math.max(0, u - 0.02)); v.position.copy(p); v.rotation.y = -Math.atan2(q.z - r.z, q.x - r.x); });
 }
 
+export const pinguino = s => { const p = new THREE.Group(), d = new THREE.Group(), nieve = M(0xffffff); d.scale.setScalar(s); p.add(d); const n = M(0x22283a); bola(d, 0.034, n, 0, 0.048, 0, 1).scale.set(0.9, 1.35, 0.95); bola(d, 0.028, nieve, 0.012, 0.045, 0, 1).scale.set(0.85, 1.3, 0.85); bola(d, 0.022, n, 0.002, 0.1, 0, 1); const k = cono(d, 0.007, 0.022, 4, M(0xf8a02a), 0.028, 0.088, 0); k.rotation.z = -1.57; for (const z of [-0.013, 0.013]) caja(d, 0.024, 0.006, 0.014, M(0xf8a02a), 0.008, 0, z); for (const z of [-1, 1]) caja(d, 0.016, 0.045, 0.006, n, 0, 0.03, z * 0.034).rotation.x = -z * 0.3; return { g: p, cabeza: null, vel: 0.06 }; };
 function glaciar(g, rnd) {
   const hielo = M(0xa8dcf4, { roughness: 0.12, transparent: true, opacity: 0.88 }), hielo2 = M(0x7cc4ea, { roughness: 0.12, transparent: true, opacity: 0.88 }), nieve = M(0xffffff);
   [[0.02, -0.4, 0.36, 0.76, hielo], [-0.38, -0.32, 0.25, 0.48, hielo2], [0.4, -0.3, 0.23, 0.42, hielo2], [-0.6, 0.02, 0.13, 0.24, hielo]].forEach(([x, z, r, h, m]) => { const rot = rnd() * 3; cono(g, r, h, 5, m, x, 0, z, rot); cono(g, r * 0.36, h * 0.35, 5, nieve, x, h * 0.66, z, rot); cil(g, r * 0.8, r * 1.02, 0.03, 9, nieve, x, 0, z); });
   const lago = [0.38, 0.1, 0.2]; cil(g, lago[2], lago[2], 0.008, 12, M(0x5ab0e0, { roughness: 0.08 }), lago[0], 0, lago[1]);
   for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; poner(g, new THREE.SphereGeometry(0.045, 7, 5), nieve, lago[0] + Math.cos(a) * lago[2], 0, lago[1] + Math.sin(a) * lago[2]).scale.y = 0.5; }
-  const pinguino = s => { const p = new THREE.Group(), d = new THREE.Group(); d.scale.setScalar(s); p.add(d); const n = M(0x22283a); bola(d, 0.034, n, 0, 0.048, 0, 1).scale.set(0.9, 1.35, 0.95); bola(d, 0.028, nieve, 0.012, 0.045, 0, 1).scale.set(0.85, 1.3, 0.85); bola(d, 0.022, n, 0.002, 0.1, 0, 1); const k = cono(d, 0.007, 0.022, 4, M(0xf8a02a), 0.028, 0.088, 0); k.rotation.z = -1.57; for (const z of [-0.013, 0.013]) caja(d, 0.024, 0.006, 0.014, M(0xf8a02a), 0.008, 0, z); for (const z of [-1, 1]) caja(d, 0.016, 0.045, 0.006, n, 0, 0.03, z * 0.034).rotation.x = -z * 0.3; return { g: p, cabeza: null, vel: 0.06 }; };
   vida(g, pasear(g, [pinguino(1.1), pinguino(1.1), pinguino(1.1), pinguino(0.65)], rnd, [[0.02, -0.4, 0.4], [-0.38, -0.32, 0.3], [0.4, -0.3, 0.28], [-0.6, 0.02, 0.17]], 0.68), lluvia(g, 28, [0xffffff], rnd, { nieve: true, tam: 0.018 }));
 }
 

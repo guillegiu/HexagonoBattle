@@ -298,7 +298,7 @@ const rebota = x => { if (x >= 1) return 1; const c = 1.7; return 1 + (c + 1) * 
 export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, luz = null, premios = [], suena = () => {}, cuando = {} }) {
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, relic = tipo === 'monumento';
   const [c, o] = await Promise.all([pieza('cofre', civ, color), tipo === 'nada' ? { g: new THREE.Group(), vivos: [], frente: 0 } : pieza(tipo, civ, color)]);
-  const objetos = premios.length ? await import('./objetos3d.js').then(m => Promise.all(premios.map(id => m.objeto3d(id)))) : [];
+  const obj3 = premios.length ? await import('./objetos3d.js') : null, objetos = obj3 ? await Promise.all(premios.map(id => obj3.objeto3d(id))) : [];
   motor(); await libre(); if (!marco.isConnected) { for (const x of objetos) x.quitar(); return null; } ocupado = true;
   const S = new THREE.Group(), figura = grupo(S), cof = grupo(S), lz = new THREE.Color(luz || (relic ? 0xffd45c : c.luz)); sitio.clear(); sitio.rotation.y = 0; sitio.add(S);
   cof.add(c.g); figura.add(o.g); c.g.position.set(0, 0, 0); c.cerr.userData.p = c.cerr.position.clone();
@@ -335,13 +335,14 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
     const D = cam.position.distanceTo(cof.position) - 2.1, mh = D * tg, caja = lz2.getBoundingClientRect(), suave = calmo ? 1 : 1 - Math.exp(-dt * 7);
     plano.position.copy(cam.position); plano.quaternion.copy(cam.quaternion);
     for (const q of P) {
-      if (!q.h || q.k === 2) continue;
+      if (!q.h) continue;
       const b = q.h.getBoundingClientRect(), x = ((b.left + b.width / 2 - caja.left) / caja.width * 2 - 1) * mh * an, y = (1 - (b.top + b.height / 2 - caja.top) / caja.height * 2) * mh, e = Math.min(b.width, b.height) / caja.height * mh * 0.94;
       if (!q.lugar) { q.lugar = { x: 0, y: -mh * 0.45, e: 0.02 }; q.sale = t; q.p.visible = true; }
       const l = q.lugar; l.x += (x - l.x) * suave; l.y += (y - l.y) * suave; l.e += (e - l.e) * suave;
       const viejo = t - q.sale, vuelta = calmo ? 0 : Math.max(0, 1 - viejo / 0.9) ** 2 * 9;
       let e2 = l.e;
-      if (q.k === 1) { const f = Math.min(1, (t - q.fue) / 0.55); e2 *= 1 - f * f; if (f >= 1) { q.k = 2; q.p.visible = false; continue; } }
+      if (q.k === 1) { const f = Math.min(1, (t - q.fue) / 0.55); e2 *= 1 - f * f; if (f >= 1) { q.x.quitar(); q.x = q.monton; q.vu.add(q.x.g); q.vu.parent.rotation.x = q.x.tilt; q.k = 2; q.fue = t; } }
+      if (q.k === 2) e2 = l.e * Math.max(0.001, calmo ? 1 : rebota(Math.min(1, (t - q.fue) / 0.55)));
       q.p.position.set(l.x, l.y + (calmo ? 0 : Math.sin(t * 1.7 + q.i * 1.3) * l.e * 0.035), -D); q.p.scale.setScalar(Math.max(0.001, e2));
       q.vu.rotation.y = (q.x.vaiven ? Math.sin(viejo * 0.9) * 0.5 : viejo * 0.55 - 0.5) * (calmo ? 0 : 1) + vuelta + (q.k === 1 ? (t - q.fue) * 14 : 0);
       for (const f of q.x.vivos) f(t);
@@ -391,9 +392,11 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
     // La página cambió: se busca de nuevo el hueco de cada premio.
     sitios() { for (const q of P) q.h = marco.querySelector(`[data-h="${q.i}"]`); },
     // Un premio se deshace en polvo que vuela hasta "hasta" (un elemento de la página).
-    deshacer(i, hasta) {
-      const q = P[i]; if (!q || q.k || !q.lugar) return;
-      q.k = 1; q.fue = ant; const caja = lz2.getBoundingClientRect(), b = hasta.getBoundingClientRect(), tg = Math.tan((cam.fov * Math.PI) / 360), D = -q.p.position.z, mh = D * tg, an = caja.width / caja.height;
+    // En su lugar queda el montón de polvo que vale.
+    async deshacer(i, hasta, vale) {
+      const q = P[i]; if (!q || q.k || q.monton || !q.lugar) return;
+      const b = hasta.getBoundingClientRect(); q.monton = await obj3.objeto3d(`polvo:${vale}`); if (sal || !marco.isConnected) { q.monton.quitar(); return; }
+      q.k = 1; q.fue = ant; const caja = lz2.getBoundingClientRect(), tg = Math.tan((cam.fov * Math.PI) / 360), D = -q.p.position.z, mh = D * tg, an = caja.width / caja.height;
       const fin = [((b.left + b.width / 2 - caja.left) / caja.width * 2 - 1) * mh * an, (1 - (b.top + b.height / 2 - caja.top) / caja.height * 2) * mh, -D + 0.4];
       if (!calmo) for (let n = 0; n < 44; n++) { const a = Math.random() * TAU, s = Math.random() * q.lugar.e; vg[sigG] = { t: 0, dura: 0.8 + Math.random() * 0.6, a: [q.lugar.x + Math.cos(a) * s * 0.6, q.lugar.y + Math.sin(a) * s * 0.6, -D + 0.3], v: [Math.cos(a) * s * 1.3, Math.sin(a) * s * 1.3 + 0.12, 0.2], b: fin }; sigG = (sigG + 1) % NG; }
     },

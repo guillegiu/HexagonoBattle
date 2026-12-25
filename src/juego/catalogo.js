@@ -1,7 +1,7 @@
 // Catálogo de la tienda y economía del polvo de hexarium. Lo usan el navegador y el servidor: acá no hay nada de dibujo.
 // Cada objeto se llama grupo:variante ("mar:lava", "bosque:cerezos", "civ:orcos"). Lo que no figura acá es de todos.
 
-import { CIVS, CIVS_RESERVADAS, TERRENOS } from './consts.js';
+import { CIVS, CIVS_RESERVADAS, SUELTOS, TERRENOS } from './consts.js';
 
 export const RAREZAS = {
   comun: { nombre: 'Común', plural: 'comunes', color: '#c9c2b2', repetido: 60 },
@@ -12,6 +12,7 @@ export const RAREZAS = {
 
 // Precio directo según qué es y qué tan raro es. Los imperios y los mapas son lo más caro.
 const PRECIOS = {
+  retrato: { comun: 400, raro: 900, epico: 2000, legendario: 6000 },
   caritas: { comun: 400, raro: 900 },
   ficha: { comun: 500, raro: 1000 },
   hex: { comun: 600, raro: 1200, epico: 2500, legendario: 6000 },
@@ -21,7 +22,7 @@ const PRECIOS = {
   civ: { legendario: 18000 },
 };
 // Dentro de una misma rareza, cuánto más o menos sale cada grupo.
-const PESO = { caritas: 1.5, ficha: 1.5, mar: 0.5, civ: 0.4 };
+const PESO = { retrato: 0.6, caritas: 1.5, ficha: 1.5, mar: 0.5, civ: 0.4 };
 
 const GRUPO = {
   bosque: { comun: 'otono nevado', raro: 'cerezos halloween' },
@@ -30,6 +31,12 @@ const GRUPO = {
   pradera: { comun: 'corral llamas', raro: 'chanchos', epico: 'unicornios zombis' },
   montana: { raro: 'mina glaciar', epico: 'cristales', legendario: 'volcan' },
   desierto: { comun: 'movedizas', raro: 'oasis', epico: 'ovni gusano', legendario: 'agujero' },
+  retrato: {
+    comun: 'oveja gallina chancho llama zorro pinguino camello abeja vaquita calabaza',
+    raro: 'guardiaroma guardiaegipto guardiachina guardiamaya guardiaindia goblin lobo gato panda delfin arana zombi',
+    epico: 'orco esqueleto elfo gladiador leon tigre jaguar unicornio ballena',
+    legendario: 'dragon kraken trol ent anubis parca',
+  },
   ficha: { comun: 'roma china maya india elfos', raro: 'egipto orcos muertos' },
   caritas: { comun: 'egipto roma china maya india', raro: 'orcos muertos elfos' },
   dado: { raro: 'egipto roma china maya india orcos muertos elfos', epico: 'halloween cerezo', legendario: 'lava hielo' },
@@ -53,13 +60,6 @@ export const PREMIOS = {
   sala: { ganar: 250, terminar: 100, logro: 25, dia: 2000 },
   bots: { ganar: 60, terminar: 25, logro: 5, dia: 300 },
 };
-// Compra con dinero: por ahora es una maqueta y no cobra nada. Los precios son de ejemplo.
-export const PAQUETES = [
-  { id: 'bolsa', nombre: 'Bolsa', hexans: 1500, precio: 'US$ 2' },
-  { id: 'arcon', nombre: 'Arcón', hexans: 5000, precio: 'US$ 5' },
-  { id: 'boveda', nombre: 'Bóveda', hexans: 12000, precio: 'US$ 10' },
-];
-
 export const premioDe = (modo, { gano, abandono, logros }) => (abandono ? 0 : (gano ? PREMIOS[modo].ganar : PREMIOS[modo].terminar) + logros * PREMIOS[modo].logro);
 
 const ORDEN = Object.keys(RAREZAS);
@@ -88,6 +88,6 @@ export function skinsPropios(s, tiene) {
   if (!s) return null;
   const r = { hex: {} };
   for (const [t, v] of Object.entries(s.hex || {})) if (tiene(`${t}:${v}`)) r.hex[t] = v;
-  for (const g of ['dado', 'bandidos', 'mar', 'ficha', 'caritas']) if (s[g] && tiene(`${g}:${s[g]}`)) r[g] = s[g];
+  for (const g of SUELTOS) if (s[g] && tiene(`${g}:${s[g]}`)) r[g] = s[g];
   return r;
 }

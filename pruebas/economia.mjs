@@ -21,7 +21,7 @@ const cofres = 200000;
 vuelta /= cofres;
 console.log(`${total} objetos. Comprarlos uno por uno cuesta ${suma(Object.values(OBJETOS).map(o => o.precio))} de polvo.`);
 for (const r in cuenta) console.log(`  ${r}: uno cada ${(cofres / cuenta[r]).toFixed(1)} cofres`);
-for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'caritas']) console.log(`  ${g}: uno cada ${(cofres / grupos[g]).toFixed(1)} cofres`);
+for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'caritas', 'retrato']) console.log(`  ${g}: uno cada ${(cofres / grupos[g]).toFixed(1)} cofres`);
 revisar(vuelta < COFRE.precio * 0.75, `con todo repetido un cofre devuelve ${Math.round(vuelta)} de ${COFRE.precio}`);
 revisar(peorRacha <= COFRE.tope, `nunca pasan más de ${peorRacha} cofres sin legendario`);
 revisar(Object.values(OBJETOS).every(o => o.precio > RAREZAS[o.rareza].repetido * 3), 'lo que devuelve un repetido queda lejos del precio');

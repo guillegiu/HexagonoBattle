@@ -4,39 +4,39 @@ import * as THREE from 'three';
 import { casilla } from './objetos3d.js';
 import { crearDado } from './dadostema.js';
 
-const mate = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...o });
-const oro = () => mate(0xe0a93c, { metalness: 0.5, roughness: 0.4 });
-const malla = (padre, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; padre.add(m); return m; };
+export const mate = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...o });
+export const oro = () => mate(0xe0a93c, { metalness: 0.5, roughness: 0.4 });
+export const malla = (padre, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; padre.add(m); return m; };
 // Siempre los mismos números: la escena no cambia de una visita a otra.
 const azar = n => () => { n = (n * 16807) % 2147483647; return (n - 1) / 2147483646; };
-const TERR = ['montana', 'bosque', 'campos', 'pradera', 'barrial', 'bosque', 'pradera', 'campos', 'montana', 'pradera', 'desierto', 'bosque', 'campos', 'barrial', 'montana', 'pradera', 'bosque', 'campos', 'barrial'];
+export const TERR = ['montana', 'bosque', 'campos', 'pradera', 'barrial', 'bosque', 'pradera', 'campos', 'montana', 'pradera', 'desierto', 'bosque', 'campos', 'barrial', 'montana', 'pradera', 'bosque', 'campos', 'barrial'];
 
 // Casillas en anillos alrededor del centro.
-function lugares(anillos) {
+export function lugares(anillos) {
   const l = [];
   for (let q = -anillos; q <= anillos; q++) for (let s = Math.max(-anillos, -q - anillos); s <= Math.min(anillos, -q + anillos); s++) l.push([Math.sqrt(3) * (q + s / 2), 1.5 * s, Math.max(Math.abs(q), Math.abs(s), Math.abs(q + s))]);
   return l.sort((a, b) => a[2] - b[2]);
 }
-function isla(padre, vivos, anillos, y = 0) {
+export function isla(padre, vivos, anillos, y = 0) {
   lugares(anillos).forEach(([x, z], i) => { const c = casilla(TERR[i % TERR.length]); c.position.set(x, y, z); c.traverse(m => { if (m.isMesh) m.castShadow = true; }); padre.add(c); if (c.userData.animar) vivos.push(c.userData.animar); });
 }
-function cielo(escena, arriba, abajo, medio = 0.5) {
+export function cielo(escena, arriba, abajo, medio = 0.5) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(arriba) }, b: { value: new THREE.Color(abajo) }, k: { value: medio } },
     vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'uniform vec3 a, b; uniform float k; varying vec3 p; void main(){ gl_FragColor = vec4(mix(b, a, smoothstep(-.05, k, p.y)), 1.);\n#include <colorspace_fragment>\n}' }));
-  escena.add(m);
+  m.renderOrder = -2; escena.add(m);
 }
-function luces(escena, { sol, fuerza, de, hemi, lado = 7 }) {
+export function luces(escena, { sol, fuerza, de, hemi, lado = 7 }) {
   const s = new THREE.DirectionalLight(sol, fuerza); s.position.set(...de); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -0.0006; s.shadow.normalBias = 0.03;
   Object.assign(s.shadow.camera, { left: -lado, right: lado, top: lado, bottom: -lado, near: 1, far: 60 });
   escena.add(s, new THREE.HemisphereLight(...hemi));
 }
-function agua(padre, vivos, color, lado, n, y, alto = 0.09) {
+export function agua(padre, vivos, color, lado, n, y, alto = 0.09) {
   const geo = new THREE.PlaneGeometry(lado, lado, n, n).rotateX(-Math.PI / 2), m = new THREE.Mesh(geo, mate(color, { roughness: 0.75 })), p = geo.attributes.position;
   m.position.y = y; m.receiveShadow = true; padre.add(m);
   vivos.push(t => { for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, (Math.sin(x * 0.9 + t * 0.9) + Math.sin(z * 1.1 - t * 0.7) + Math.sin((x + z) * 0.6 + t * 0.5)) * alto); } p.needsUpdate = true; });
 }
-function nubes(padre, vivos, n, { radio, alto, talla, color = 0xffffff, semilla = 7 }) {
+export function nubes(padre, vivos, n, { radio, alto, talla, color = 0xffffff, semilla = 7 }) {
   const r = azar(semilla), mat = mate(color, { roughness: 1 }), geo = new THREE.IcosahedronGeometry(1, 1);
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group(), a = i / n * Math.PI * 2 + r() * 0.8, d = radio[0] + r() * (radio[1] - radio[0]), y = alto[0] + r() * (alto[1] - alto[0]), s = talla * (0.6 + r() * 0.8);
@@ -45,7 +45,7 @@ function nubes(padre, vivos, n, { radio, alto, talla, color = 0xffffff, semilla 
     const v = 0.012 + r() * 0.014; vivos.push(t => { const b = a + t * v; g.position.set(Math.cos(b) * d, y + Math.sin(t * 0.4 + i) * 0.08, Math.sin(b) * d); g.rotation.y = -b; });
   }
 }
-function motas(padre, vivos, n, radio, alto, color, talla) {
+export function motas(padre, vivos, n, radio, alto, color, talla) {
   const r = azar(31), b = Array.from({ length: n }, () => [(r() - 0.5) * 2 * radio, r() * alto, (r() - 0.5) * 2 * radio, r() * 6.28]), pos = new Float32Array(n * 3), geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const l = document.createElement('canvas'), x = l.getContext('2d'); l.width = l.height = 32; const d = x.createRadialGradient(16, 16, 0, 16, 16, 16); d.addColorStop(0, '#fff'); d.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = d; x.fillRect(0, 0, 32, 32);

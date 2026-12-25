@@ -33,7 +33,15 @@ export function cuerpoAbeja(g) {
     return a;
   });
 }
-const batir = (alas, t) => alas.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * (0.35 + Math.sin(t * 38) * 0.55); });
+// Vaquita de San Antonio, mirando a +x.
+export function vaquita(v) {
+  const rojo = M(0xe03a2a), negro = M(0x241a18);
+  poner(v, new THREE.SphereGeometry(0.5, 16, 8, 0, TAU, 0, Math.PI / 2).scale(1.15, 0.85, 1), rojo, 0, 0.06, 0); cil(v, 0.5, 0.48, 0.08, 14, negro, 0, 0, 0); bola(v, 0.24, negro, 0.55, 0.16, 0); caja(v, 1.05, 0.02, 0.03, negro, -0.02, 0.475, 0);
+  for (const [x, z] of [[0.2, 0.25], [-0.15, 0.3], [0.2, -0.25], [-0.15, -0.3], [-0.4, 0.14], [-0.4, -0.14]]) bola(v, 0.095, negro, x, 0.36, z, 0.7);
+  for (const l of [1, -1]) { bola(v, 0.06, M(0xffffff), 0.7, 0.26, l * 0.13); barra(v, [0.68, 0.3, l * 0.08], [0.85, 0.5, l * 0.16], 0.015, 0.012, negro, 4); }
+  return v;
+}
+export const batir = (alas, t) => alas.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * (0.35 + Math.sin(t * 38) * 0.55); });
 
 // En los puertos: una abeja que lleva colgada una vasija del color de lo que comercia.
 export function naveAbeja(col) {
@@ -115,10 +123,7 @@ export function vidaFlor(k) {
     o.position.set(Math.cos(a) * r, 1 + sr(j, 4) * 1.6 + Math.sin(t * 2.2 + j * 2) * 0.3, Math.sin(a) * r); o.rotation.set(l * (Math.sin(t * 9 + j) * 0.6 - 0.5), -a + Math.PI / 2 + (l < 0 ? Math.PI : 0), 0, 'YXZ'); if (l < 0) o.rotation.x = -o.rotation.x; o.scale.setScalar(vuelan + 0.0001);
   }), i => [0x5ab8ff, 0xffa23f, 0xffffff, 0xc58bff][(i >> 1) % 4]);
   // Una vaquita de San Antonio que pasea por un pétalo.
-  const v = en(k.g, 0, 0, 0, 0.5), rojo = M(0xe03a2a), negro = M(0x241a18);
-  poner(v, new THREE.SphereGeometry(0.5, 16, 8, 0, TAU, 0, Math.PI / 2).scale(1.15, 0.85, 1), rojo, 0, 0.06, 0); cil(v, 0.5, 0.48, 0.08, 14, negro, 0, 0, 0); bola(v, 0.24, negro, 0.55, 0.16, 0); caja(v, 1.05, 0.02, 0.03, negro, -0.02, 0.475, 0);
-  for (const [x, z] of [[0.2, 0.25], [-0.15, 0.3], [0.2, -0.25], [-0.15, -0.3], [-0.4, 0.14], [-0.4, -0.14]]) bola(v, 0.095, negro, x, 0.36, z, 0.7);
-  for (const l of [1, -1]) { bola(v, 0.06, M(0xffffff), 0.7, 0.26, l * 0.13); barra(v, [0.68, 0.3, l * 0.08], [0.85, 0.5, l * 0.16], 0.015, 0.012, negro, 4); }
+  const v = vaquita(en(k.g, 0, 0, 0, 0.5));
   fundir(v);
   k.vivos.push(t => {
     const c = (t * 0.035) % 1, va = c < 0.5, u = 0.25 + (va ? c : 1 - c) * 1.1, a = 1 / N * TAU, lat = Math.sin(t * 0.3) * 0.3, [x, y, z] = puntoPetalo(dentro, u, lat), [x2, y2] = puntoPetalo(dentro, u + 0.02, lat);
@@ -235,7 +240,7 @@ export function vidaMesa(k) {
 }
 
 // Un gato dormido en la punta de la mesa. Respira, mueve la cola y cada tanto levanta la cabeza.
-function gato(k, x, y, z, mancha) {
+export function gato(k, x, y, z, mancha) {
   const q = en(k.g, x, z, 0.35); q.position.y = y; mancha(x, z, 8.6, 11.5, 0.35);
   const pelo = M(0xe0913f), raya = M(0xb8652a), panza = M(0xfbe6c4), rosa = M(0xe88a8a), negro = M(0x2a1c14);
   const cuerpo = suelto(q, 0, 0, -0.8); poner(cuerpo, new THREE.SphereGeometry(1, 24, 16).scale(2.5, 1.95, 3.6), pelo, 0, 1.55, 0); poner(cuerpo, new THREE.SphereGeometry(1, 18, 12).scale(2.7, 1.55, 1.9), pelo, 0, 1.4, -1.9);

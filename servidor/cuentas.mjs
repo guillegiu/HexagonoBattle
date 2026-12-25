@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CIVS, COLORES, LOGROS, META_MIN, META_MAX, skinsDe } from '../src/juego/consts.js';
-import { OBJETOS, COFRE, RAREZAS, PAQUETES, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeCiv, skinsPropios } from '../src/juego/catalogo.js';
+import { OBJETOS, COFRE, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeCiv, skinsPropios } from '../src/juego/catalogo.js';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIA = 24 * 3600 * 1000;
@@ -115,7 +115,10 @@ export function cuentaDe(token) {
   if (!db || typeof token !== 'string' || !token) return null;
   return q('SELECT u.* FROM sesiones s JOIN usuarios u ON u.id = s.usuario WHERE s.huella = ? AND s.vence > ? AND u.activo = 1').get(huella(token), Date.now()) || null;
 }
-const publica = u => ({ usuario: u.usuario, nombre: u.nombre, rol: u.rol, civ: u.civ, color: u.color, creado: u.creado });
+const publica = u => ({ usuario: u.usuario, nombre: u.nombre, rol: u.rol, civ: u.civ, color: u.color, retrato: retratoDe(u), creado: u.creado });
+// El retrato que lleva puesto, si sigue siendo suyo. Sin uno, se lo muestra con la cara de su imperio.
+const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || null; };
+const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
 const mia = u => ({ ...publica(u), hexans: u.hexans, sinleg: u.sinleg, objetos: objetosDe(u.id), repetidos: repetidosDe(u.id), skins: skinsDeCuenta(u) });
@@ -213,8 +216,8 @@ class Falla extends Error { constructor(estado, texto) { super(texto); this.esta
 const falla = (estado, texto) => { throw new Falla(estado, texto); };
 
 const porAlta = t => (typeof t === 'string' && t && q('SELECT * FROM usuarios WHERE alta = ? AND altavence > ? AND activo = 1').get(huella(t), Date.now())) || falla(404, 'Este enlace ya se usó o venció. Pedí uno nuevo.');
-const listaUsuarios = () => q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.activo, u.visto, u.clave IS NOT NULL AS lista,
-  (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all();
+const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, u.clave IS NOT NULL AS lista,
+  (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all());
 
 // Sin sesión.
 const LIBRES = {
@@ -272,8 +275,8 @@ const PROPIOS = {
   },
   jugadores(d) {
     const texto = limpio(d.texto, 20).toLowerCase().replace(/[%_\\]/g, ''), como = `%${texto}%`;
-    return { jugadores: q(`SELECT usuario, nombre, civ, color, (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u
-      WHERE activo = 1 AND clave IS NOT NULL AND (usuario LIKE ? OR lower(nombre) LIKE ?) ORDER BY visto DESC LIMIT 20`).all(como, como) };
+    return { jugadores: conRetrato(q(`SELECT id, usuario, nombre, civ, color, skins, (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u
+      WHERE activo = 1 AND clave IS NOT NULL AND (usuario LIKE ? OR lower(nombre) LIKE ?) ORDER BY visto DESC LIMIT 20`).all(como, como)).map(({ id, ...j }) => j) };
   },
   // ---- Tienda. Los precios y el sorteo los pone siempre el servidor.
   movimientos: (d, { u }) => ({ lista: q('SELECT hexans, saldo, motivo, detalle, cuando FROM movimientos WHERE usuario = ? ORDER BY id DESC LIMIT 30').all(u.id) }),
@@ -311,13 +314,6 @@ const PROPIOS = {
       });
     });
     return { hechos, yo: mia(porId(u.id)) };
-  },
-  // La compra con dinero todavía no existe: solo un administrador puede simularla.
-  recargar(d, { u }) {
-    const p = PAQUETES.find(x => x.id === d.paquete) || falla(404, 'Ese paquete no existe.');
-    if (u.rol !== 'admin') falla(403, 'La compra de polvo de hexarium todavía no está abierta.');
-    junto(() => mover(u.id, p.hexans, 'simulada', p.id));
-    return { yo: mia(porId(u.id)) };
   },
   // Guarda lo que lleva puesto. Lo que no es suyo se descarta.
   vestir(d, { u }) {

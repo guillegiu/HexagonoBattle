@@ -87,13 +87,14 @@ export function opcionesDe(op) {
     logros: logros.length >= LOGROS_MIN ? logros : [...LOGROS],
   };
 }
-// Skins personales: { hex: { terreno: variante }, dado, bandidos, mar, ficha, caritas }. Acá solo se controla la forma; el catálogo
+// Skins personales: { hex: { terreno: variante }, dado, bandidos, mar, ficha, caritas, retrato }. Acá solo se controla la forma; el catálogo
 // está en vista/skins.js. Devuelve null si está todo original.
+export const SUELTOS = ['dado', 'bandidos', 'mar', 'ficha', 'caritas', 'retrato'];
 export function skinsDe(s) {
   const id = v => (typeof v === 'string' && /^[a-z0-9]{1,20}$/.test(v) ? v : null);
   const o = s && typeof s === 'object' ? s : {}, h = o.hex && typeof o.hex === 'object' ? o.hex : {}, hex = {};
   for (const t of Object.keys(TERRENOS)) if (id(h[t])) hex[t] = h[t];
-  const suelto = Object.fromEntries(['dado', 'bandidos', 'mar', 'ficha', 'caritas'].map(k => [k, id(o[k])]));
+  const suelto = Object.fromEntries(SUELTOS.map(k => [k, id(o[k])]));
   return Object.keys(hex).length || Object.values(suelto).some(Boolean) ? { hex, ...suelto } : null;
 }
 // Con un 7, quien tenga más recursos que esto descarta la mitad.
