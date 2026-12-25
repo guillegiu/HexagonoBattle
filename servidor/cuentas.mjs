@@ -1,6 +1,6 @@
-// Cuentas de la beta cerrada: quién puede entrar, su perfil y los resultados de sus partidas.
-// Nadie se registra solo: un administrador agrega un usuario y le pasa un enlace de alta, que sirve una vez,
-// y con ese enlace la persona elige su clave. Las claves se guardan con scrypt; sesiones y enlaces, solo su huella.
+// Cuentas: quién puede entrar, su perfil y los resultados de sus partidas.
+// Una cuenta se crea de tres maneras: con un enlace que llega por correo, entrando con Google o Discord (ver registro.mjs),
+// o con un enlace de alta que pasa un administrador. Cada enlace sirve una vez, y con él se elige la clave. Las claves se guardan con scrypt; sesiones y enlaces, solo su huella.
 //
 // Los datos van a un archivo SQLite. En internet hace falta un disco permanente (un volumen de Railway):
 // sin él las cuentas quedan apagadas, porque se perderían con cada publicación.
@@ -13,10 +13,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CIVS, COLORES, LOGROS, META_MIN, META_MAX, skinsDe } from '../src/juego/consts.js';
 import { OBJETOS, COFRE, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeApagar, MINIMO, puedeCiv, skinsPropios } from '../src/juego/catalogo.js';
+import { TERMINOS } from '../src/juego/terminos.js';
+import { crearSocial, TABLAS_SOCIAL } from './social.mjs';
+import { hayCorreo, hayDiscord, correoDe, sitioDe, SITIO, TOPE_CORREOS, mandarCorreo, nuevoSello, quienGoogle, quienDiscord } from './registro.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIA = 24 * 3600 * 1000;
-const DURA_SESION = 90 * DIA, DURA_ALTA = 7 * DIA;
+const DURA_SESION = 90 * DIA, DURA_ALTA = 7 * DIA, DURA_ENLACE = DIA;
 const PAGINA = 15;
 const scrypt = promisify(crypto.scrypt);
 const LARGO = 32;
@@ -31,7 +34,12 @@ let db = null;
 const hechas = new Map();
 // Consultas preparadas una sola vez.
 const q = sql => { let s = hechas.get(sql); if (!s) hechas.set(sql, s = db.prepare(sql)); return s; };
-const junto = fn => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+let juntando = false; // una dentro de otra es la misma
+const junto = fn => {
+  if (juntando) return fn();
+  db.exec('BEGIN IMMEDIATE'); juntando = true;
+  try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } finally { juntando = false; }
+};
 
 const TABLAS = `
   CREATE TABLE IF NOT EXISTS usuarios (
@@ -51,15 +59,24 @@ const TABLAS = `
   CREATE TABLE IF NOT EXISTS repetidos (usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, objeto TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (usuario, objeto));
   CREATE TABLE IF NOT EXISTS movimientos (id INTEGER PRIMARY KEY, usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, hexans INTEGER NOT NULL, saldo INTEGER NOT NULL, motivo TEXT NOT NULL, detalle TEXT NOT NULL DEFAULT '', cuando INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS movimientos_usuario ON movimientos (usuario, id);
-  CREATE TABLE IF NOT EXISTS apagados (objeto TEXT PRIMARY KEY, cuando INTEGER NOT NULL, usuario INTEGER REFERENCES usuarios(id) ON DELETE SET NULL);`;
+  CREATE TABLE IF NOT EXISTS apagados (objeto TEXT PRIMARY KEY, cuando INTEGER NOT NULL, usuario INTEGER REFERENCES usuarios(id) ON DELETE SET NULL);
+  CREATE TABLE IF NOT EXISTS vinculos (via TEXT NOT NULL, sub TEXT NOT NULL, usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, cuando INTEGER NOT NULL, PRIMARY KEY (via, sub), UNIQUE (usuario, via));
+  CREATE TABLE IF NOT EXISTS enlaces (huella TEXT PRIMARY KEY, correo TEXT NOT NULL, usuario INTEGER REFERENCES usuarios(id) ON DELETE CASCADE, cuando INTEGER NOT NULL, usado INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE IF NOT EXISTS retirados (objeto TEXT PRIMARY KEY, cuando INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS catalogo (objeto TEXT PRIMARY KEY, precio INTEGER NOT NULL, repetido INTEGER NOT NULL);${TABLAS_SOCIAL}`;
+// retirados: objetos que ya no vuelven, salvo que un administrador los reponga. catalogo: lo último que costó cada uno, para poder devolverlo si se borra del código.
+// vinculos: con qué cuentas de afuera entra cada uno. enlaces: los que se mandaron por correo; con usuario, es para sumarle ese correo a su cuenta.
+// Cuentas en uso: con clave, con Google o Discord, o con una sesión abierta (la de administrador local no tiene ninguna de las dos).
+const LISTA = '(clave IS NOT NULL OR id IN (SELECT usuario FROM vinculos) OR id IN (SELECT usuario FROM sesiones))';
 // Columnas que se sumaron después: se agregan a las bases que ya existían.
 // obra: con qué terminó cada jugador (pueblos, ciudades, caminos, reliquias, caballeros), para contar la partida en el historial.
-const COLUMNAS = { usuarios: { hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" } };
+const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" } };
 function ponerAlDia() {
   for (const [tabla, columnas] of Object.entries(COLUMNAS)) {
     const hay = db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
     for (const [k, tipo] of Object.entries(columnas)) if (!hay.includes(k)) db.exec(`ALTER TABLE ${tabla} ADD COLUMN ${k} ${tipo}`);
   }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS usuarios_correo ON usuarios (correo)');
 }
 // Regalo de bienvenida, una sola vez por cuenta.
 function regalar() {
@@ -78,10 +95,11 @@ export function abrirCuentas({ publico = false, carpeta = null } = {}) {
     db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
     db.exec(TABLAS);
     ponerAlDia();
-    q('DELETE FROM sesiones WHERE vence < ?').run(Date.now());
+    q('DELETE FROM sesiones WHERE vence < ?').run(Date.now()); q('DELETE FROM enlaces WHERE cuando < ?').run(Date.now() - 2 * DURA_ENLACE);
   } catch (e) { console.error('Cuentas apagadas:', e.message); db = null; hechas.clear(); return false; }
   primerAdmin();
   regalar();
+  revisarCatalogo();
   return true;
 }
 export function cerrarCuentas() { if (db) { hechas.clear(); db.close(); db = null; } }
@@ -122,7 +140,7 @@ const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || 
 const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), hexans: u.hexans, sinleg: u.sinleg, objetos: objetosDe(u.id), repetidos: repetidosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u) });
+const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), repetidos: repetidosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u) });
 
 // ---- Polvo de hexarium y objetos. En la base el polvo se llama hexans, su primer nombre. Todo cambio de saldo pasa por mover, que deja su renglón en movimientos.
 
@@ -130,7 +148,7 @@ const objetosDe = id => q('SELECT objeto FROM objetos WHERE usuario = ? ORDER BY
 // Copias de más que salieron de los cofres: quedan guardadas hasta que su dueño las convierte en polvo.
 const repetidosDe = id => q('SELECT objeto, n FROM repetidos WHERE usuario = ? ORDER BY objeto').all(id).filter(r => Object.hasOwn(OBJETOS, r.objeto)).map(r => ({ objeto: r.objeto, n: r.n }));
 // Lo que un administrador sacó del mercado por ahora.
-const apagados = () => new Set(q('SELECT objeto FROM apagados ORDER BY objeto').all().map(o => o.objeto).filter(o => Object.hasOwn(OBJETOS, o)));
+const apagados = () => new Set(q('SELECT objeto FROM apagados UNION SELECT objeto FROM retirados ORDER BY objeto').all().map(o => o.objeto).filter(o => Object.hasOwn(OBJETOS, o)));
 // Lo que esa cuenta puede usar: lo suyo, menos lo que está apagado.
 const tieneObjeto = id => { const s = new Set(objetosDe(id)), no = apagados(); return x => s.has(x) && !no.has(x); };
 function mover(id, hexans, motivo, detalle = '') {
@@ -138,6 +156,25 @@ function mover(id, hexans, motivo, detalle = '') {
   if (saldo < 0) falla(409, `Te faltan ${-saldo} de polvo de hexarium.`);
   q('UPDATE usuarios SET hexans = ? WHERE id = ?').run(saldo, id);
   q('INSERT INTO movimientos (usuario, hexans, saldo, motivo, detalle, cuando) VALUES (?, ?, ?, ?, ?, ?)').run(id, hexans, saldo, motivo, detalle, Date.now());
+}
+// Saca un objeto de todas las cuentas y devuelve a cada una lo que cuesta crearlo; las copias repetidas, a su valor de conversión.
+function devolver(objeto, precio, repetido) {
+  const copias = new Map(q('SELECT usuario, n FROM repetidos WHERE objeto = ?').all(objeto).map(r => [r.usuario, r.n]));
+  const duenios = new Set([...q('SELECT usuario FROM objetos WHERE objeto = ?').all(objeto).map(o => o.usuario), ...copias.keys()]);
+  for (const id of duenios) {
+    const suyo = q('DELETE FROM objetos WHERE usuario = ? AND objeto = ?').run(id, objeto).changes, polvo = suyo * precio + (copias.get(id) || 0) * repetido;
+    mover(id, polvo, 'retiro', objeto); social.avisar(id, 'retiro', { objeto, polvo });
+  }
+  q('DELETE FROM repetidos WHERE objeto = ?').run(objeto);
+  const [grupo, variante] = objeto.split(':'); if (grupo === 'civ') q("UPDATE usuarios SET civ = 'egipto' WHERE civ = ?").run(variante);
+  return duenios.size;
+}
+// Al arrancar: lo que se borró del código se devuelve igual, con el último costo que tuvo. Después se anotan los costos de hoy.
+function revisarCatalogo() {
+  junto(() => {
+    for (const x of q('SELECT * FROM catalogo').all()) if (!Object.hasOwn(OBJETOS, x.objeto)) { const n = devolver(x.objeto, x.precio, x.repetido); q('DELETE FROM catalogo WHERE objeto = ?').run(x.objeto); console.log(`Cuentas: ${x.objeto} ya no existe. Se devolvió a ${n} cuentas.`); }
+    for (const o of Object.values(OBJETOS)) q('INSERT INTO catalogo (objeto, precio, repetido) VALUES (?1, ?2, ?3) ON CONFLICT (objeto) DO UPDATE SET precio = ?2, repetido = ?3').run(o.id, o.precio, RAREZAS[o.rareza].repetido);
+  });
 }
 const dar = (id, objeto, origen) => !!q('INSERT OR IGNORE INTO objetos (usuario, objeto, origen, cuando) VALUES (?, ?, ?, ?)').run(id, objeto, origen, Date.now()).changes;
 // Paga lo que dejó una partida, hasta el tope del día. Devuelve cuánto fue.
@@ -177,6 +214,7 @@ export function guardarPartida({ clave, modo, r, mesa }) {
     obra: OBRA.map(k => entero(j && j.obra && j.obra[k], 0, 99) ?? 0),
     nombre: mesa[i] ? mesa[i].nombre : limpio(j && j.nombre, 24) || 'Bot', usuario: (mesa[i] && mesa[i].usuario) || null, bot: !mesa[i], abandono: !!(mesa[i] && mesa[i].abandono),
   }));
+  for (const f of filas) if (f.usuario && !porId(f.usuario)) f.usuario = null; // borró su cuenta mientras jugaba
   if (filas.some(f => f.puntos === null || !f.civ) || filas.filter(f => f.gano).length !== 1 || filas.find(f => f.gano).puntos < meta) return false;
   return junto(() => {
     const p = q('INSERT OR IGNORE INTO partidas (clave, modo, meta, turnos, segundos, fin) VALUES (?, ?, ?, ?, ?, ?)').run(clave, modo, meta, entero(r.turnos, 0, 9999), entero(r.segundos, 0, DIA / 1000), Date.now());
@@ -220,16 +258,85 @@ class Falla extends Error { constructor(estado, texto) { super(texto); this.esta
 const falla = (estado, texto) => { throw new Falla(estado, texto); };
 
 const porAlta = t => (typeof t === 'string' && t && q('SELECT * FROM usuarios WHERE alta = ? AND altavence > ? AND activo = 1').get(huella(t), Date.now())) || falla(404, 'Este enlace ya se usó o venció. Pedí uno nuevo.');
-const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, u.clave IS NOT NULL AS lista,
+// Un enlace de los que llegan por correo, si todavía vale.
+const porCorreo = t => (typeof t === 'string' && t && q('SELECT * FROM enlaces WHERE huella = ? AND usado = 0 AND cuando > ?').get(huella(t), Date.now() - DURA_ENLACE)) || null;
+const conCorreo = c => q('SELECT * FROM usuarios WHERE correo = ?').get(c) || null;
+// Crea una cuenta. El usuario, con el que se la busca, sale del nombre; si está tomado lleva números.
+function nuevaCuenta(nombre, { correo = null, clave = null } = {}) {
+  const visible = limpio(nombre, 16) || 'Jugador';
+  const base = visible.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14).padEnd(3, '0'), limpia = /^0*$/.test(base) ? 'jugador' : base;
+  let usuario = limpia;
+  while (q('SELECT 1 FROM usuarios WHERE usuario = ?').get(usuario)) usuario = `${limpia}${crypto.randomInt(10, 99999)}`;
+  const id = Number(q('INSERT INTO usuarios (usuario, nombre, correo, clave, creado, visto) VALUES (?, ?, ?, ?, ?, ?)').run(usuario, visible, correo, clave, Date.now(), Date.now()).lastInsertRowid);
+  regalar();
+  return id;
+}
+// Manda un enlace. Lo que se responde es igual exista o no la cuenta, para no contarle a cualquiera quién juega.
+async function mandarEnlace(correo, tipo, usuario, { ip, origen, esLocal }) {
+  if (!hayCorreo() && !esLocal) falla(503, 'Por ahora no se pueden mandar mails.');
+  const kIp = `correo ip ${ip}`, kC = `correo a ${correo}`;
+  if (frenado(kIp, 8) || frenado(kC, 3)) falla(429, 'Ya te mandamos varios. Fijate en el correo no deseado, o probá de nuevo en unos minutos.');
+  if (q('SELECT COUNT(*) AS n FROM enlaces WHERE cuando > ?').get(Date.now() - DIA).n >= TOPE_CORREOS) falla(503, 'Hoy ya no podemos mandar más mails. Probá mañana.');
+  anotarFallo(kIp); anotarFallo(kC);
+  const t = ficha(), enlace = `${sitioDe(origen, esLocal) || SITIO}/#alta=${t}`;
+  q('INSERT INTO enlaces (huella, correo, usuario, cuando) VALUES (?, ?, ?, ?)').run(huella(t), correo, usuario, Date.now());
+  // En la computadora de desarrollo, sin correo configurado, el enlace se muestra ahí mismo.
+  if (!hayCorreo()) return { enlace };
+  try { await mandarCorreo(correo, tipo, enlace); } catch (e) { console.error(e.message); q('DELETE FROM enlaces WHERE huella = ?').run(huella(t)); falla(502, 'No pudimos mandar el mail. Probá de nuevo en un rato.'); }
+  return {};
+}
+// Entra, o crea la cuenta, con alguien que ya comprobó Google o Discord. Con usuario, se lo suma a esa cuenta.
+function porVia(via, quien, usuario = null) {
+  const ya = q('SELECT usuario FROM vinculos WHERE via = ? AND sub = ?').get(via, quien.sub);
+  if (usuario) {
+    if (ya && ya.usuario !== usuario) falla(409, 'Esa cuenta ya la usa otro jugador de Hexarium.');
+    if (!ya) { if (q('SELECT 1 FROM vinculos WHERE usuario = ? AND via = ?').get(usuario, via)) falla(409, 'Ya tenés otra cuenta conectada. Quitala primero.'); unir(via, quien.sub, usuario); }
+    return usuario;
+  }
+  if (ya) return ya.usuario;
+  return junto(() => { const u = quien.correo && conCorreo(quien.correo), id = u ? u.id : nuevaCuenta(quien.nombre, { correo: quien.correo }); unir(via, quien.sub, id); return id; });
+}
+const unir = (via, sub, usuario) => q('INSERT INTO vinculos (via, sub, usuario, cuando) VALUES (?, ?, ?, ?)').run(via, sub, usuario, Date.now());
+function entrarComo(id) {
+  const u = porId(id);
+  if (!u.activo) falla(403, 'Esta cuenta está suspendida.');
+  q('UPDATE usuarios SET visto = ? WHERE id = ?').run(Date.now(), id);
+  return { token: abrirSesion(id), yo: mia(u) };
+}
+const VIAS = {
+  async google(d) { return (await quienGoogle(d.credencial)) || falla(401, 'Google no confirmó la cuenta. Probá de nuevo.'); },
+  async discord(d, { origen, esLocal }) {
+    if (!hayDiscord()) falla(404, 'No existe.');
+    const sitio = sitioDe(origen, esLocal) || falla(400, 'Desde esta dirección no se puede entrar con Discord.');
+    return (await quienDiscord({ codigo: String(d.codigo ?? '').slice(0, 200), verificador: String(d.verificador ?? '').slice(0, 128), vuelta: `${sitio}/` })) || falla(401, 'Discord no confirmó la cuenta. Probá de nuevo.');
+  },
+};
+// Cualquier error de afuera (Google o Discord caídos) se cuenta en simple.
+async function comprobar(via, d, con) {
+  if (typeof via !== 'string' || !Object.hasOwn(VIAS, via)) falla(404, 'No existe.');
+  const k = `via ip ${con.ip}`; if (frenado(k, 20)) falla(429, 'Demasiados intentos. Probá de nuevo en unos minutos.');
+  try { return await VIAS[via](d, con); } catch (e) { anotarFallo(k); if (e instanceof Falla) throw e; console.error(e.message); return falla(502, 'No pudimos hablar con ese servicio. Probá de nuevo en un rato.'); }
+}
+const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, (u.clave IS NOT NULL OR u.id IN (SELECT usuario FROM vinculos)) AS lista,
   (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all());
+
+const social = crearSocial({ q, junto, falla, frenado, anotar: anotarFallo, conRetrato, LISTA });
+// Para las salas: avisos, y quién es un jugador.
+export const enlazarSalas = x => social.conectar(x);
+export const jugadorPor = usuario => { try { return db ? social.quien(usuario) : null; } catch { return null; } };
+export const avisarA = (id, tipo, datos, de) => { if (db) social.avisar(id, tipo, datos, de); };
+export const frenar = (k, max) => { if (frenado(k, max)) return true; anotarFallo(k); return false; };
+// La cara de una cuenta y cuánto jugó, para que el anfitrión sepa quién quiere entrar.
+export const caraDe = id => { const u = db && porId(id); return u ? { ...conRetrato([{ id, usuario: u.usuario, nombre: u.nombre, civ: u.civ, color: u.color, skins: u.skins }])[0], id: undefined, partidas: q('SELECT COUNT(*) AS n FROM lugares WHERE usuario = ?').get(id).n } : null; };
+const aceptar = id => q('UPDATE usuarios SET terminos = ?, aceptados = ? WHERE id = ?').run(TERMINOS.version, Date.now(), id);
 
 // Sin sesión.
 const LIBRES = {
   async entrar(d, { ip }) {
-    const usuario = String(d.usuario ?? '').trim().toLowerCase().slice(0, 40), kIp = `ip ${ip}`, kUs = `us ${usuario}`;
+    const usuario = String(d.usuario ?? '').trim().toLowerCase().slice(0, 120), kIp = `ip ${ip}`, kUs = `us ${usuario}`;
     if (frenado(kIp, 12) || frenado(kUs, 30)) falla(429, 'Demasiados intentos. Probá de nuevo en unos minutos.');
-    const u = q('SELECT * FROM usuarios WHERE usuario = ?').get(usuario);
-    if (!(await coincide(d.clave, u && u.clave)) || !u.activo) { anotarFallo(kIp); anotarFallo(kUs); falla(401, 'El usuario o la clave no coinciden.'); }
+    const u = q('SELECT * FROM usuarios WHERE usuario = ?1 OR correo = ?1').get(usuario);
+    if (!(await coincide(d.clave, u && u.clave)) || !u.activo) { anotarFallo(kIp); anotarFallo(kUs); falla(401, 'El mail o la clave no coinciden.'); }
     q('UPDATE usuarios SET visto = ? WHERE id = ?').run(Date.now(), u.id);
     return { token: abrirSesion(u.id), yo: mia(u) };
   },
@@ -240,18 +347,69 @@ const LIBRES = {
     const u = q("SELECT * FROM usuarios WHERE rol = 'admin' AND activo = 1 ORDER BY id").get();
     return { token: abrirSesion(u.id), yo: mia(u) };
   },
-  altaver: d => { const u = porAlta(d.alta); return { usuario: u.usuario, nombre: u.nombre, nueva: !u.clave }; },
+  // Con qué se puede entrar en este servidor.
+  opciones: (d, { esLocal }) => ({ correo: hayCorreo() || esLocal, google: process.env.GOOGLE_CLIENT_ID ? { id: process.env.GOOGLE_CLIENT_ID, sello: nuevoSello() } : null, discord: hayDiscord() ? process.env.DISCORD_CLIENT_ID : null }),
+  // Crear la cuenta o recuperar la clave: el mismo enlace, según ese correo ya tenga cuenta o no.
+  async correo(d, con) {
+    const correo = correoDe(d.correo) || falla(400, 'Ese mail no parece estar bien escrito.'), u = conCorreo(correo);
+    if (u && !u.activo) return {};
+    return mandarEnlace(correo, u ? 'clave' : 'crear', null, con);
+  },
+  async via(d, con) { return entrarComo(porVia(d.via, await comprobar(d.via, d, con))); },
+  altaver(d) {
+    const e = porCorreo(d.alta);
+    if (!e) { const u = porAlta(d.alta); return { usuario: u.usuario, nombre: u.nombre, nueva: !u.clave }; }
+    if (e.usuario) return { sumar: true, correo: e.correo, usuario: porId(e.usuario).usuario };
+    const u = conCorreo(e.correo); return { usuario: e.correo, nombre: u ? u.nombre : '', nueva: !u, correo: e.correo };
+  },
   async alta(d) {
+    const e = porCorreo(d.alta);
+    if (e && e.usuario) {
+      const de = conCorreo(e.correo); if (de && de.id !== e.usuario) falla(409, 'Ese mail ya es de otra cuenta.');
+      junto(() => { q('UPDATE usuarios SET correo = ? WHERE id = ?').run(e.correo, e.usuario); q('UPDATE enlaces SET usado = 1 WHERE usuario = ?').run(e.usuario); });
+      return { sumado: e.correo };
+    }
+    if (e) {
+      if (!claveValida(d.clave)) falla(400, 'La clave necesita al menos 8 caracteres.');
+      const cifrada = await cifrar(d.clave);
+      const id = junto(() => {
+        if (!porCorreo(d.alta)) falla(404, 'Este enlace ya se usó o venció. Pedí uno nuevo.'); // se vuelve a mirar: sirve una sola vez
+        const u = conCorreo(e.correo); if (u && !u.activo) falla(403, 'Esta cuenta está suspendida.');
+        q('UPDATE enlaces SET usado = 1 WHERE correo = ? AND usuario IS NULL').run(e.correo);
+        if (!u) return nuevaCuenta(d.nombre, { correo: e.correo, clave: cifrada });
+        q('UPDATE usuarios SET clave = ?, nombre = ? WHERE id = ?').run(cifrada, limpio(d.nombre, 16) || u.nombre, u.id); q('DELETE FROM sesiones WHERE usuario = ?').run(u.id);
+        return u.id;
+      });
+      if (d.acepto === true) aceptar(id);
+      return entrarComo(id);
+    }
     porAlta(d.alta);
     if (!claveValida(d.clave)) falla(400, 'La clave necesita al menos 8 caracteres.');
     const clave = await cifrar(d.clave), u = porAlta(d.alta); // se vuelve a mirar: el enlace sirve una sola vez
     q('UPDATE usuarios SET clave = ?, nombre = ?, alta = NULL, altavence = NULL, visto = ? WHERE id = ?').run(clave, limpio(d.nombre, 16) || u.nombre, Date.now(), u.id);
-    q('DELETE FROM sesiones WHERE usuario = ?').run(u.id);
+    q('DELETE FROM sesiones WHERE usuario = ?').run(u.id); if (d.acepto === true) aceptar(u.id);
     return { token: abrirSesion(u.id), yo: mia(q('SELECT * FROM usuarios WHERE id = ?').get(u.id)) };
   },
 };
 // Con sesión: reciben los datos y el usuario.
 const PROPIOS = {
+  ...social.PROPIOS,
+  terminos(d, { u }) { aceptar(u.id); return { yo: mia(porId(u.id)) }; },
+  // Cuántas sesiones abiertas hay. Con { cerrar: true } deja solo esta.
+  sesiones(d, { u, token }) {
+    if (d.cerrar === true) q('DELETE FROM sesiones WHERE usuario = ? AND huella <> ?').run(u.id, huella(token));
+    return { n: q('SELECT COUNT(*) AS n FROM sesiones WHERE usuario = ? AND vence > ?').get(u.id, Date.now()).n };
+  },
+  // Borra la cuenta y todo lo suyo. En las partidas compartidas queda el resultado, sin su nombre.
+  async borrar(d, { u }) {
+    const k = `clave ${u.id}`;
+    if (frenado(k, 8)) falla(429, 'Demasiados intentos. Probá de nuevo en unos minutos.');
+    if (String(d.confirma ?? '').trim().toLowerCase() !== 'borrar') falla(400, 'Escribí la palabra borrar para confirmar.');
+    if (u.clave && !(await coincide(d.clave, u.clave))) { anotarFallo(k); falla(400, 'La clave no coincide.'); }
+    if (u.rol === 'admin' && !q("SELECT 1 FROM usuarios WHERE rol = 'admin' AND activo = 1 AND clave IS NOT NULL AND id <> ?").get(u.id)) falla(409, 'Es la única cuenta de administrador. No se puede borrar.');
+    junto(() => { q("UPDATE lugares SET nombre = 'Jugador' WHERE usuario = ?").run(u.id); if (u.correo) q('DELETE FROM enlaces WHERE correo = ?').run(u.correo); q('DELETE FROM usuarios WHERE id = ?').run(u.id); });
+    return {};
+  },
   yo(d, { u }) { q('UPDATE usuarios SET visto = ? WHERE id = ?').run(Date.now(), u.id); return { yo: mia(u) }; },
   salir(d, { token }) { q('DELETE FROM sesiones WHERE huella = ?').run(huella(token)); return {}; },
   perfil: (d, { u }) => ({ yo: mia(u), est: estadisticas(u.id) }),
@@ -266,21 +424,34 @@ const PROPIOS = {
   async clave(d, { u, token }) {
     const k = `clave ${u.id}`;
     if (frenado(k, 8)) falla(429, 'Demasiados intentos. Probá de nuevo en unos minutos.');
-    if (!(await coincide(d.actual, u.clave))) { anotarFallo(k); falla(400, 'La clave actual no coincide.'); }
+    if (u.clave && !(await coincide(d.actual, u.clave))) { anotarFallo(k); falla(400, 'La clave actual no coincide.'); }
     if (!claveValida(d.nueva)) falla(400, 'La clave nueva necesita al menos 8 caracteres.');
     q('UPDATE usuarios SET clave = ? WHERE id = ?').run(await cifrar(d.nueva), u.id);
     q('DELETE FROM sesiones WHERE usuario = ? AND huella <> ?').run(u.id, huella(token)); // se cierran las demás
-    return {};
+    return { yo: mia(porId(u.id)) };
+  },
+  // Suma o cambia el correo: queda puesto recién cuando se abre el enlace que llega ahí.
+  async micorreo(d, { u, ...con }) {
+    const correo = correoDe(d.correo) || falla(400, 'Ese mail no parece estar bien escrito.');
+    if (correo === u.correo) falla(409, 'Ese ya es tu mail.');
+    return mandarEnlace(correo, 'sumar', u.id, con);
+  },
+  async conectar(d, { u, ...con }) { porVia(d.via, await comprobar(d.via, d, con), u.id); return { yo: mia(porId(u.id)) }; },
+  desconectar(d, { u }) {
+    const n = q('SELECT COUNT(*) AS n FROM vinculos WHERE usuario = ? AND via <> ?').get(u.id, String(d.via ?? '')).n;
+    if (!u.clave && !n) falla(409, 'Es la única forma que tenés de entrar. Poné una clave primero.');
+    q('DELETE FROM vinculos WHERE usuario = ? AND via = ?').run(u.id, String(d.via ?? ''));
+    return { yo: mia(porId(u.id)) };
   },
   // El perfil de otro jugador: lo que se puede mostrar, sin saldo ni datos de acceso.
-  ficha(d) {
-    const u = q('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1 AND clave IS NOT NULL').get(String(d.usuario ?? '').slice(0, 40)) || falla(404, 'No encontramos a ese jugador.');
-    return { jugador: { ...publica(u), rol: undefined, skins: skinsDeCuenta(u), objetos: objetosDe(u.id).length }, est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
+  ficha(d, { u: yo }) {
+    const u = q('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1 AND ' + LISTA).get(String(d.usuario ?? '').slice(0, 40)) || falla(404, 'No encontramos a ese jugador.');
+    return { jugador: { ...publica(u), rol: undefined, skins: skinsDeCuenta(u), objetos: objetosDe(u.id).length }, lazo: social.lazo(yo.id, u.id), est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
   },
-  jugadores(d) {
+  jugadores(d, { u: yo }) {
     const texto = limpio(d.texto, 20).toLowerCase().replace(/[%_\\]/g, ''), como = `%${texto}%`;
     return { jugadores: conRetrato(q(`SELECT id, usuario, nombre, civ, color, skins, (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u
-      WHERE activo = 1 AND clave IS NOT NULL AND (usuario LIKE ? OR lower(nombre) LIKE ?) ORDER BY visto DESC LIMIT 20`).all(como, como)).map(({ id, ...j }) => j) };
+      WHERE activo = 1 AND ${LISTA} AND (usuario LIKE ? OR lower(nombre) LIKE ?) ORDER BY visto DESC LIMIT 20`).all(como, como)).map(({ id, ...j }) => ({ ...j, lazo: social.lazo(yo.id, id) })) };
   },
   // ---- Tienda. Los precios y el sorteo los pone siempre el servidor.
   movimientos: (d, { u }) => ({ lista: q('SELECT hexans, saldo, motivo, detalle, cuando FROM movimientos WHERE usuario = ? ORDER BY id DESC LIMIT 30').all(u.id) }),
@@ -331,19 +502,32 @@ const PROPIOS = {
     return { yo: mia(porId(u.id)) };
   },
 };
+const mercado = id => ({ duenios: Object.fromEntries(q('SELECT objeto, COUNT(*) AS n FROM objetos GROUP BY objeto').all().map(o => [o.objeto, o.n])), retirados: q('SELECT objeto FROM retirados').all().map(o => o.objeto), yo: mia(porId(id)) });
 const DE_ADMIN = {
   // Control de mercado: qué está apagado y cuántas personas tienen cada objeto. Con { objeto, si } lo prende o lo apaga.
   mercado(d, { u }) {
     if (d.objeto !== undefined) {
       if (typeof d.objeto !== 'string' || !Object.hasOwn(OBJETOS, d.objeto)) falla(404, 'Eso no está en el catálogo.');
       if (typeof d.si !== 'boolean') falla(400, 'Falta decir si va prendido o apagado.');
+      if (q('SELECT 1 FROM retirados WHERE objeto = ?').get(d.objeto)) falla(409, 'Está retirado. Para que vuelva hay que reponerlo.');
       junto(() => {
         if (d.si) { q('DELETE FROM apagados WHERE objeto = ?').run(d.objeto); return; }
         if (!puedeApagar(d.objeto, apagados())) falla(409, `Tienen que quedar por lo menos ${MINIMO} objetos prendidos de cada rareza, para que los cofres se puedan armar. Prendé otro ${RAREZAS[OBJETOS[d.objeto].rareza].nombre.toLowerCase()} antes de apagar este.`);
         q('INSERT OR IGNORE INTO apagados (objeto, cuando, usuario) VALUES (?, ?, ?)').run(d.objeto, Date.now(), u.id);
       });
     }
-    return { duenios: Object.fromEntries(q('SELECT objeto, COUNT(*) AS n FROM objetos GROUP BY objeto').all().map(o => [o.objeto, o.n])), yo: mia(porId(u.id)) };
+    return mercado(u.id);
+  },
+  // Retira un objeto para siempre: se lo saca a todos y les devuelve lo que cuesta crearlo. Con si: false vuelve al mercado, sin dueños.
+  retirar(d, { u }) {
+    const o = typeof d.objeto === 'string' && Object.hasOwn(OBJETOS, d.objeto) ? OBJETOS[d.objeto] : falla(404, 'Eso no está en el catálogo.');
+    junto(() => {
+      if (d.si !== true) { q('DELETE FROM retirados WHERE objeto = ?').run(o.id); return; }
+      if (!puedeApagar(o.id, apagados())) falla(409, `Tienen que quedar por lo menos ${MINIMO} objetos de cada rareza en el mercado.`);
+      q('DELETE FROM apagados WHERE objeto = ?').run(o.id);
+      if (q('INSERT OR IGNORE INTO retirados (objeto, cuando) VALUES (?, ?)').run(o.id, Date.now()).changes) devolver(o.id, o.precio, RAREZAS[o.rareza].repetido);
+    });
+    return mercado(u.id);
   },
   usuarios: () => ({ usuarios: listaUsuarios() }),
   invitar(d) {
@@ -395,12 +579,14 @@ export function atenderCuentas(req, res, { publico = false } = {}) {
     if (!db) falla(503, 'Las cuentas todavía no están activas en este servidor.');
     const que = m[1], d = await leer(req);
     const ip = (publico && req.headers['x-real-ip']) || req.socket.remoteAddress || '';
-    if (tiene(LIBRES, que)) return LIBRES[que](d, { ip, esLocal: !publico && desdeAca(req) });
+    const con = { ip, esLocal: !publico && desdeAca(req), origen: req.headers.origin || '' };
+    if (tiene(LIBRES, que)) return LIBRES[que](d, con);
     if (!tiene(PROPIOS, que) && !tiene(DE_ADMIN, que)) falla(404, 'No existe.');
     const token = (/^Bearer (.+)$/.exec(req.headers.authorization || '') || [])[1], u = cuentaDe(token);
     if (!u) falla(401, 'La sesión venció. Entrá de nuevo.');
+    social.marcar(u.id);
     if (tiene(DE_ADMIN, que)) { if (u.rol !== 'admin') falla(403, 'Solo para administradores.'); return DE_ADMIN[que](d, { u }); }
-    return PROPIOS[que](d, { u, token });
+    return PROPIOS[que](d, { u, token, ...con });
   })().then(r => responder(200, r), e => {
     if (!(e instanceof Falla)) console.error('Cuentas:', e);
     responder(e.estado || 500, { error: e instanceof Falla ? e.message : 'Algo falló en el servidor. Probá de nuevo.' });

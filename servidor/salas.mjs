@@ -5,8 +5,10 @@
 import { WebSocketServer } from 'ws';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import { parseEnv } from 'node:util';
 import { opcionesDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
-import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, armarioDe } from './cuentas.mjs';
+import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe } from './cuentas.mjs';
 import { civLibre } from '../src/juego/catalogo.js';
 
 const CIVS = Object.keys(IMPERIOS);
@@ -33,7 +35,7 @@ function direcciones() {
   return lista;
 }
 
-const resumen = s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: MAX, enJuego: s.enJuego, meta: s.op.meta, segundos: s.op.segundos, privada: s.privada });
+const resumen = s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: MAX, enJuego: s.enJuego, meta: s.op.meta, segundos: s.op.segundos, privada: s.privada, aprobar: s.aprobar });
 function avisarLista() {
   const lista = [...salas.values()].filter(s => !s.privada).map(resumen);
   const msg = { t: 'salas', salas: lista, direcciones: direcciones() };
@@ -42,10 +44,12 @@ function avisarLista() {
 
 function avisarSala(s) {
   const sala = {
-    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, privada: s.privada,
+    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, privada: s.privada, aprobar: s.aprobar,
     jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color, retrato: (m.skins && m.skins.retrato) || null, usuario: m.cuenta ? m.cuenta.usuario : null, ausente: !!m.ausente })),
   };
-  for (const m of s.miembros) enviar(m, { t: 'sala', sala, tu: m.asiento, llave: m.llave, direcciones: direcciones() });
+  // Quién quiere entrar y a quién se invitó lo ve solo el anfitrión.
+  const extra = { piden: s.piden.map(w => ({ ...w.cara, asiento: w.asiento })), invitados: [...s.invitados.values()].map(id => (caraDe(id) || {}).usuario).filter(Boolean) };
+  for (const m of s.miembros) enviar(m, { t: 'sala', sala: m.asiento === s.anfitrion ? { ...sala, ...extra } : sala, tu: m.asiento, llave: m.llave, direcciones: direcciones() });
 }
 
 // El imperio se puede repetir; el color no, porque es lo que distingue a cada jugador en el mapa.
@@ -61,7 +65,24 @@ const presentes = s => s.miembros.filter(m => !m.ausente);
 const quienes = s => ({ presentes: presentes(s).map(m => m.asiento) });
 const anfitrionDe = s => s.miembros.find(m => m.asiento === s.anfitrion);
 const marcarMesa = (s, asiento, si) => { const l = s.mesa && s.mesa.find(m => m.asiento === asiento); if (l) l.abandono = si; };
+// Quien pidió entrar y está esperando la respuesta. texto: por qué se le dice que no.
+function soltarPedido(ws, texto = null) {
+  const s = ws.pide; if (!s) return;
+  ws.pide = ws.pedido = null; s.piden = s.piden.filter(x => x !== ws);
+  if (texto) enviar(ws, { t: 'negado', texto });
+}
+const negarTodos = (s, texto) => { for (const w of [...s.piden]) soltarPedido(w, texto); };
+function entrar(s, ws, m) {
+  ws.jugador = nombreDe(ws) || `Jugador ${s.miembros.length + 1}`;
+  vestir(ws, m);
+  ws.color = colorLibre(s, ws, m.color);
+  s.miembros.push(ws);
+  ws.sala = s;
+  ajustarBots(s);
+  if (s.miembros.length >= MAX) negarTodos(s, 'La sala se llenó.');
+}
 function cerrar(s) {
+  negarTodos(s, 'La sala se cerró.');
   for (const m of s.miembros) { m.sala = null; enviar(m, { t: 'cerrada' }); }
   salas.delete(s.codigo);
 }
@@ -77,6 +98,7 @@ function pasarMando(s, a) {
 
 // Se fue porque quiso.
 function salir(ws) {
+  if (ws.pide) { const de = ws.pide; soltarPedido(ws); avisarSala(de); }
   const s = ws.sala;
   if (!s) return;
   ws.sala = null;
@@ -95,6 +117,7 @@ function salir(ws) {
 
 // Se cortó la conexión: el lugar queda guardado.
 function cortar(ws) {
+  if (ws.pide) { const de = ws.pide; soltarPedido(ws); avisarSala(de); }
   const s = ws.sala;
   if (!s) return;
   if (s.enJuego && !viva(s)) { salir(ws); return; }
@@ -181,13 +204,13 @@ function recibir(ws, m) {
       break;
     }
     case 'crear': {
-      if (s) return;
+      if (s || ws.pide) return;
       if (!ws.cuenta) return enviar(ws, { t: 'error', texto: SIN_CUENTA });
       let codigo;
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
       ws.jugador = nombreDe(ws) || 'Anfitrión';
       vestir(ws, m);
-      const sala = { codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: 2, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true };
+      const sala = { piden: [], invitados: new Set(), negados: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: 2, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true };
       if (Number.isInteger(m.bots)) { sala.bots = m.bots; ajustarBots(sala); }
       ws.color = colorLibre(sala, ws, m.color);
       salas.set(codigo, sala);
@@ -197,18 +220,23 @@ function recibir(ws, m) {
       break;
     }
     case 'unirse': {
-      if (s) return;
+      if (s || ws.pide) return;
       if (!ws.cuenta) return enviar(ws, { t: 'error', texto: SIN_CUENTA });
       const sala = salas.get(String(m.codigo));
       if (!sala) return enviar(ws, { t: 'error', texto: 'Esa sala ya no existe.' });
       if (sala.enJuego) return enviar(ws, { t: 'error', texto: 'Esa partida ya empezó.' });
       if (sala.miembros.length >= MAX) return enviar(ws, { t: 'error', texto: 'La sala está llena.' });
-      ws.jugador = nombreDe(ws) || `Jugador ${sala.miembros.length + 1}`;
-      vestir(ws, m);
-      ws.color = colorLibre(sala, ws, m.color);
-      sala.miembros.push(ws);
-      ws.sala = sala;
-      ajustarBots(sala);
+      // Sin invitación del anfitrión hay que esperar a que él diga que sí.
+      if (sala.aprobar && !sala.invitados.has(ws.cuenta.id)) {
+        if (sala.negados.has(ws.cuenta.id)) return enviar(ws, { t: 'error', texto: 'El anfitrión prefirió no sumarte a esta sala.' });
+        for (const x of sala.piden.filter(y => y.cuenta && y.cuenta.id === ws.cuenta.id)) soltarPedido(x, 'Lo pediste desde otra pestaña.');
+        if (sala.piden.length >= 12) return enviar(ws, { t: 'error', texto: 'Hay mucha gente esperando para entrar. Probá en un rato.' });
+        ws.pide = sala; ws.pedido = m; ws.cara = caraDe(ws.cuenta.id); sala.piden.push(ws);
+        enviar(ws, { t: 'pidiendo', codigo: sala.codigo, nombre: sala.nombre });
+        avisarSala(sala);
+        break;
+      }
+      entrar(sala, ws, m);
       avisarSala(sala);
       avisarLista();
       break;
@@ -227,6 +255,35 @@ function recibir(ws, m) {
     case 'skins':
       if (!s || s.enJuego) return;
       ws.skins = skinsPara(ws, m.skins);
+      break;
+    // El anfitrión le dice que sí o que no a quien pidió entrar.
+    case 'admitir': {
+      if (!soyAnfitrion || s.enJuego) return;
+      const x = s.piden.find(y => y.asiento === m.asiento);
+      if (!x) return;
+      const pedido = x.pedido;
+      if (m.si === true) { soltarPedido(x); entrar(s, x, pedido); } else { s.negados.add(x.cuenta.id); soltarPedido(x, 'El anfitrión prefirió no sumarte a esta sala.'); }
+      avisarSala(s);
+      avisarLista();
+      break;
+    }
+    // Invita a alguien por su usuario: le llega un aviso y entra sin esperar.
+    case 'invitar': {
+      if (!soyAnfitrion || s.enJuego || !ws.cuenta) return;
+      const u = jugadorPor(m.usuario);
+      if (!u || u.id === ws.cuenta.id || s.miembros.some(x => x.cuenta && x.cuenta.id === u.id)) return;
+      if (s.invitados.has(u.id)) return;
+      if (frenar(`invitar ${ws.cuenta.id}`, 20)) return enviar(ws, { t: 'error', texto: 'Mandaste muchas invitaciones. Probá de nuevo en unos minutos.' });
+      s.invitados.add(u.id); s.negados.delete(u.id);
+      const x = s.piden.find(y => y.cuenta.id === u.id);
+      if (x && s.miembros.length < MAX) { const pedido = x.pedido; soltarPedido(x); entrar(s, x, pedido); avisarLista(); } else avisarA(u.id, 'sala', { codigo: s.codigo, sala: s.nombre }, ws.cuenta.id);
+      avisarSala(s);
+      break;
+    }
+    case 'aprobar':
+      if (!soyAnfitrion || s.enJuego) return;
+      s.aprobar = m.si === true;
+      avisarSala(s);
       break;
     case 'privada':
       if (!soyAnfitrion || s.enJuego) return;
@@ -256,6 +313,7 @@ function recibir(ws, m) {
       if (!soyAnfitrion || s.enJuego) return;
       // Quien está sin conexión no entra a la partida.
       for (const x of s.miembros.filter(y => y.ausente)) salir(x);
+      negarTodos(s, 'La partida empezó sin vos.');
       ajustarBots(s);
       s.enJuego = true;
       s.asientos = s.miembros.map(x => x.asiento);
@@ -292,6 +350,13 @@ function recibir(ws, m) {
       break;
   }
 }
+
+// Para los avisos: dónde está un jugador, si una sala se puede abrir, y la forma de decirle que mire ya.
+enlazarSalas({
+  estado: id => { let r = null; for (const w of conectados) if (w.cuenta && w.cuenta.id === id) { if (w.sala) return w.sala.enJuego ? 'partida' : 'sala'; r = 'linea'; } return r; },
+  hay: codigo => { const s = salas.get(String(codigo)); return !!s && !s.enJuego && s.miembros.length < MAX; },
+  empujar: id => { for (const w of conectados) if (w.cuenta && w.cuenta.id === id) enviar(w, { t: 'aviso' }); },
+});
 
 export function adjuntarSalas(httpServer, op = {}) {
   if (!httpServer) return;
@@ -336,6 +401,11 @@ export function adjuntarSalas(httpServer, op = {}) {
 function conTodo(server) {
   adjuntarSalas(server.httpServer);
   if (!server.httpServer) return;
+  // En desarrollo, el ingreso con Google, Discord y el correo se configura en .env.local. Se toman solo esos nombres.
+  try {
+    const hay = parseEnv(fs.readFileSync('.env.local', 'utf8'));
+    for (const k of ['RESEND_API_KEY', 'CORREO_DESDE', 'GOOGLE_CLIENT_ID', 'DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET']) if (hay[k] && !process.env[k]) process.env[k] = hay[k];
+  } catch { /* sin archivo */ }
   abrirCuentas();
   server.httpServer.on('close', cerrarCuentas);
   server.middlewares.use((req, res, sigue) => { if (!atenderCuentas(req, res)) sigue(); });

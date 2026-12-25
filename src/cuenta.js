@@ -1,5 +1,5 @@
 // La cuenta del jugador en este navegador: sesión, pedidos al servidor y las pantallas de entrar, perfil, historial,
-// tienda y accesos. Es una beta cerrada: no hay registro, se entra con un enlace de alta que pasa un administrador.
+// tienda y accesos. La cuenta se crea con un mail, con Google o con Discord, o con un enlace de alta que pasa un administrador.
 // Para jugar hay que haber entrado: sin sesión solo se ve la pantalla de acceso. Todo lo demás se abre en una ventana grande sobre el menú.
 
 import { API } from './red.js';
@@ -12,6 +12,9 @@ import { crearTienda, describir, retratoObjeto, mostrarPolvo, copiarObjeto } fro
 import { repetirEscaparate } from './vista/escaparate.js';
 import { elegidos } from './vista/skins.js';
 import { RETRATOS } from './vista/retratos.js';
+import { TERMINOS } from './juego/terminos.js';
+import './social.css';
+import { NOMBRE_VIA, LOGO_DISCORD, sePuede, ponerGoogle, irADiscord, vuelta } from './ingreso.js';
 
 const LLAVE = 'imperios-cuenta', COLA = 'imperios-resultados';
 const leer = (k, si) => { try { return JSON.parse(localStorage.getItem(k)) ?? si; } catch { return si; } };
@@ -77,8 +80,8 @@ export const cuenta = {
   tiene: id => !!sesion && sesion.yo.objetos.includes(id) && !cuenta.apagado(id),
   esSuyo: id => !!sesion && sesion.yo.objetos.includes(id),
   apagado: id => !!sesion && (sesion.yo.apagados || []).includes(id),
-  // Control de mercado, solo administradores: prende o apaga un objeto, o sin datos trae cuántos lo tienen.
-  async mercado(datos = {}) { const d = await pedir('mercado', datos); ponerYo(d.yo); return d.duenios; },
+  // Control de mercado, solo administradores: prende, apaga o retira un objeto, o sin datos trae cuántos lo tienen y los retirados.
+  async mercado(datos = {}, que = 'mercado') { const d = await pedir(que, datos); ponerYo(d.yo); return d; },
   // El servidor ya anotó una partida de sala: se trae el saldo nuevo.
   async cobrar() { try { ponerYo((await pedir('yo')).yo, true); } catch { /* se verá al volver a entrar */ } },
   // Lo que se lleva puesto queda en la cuenta. Se ve enseguida; el servidor descarta lo que no sea propio.
@@ -112,18 +115,42 @@ const veces = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 // En la computadora donde corre el juego en desarrollo se entra como administrador sin clave (ver "local" en el servidor).
 const EN_CASA = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname);
 
+const DONDE = { linea: 'En línea', sala: 'En una sala', partida: 'Jugando' };
+const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : fecha.format(t); };
+
 // puesto(grupo): variante que se lleva puesta. poner(grupo, variante): se la pone. jugarCon(civ): la elige para jugar.
-export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon }) {
-  // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'coleccion', 'tienda', 'ajustes' o 'accesos'.
+// enMenu(): si se está en el menú, donde se pueden mostrar avisos. sala(): la sala propia, si se la lleva, para invitar gente: { codigo, bots, dentro, invitados } o null.
+export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon }) {
+  // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'coleccion', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
   // detalle: la partida del historial que está abierta.
   let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, enlace = null, invitado = null;
   // Otro jugador: null, { usuario, d } con su perfil, o { busca } con el buscador.
   let otro = null;
+  // Amigos: { amigos, recibidas, enviadas }. Avisos: la lista, y cuántos faltan ver. terminos: si se están leyendo.
+  let amigos = null, avisos = null, sinver = 0, terminos = false;
+  // Ajustes: la solapa, y qué renglón se está cambiando. sesiones: cuántas hay abiertas.
+  let ajuste = 'cara', cambia = null, sesiones = null;
+  // La sala: a quién se encontró para sumar a la mesa.
+  let hallados = null;
   // La foto de alguien, en grande: { quien, nombre, propia }.
   let grande = null;
+  // Sin sesión: 'entrar', 'crear', 'clave' (la olvidó) o 'enviado'. mandado: { correo, enlace } del último mail.
+  let modo = 'entrar', mandado = null;
+  // Con qué se puede entrar en este servidor: { correo, google: { id, sello }, discord }. null: todavía no se sabe.
+  let opc = null, pidiendo = false;
+  function traerOpciones() {
+    if (opc || pidiendo) return; pidiendo = true;
+    pedir('opciones').then(o => { opc = sePuede() ? o : { ...o, google: null, discord: null }; }, () => { opc = { fallo: true }; }).then(() => { pidiendo = false; pintar(); });
+  }
+  const conVia = (via, datos) => hacer(async () => {
+    try {
+      if (cuenta.yo) { ponerYo((await pedir('conectar', { via, ...datos })).yo); pag = 'ajustes'; ajuste = 'acceso'; aviso = `Listo: ya podés entrar con ${NOMBRE_VIA[via]}.`; } else entro(await pedir('via', { via, ...datos }));
+    } catch (e) { opc = null; throw e; }
+  });
   // El enlace de alta viene detrás del #, que no viaja al servidor ni queda en sus registros.
   let alta = (location.hash.match(/^#alta=([\w-]{16,64})$/) || [])[1] || null;
   if (alta) { pag = 'alta'; history.replaceState(null, '', location.pathname + location.search); setTimeout(traer); }
+  if (vuelta) setTimeout(() => { if (vuelta.codigo) conVia('discord', vuelta); else { error = vuelta.error; if (cuenta.yo) { pag = 'ajustes'; ajuste = 'acceso'; } pintar(); } });
 
   const limpiar = () => { error = ''; aviso = ''; };
   const bt = (v, texto, clase = 'enlace', extra = '') => `<button class="${clase}" data-a="cuenta" data-v="${v}" ${extra}>${texto}</button>`;
@@ -141,6 +168,9 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
     try {
       if (esta === 'perfil') est = (await pedir('perfil')).est;
       else if (esta === 'historial') hist = await pedir('historial');
+      else if (esta === 'amigos') amigos = await pedir('amigos');
+      else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true })).lista; sinver = 0; }
+      else if (esta === 'ajustes') { if (ajuste !== 'cuenta') return; sesiones = (await pedir('sesiones')).n; }
       else if (esta === 'accesos') gente = (await pedir('usuarios')).usuarios;
       else if (esta === 'alta' && !invitado) invitado = await pedir('altaver', { alta });
       else return;
@@ -148,8 +178,9 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
     if (pag === esta) pintar();
   }
   function ir(a) {
-    limpiar(); forma++; enlace = null; otro = null; tienda.soltar();
+    limpiar(); forma++; enlace = null; otro = null; terminos = false; ajuste = 'cara'; cambia = null; modo = 'entrar'; mandado = null; tienda.soltar();
     pag = cuenta.yo ? a || null : null;
+    if (cartelito && ['amigos', 'avisos'].includes(pag)) cartelito.remove();
     pintar(); traer();
   }
   async function visitar(usuario) {
@@ -162,25 +193,95 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
     try { const d = await pedir('jugadores', { texto }); if (otro === este) este.busca.lista = d.jugadores; } catch (e) { if (otro === este) error = e.message; }
     if (otro === este) pintar();
   }
-  const entro = d => { est = null; hist = null; ponerSesion({ token: d.token, yo: d.yo }); mandarCola(); ir(null); };
+  // ---- Avisos. Se miran cada tanto mientras se está en el menú y alguien usa la página; con una sala abierta llegan al instante.
+  let ultimoToque = Date.now(), cartelito = null;
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { ultimoToque = Date.now(); }, { passive: true, capture: true });
+  async function traerAvisos() {
+    if (!cuenta.yo) return;
+    let l; try { l = (await pedir('avisos')).lista; } catch { return; }
+    const antes = avisos, nuevos = l.filter(a => !a.visto && antes && !antes.some(b => b.id === a.id)), faltan = l.filter(a => !a.visto).length;
+    const igual = antes && JSON.stringify(antes) === JSON.stringify(l) && sinver === faltan;
+    avisos = l; sinver = faltan;
+    if (igual) return;
+    if (nuevos.some(a => a.tipo === 'retiro')) try { ponerYo((await pedir('yo')).yo); } catch { /* se verá al volver a entrar */ }
+    if (nuevos.some(a => a.tipo === 'amistad' || a.tipo === 'amigo') && amigos) try { amigos = await pedir('amigos'); } catch { /* queda lo que había */ }
+    if (!enMenu()) return;
+    if (nuevos.length) { mostrarAviso(nuevos[0]); suena('carta'); }
+    pintar();
+  }
+  const mirarAvisos = () => { if (cuenta.yo && enMenu() && !document.hidden && Date.now() - ultimoToque < 600000) traerAvisos(); };
+  setTimeout(mirarAvisos, 1200); setInterval(mirarAvisos, 40000); document.addEventListener('visibilitychange', () => { if (!document.hidden) mirarAvisos(); });
+  // El aviso recién llegado, abajo de todo por unos segundos.
+  function mostrarAviso(a) {
+    if (cartelito) cartelito.remove();
+    const el = cartelito = document.createElement('div');
+    el.id = 'avisito'; el.setAttribute('role', 'status');
+    el.innerHTML = `${caraAviso(a)}<p>${textoAviso(a)}</p>${botonesAviso(a, false) || bt('avisos', 'Ver', 'borde')}${bt('sacaraviso', '×', 'cerrarx', 'aria-label="Cerrar el aviso"')}`;
+    document.getElementById('ui').append(el);
+    setTimeout(() => el.remove(), 12000);
+  }
+  const caraAviso = a => (a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono('coleccion')}</span>`);
+  function textoAviso(a) {
+    const de = a.de ? `<b>${esc(a.de.nombre)}</b>` : '';
+    if (a.tipo === 'amistad') return `${de} te mandó una solicitud de amistad.`;
+    if (a.tipo === 'amigo') return `${de} aceptó tu solicitud. Ya son amigos.`;
+    if (a.tipo === 'sala') return `${de} te invitó a su sala, <b>${esc(a.sala)}</b>.`;
+    if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
+    return '';
+  }
+  function botonesAviso(a, dice = true) {
+    if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
+    if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
+    if (a.tipo === 'retiro' && dice) return bt('leer', 'Por qué');
+    return a.tipo === 'amigo' && dice ? bt(`ver:${a.de.usuario}`, 'Ver perfil') : '';
+  }
+
+  const entro = d => { est = null; hist = null; amigos = avisos = null; sinver = 0; setTimeout(traerAvisos, 300); ponerSesion({ token: d.token, yo: d.yo }); mandarCola(); ir(null); };
 
   const ENVIOS = {
     entrar: async f => entro(await pedir('entrar', { usuario: f.usuario, clave: f.clave })),
+    // Pide el enlace para crear la cuenta o para elegir otra clave.
+    correo: async f => { const d = await pedir('correo', { correo: f.correo }); mandado = { correo: f.correo.trim(), enlace: d.enlace }; modo = 'enviado'; },
+    micorreo: async f => { const d = await pedir('micorreo', { correo: f.correo }); mandado = { correo: f.correo.trim(), enlace: d.enlace }; forma++; cambia = null; aviso = `Te mandamos un enlace a ${mandado.correo}. Abrilo para confirmarlo.`; },
+    sumar: async () => {
+      const { sumado } = await pedir('alta', { alta }); alta = null; invitado = null;
+      if (cuenta.yo) ponerYo((await pedir('yo')).yo);
+      ir(cuenta.yo ? 'ajustes' : null); ajuste = 'acceso'; aviso = `Listo: ${sumado} quedó confirmado.`;
+    },
     alta: async f => {
       if (f.clave !== f.repetida) throw new Error('Las dos claves no son iguales.');
-      entro(await pedir('alta', { alta, nombre: f.nombre, clave: f.clave })); alta = null;
+      entro(await pedir('alta', { alta, nombre: f.nombre, clave: f.clave, acepto: f.acepto === 'on' })); alta = null;
     },
     buscar: async f => buscar(f.texto),
-    nombre: async f => { const d = await pedir('editar', { nombre: f.nombre }); ponerYo(d.yo); aviso = 'Nombre guardado.'; },
+    // Buscar a alguien para sumarlo a la mesa.
+    hallar: async f => { hallados = { texto: f.texto.trim(), lista: (await pedir('jugadores', { texto: f.texto })).jugadores }; },
+    borrar: async f => { await pedir('borrar', { clave: f.clave, confirma: f.confirma }); olvidar(); modo = 'entrar'; aviso = 'Tu cuenta se borró.'; },
+    nombre: async f => { const d = await pedir('editar', { nombre: f.nombre }); ponerYo(d.yo); cambia = null; aviso = 'Nombre guardado.'; },
     clave: async f => {
       if (f.nueva !== f.repetida) throw new Error('Las dos claves nuevas no son iguales.');
-      await pedir('clave', { actual: f.actual, nueva: f.nueva }); forma++; aviso = 'Clave cambiada. Se cerraron tus otras sesiones.';
+      const tenia = cuenta.yo.conclave !== false, d = await pedir('clave', { actual: f.actual, nueva: f.nueva }); if (d.yo) ponerYo(d.yo); forma++; cambia = null; aviso = tenia ? 'Clave cambiada. Se cerraron tus otras sesiones.' : 'Listo: ya podés entrar también con tu clave.';
     },
     invitar: async f => { const d = await pedir('invitar', { usuario: f.usuario }); gente = d.usuarios; enlace = d; forma++; },
   };
+  const olvidar = () => { ponerSesion(null); est = hist = gente = amigos = avisos = null; sinver = 0; pag = null; terminos = false; if (cartelito) cartelito.remove(); };
   const ACCIONES = {
     ir,
-    salir: () => hacer(async () => { try { await pedir('salir'); } catch { /* igual se cierra acá */ } ponerSesion(null); est = hist = gente = null; pag = null; }),
+    // Amistad: pedir, aceptar, rechazar o quitar, con el usuario detrás.
+    amistad: v => { const [que, usuario] = v.split(':'); if (cartelito) cartelito.remove(); return hacer(async () => {
+      const d = await pedir('amistad', { usuario, que }); amigos = d;
+      if (otro && otro.d && otro.usuario === usuario) otro.d.lazo = d.lazo;
+      for (const l of [otro && otro.busca && otro.busca.lista, hallados && hallados.lista]) for (const j of l || []) if (j.usuario === usuario) j.lazo = d.lazo;
+      if (avisos) avisos = avisos.filter(a => !(a.tipo === 'amistad' && a.de.usuario === usuario));
+      sinver = (avisos || []).filter(a => !a.visto).length;
+      if (que === 'aceptar') suena('carta');
+    }); },
+    sacaraviso: () => { if (cartelito) cartelito.remove(); },
+    leer: () => { terminos = true; pintar(); },
+    acepto: () => hacer(async () => { ponerYo((await pedir('terminos')).yo); }),
+    ajuste: v => { limpiar(); ajuste = v; cambia = null; mandado = null; pintar(); traer(); },
+    cambia: v => { limpiar(); cambia = cambia === v ? null : v; pintar(); const c = document.querySelector('.renglonajuste form input:not([hidden])'); if (cambia && c) c.focus({ preventScroll: true }); },
+    cerrarotras: () => hacer(async () => { sesiones = (await pedir('sesiones', { cerrar: true })).n; aviso = 'Listo: quedó abierta solo esta.'; }),
+    salir: () => hacer(async () => { try { await pedir('salir'); } catch { /* igual se cierra acá */ } olvidar(); }),
     mas: () => hacer(async () => { const d = await pedir('historial', { antes: hist.lista.at(-1).id }); hist = { lista: [...hist.lista, ...d.lista], mas: d.mas }; }),
     civ: v => hacer(async () => { const d = await pedir('editar', { civ: v, color: COLOR_DE_CIV[v] }); ponerYo(d.yo); if (puesto('retrato')) poner('retrato', null); }),
     partida: v => { detalle = detalle === +v ? null : +v; pintar(); },
@@ -189,15 +290,17 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
     suspender: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: false })).usuarios; enlace = null; }),
     activar: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: true })).usuarios; }),
     local: () => hacer(async () => entro(await pedir('local'))),
+    modo: v => { limpiar(); modo = v; forma++; if (opc && opc.fallo) opc = null; pintar(); },
+    discord: () => hacer(() => irADiscord(opc.discord)),
+    desconectar: v => hacer(async () => { ponerYo((await pedir('desconectar', { via: v })).yo); aviso = `Ya no se entra con ${NOMBRE_VIA[v]}.`; }),
     ver: v => visitar(v),
     gente: () => buscar(''),
     foto: () => { const j = otro && otro.d ? otro.d.jugador : null, u = j || cuenta.yo; grande = { quien: rostro(u), nombre: u.nombre, color: u.color, propia: !j }; pintar(); },
     retratar: () => { grande = null; ir('ajustes'); },
-    soltar: () => { limpiar(); if (grande) grande = null; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
+    soltar: () => { limpiar(); if (terminos) terminos = false; else if (grande) grande = null; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
     // Tienda y colección.
     estante: v => { tienda.estante(v); pintar(); },
-    retratos: () => { ir('coleccion'); tienda.estante('retrato'); tienda.crear(true); pintar(); },
-    crear: v => { tienda.crear(v === 'si'); pintar(); },
+    retratos: () => { ir('coleccion'); tienda.estante('retrato'); pintar(); },
     objeto: v => { limpiar(); tienda.ver(v); pintar(); },
     parte: v => { tienda.parte(v); pintar(); },
     repetir: () => repetirEscaparate(),
@@ -210,7 +313,7 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
     cofre: () => hacer(async () => {
       for (let sigue = true; sigue;) { const d = await pedir('cofre'); ponerYo(d.yo); sigue = await tienda.revelar(d.salen, suena, async objetos => ponerYo((await pedir('convertir', { objetos })).yo)); }
     }),
-    irentrar: () => { alta = null; ir(null); },
+    irentrar: () => { alta = null; invitado = null; ir(null); },
     reintentar: () => { limpiar(); pintar(); traer(); },
     async copiar(v, b) {
       const campo = document.getElementById('enlacealta');
@@ -226,25 +329,47 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
   const enviar = (texto, clase = 'avanzar') => `<button class="${clase}" type="submit" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Un momento' : texto}</button>`;
   const cargando = que => error ? `<section class="espera"><p>No se pudo traer ${que}.</p>${bt('reintentar', 'Probar de nuevo', 'borde')}</section>` : `<section class="espera"><div class="ruedita"></div><p role="status">Buscando ${que}</p></section>`;
 
-  const htmlEntrar = () => ({
-    lema: 'Fundá pueblos, abrí caminos y quedate con la isla.',
-    cuerpo: `<form id="fentrar" data-forma="entrar"><h2>Entrá para jugar</h2>
-      ${campo('cusuario', 'usuario', 'Usuario', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40"')}
-      ${campo('cclave', 'clave', 'Clave', 'type="password" autocomplete="current-password" maxlength="200"')}</form>
-      <p class="nota">Es una beta cerrada: se entra con invitación. Si te olvidaste la clave, pedile un enlace nuevo a quien te invitó.</p>${EN_CASA ? `<section class="encasa"><h3>Estás en tu computadora</h3><p>Podés entrar como administrador sin clave, para probar la tienda y los cofres. Esto no existe en internet.</p>${bt('local', 'Entrar como administrador local', 'borde', ocupado ? 'disabled' : '')}</section>` : ''}`,
-    pie: `<button class="avanzar grande" type="submit" form="fentrar" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Entrando' : 'Entrar'}</button>`,
-  });
+  // Google dibuja su botón en #congoogle, después de pintar (ver "despues").
+  const vias = (sobre) => (opc && (opc.google || opc.discord) ? `<div class="vias"><p>${sobre}</p>${opc.google ? '<div id="congoogle"></div>' : ''}${opc.discord ? `<button class="condiscord" data-a="cuenta" data-v="discord" ${ocupado ? 'disabled' : ''}>${LOGO_DISCORD}<span>Continuar con Discord</span></button>` : ''}</div>` : '');
+  const grandeEnviar = (id, texto, espera) => `<button class="avanzar grande" type="submit" form="${id}" ${ocupado ? 'disabled' : ''}>${ocupado ? espera : texto}</button>`;
+  const LEMA = 'Fundá pueblos, abrí caminos y quedate con la isla.';
+  function htmlEntrar() {
+    traerOpciones();
+    const casa = EN_CASA && modo === 'entrar' ? `<section class="encasa"><h3>Estás en tu computadora</h3><p>Podés entrar como administrador sin clave, para probar la tienda y los cofres. Esto no existe en internet.</p>${bt('local', 'Entrar como administrador local', 'borde', ocupado ? 'disabled' : '')}</section>` : '';
+    if (modo === 'enviado') return {
+      lema: LEMA, cuerpo: `<div class="enviado"><h2>Fijate en tu mail</h2><p>Mandamos un enlace a <b>${esc(mandado.correo)}</b>. Abrilo para elegir tu clave y empezar a jugar.</p><p class="nota">Vence en 24 horas. Si no llega en unos minutos, mirá en el correo no deseado.</p>
+        ${mandado.enlace ? `<section class="encasa"><h3>Estás en tu computadora</h3><p>Acá no se mandan mails. Este es el enlace que hubiera llegado.</p><a class="borde" href="${esc(mandado.enlace)}" data-enlace>Abrir el enlace</a></section>` : ''}</div>`,
+      pie: bt('modo:entrar', 'Volver a entrar'),
+    };
+    if (modo === 'crear' || modo === 'clave') {
+      const crea = modo === 'crear';
+      return {
+        lema: LEMA, cuerpo: `<h2>${crea ? 'Creá tu cuenta' : 'Recuperá tu clave'}</h2><p class="nota">${crea ? 'Te mandamos un enlace para confirmar tu mail. Con él elegís tu nombre y tu clave.' : 'Te mandamos un enlace para elegir una clave nueva.'}</p>
+          <form id="fcorreo" data-forma="correo">${campo('ccorreo', 'correo', 'Tu mail', 'type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120"')}</form>`,
+        pie: grandeEnviar('fcorreo', 'Mandarme el enlace', 'Mandando'), abajo: `${crea ? vias('O sin escribir nada') : ''}<p class="cambia">${crea ? '¿Ya tenés cuenta?' : '¿Te acordaste?'} ${bt('modo:entrar', 'Entrar')}</p>`,
+      };
+    }
+    return {
+      lema: LEMA, cuerpo: `<h2>Entrá para jugar</h2><form id="fentrar" data-forma="entrar">
+      ${campo('cusuario', 'usuario', 'Mail o usuario', 'autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120"')}
+      ${campo('cclave', 'clave', 'Clave', 'type="password" autocomplete="current-password" maxlength="200"')}</form>`,
+      pie: `${grandeEnviar('fentrar', 'Entrar', 'Entrando')}${opc && opc.correo ? bt('modo:clave', 'Olvidé mi clave') : ''}`,
+      abajo: `${vias('O entrá con')}${opc && opc.correo ? `<p class="cambia">¿Primera vez? ${bt('modo:crear', 'Crear cuenta', 'borde')}</p>` : opc && !opc.google && !opc.discord && !opc.fallo ? '<p class="nota">Por ahora se entra con invitación. Si te olvidaste la clave, pedile un enlace nuevo a quien te invitó.</p>' : ''}${casa}`,
+    };
+  }
   function htmlAlta() {
-    const base = { lema: 'Tu lugar está reservado. Falta que elijas tu clave.' };
-    if (!invitado) return { ...base, cuerpo: cargando('tu invitación'), pie: bt('irentrar', 'Ya tengo cuenta') };
+    const base = { lema: invitado && invitado.nueva ? 'Ya casi. Elegí tu nombre y tu clave.' : 'Elegí una clave y seguí jugando.' };
+    if (!invitado) return { lema: LEMA, cuerpo: cargando('tu enlace'), pie: bt('irentrar', cuenta.yo ? 'Volver al juego' : 'Ir a entrar') };
+    if (invitado.sumar) return { lema: LEMA, cuerpo: `<form id="fsumar" data-forma="sumar"><h2>Confirmá tu mail</h2><p>${esc(invitado.correo)} va a quedar unido a la cuenta <b>${esc(invitado.usuario)}</b>, para entrar y para recuperar la clave.</p></form>`, pie: `${grandeEnviar('fsumar', 'Confirmar', 'Guardando')}${bt('irentrar', 'No es mío')}` };
     return {
       ...base,
       cuerpo: `<form id="falta" data-forma="alta"><h2>${invitado.nueva ? 'Creá tu cuenta' : 'Elegí una clave nueva'}</h2>
         <input type="text" name="usuario" autocomplete="username" value="${esc(invitado.usuario)}" readonly hidden>
         ${campo('anombre', 'nombre', 'Cómo te ven los demás', `maxlength="16" autocomplete="nickname" value="${esc(invitado.nombre)}"`)}
         ${campo('aclave', 'clave', 'Clave, de 8 caracteres o más', 'type="password" autocomplete="new-password" minlength="8" maxlength="200"')}
-        ${campo('arepe', 'repetida', 'Repetí la clave', 'type="password" autocomplete="new-password" minlength="8" maxlength="200"')}</form>
-        <p class="nota">Vas a entrar con el usuario <b>${esc(invitado.usuario)}</b>.</p>`,
+        ${campo('arepe', 'repetida', 'Repetí la clave', 'type="password" autocomplete="new-password" minlength="8" maxlength="200"')}
+        ${invitado.nueva ? `<div class="acepta"><input type="checkbox" id="aacepto" name="acepto" required><label for="aacepto">Leí y acepto los términos y condiciones.</label>${bt('leer', 'Leerlos', 'enlace', 'type="button"')}</div>` : ''}</form>
+        <p class="nota">Vas a entrar con <b>${esc(invitado.usuario)}</b>.</p>`,
       pie: `<button class="avanzar grande" type="submit" form="falta" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Guardando' : 'Guardar y entrar'}</button>`,
     };
   }
@@ -261,7 +386,7 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
   }
   function htmlPerfil() {
     const yo = cuenta.yo;
-    return `<section class="mifoto">${botonFoto(yo, true)}<div><h3>${esc(yo.nombre)}</h3><p>${yo.rol === 'admin' ? 'Administra la beta' : `Juega desde ${mesAno.format(yo.creado)}`}</p><p class="acciones">${bt('foto', 'Ver en grande')}${bt('ajustes', 'Cambiar retrato')}</p></div></section>${est ? htmlCifras(est) : cargando('tus partidas')}<section><h3>Lo que llevás puesto${bt('coleccion', 'Cambiar')}</h3>${puestos(yo.skins, yo.objetos.length ? 'Todo original. En tu colección hay cosas para ponerte.' : 'Todo original. Lo que consigas en los cofres lo vas a ver acá.')}</section>`;
+    return `<section class="mifoto">${botonFoto(yo, true)}<div><h3>${esc(yo.nombre)}</h3><p>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</p><p class="acciones">${bt('foto', 'Ver en grande')}${bt('ajustes', 'Cambiar retrato')}</p></div></section>${est ? htmlCifras(est) : cargando('tus partidas')}<section><h3>Lo que llevás puesto${bt('coleccion', 'Cambiar')}</h3>${puestos(yo.skins, yo.objetos.length ? 'Todo original. En tu colección hay cosas para ponerte.' : 'Todo original. Lo que consigas en los cofres lo vas a ver acá.')}</section>`;
   }
   // Sirve para el perfil propio y para el de otro.
   function htmlCifras(est, propio = true) {
@@ -304,6 +429,56 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
         <ul class="datos">${datos.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
   }
 
+  // ---- Amigos
+  const nada = () => (ocupado ? 'disabled' : '');
+  // Lo que se puede hacer con otro jugador según lo que sea para uno.
+  function botonesLazo(usuario, lazo, corto = false) {
+    if (lazo === 'yo') return '';
+    if (lazo === 'amigos') return corto ? '<small class="ya">Son amigos</small>' : `<b class="ya">Son amigos</b>${bt(`amistad:quitar:${usuario}`, 'Quitar de mis amigos', 'enlace', nada())}`;
+    if (lazo === 'enviada') return `<${corto ? 'small' : 'b'} class="ya">Solicitud enviada</${corto ? 'small' : 'b'}>${corto ? '' : bt(`amistad:quitar:${usuario}`, 'Cancelarla', 'enlace', nada())}`;
+    if (lazo === 'recibida') return `${corto ? '' : '<p>Te mandó una solicitud de amistad.</p>'}${bt(`amistad:aceptar:${usuario}`, 'Aceptar', corto ? 'borde' : 'avanzar', nada())}${bt(`amistad:rechazar:${usuario}`, 'Rechazar', 'enlace', nada())}`;
+    return bt(`amistad:pedir:${usuario}`, `${icono('sumar')}<span>Agregar</span>`, 'borde conicono', nada());
+  }
+  // Desde una sala propia, para sumar a alguien a la mesa.
+  function botonInvitar(usuario) {
+    const s = sala(); if (!s) return '';
+    return s.dentro.includes(usuario) ? '<small class="ya">Ya está en la sala</small>' : s.invitados.includes(usuario) ? '<small class="ya">Invitación enviada</small>' : `<button class="borde" data-a="invitar" data-v="${usuario}">Invitar a la sala</button>`;
+  }
+  const punto = e => `<small class="donde ${e || 'no'}">${DONDE[e] || 'Desconectado'}</small>`;
+  const persona = (j, dice, botones) => `<li style="--c:${COLORES[j.color].color}"><button class="quienes3" data-a="cuenta" data-v="ver:${j.usuario}" title="Ver el perfil de ${esc(j.nombre)}">${hexa(rostro(j))}<span><b>${esc(j.nombre)}</b>${dice}</span></button><span class="hace">${botones}</span></li>`;
+  function htmlAmigos() {
+    const busca = `<form class="buscaamigo" data-forma="buscar"><label for="abusca">Buscar jugadores</label><div><input id="abusca" name="texto" maxlength="20" autocomplete="off" placeholder="Nombre o usuario"><button class="borde" type="submit">Buscar</button></div></form>`;
+    if (!amigos) return busca + cargando('tus amigos');
+    const { amigos: l, recibidas: r, enviadas: e } = amigos;
+    return `${r.length ? `<section class="recibidas"><h3>Quieren ser tus amigos<span>${r.length}</span></h3><ul class="personas">${r.map(j => persona(j, `<small>${esc(j.usuario)}</small>`, botonesLazo(j.usuario, 'recibida', true))).join('')}</ul></section>` : ''}${busca}
+      <section><h3>Tus amigos<span>${l.length || ''}</span></h3>${l.length ? `<ul class="personas">${l.map(j => persona(j, punto(j.estado), botonInvitar(j.usuario))).join('')}</ul>` : '<p class="tenue">Todavía no agregaste a nadie. Buscá a alguien por su nombre, o abrí el perfil de quien jugó con vos desde el historial.</p>'}</section>
+      ${e.length ? `<section><h3>Solicitudes enviadas</h3><ul class="personas">${e.map(j => persona(j, '<small>Falta que responda</small>', bt(`amistad:quitar:${j.usuario}`, 'Cancelar', 'enlace', nada()))).join('')}</ul></section>` : ''}`;
+  }
+  function htmlAvisos() {
+    if (!avisos) return cargando('tus avisos');
+    if (!avisos.length) return '<section class="espera"><h3>Sin avisos</h3><p>Acá vas a ver las solicitudes de amistad, las invitaciones a jugar y las novedades de tus objetos.</p></section>';
+    return `<ul class="listavisos">${avisos.map(a => `<li class="${a.visto ? '' : 'nuevo'}">${caraAviso(a)}<div><p>${textoAviso(a)}</p><small>${a.visto ? '' : '<b>Nuevo</b> '}<time datetime="${new Date(a.cuando).toISOString()}">${hace(a.cuando)}</time></small></div><span class="hace">${botonesAviso(a)}</span></li>`).join('')}</ul>`;
+  }
+  // Sumar a la mesa: un bot, un amigo o alguien que se busca.
+  function htmlSumar() {
+    const s = sala(); if (!s) return '';
+    const llena = s.dentro.length + s.bots >= 4, l = amigos ? amigos.amigos : null, fila = (j, dice) => persona(j, dice, j.usuario === cuenta.yo.usuario ? '' : botonInvitar(j.usuario));
+    return ventana({ id: 'sumar', titulo: 'Sumar a la mesa', clase: 'chica', cerrar: ['salaventana', ''],
+      arriba: `<form class="buscador" data-forma="hallar"><input id="mbusca" name="texto" maxlength="20" autocomplete="off" placeholder="Nombre o usuario" aria-label="Buscar por nombre o usuario"><button type="submit" class="avanzar">Buscar</button></form>`,
+      cuerpo: `${mensajes()}${hallados ? `<section><h3>Encontrados</h3>${hallados.lista.length ? `<ul class="personas">${hallados.lista.map(j => fila(j, `<small>${j.usuario === cuenta.yo.usuario ? 'Sos vos' : esc(j.usuario)}</small>`)).join('')}</ul>` : '<p>No hay nadie con ese nombre.</p>'}</section>` : ''}
+        <section><h3>Tus amigos</h3>${!l ? '<div class="espera"><div class="ruedita"></div></div>' : l.length ? `<ul class="personas">${l.map(j => fila(j, punto(j.estado))).join('')}</ul>` : '<p>Todavía no tenés amigos agregados. Buscá a alguien por su nombre.</p>'}</section>
+        <p class="nota">A quien invites le llega un aviso y entra sin pedir permiso.${llena && s.bots ? ' Si la mesa está completa, ocupa el lugar de un bot.' : ''}</p>`,
+      pie: llena ? '' : `<p>¿No viene nadie más?</p><div><button data-a="botsala" data-v="${s.bots + 1}">Sumar un bot</button></div>` });
+  }
+  // ---- Términos
+  function htmlTerminos() {
+    const frena = cuenta.yo && cuenta.yo.terminos === false && pag !== 'alta';
+    if (!terminos && !frena) return '';
+    return ventana({ id: `terminos-${frena}`, titulo: frena ? 'Antes de seguir' : 'Términos y condiciones', clase: 'terminos', cerrar: frena ? null : ['cuenta', 'soltar'],
+      cuerpo: `${frena ? `${mensajes()}<p>Para jugar hay que aceptar los términos y condiciones de Hexarium.</p>` : ''}<p class="resumen">${TERMINOS.resumen}</p>${TERMINOS.partes.map(([t, l]) => `<section><h3>${t}</h3>${l.map(x => `<p>${x}</p>`).join('')}</section>`).join('')}<p class="nota">Versión ${TERMINOS.version}, del ${TERMINOS.fecha}.</p>`,
+      pie: frena ? `${bt('salir', 'Cerrar sesión', 'enlace', nada())}<div>${bt('acepto', ocupado ? 'Guardando' : 'Acepto', 'avanzar', nada())}</div>` : '' });
+  }
+
   // Encima de cualquier pantalla: el perfil de otro jugador o el buscador.
   function htmlOtro() {
     if (!otro) return '';
@@ -313,31 +488,61 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
       const j = d.jugador;
       return ventana({ id: `otro-${otro.usuario}`, titulo: esc(j.nombre), clase: 'fichaotro', cerrar: ['cuenta', 'soltar'], pie: vuelve,
         cuerpo: `<div class="quienes2" style="--c:${COLORES[j.color].color}">${botonFoto(j, false)}<p>Usuario <b>${esc(j.usuario)}</b><br>Prefiere a ${CIVS[j.civ].nombre}, y juega desde ${mesAno.format(j.creado)}.<br>Tiene ${veces(j.objetos, 'objeto', 'objetos')} en su colección.</p></div>
-          ${htmlCifras(d.est, false)}<section><h3>Lo que lleva puesto</h3>${puestos(j.skins, 'Todo original.')}</section>
+          ${d.lazo === 'yo' ? '' : `<div class="lazo">${mensajes()}${botonesLazo(j.usuario, d.lazo)}${botonInvitar(j.usuario)}</div>`}${htmlCifras(d.est, false)}<section><h3>Lo que lleva puesto</h3>${puestos(j.skins, 'Todo original.')}</section>
           ${d.hist.length ? `<section><h3>Últimas partidas</h3>${htmlCronica(d.hist, false)}</section>` : ''}` });
     }
     const b = otro.busca;
     return ventana({ id: 'gente', titulo: 'Jugadores', clase: 'chica', cerrar: ['cuenta', 'soltar'],
       arriba: `<form class="buscador" data-forma="buscar"><input id="qtexto" name="texto" maxlength="20" autocomplete="off" placeholder="Nombre o usuario" aria-label="Nombre o usuario" value="${esc(b.texto)}"><button type="submit" class="avanzar">Buscar</button></form>`,
-      cuerpo: `${mensajes()}${!b.lista ? '<div class="espera"><div class="ruedita"></div></div>' : b.lista.length ? `<ul class="gente">${b.lista.map(j => `<li><button data-a="cuenta" data-v="ver:${j.usuario}" style="--c:${COLORES[j.color].color}">${hexa(rostro(j))}<span><b>${esc(j.nombre)}</b><small>${j.usuario === cuenta.yo.usuario ? 'Sos vos' : veces(j.partidas, 'partida', 'partidas')}</small></span></button></li>`).join('')}</ul>` : `<p>${b.texto ? 'No hay nadie con ese nombre.' : 'Todavía no hay otros jugadores.'}</p>`}` });
+      cuerpo: `${mensajes()}${!b.lista ? '<div class="espera"><div class="ruedita"></div></div>' : b.lista.length ? `<ul class="personas">${b.lista.map(j => persona(j, `<small>${j.usuario === cuenta.yo.usuario ? 'Sos vos' : veces(j.partidas, 'partida', 'partidas')}</small>`, botonesLazo(j.usuario, j.lazo, true))).join('')}</ul>` : `<p>${b.texto ? 'No hay nadie con ese nombre.' : 'Todavía no hay otros jugadores.'}</p>`}` });
   }
 
+  // Ajustes, en tres solapas: cómo te ven, con qué entrás y la cuenta en sí.
+  const AJUSTES = [['cara', 'Cómo te ven'], ['acceso', 'Cómo entrás'], ['cuenta', 'Tu cuenta']];
+  // Un dato con su valor y un botón que abre el formulario ahí mismo.
+  const renglon = (k, nombre, valor, boton, form = '') => `<li class="renglonajuste${cambia === k ? ' abierto' : ''}"><div><span><b>${nombre}</b><small>${valor}</small></span>${form ? bt(`cambia:${k}`, cambia === k ? 'Cancelar' : boton, cambia === k ? 'enlace' : 'borde', `aria-expanded="${cambia === k}" aria-label="${cambia === k ? 'Cancelar' : `${boton}: ${nombre}`}"`) : boton}</div>${form && cambia === k ? form : ''}</li>`;
   function htmlAjustes() {
-    const yo = cuenta.yo, lleva = puesto('retrato');
-    return `<form data-forma="nombre"><h3>Cómo te ven</h3>${campo('ynombre', 'nombre', 'Nombre', `maxlength="16" autocomplete="nickname" value="${esc(yo.nombre)}"`)}${enviar('Guardar nombre', 'borde')}</form>
-      <section class="mirostro"><h3>Retrato${bt('retratos', 'Conseguir más')}</h3><div class="retratos" role="group" aria-label="Retrato">${Object.entries(CIVS).filter(([id]) => !bloqueada(id) || id === yo.civ).map(([id, c]) => { const va = id === yo.civ && !lleva; return `<button data-a="cuenta" data-v="civ:${id}" style="--c:${c.color}" class="${va ? 'on' : ''}" aria-pressed="${va}" aria-label="${c.nombre}" title="${c.nombre}">${hexa(id)}</button>`; }).join('')}
-        ${RETRATOS.filter(r => cuenta.tiene(`retrato:${r.id}`)).map(r => `<button data-a="cuenta" data-v="poner:retrato:${r.id}" class="${r.id === lleva ? 'on' : ''}" aria-pressed="${r.id === lleva}" aria-label="${r.nombre}" title="${r.nombre}">${hexa(`r:${r.id}`)}</button>`).join('')}</div>
-        <p class="nota">Es la cara que ven los demás en las salas, en las partidas y en tu perfil.</p></section>
-      <form data-forma="clave"><h3>Cambiar la clave</h3><input type="text" name="usuario" autocomplete="username" value="${esc(yo.usuario)}" readonly hidden>
-        ${campo('yactual', 'actual', 'Clave actual', 'type="password" autocomplete="current-password" maxlength="200"')}
+    traerOpciones();
+    return `<div class="estantes" role="group" aria-label="Qué ajustar">${AJUSTES.map(([k, n]) => `<button class="${k === ajuste ? 'on' : ''}" aria-pressed="${k === ajuste}" data-a="cuenta" data-v="ajuste:${k}">${n}</button>`).join('')}</div>${{ cara: ajusteCara, acceso: ajusteAcceso, cuenta: ajusteCuenta }[ajuste]()}`;
+  }
+  function ajusteCara() {
+    const yo = cuenta.yo, lleva = puesto('retrato'), propios = RETRATOS.filter(r => cuenta.tiene(`retrato:${r.id}`));
+    const cual = (v, va, nombre, quien, color = '') => `<button data-a="cuenta" data-v="${v}" ${color ? `style="--c:${color}"` : ''} class="${va ? 'on' : ''}" aria-pressed="${va}" aria-label="${nombre}" title="${nombre}">${hexa(quien)}</button>`;
+    return `<section class="tarjeta" style="--c:${COLORES[yo.color].color}">${botonFoto(yo, true)}<div><b>${esc(yo.nombre)}</b><p>Así te ven los demás en las salas, en las partidas y en tu perfil.</p></div></section>
+      <ul class="listaajustes">${renglon('nombre', 'Nombre', esc(yo.nombre), 'Cambiar', `<form data-forma="nombre">${campo('ynombre', 'nombre', 'Nombre nuevo, hasta 16 letras', `maxlength="16" autocomplete="nickname" value="${esc(yo.nombre)}"`)}${enviar('Guardar nombre', 'avanzar')}</form>`)}</ul>
+      <section><h3>Caras de tus imperios</h3><div class="retratos" role="group" aria-label="Caras de tus imperios">${Object.entries(CIVS).filter(([id]) => !bloqueada(id) || id === yo.civ).map(([id, c]) => cual(`civ:${id}`, id === yo.civ && !lleva, c.nombre, id, c.color)).join('')}</div></section>
+      <section><h3>Retratos conseguidos${bt('retratos', 'Conseguir más')}</h3>${propios.length ? `<div class="retratos" role="group" aria-label="Retratos conseguidos">${propios.map(r => cual(`poner:retrato:${r.id}`, r.id === lleva, r.nombre, `r:${r.id}`)).join('')}</div>` : '<p class="tenue">Todavía ninguno. Salen en los cofres o se crean con polvo desde tu colección.</p>'}</section>`;
+  }
+  function ajusteAcceso() {
+    const yo = cuenta.yo, conClave = yo.conclave !== false, van = yo.vias || [], hay = v => (opc && opc[v]) || van.includes(v);
+    const via = v => renglon(v, NOMBRE_VIA[v], van.includes(v) ? 'Conectada' : 'Sin conectar', van.includes(v) ? bt(`desconectar:${v}`, 'Quitar', 'enlace', `${nada()} aria-label="Dejar de entrar con ${NOMBRE_VIA[v]}"`) : v === 'google' ? '<div id="congoogle"></div>' : bt('discord', `${LOGO_DISCORD}<span>Conectar</span>`, 'condiscord', nada()));
+    const mail = `<form data-forma="micorreo">${campo('ycorreo', 'correo', yo.correo ? 'Mail nuevo' : 'Tu mail', 'type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120"')}<p class="nota">Te mandamos un enlace para confirmarlo.</p>${enviar('Mandarme el enlace', 'avanzar')}</form>`;
+    const clave = `<form data-forma="clave"><input type="text" name="usuario" autocomplete="username" value="${esc(yo.correo || yo.usuario)}" readonly hidden>
+        ${conClave ? campo('yactual', 'actual', 'Clave actual', 'type="password" autocomplete="current-password" maxlength="200"') : ''}
         ${campo('ynueva', 'nueva', 'Clave nueva, de 8 caracteres o más', 'type="password" autocomplete="new-password" minlength="8" maxlength="200"')}
-        ${campo('yrepe', 'repetida', 'Repetí la clave nueva', 'type="password" autocomplete="new-password" minlength="8" maxlength="200"')}${enviar('Cambiar clave', 'borde')}</form>`;
+        ${campo('yrepe', 'repetida', 'Repetí la clave nueva', 'type="password" autocomplete="new-password" minlength="8" maxlength="200"')}${conClave ? '<p class="nota">Al cambiarla se cierran tus otras sesiones.</p>' : ''}${enviar('Guardar clave', 'avanzar')}</form>`;
+    const riesgo = !yo.correo && !van.length;
+    return `${riesgo ? '<p class="ojo"><b>No podrías recuperar tu cuenta.</b> Si te olvidás la clave, hace falta un mail, Google o Discord para volver a entrar.</p>' : ''}
+      <ul class="listaajustes">${renglon('usuario', 'Usuario', esc(yo.usuario), '<small>No se cambia</small>')}
+        ${renglon('correo', 'Mail', yo.correo ? `${esc(yo.correo)}. Sirve para entrar y recuperar la clave.` : 'Sin mail', opc && opc.correo ? (yo.correo ? 'Cambiar' : 'Agregar') : '<small>No disponible por ahora</small>', opc && opc.correo ? mail : '')}
+        ${renglon('clave', 'Clave', conClave ? 'Puesta' : 'Sin clave: entrás solo con otra cuenta', conClave ? 'Cambiar' : 'Agregar', clave)}
+        ${['google', 'discord'].filter(hay).map(via).join('')}</ul>
+      ${mandado && mandado.enlace ? `<p class="nota">Estás en tu computadora y acá no se mandan mails: <a href="${esc(mandado.enlace)}" data-enlace>abrir el enlace</a>.</p>` : ''}`;
+  }
+  function ajusteCuenta() {
+    const yo = cuenta.yo, conClave = yo.conclave !== false;
+    const borrar = `<form data-forma="borrar"><p>Se borran tu perfil, tus objetos, tu polvo y tus amigos. <b>No se puede deshacer.</b> En las partidas que jugaste con otros queda el resultado, sin tu nombre.</p>
+      ${conClave ? campo('bclave', 'clave', 'Tu clave', 'type="password" autocomplete="current-password" maxlength="200"') : ''}${campo('bconfirma', 'confirma', 'Escribí la palabra borrar', 'autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="12"')}${enviar('Borrar mi cuenta para siempre', 'peligro')}</form>`;
+    return `<ul class="listaajustes">${renglon('sesiones', 'Sesiones abiertas', sesiones === null ? 'Contando' : sesiones === 1 ? 'Solo esta' : `${sesiones}, contando esta`, sesiones > 1 ? bt('cerrarotras', 'Cerrar las demás', 'borde', nada()) : '')}
+        ${renglon('salir', 'Este dispositivo', `Entraste como ${esc(yo.nombre)}`, bt('salir', 'Cerrar sesión', 'borde', nada()))}
+        ${renglon('terminos', 'Términos y condiciones', 'Qué pasa con tus objetos, tu polvo y tus datos', bt('leer', 'Leer', 'borde'))}
+        ${renglon('borrar', 'Borrar la cuenta', 'Para siempre, con todo lo que tiene', 'Borrar', borrar)}</ul>`;
   }
 
   function htmlAccesos() {
     if (!gente) return cargando('los accesos');
     const estado = u => !u.activo ? 'Suspendido' : !u.lista ? 'Todavía no entró' : `${veces(u.partidas, 'partida', 'partidas')}${u.visto ? `, visto ${fecha.format(u.visto)}` : ''}`;
-    return `<form data-forma="invitar"><h3>Invitar a la beta</h3>${campo('iusuario', 'usuario', 'Usuario, sin espacios', 'maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"')}${enviar('Crear acceso', 'borde')}</form>
+    return `<form data-forma="invitar"><h3>Invitar a alguien</h3>${campo('iusuario', 'usuario', 'Usuario, sin espacios', 'maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"')}${enviar('Crear acceso', 'borde')}</form>
       ${enlace ? `<section class="invita"><h3>Enlace para ${esc(enlace.usuario)}</h3><div><input id="enlacealta" readonly value="${esc(`${location.origin}/#alta=${enlace.alta}`)}" aria-label="Enlace de alta"><button data-a="cuenta" data-v="copiar">Copiar</button></div>
         <small>Pasáselo solo a esa persona: con él elige su clave. Sirve una vez y vence en 7 días. No se vuelve a mostrar.</small></section>` : ''}
       <section><h3>Quiénes pueden entrar<span>${gente.length}</span></h3><ul class="admitidos">${gente.map(u => `<li class="${u.activo ? '' : 'baja'}" style="--c:${CIVS[u.civ].color}">${hexa(rostro(u))}<span><b>${esc(u.usuario)}</b><small>${estado(u)}</small></span>
@@ -345,41 +550,54 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
         ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}</span></li>`).join('')}</ul></section>`;
   }
 
-  const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', tienda: 'Tienda', coleccion: 'Tu colección', ajustes: 'Ajustes', accesos: 'Accesos a la beta' };
-  const CUERPOS = { perfil: htmlPerfil, historial: htmlHistorial, tienda: tienda.htmlTienda, coleccion: tienda.htmlColeccion, ajustes: htmlAjustes, accesos: htmlAccesos };
+  const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', tienda: 'Tienda', coleccion: 'Tu colección', amigos: 'Amigos', avisos: 'Avisos', ajustes: 'Ajustes', accesos: 'Accesos' };
+  const CUERPOS = { perfil: htmlPerfil, historial: htmlHistorial, tienda: tienda.htmlTienda, coleccion: tienda.htmlColeccion, amigos: htmlAmigos, avisos: htmlAvisos, ajustes: htmlAjustes, accesos: htmlAccesos };
 
   return {
+    // Con la pantalla ya puesta: el botón de Google, y los enlaces que se abren en esta misma página.
+    despues(capa) {
+      const g = capa.querySelector('#congoogle');
+      if (g && opc && opc.google) ponerGoogle(g, opc.google, cuenta.yo ? 'signin' : 'continue_with', credencial => conVia('google', { credencial }));
+      for (const a of capa.querySelectorAll('a[data-enlace]')) a.onclick = e => { e.preventDefault(); location.hash = new URL(a.href).hash; location.reload(); };
+    },
     // Sin sesión, o con un enlace de alta abierto, no hay menú: solo la pantalla de acceso.
     get afuera() { return !cuenta.yo || pag === 'alta'; },
     get abierta() { return pag !== null && !this.afuera; },
-    cerrar() { otro = grande = null; tienda.soltar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
+    cerrar() { otro = grande = null; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
     // Escape: cierra lo de más arriba.
-    volver() { if (this.afuera) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
-    get hayEncima() { return !!(grande || otro || tienda.encima()); },
-    encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + htmlFoto() : ''),
+    volver() { if (terminos) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
+    get hayEncima() { return !!(terminos || grande || otro || tienda.encima()); },
+    // Todavía no aceptó los términos: nada se puede usar hasta que responda.
+    get frena() { return !!cuenta.yo && cuenta.yo.terminos === false; },
+    encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + htmlFoto() : '') + htmlTerminos(),
+    avisar: traerAvisos, htmlSumar,
+    // Se abre la ventana para sumar gente a la mesa.
+    async sumar() { hallados = null; limpiar(); try { amigos = await pedir('amigos'); } catch (e) { amigos = amigos || { amigos: [], recibidas: [], enviadas: [] }; error = e.message; } pintar(); },
+    // Quién espera que el anfitrión lo deje entrar.
+    pedido: p => `<li style="--c:${COLORES[p.color].color}">${hexa(rostro(p))}<span><b>${esc(p.nombre)}</b><small>${p.partidas ? veces(p.partidas, 'partida jugada', 'partidas jugadas') : 'Todavía no jugó ninguna partida'}. ${bt(`ver:${p.usuario}`, 'Ver perfil')}</small></span><div><button class="avanzar" data-a="admitir" data-v="${p.asiento}:si">Aceptar</button><button class="enlace" data-a="admitir" data-v="${p.asiento}:no">Rechazar</button></div></li>`,
     // Esquina de la portada: el retrato con el nombre y el polvo que hay.
     boton() {
       const yo = cuenta.yo;
-      return `${bt('tienda', polvo(yo.hexans), 'enlace irtienda', 'title="Tu polvo de hexarium. Tocá para ir a la tienda." aria-label="Tienda. Tenés ' + yo.hexans + ' de polvo de hexarium"')}<button class="micuenta" data-a="cuenta" data-v="perfil" style="--c:${COLORES[yo.color].color}" title="Tu perfil" aria-label="Tu cuenta: ${esc(yo.nombre)}">${hexa(rostro(yo))}<b>${esc(yo.nombre)}</b></button>`;
+      return `${bt('tienda', polvo(yo.hexans), 'enlace irtienda', 'title="Tu polvo de hexarium. Tocá para ir a la tienda." aria-label="Tienda. Tenés ' + yo.hexans + ' de polvo de hexarium"')}<button class="campana${sinver ? ' hay' : ''}" data-a="cuenta" data-v="avisos" title="Avisos" aria-label="Avisos${sinver ? `, ${sinver} sin leer` : ''}">${icono('avisos')}${sinver ? `<i>${sinver}</i>` : ''}</button><button class="micuenta" data-a="cuenta" data-v="perfil" style="--c:${COLORES[yo.color].color}" title="Tu perfil" aria-label="Tu cuenta: ${esc(yo.nombre)}">${hexa(rostro(yo))}<b>${esc(yo.nombre)}</b></button>`;
     },
     tocar(v, b) { const i = v.indexOf(':'), que = i < 0 ? v : v.slice(0, i), dato = i < 0 ? undefined : v.slice(i + 1); clic(); if (ACCIONES[que]) ACCIONES[que](dato, b); else ir(v); },
     enviar(f) { const fn = ENVIOS[f.dataset.forma], d = Object.fromEntries(new FormData(f)); if (fn) hacer(() => fn(d)); },
     // La pantalla de acceso: el nombre del juego y el formulario, sobre la escena de la portada.
     htmlAcceso() {
       const x = pag === 'alta' ? htmlAlta() : htmlEntrar();
-      return `<div class="portada tapa acceso" data-pag="acceso-${pag === 'alta' ? 'alta' : 'entrar'}-${forma}"><section class="titular"><h1>Hexarium</h1><p>${x.lema}</p></section>
-        <section class="entrada">${mensajes()}${x.cuerpo}${x.pie ? `<div class="piecita">${x.pie}</div>` : ''}</section></div>`;
+      return `<div class="portada tapa acceso" data-pag="acceso-${pag === 'alta' ? 'alta' : modo}-${forma}"><section class="titular"><h1>Hexarium</h1><p>${x.lema}</p></section>
+        <section class="entrada">${mensajes()}${x.cuerpo}${x.pie ? `<div class="piecita">${x.pie}</div>` : ''}${x.abajo || ''}<p class="piedetexto">${bt('leer', 'Términos y condiciones')}</p></section></div>${htmlTerminos()}`;
     },
     // La ventana grande de la cuenta, con todo adentro, y lo que se abra encima.
     html() {
       if (!this.abierta) return this.encima();
       const yo = cuenta.yo, n = (yo.repetidos || []).reduce((s, r) => s + r.n, 0);
-      const solapa = (k, x, marca = '') => `<button class="${pag === k ? 'on' : ''}" ${pag === k ? 'aria-current="page"' : ''} data-a="cuenta" data-v="${k}">${icono(k)}<span>${x}</span>${marca}</button>`;
+      const solapa = (k, x, marca = '') => `<button class="${pag === k ? 'on' : ''}" ${pag === k ? 'aria-current="page"' : ''} data-a="cuenta" data-v="${k}">${icono(k === 'amigos' ? 'gente' : k)}<span>${x}</span>${marca}</button>`;
       return `<div class="velo" data-a="cuenta" data-v="ir"><div class="salon ventana" data-ventana="cuenta-${pag}-${forma}" role="dialog" aria-modal="true" aria-label="${TITULOS[pag]}" data-a="nada" style="--c:${COLORES[yo.color].color}">
-        <aside><div class="quiensoy">${botonFoto(yo, true)}<div><b>${esc(yo.nombre)}</b><small>${yo.rol === 'admin' ? 'Administra la beta' : `Juega desde ${mesAno.format(yo.creado)}`}</small></div></div>
+        <aside><div class="quiensoy">${botonFoto(yo, true)}<div><b>${esc(yo.nombre)}</b><small>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</small></div></div>
           <p class="saldo" title="Tu polvo de hexarium">${polvo(yo.hexans)}</p>
           <nav aria-label="Secciones">${solapa('perfil', 'Perfil')}${solapa('historial', 'Historial')}${solapa('coleccion', 'Colección', n ? `<em title="${veces(n, 'repetido', 'repetidos')} para convertir">${n}</em>` : '')}${solapa('tienda', 'Tienda')}
-            <i></i><button data-a="cuenta" data-v="gente">${icono('gente')}<span>Jugadores</span></button>${solapa('ajustes', 'Ajustes')}${yo.rol === 'admin' ? solapa('accesos', 'Accesos') : ''}<button data-a="cuenta" data-v="salir">${icono('salir')}<span>Cerrar sesión</span></button></nav></aside>
+            <i></i>${solapa('amigos', 'Amigos', amigos && amigos.recibidas.length ? `<em title="${veces(amigos.recibidas.length, 'solicitud', 'solicitudes')} sin responder">${amigos.recibidas.length}</em>` : '')}${solapa('avisos', 'Avisos', sinver ? `<em title="${sinver} sin leer">${sinver}</em>` : '')}${solapa('ajustes', 'Ajustes')}${yo.rol === 'admin' ? solapa('accesos', 'Accesos') : ''}<button data-a="cuenta" data-v="salir">${icono('salir')}<span>Cerrar sesión</span></button></nav></aside>
         <header><h2>${TITULOS[pag]}</h2><button class="cerrarx" data-a="cuenta" data-v="ir" aria-label="Cerrar">×</button></header>
         <div class="vrollo ${pag}" tabindex="-1">${this.encima() ? '' : mensajes()}${CUERPOS[pag]()}</div></div></div>${this.encima()}`;
     },

@@ -79,7 +79,7 @@ try {
   // Salas
   const h = await ws(ana), b = await ws(beto), c = await ws(caro), nadie = await ws();
   nadie.en({ t: 'crear' }); await esp(50); ok('sin cuenta no se crea una sala', /cuenta/.test(nadie.ult('error')?.texto) && !nadie.ult('sala'), nadie.m);
-  h.en({ t: 'crear', nombre: 'Prueba', civ: 'elfos', privada: true, skins: { mar: 'lava', ficha: 'roma' }, bots: 1 }); await esp(80);
+  h.en({ t: 'crear', aprobar: false, nombre: 'Prueba', civ: 'elfos', privada: true, skins: { mar: 'lava', ficha: 'roma' }, bots: 1 }); await esp(80);
   const sala = () => h.ult('sala').sala, codigo = sala().codigo;
   ok('imperio ajeno no entra a la sala', sala().jugadores[0].civ !== 'elfos' && sala().jugadores[0].nombre === 'Ana', sala());
   c.en({ t: 'listar' }); c.en({ t: 'mirar', codigo }); await esp(60);
@@ -113,7 +113,7 @@ try {
   r = await api('ficha', { usuario: 'ana' }, beto); ok('el polvo ajeno no se cuenta', !('polvo' in r.hist[0]), r.hist[0]);
   for (const w of [b2, c2, h3]) w.close();
   // El anfitrión se va porque quiere, en plena partida.
-  const p = await ws(ana), q = await ws(beto); p.en({ t: 'crear' }); await esp(60); q.en({ t: 'unirse', codigo: p.ult('sala').sala.codigo }); await esp(50); p.en({ t: 'iniciar' }); await esp(40); p.en({ t: 'estado', e: { n: 7 } }); await esp(40);
+  const p = await ws(ana), q = await ws(beto); p.en({ t: 'crear', aprobar: false }); await esp(60); q.en({ t: 'unirse', codigo: p.ult('sala').sala.codigo }); await esp(50); p.en({ t: 'iniciar' }); await esp(40); p.en({ t: 'estado', e: { n: 7 } }); await esp(40);
   p.en({ t: 'salir' }); await esp(60); ok('si se va quien la lleva, sigue otro al instante', q.ult('mando')?.e.n === 7 && !q.ult('cerrada'), q.m.slice(-2));
   q.close(); await esp(4200); const z = await ws(); z.en({ t: 'mirar', codigo: p.ult('sala').sala.codigo }); await esp(60); ok('la sala vacía se cierra', z.ult('mirada').sala === null, z.m); z.close();
 } catch (e) { mal++; console.log(e); }

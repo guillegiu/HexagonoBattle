@@ -1,10 +1,10 @@
 // La ventana de siempre: título y botones quietos, y lo del medio se desplaza si no entra.
-// cerrar: [acción, valor] del botón de cerrar y de tocar afuera. id: mientras no cambie, al redibujar se conserva lo bajado y lo escrito.
+// cerrar: [acción, valor] del botón de cerrar y de tocar afuera. null: no se cierra sin responder. id: mientras no cambie, al redibujar se conserva lo bajado y lo escrito.
 import './ventana.css';
 
-export const ventana = ({ id, titulo, clase = '', cerrar, arriba = '', cuerpo, pie = '' }) => `<div class="velo" data-a="${cerrar[0]}" data-v="${cerrar[1]}">
+export const ventana = ({ id, titulo, clase = '', cerrar, arriba = '', cuerpo, pie = '' }) => `<div class="velo" data-a="${cerrar ? cerrar[0] : 'nada'}" data-v="${cerrar ? cerrar[1] : ''}">
   <div class="reglamento ventana ${clase}" data-ventana="${id}" role="dialog" aria-modal="true" aria-label="${titulo.replace(/<[^>]*>/g, '')}" data-a="nada">
-    <header><h2>${titulo}</h2><button class="cerrarx" data-a="${cerrar[0]}" data-v="${cerrar[1]}" aria-label="Cerrar">×</button></header>
+    <header><h2>${titulo}</h2>${cerrar ? `<button class="cerrarx" data-a="${cerrar[0]}" data-v="${cerrar[1]}" aria-label="Cerrar">×</button>` : ''}</header>
     ${arriba}<div class="vrollo" tabindex="-1">${cuerpo}</div>${pie ? `<footer>${pie}</footer>` : ''}</div></div>`;
 
 // Polvo de hexarium, la moneda: un montón de polvo dorado con sus destellos.

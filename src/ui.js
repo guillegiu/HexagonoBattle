@@ -358,9 +358,9 @@ export function crearUI(h) {
   // Menú de salas: lo que informa el servidor y lo que se está escribiendo.
   let menu = 'casa', lobby = { conectado: false, salas: [], sala: null, tu: null, direcciones: [] }, avisoSala = '';
   let miNombre = '';
-  // Ventana abierta en "Con amigos" (null, 'crear' o 'buscar') y lo elegido para la sala nueva.
+  // Ventana abierta en "Con amigos" (null, 'crear', 'buscar' o, dentro de una sala propia, 'sumar') y lo elegido para la sala nueva.
   let ventanaSala = null;
-  const nuevaSala = { bots: 1, privada: false };
+  const nuevaSala = { bots: 1, privada: false, aprobar: true };
   // Código de la sala a la que lleva un enlace de invitación (?sala=1234), o null.
   let salaInvitada = (new URLSearchParams(location.search).get('sala') || '').match(/^\d{4}$/)?.[0] || null;
   const olvidarInvitacion = () => { if (salaInvitada) { salaInvitada = null; history.replaceState(null, '', location.pathname); } };
@@ -430,15 +430,15 @@ export function crearUI(h) {
   let skinsBots = [null, null, null], skinDuenio = 'yo';
   try { const g = JSON.parse(localStorage.getItem('imperios-skins-bots') || '[]'); skinsBots = skinsBots.map((_, i) => skinsDe(g[i])); } catch { /* sin almacenamiento */ }
   const misSkinsBots = () => (desbloqueado() ? skinsBots : null);
-  // Superponer como admin: en una sala propia, los skins del anfitrión valen para todos.
+  // Las mismas skins para todos: en una sala propia, valen las del anfitrión. Se recuerda para la próxima sala.
   let impone = { si: false };
   try { const g = JSON.parse(localStorage.getItem('imperios-impone') || '{}'); impone = { si: g.si === true }; } catch { /* sin almacenamiento */ }
   let enSala = null;
   const soyAnfitrion = () => menu === 'salas' && !!lobby.sala && lobby.sala.anfitrion === lobby.tu;
-  const imponiendo = () => desbloqueado() && impone.si && soyAnfitrion();
+  const imponiendo = () => soyAnfitrion() && !!lobby.sala.impone;
   const editando = () => (skinDuenio === 'yo' ? skins : skinsBots[skinDuenio]);
   // Cuántos bots puede vestir quien mira: en una sala, solo el anfitrión.
-  const botsVestibles = () => (menu !== 'salas' ? rivales : soyAnfitrion() && !impone.si ? lobby.sala.bots : 0);
+  const botsVestibles = () => (menu !== 'salas' ? rivales : soyAnfitrion() && !lobby.sala.impone ? lobby.sala.bots : 0);
   // El fondo es de quien mira: a un bot no le corresponde. El retrato es de la cuenta y se cambia solo desde el perfil.
   const gruposDe = quien => GRUPOS.filter(g => !(quien === 'yo' ? ['retrato'] : ['mar', 'ficha', 'caritas', 'retrato']).includes(g.id));
   const skinsAlAzar = quien => {
@@ -470,13 +470,9 @@ export function crearUI(h) {
   }
   const fotoSkin = (que, v) => (que === 'retrato' ? `<img src="${v ? `/retratos/${v.id}` : `/facciones/cara/${miCuenta.yo ? miCuenta.yo.civ : civElegida}`}.webp" alt="" loading="lazy">` : que === 'caritas' ? `<span class="lacara">${['enojo', 'risa', 'triste'].map(x => (v ? caritaDe(v.id, x) : carita(x))).join('')}</span>` : `<img data-skin="${que}:${v ? v.id : 'original'}" alt="">`);
   function htmlSkins() {
-    if (menu === 'salas' && lobby.sala && lobby.sala.impone && !soyAnfitrion()) return '<div class="ajustes resumen skinsbar"><span class="dato"><small>Aspecto del mapa y los dados</small><b>El que eligió el anfitrión, igual para todos</b></span></div>';
+    if (menu === 'salas' && lobby.sala && lobby.sala.impone && !soyAnfitrion()) return '<div class="ajustes resumen skinsbar"><span class="dato"><small>Aspecto del mapa y los dados</small><b>Las skins del anfitrión, iguales para todos</b></span></div>';
     if (!conSkins()) return '';
     const para = imponiendo();
-    const tilde = (que, si, titulo, nota) => `<button class="tilde${si ? ' on' : ''}" role="checkbox" aria-checked="${si}" data-a="impone" data-v="${que}"><i></i><span><b>${titulo}</b><small>${nota}</small></span></button>`;
-    const barraImpone = soyAnfitrion() && desbloqueado() ? `<div class="ajustes resumen skinsbar">
-      ${tilde('si', para, 'Superponer como admin', 'Todos ven tus hexágonos, tu fondo, tu amenaza y tus dados')}
-    </div>` : '';
     const n = desbloqueado() ? botsVestibles() : 0;
     if (skinDuenio !== 'yo' && skinDuenio >= n) skinDuenio = 'yo';
     const puestos = elegidos(skins).filter(x => x.que !== 'retrato'), vestidos = skinsBots.slice(0, n).filter(Boolean).length;
@@ -485,7 +481,7 @@ export function crearUI(h) {
       <span class="linea"><button data-a="skinbots" data-v="azar"><b>Al azar</b></button>${vestidos ? '<button data-a="skinbots" data-v="original"><b>Original</b></button>' : ''}
       <button data-a="skindueno" data-v="0"><b>Personalizar</b></button></span>
     </div>` : '';
-    const barra = `${barraImpone}<div class="ajustes resumen skinsbar">
+    const barra = `<div class="ajustes resumen skinsbar">
       <span class="dato"><small>${para ? 'Aspecto para todos' : 'Tus skins'}</small><b>${puestos.length ? `${puestos.length} de ${gruposDe('yo').length}` : 'Todo original'}</b></span>
       <span class="skinsmini">${puestos.map(x => `<i title="${x.grupo}: ${x.v.nombre}">${fotoSkin(x.que, x.v)}</i>`).join('')}</span>
       <button data-a="skindueno" data-v="yo"><b>Personalizar</b></button>
@@ -495,13 +491,13 @@ export function crearUI(h) {
     const suyos = editando(), bot = skinDuenio !== 'yo';
     const puesto = skinDe(suyos, g.id);
     const nota = para ? 'Lo ven todos los jugadores de la sala, y reemplaza lo que haya elegido cada uno.' : bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : g.id === 'mar' ? 'Lo que rodea la isla. Lo ves solo vos. El kraken aparece solo en el original.' : g.id === 'ficha' ? 'Los números de tu tablero. Los ves solo vos.' : g.id === 'caritas' ? 'Las ven todos cuando mandás una desde Avisar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
-    // Lo que todavía no se tiene va al final y lleva a la tienda.
+    // Lo que todavía no se tiene va al final y no se toca: se consigue desde la colección.
     const mios = g.lista.filter(v => bot || suyo(`${g.id}:${v.id}`)), apagado = v => miCuenta.apagado(`${g.id}:${v.id}`), faltan = g.lista.filter(v => !mios.includes(v) && (!apagado(v) || miCuenta.esSuyo(`${g.id}:${v.id}`)));
     return `${barra}${ventana({
       id: `skins-${skinDuenio}-${g.id}`, titulo: para ? 'Aspecto para todos' : 'Personalizar', clase: 'grande', cerrar: ['skintab', 'cerrar'],
       arriba: `<div class="solapas2">${n ? `<div class="tanda">${['yo', ...Array(n).keys()].map(d => `<button class="${d === skinDuenio ? 'on' : ''}" aria-pressed="${d === skinDuenio}" data-a="skindueno" data-v="${d}">${d === 'yo' ? 'Vos' : `Bot ${d + 1}`}${(d === 'yo' ? skins : skinsBots[d]) ? '<i></i>' : ''}</button>`).join('')}</div>` : ''}
         <div class="tanda">${gruposDe(skinDuenio).map(x => `<button class="${x === g ? 'on' : ''}" aria-pressed="${x === g}" data-a="skintab" data-v="${x.id}">${x.nombre}${skinDe(suyos, x.id) ? '<i></i>' : ''}</button>`).join('')}</div></div>`,
-      cuerpo: `<div class="skinslista">${[null, ...mios].map(v => `<button class="skin${v === puesto ? ' on' : ''}" aria-pressed="${v === puesto}" data-a="skin" data-v="${g.id}:${v ? v.id : ''}" title="${v ? v.nota : 'El de siempre.'}">${fotoSkin(g.id, v)}<b>${v ? v.nombre : 'Original'}</b></button>`).join('')}${faltan.map(v => `<button class="skin cerrado" data-a="cuenta" data-v="objeto:${g.id}:${v.id}" title="${apagado(v) ? 'Es tuyo, pero está bloqueado por ahora' : 'Verlo y crearlo con polvo'}">${fotoSkin(g.id, v)}${CANDADO}<b>${v.nombre}</b><small>${apagado(v) ? 'Temporalmente bloqueado' : `${OBJETOS[`${g.id}:${v.id}`].precio.toLocaleString('es-AR')} de polvo`}</small></button>`).join('')}</div>
+      cuerpo: `<div class="skinslista">${[null, ...mios].map(v => `<button class="skin${v === puesto ? ' on' : ''}" aria-pressed="${v === puesto}" data-a="skin" data-v="${g.id}:${v ? v.id : ''}" title="${v ? v.nota : 'El de siempre.'}">${fotoSkin(g.id, v)}<b>${v ? v.nombre : 'Original'}</b></button>`).join('')}${faltan.map(v => `<div class="skin cerrado" title="${apagado(v) ? 'Es tuyo, pero está bloqueado por ahora' : 'Bloqueado. Se consigue en tu colección o en un cofre'}">${fotoSkin(g.id, v)}${CANDADO}<b>${v.nombre}</b><small>${apagado(v) ? 'Temporalmente bloqueado' : 'Bloqueado'}</small></div>`).join('')}</div>
         <p>${nota}</p>`,
       pie: `<div><button data-a="skintodo" data-v="azar">Al azar</button><button data-a="skintodo" data-v="original">Todo original</button></div><button class="avanzar" data-a="skintab" data-v="cerrar">Listo</button>`,
     })}`;
@@ -575,7 +571,7 @@ export function crearUI(h) {
     if ((a === 'civ' || a === 'civsala') && civCerrada(v)) return;
     if (a === 'assets' && v === 'si' && !puedeAssets()) return;
     // Sin haber entrado no se juega: solo responde la pantalla de acceso y el sonido.
-    if (enInicio && !enAssets && vestibulo.afuera && !['cuenta', 'audioabrir', 'sonido', 'musica', 'completa'].includes(a)) { pintarCapa(); return; }
+    if (enInicio && !enAssets && vestibulo.afuera && !['cuenta', 'nada', 'audioabrir', 'sonido', 'musica', 'completa'].includes(a)) { pintarCapa(); return; }
     // La muestra de Assets es solo para mirar: responden los botones que la acomodan.
     if (demo && b.closest('#panel, #jugadores') && !['verjug', 'minimizar', 'repisa', 'utiles', 'gestos', 'costos'].includes(a)) return;
     if (a === 'audioabrir') { audioAbierto = !audioAbierto; sonido.clic(); pintarAudio(); audio.querySelector('.abreaudio').focus({ preventScroll: true }); }
@@ -595,10 +591,9 @@ export function crearUI(h) {
     else if (a === 'asistente') { sonido.clic(); avisoReglas = ''; asistente = v === 'cerrar' ? null : Number(v); pintarCapa(); }
     else if (a === 'impone') {
       sonido.clic();
-      impone = { ...impone, [v]: !impone[v] };
+      impone = { si: !(lobby.sala ? lobby.sala.impone : impone.si) };
       try { localStorage.setItem('imperios-impone', JSON.stringify(impone)); } catch { /* sin almacenamiento */ }
-      if (v === 'si') h.salas('impone', { si: impone.si });
-      pintarCapa();
+      if (lobby.sala) h.salas('impone', { si: impone.si }); else pintarCapa();
     }
     else if (a === 'skintab') { sonido.clic(); skinTab = v === 'cerrar' ? null : v; pintarCapa(); }
     else if (a === 'skindueno') { sonido.clic(); skinDuenio = v === 'yo' ? v : Number(v); skinTab = gruposDe(skinDuenio).some(g => g.id === skinTab) ? skinTab : GRUPOS[0].id; pintarCapa(); }
@@ -627,20 +622,31 @@ export function crearUI(h) {
     else if (a === 'empezar') { sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; contra = null; contraMandada = null; manoPrevia = {}; detalle = null; descarte = null; asistente = null; skinTab = null; h.empezar(civElegida, rivales, { ...opciones, fantasia: desbloqueado() }, miColor(), misSkins(), misSkinsBots()); }
     else if (a === 'menu') {
       menu = v; avisoSala = ''; asistente = null; sonido.clic();
-      if (v !== 'salas') olvidarInvitacion();
+      if (v !== 'salas') { olvidarInvitacion(); if (lobby.pidiendo) h.salas('retirar'); }
       if (v === 'salas') h.salas('abrir');
       pintarCapa();
-    } else if (a === 'salaventana') { sonido.clic(); if ($('minombre')) leerNombre(); avisoSala = ''; avisoReglas = ''; ventanaSala = v || null; pintarCapa(); }
+    } else if (a === 'salaventana') { sonido.clic(); if ($('minombre')) leerNombre(); avisoSala = ''; avisoReglas = ''; ventanaSala = v || null; if (v === 'sumar') vestibulo.sumar(); pintarCapa(); }
     else if (a === 'salabots') { sonido.clic(); nuevaSala.bots = Number(v); pintarCapa(); }
     else if (a === 'salapriv') { sonido.clic(); if (lobby.sala) h.salas('privada', { si: !lobby.sala.privada }); else { nuevaSala.privada = !nuevaSala.privada; pintarCapa(); } }
-    else if (a === 'crearsala') { avisoSala = ''; sonido.clic(); h.salas('crear', { jugador: leerNombre(), sala: $('nombresala') ? $('nombresala').value.trim() : '', bots: nuevaSala.bots, privada: nuevaSala.privada, civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: desbloqueado() && impone.si }); }
+    else if (a === 'salaaprobar') { sonido.clic(); if (lobby.sala) h.salas('aprobar', { si: !lobby.sala.aprobar }); else { nuevaSala.aprobar = !nuevaSala.aprobar; pintarCapa(); } }
+    else if (a === 'admitir') { sonido.clic(); const [asiento, si] = v.split(':'); h.salas('admitir', { asiento: Number(asiento), si: si === 'si' }); }
+    else if (a === 'invitar') { sonido.clic(); b.disabled = true; h.salas('invitar', { usuario: v }); }
+    else if (a === 'retirarpedido') { sonido.clic(); h.salas('retirar'); }
+    // Desde un aviso: a la sala de quien invitó.
+    else if (a === 'entrarsala') {
+      sonido.clic(); vestibulo.cerrar(); enAssets = false; avisoSala = lobby.sala ? 'Para entrar a otra sala, primero salí de esta.' : ''; ventanaSala = null; menu = 'salas';
+      if (!lobby.sala) { h.salas('abrir'); h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor(), skins: misSkins() }); }
+      pintarCapa();
+    }
+    else if (a === 'compartir') { sonido.clic(); try { await navigator.share({ title: 'Hexarium', text: `Te invito a jugar a Hexarium. El código de la sala es ${lobby.sala.codigo}.`, url: enlaceSala(lobby.sala.codigo) }); } catch { /* se arrepintió */ } }
+    else if (a === 'crearsala') { avisoSala = ''; sonido.clic(); h.salas('crear', { jugador: leerNombre(), sala: $('nombresala') ? $('nombresala').value.trim() : '', bots: nuevaSala.bots, privada: nuevaSala.privada, civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si, aprobar: nuevaSala.aprobar }); }
     else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor(), skins: misSkins() }); }
     else if (a === 'volversala') { sonido.clic(); avisoSala = ''; h.volver(); }
     else if (a === 'dejarsala') { sonido.clic(); h.dejar(); }
     else if (a === 'cortarespera') { sonido.clic(); h.nueva(); }
-    else if (a === 'salirsala') { h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
+    else if (a === 'salirsala') { ventanaSala = null; h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
     else if (a === 'civsala') { sonido.muestra(v); h.salas('civ', { civ: v }); }
-    else if (a === 'botsala') h.salas('bots', { n: Number(v) });
+    else if (a === 'botsala') { if (ventanaSala) { ventanaSala = null; pintarCapa(); } h.salas('bots', { n: Number(v) }); }
     else if (a === 'iniciarsala') h.salas('iniciar', {});
     else if (a === 'repisa') { repisaMin = !repisaMin; repisaVista = firmaRepisa; sonido.clic(); if (demo) pintarDemo(); else pintarPanel(); }
     else if (a === 'ofertamin' || a === 'ofertaver') { ofertaMin = a === 'ofertamin'; sonido.clic(); pintarPanel(); pintarCapa(); }
@@ -1284,9 +1290,9 @@ export function crearUI(h) {
       </div>`;
   }
 
-  // Con /admin, el mar se cambia también en plena partida. Si el anfitrión lo superpone para todos, manda el suyo.
+  // El mar se cambia también en plena partida. Si las skins son las mismas para todos, manda el del anfitrión.
   const impuestoPorOtro = () => !!enSala && enSala.impone && !enSala.anfitrion;
-  const fondoParaTodos = () => desbloqueado() && impone.si && !!enSala && enSala.anfitrion;
+  const fondoParaTodos = () => !!enSala && enSala.impone && enSala.anfitrion;
   const puedeFondo = () => (miCuenta.yo ? MARES.some(x => suyo(`mar:${x.id}`)) : desbloqueado()) && !impuestoPorOtro();
   function fondoHtml() {
     const puesto = h.marActual();
@@ -1610,12 +1616,12 @@ export function crearUI(h) {
   // civ también puede ser un retrato, como 'r:abeja'.
   // El borde del hexágono se reparte en partes iguales entre los colores de los que eligieron ese imperio.
   const reparto = cs => (cs.length === 1 ? cs[0] : `conic-gradient(${cs.map((c, i) => `${c} ${i * 360 / cs.length}deg ${(i + 1) * 360 / cs.length}deg`).join(', ')})`);
-  function htmlPortada({ accion, civ, color, gente = [], coloresTomados = [], estandarte, pie = '' }) {
+  function htmlPortada({ accion, civ, color, gente = [], coloresTomados = [], estandarte, pie = '', nota = '' }) {
     const c = CIVS[civ];
     const elenco = Object.entries(CIVS).map(([id, x]) => {
-      const pausa = miCuenta.apagado(`civ:${id}`), cerrado = civCerrada(id), tienda = cerrado && miCuenta.yo, suyos = gente.filter(j => j.civ === id), nombres = suyos.map(j => (j.asiento === lobby.tu ? 'Vos' : j.nombre.replace(/[&<>"]/g, '')));
+      const pausa = miCuenta.apagado(`civ:${id}`), cerrado = civCerrada(id), suyos = gente.filter(j => j.civ === id), nombres = suyos.map(j => (j.asiento === lobby.tu ? 'Vos' : j.nombre.replace(/[&<>"]/g, '')));
       if (pausa && !suyos.length && !miCuenta.esSuyo(`civ:${id}`)) return ''; // fuera del mercado: no se muestra a quien no lo tiene
-      return `<button class="rival${id === civ ? ' on' : ''}${cerrado ? ' bloqueada' : ''}${suyos.length ? ' elegida' : ''}" data-a="${tienda ? 'cuenta' : accion}" data-v="${tienda ? `objeto:civ:${id}` : id}" style="--c:${x.color}" ${tienda ? '' : `aria-pressed="${id === civ}"`} ${tienda ? `title="${x.nombre}: ${pausa ? 'temporalmente bloqueado' : 'se consigue en la tienda'}"` : cerrado ? 'disabled title="Bloqueado"' : nombres.length ? `title="${x.nombre}: ${nombres.join(', ')}"` : ''}>
+      return `<button class="rival${id === civ ? ' on' : ''}${cerrado ? ' bloqueada' : ''}${suyos.length ? ' elegida' : ''}" data-a="${accion}" data-v="${id}" style="--c:${x.color}" aria-pressed="${id === civ}" ${cerrado ? `disabled title="${x.nombre}: ${pausa ? 'temporalmente bloqueado' : 'bloqueado'}"` : nombres.length ? `title="${x.nombre}: ${nombres.join(', ')}"` : ''}>
         ${hexa(id, '', suyos.length ? `background:${reparto(suyos.map(colorDe))}` : '')}${cerrado ? CANDADO : ''}<b>${x.nombre}</b>${nombres.length ? `<small>${nombres.join(', ')}</small>` : ''}</button>`;
     }).join('');
     const telas = Object.entries(COLORES).map(([k, x]) => `<button class="tela${k === color ? ' on' : ''}" data-a="micolor" data-v="${k}" style="--c:${x.color}" aria-label="${x.nombre}" aria-pressed="${k === color}"
@@ -1625,7 +1631,7 @@ export function crearUI(h) {
       <header>${lobby.sala && menu === 'salas' ? '' : '<button class="volverinicio" data-a="menu" data-v="casa"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5L8 12l6.500 7"/></svg>Inicio</button>'}<span class="marcajuego">Hexarium</span>${vestibulo.boton()}</header>
       <section class="heroe">
         <div class="presenta"><h2>${c.nombre}</h2><p>${LEMAS[civ]}</p>
-          <div class="telas" role="group" aria-label="Tu color"><span>Tu color: <b>${COLORES[color].nombre}</b></span><div>${telas}</div></div></div>
+          <div class="telas" role="group" aria-label="Tu color"><span>Tu color: <b>${COLORES[color].nombre}</b></span><div>${telas}</div>${nota ? `<small>${nota}</small>` : ''}</div></div>
         <div class="obras3">${obras}</div>
       </section>
       <nav class="elenco" aria-label="Elegí tu imperio">${elenco}</nav>
@@ -1637,7 +1643,9 @@ export function crearUI(h) {
     </div>`;
   }
 
-  const vestibulo = crearPantallasCuenta({ pintar: () => { if (enInicio) pintarCapa(); }, hexa, foto, clic: () => sonido.clic(), bloqueada: civ => civCerrada(civ), suena: (n, v) => (n === 'carta' ? sonido.carta() : sonido.suelto(n, v)),
+  const vestibulo = crearPantallasCuenta({ enMenu: () => enInicio && !enAssets && !enGuia,
+    sala: () => (soyAnfitrion() ? { codigo: lobby.sala.codigo, bots: lobby.sala.bots, dentro: lobby.sala.jugadores.map(j => j.usuario), invitados: lobby.sala.invitados || [] } : null),
+    pintar: () => { if (enInicio) pintarCapa(); }, hexa, foto, clic: () => sonido.clic(), bloqueada: civ => civCerrada(civ), suena: (n, v) => (n === 'carta' ? sonido.carta() : sonido.suelto(n, v)),
     puesto: g => { const v = skinDe(skins, g); return v ? v.id : null; },
     poner: (g, id) => { skinDuenio = 'yo'; guardarSkins(elegirSkin(g, id)); },
     jugarCon: civ => { civElegida = civ; sonido.muestra(civ); if (menu === 'salas' && lobby.sala) h.salas('civ', { civ }); pintarCapa(); } });
@@ -1645,7 +1653,8 @@ export function crearUI(h) {
   // Los cuatro lugares de la mesa. Cada uno: { civ, nombre, nota, color, accion, v, titulo, clase }.
   const htmlMesa = lugares => `<div class="mesa">${lugares.map(l => `<${l.accion ? 'button' : 'div'} class="lugar ${l.clase || ''}" ${l.accion ? `data-a="${l.accion}" data-v="${l.v}" title="${l.titulo}"` : ''} style="--c:${l.color || '#8a7a5c'}">
       ${hexa(l.rostro || l.civ, l.civ ? '' : 'vacia')}${l.marca || ''}<b>${l.nombre}</b><small>${l.nota}</small></${l.accion ? 'button' : 'div'}>`).join('')}</div>`;
-  const BOT = '<i class="marca" aria-hidden="true">?</i>';
+  // La cara de un bot: un autómata de bronce, del mundo del juego.
+  const BOT = '<svg class="marca robot" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5v8" stroke="#e9c877" stroke-width="3.500" stroke-linecap="round"/><circle cx="32" cy="5.500" r="4" fill="#59d0c4"/><path d="M8 29h6v13H8zM50 29h6v13h-6z" fill="#8d6330"/><path d="M19 13h26l7 8v24l-8 9H20l-8-9V21z" fill="#c08a45"/><path d="M19 13h26l7 8H12z" fill="#e3b468"/><path d="M12 45l8 9h24l8-9z" fill="#94672f"/><rect x="17" y="24" width="30" height="13" rx="6.500" fill="#2a1c10"/><circle cx="25" cy="30.500" r="4.300" fill="#59d0c4"/><circle cx="39" cy="30.500" r="4.300" fill="#59d0c4"/><circle cx="26.500" cy="29" r="1.400" fill="#fff"/><circle cx="40.500" cy="29" r="1.400" fill="#fff"/><path d="M22 43h20v5H22z" fill="#2a1c10"/><path d="M27 43v5M32 43v5M37 43v5" stroke="#c08a45" stroke-width="2"/><g fill="#ffe2a0"><circle cx="17.500" cy="20" r="1.500"/><circle cx="46.500" cy="20" r="1.500"/></g></svg>';
   const MAS = '<svg class="marca" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>';
 
   // Primera vez en este navegador: se ofrece el recorrido. A quien llega con una invitación no se lo frena.
@@ -1654,14 +1663,14 @@ export function crearUI(h) {
     $('ayudajuego').innerHTML = si ? htmlAyuda(e && !enInicio ? metaJ() : META) : '';
     (si ? $('ayudajuego').querySelector('.cerrarx') : $('ayudaboton')).focus({ preventScroll: true });
   };
-  function htmlInicio() { return vestibulo.afuera ? vestibulo.htmlAcceso() : htmlMenu() + (ofrecer && !vestibulo.abierta ? htmlBienvenida() : '') + vestibulo.html(); }
+  function htmlInicio() { return vestibulo.afuera ? vestibulo.htmlAcceso() : htmlMenu() + (ofrecer && !vestibulo.abierta && !vestibulo.frena ? htmlBienvenida() : '') + vestibulo.html(); }
   // La portada del juego: no es de ningún imperio. Se elige con quién jugar, y recién ahí el imperio.
   function htmlCasa() {
-    const ir = (k, n, a = 'cuenta', v = k, t = '') => `<button data-a="${a}" data-v="${v}" ${t ? `title="${t}"` : ''}>${dibujo(k)}<span>${n}</span></button>`;
+    const ir = (k, n, a = 'cuenta', v = k, t = '') => `<button data-a="${a}" data-v="${v}" ${t ? `title="${t}"` : ''}>${dibujo(k === 'amigos' ? 'gente' : k)}<span>${n}</span></button>`;
     return `<div class="portada tapa casa" data-pag="casa"><header>${vestibulo.boton()}</header>
       <section class="titular"><h1>Hexarium</h1><p>Fundá pueblos, abrí caminos y quedate con la isla.</p>
         <nav class="jugar" aria-label="Jugar"><button class="avanzar" data-a="menu" data-v="bots">Jugar contra bots</button><button class="avanzar segundo" data-a="menu" data-v="salas">Jugar con amigos</button></nav>
-        <nav class="rincones" aria-label="Tu cuenta y ayuda">${ir('perfil', 'Perfil')}${ir('historial', 'Historial')}${ir('coleccion', 'Colección')}${ir('tienda', 'Tienda')}${ir('tutorial', 'Tutorial', 'guia', 'si', 'Un minuto en un mapa de práctica')}${puedeAssets() ? ir('assets', 'Assets', 'assets', 'si', 'Muestrario de piezas, terrenos, puertos y cartas') : ''}</nav></section></div>`;
+        <nav class="rincones" aria-label="Tu cuenta y ayuda">${ir('perfil', 'Perfil')}${ir('historial', 'Historial')}${ir('coleccion', 'Colección')}${ir('tienda', 'Tienda')}${ir('amigos', 'Amigos')}${ir('tutorial', 'Tutorial', 'guia', 'si', 'Un minuto en un mapa de práctica')}${puedeAssets() ? ir('assets', 'Assets', 'assets', 'si', 'Muestrario de piezas, terrenos, puertos y cartas') : ''}</nav></section></div>`;
   }
   function htmlMenu() {
     if (menu === 'casa') return htmlCasa();
@@ -1685,23 +1694,29 @@ export function crearUI(h) {
   const enlaceSala = codigo => `${enInternet || !(lobby.direcciones || []).length ? location.origin : lobby.direcciones[0]}/?sala=${codigo}`;
   let copiado = 0;
   async function copiarInvitacion(b) {
-    const campo = $('capa').querySelector('.invita input');
+    const campo = $('capa').querySelector('.pase input');
     if (!campo) return;
     sonido.clic();
-    let ok = false;
-    try { await navigator.clipboard.writeText(campo.value); ok = true; } catch { campo.focus(); campo.select(); try { ok = document.execCommand('copy'); } catch { /* queda seleccionado para copiarlo a mano */ } }
+    let ok = false; const dice = b.querySelector('span');
+    try { await navigator.clipboard.writeText(campo.value); ok = true; } catch { campo.classList.remove('oculto'); campo.focus(); campo.select(); try { ok = document.execCommand('copy'); } catch { /* queda seleccionado para copiarlo a mano */ } }
+    if (ok) campo.classList.add('oculto');
     clearTimeout(copiado);
-    b.textContent = ok ? 'Copiado' : 'Copialo a mano';
-    copiado = setTimeout(() => { if (b.isConnected) b.textContent = 'Copiar'; }, 1800);
+    dice.textContent = ok ? 'Enlace copiado' : 'Copialo a mano';
+    copiado = setTimeout(() => { if (dice.isConnected) dice.textContent = 'Copiar enlace'; }, 2200);
   }
 
   // "Con amigos": en el estandarte quedan las opciones; crear y buscar se hacen en una ventana.
   const pips = (n, max) => `<span class="pips" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   const abierta = x => !x.enJuego && x.n < x.max;
-  const filaSala = (x, clase = '') => `<li class="${clase}">${pips(x.n, x.max)}<span><b>${x.nombre}</b><small>${x.enJuego ? 'Ya están jugando' : x.n >= x.max ? 'Llena' : `${x.n} de ${x.max} jugadores`}${x.meta ? `, a ${x.meta} puntos, ${x.segundos} s por turno` : ''}</small></span>${abierta(x) && !clase ? `<button data-a="unirse" data-v="${x.codigo}">Unirme</button>` : ''}</li>`;
+  const filaSala = (x, clase = '') => `<li class="${clase}">${pips(x.n, x.max)}<span><b>${x.nombre}</b><small>${x.enJuego ? 'Ya están jugando' : x.n >= x.max ? 'Llena' : `${x.n} de ${x.max} jugadores`}${x.meta ? `, a ${x.meta} puntos, ${x.segundos} s por turno` : ''}</small></span>${abierta(x) && !clase ? `<button data-a="unirse" data-v="${x.codigo}">${x.aprobar ? 'Pedir entrar' : 'Unirme'}</button>` : ''}</li>`;
   const elige = (accion, lista, puesto, texto = n => n) => `<div class="tanda" role="radiogroup">${lista.map(n => `<button role="radio" class="${n === puesto ? 'on' : ''}" aria-checked="${n === puesto}" data-a="${accion}" data-v="${n}">${texto(n)}</button>`).join('')}</div>`;
   const avisoDeSala = () => (avisoSala ? `<p class="avisosala" role="alert">${avisoSala}</p>` : '');
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  // Cómo es la sala. Las mismas tres opciones al crearla y adentro.
+  const tilde = (accion, si, titulo, nota) => `<button class="tilde${si ? ' on' : ''}" role="checkbox" aria-checked="${!!si}" data-a="${accion}" data-v="si"><i></i><span><b>${titulo}</b><small>${nota}</small></span></button>`;
+  const reglasSala = s => `${tilde('impone', s.impone, 'Las mismas skins para todos', s.impone ? 'Todos ven el mapa, los dados y la amenaza con las tuyas.' : 'Ahora cada uno ve las suyas.')}
+    ${tilde('salaaprobar', s.aprobar, 'Aprobar a quien quiera entrar', s.aprobar ? 'Vos decidís quién pasa. A quien invites entra directo.' : 'Cualquiera con el código entra sin preguntar.')}
+    ${tilde('salapriv', s.privada, 'Sala privada', 'No aparece en la lista: se entra con el enlace o el código.')}`;
   function htmlVentanaSala() {
     if (ventanaSala === 'crear') {
       const op = opciones;
@@ -1711,7 +1726,7 @@ export function crearUI(h) {
           <div><h3>Segundos por turno</h3>${elige('opseg', SEGUNDOS, op.segundos)}</div></div>
           <div><h3>Logros en juego<span>2 puntos cada uno</span></h3><div class="tanda">${LOGROS.map(k => `<button class="${op.logros.includes(k) ? 'on' : ''}" aria-pressed="${op.logros.includes(k)}" data-a="oplogro" data-v="${k}">${BONOS[k].nombre}</button>`).join('')}</div>${avisoReglas ? `<p class="notapaso alerta" role="status">${avisoReglas}</p>` : ''}</div>
           <div><h3>Bots para completar la mesa<span>se pueden cambiar en la sala</span></h3>${elige('salabots', [0, 1, 2, 3], nuevaSala.bots, n => n || 'Ninguno')}</div>
-          <button class="tilde${nuevaSala.privada ? ' on' : ''}" role="checkbox" aria-checked="${nuevaSala.privada}" data-a="salapriv"><i></i><span><b>Sala privada</b><small>No aparece en la lista: se entra solo con el enlace o el código.</small></span></button>`,
+          <div class="reglasala"><h3>Cómo es la sala</h3>${reglasSala({ ...nuevaSala, impone: impone.si })}</div>`,
         pie: '<p>El imperio y el color los elegís adentro, mientras esperan.</p><div><button class="avanzar" data-a="crearsala">Crear la sala</button></div>' });
     }
     if (ventanaSala === 'buscar') {
@@ -1727,6 +1742,7 @@ export function crearUI(h) {
     const portada = (estandarte, pie) => htmlPortada({ accion: 'civ', civ: civElegida, color: miColor(), estandarte, pie });
     if (!lobby.conectado && lobby.pausa) return portada('<section class="espera"><h3>Conexión en pausa</h3><p>Pasó un rato sin actividad.</p></section>', '<button class="avanzar grande" data-a="menu" data-v="salas">Volver a conectar</button>');
     if (!lobby.conectado) return portada(`<section class="espera"><div class="ruedita"></div><h3>Buscando salas</h3><p>${enInternet ? 'Si tarda, revisá tu conexión o recargá la página.' + (lobby.falla ? ` <small>[${lobby.falla}]</small>` : '') : 'Si no conecta, revisá que el juego esté abierto con "npm run dev".'}</p></section>`);
+    if (lobby.pidiendo) return portada(`<section class="espera"><h3>Pediste entrar</h3><p role="status">Falta que el anfitrión de <b>${lobby.pidiendo.nombre}</b> te acepte. Mientras, podés ir eligiendo tu imperio y tu color.</p></section>${htmlSkins()}`, '<p class="aguarda"><i class="ruedita"></i>Esperando que te acepten</p><button class="enlace" data-a="retirarpedido">Cancelar el pedido</button>');
     // Una sala privada no está en la lista: se la conoce por el código de la invitación.
     const mirada = salaInvitada && lobby.mirada && lobby.mirada.codigo === salaInvitada ? lobby.mirada : null;
     const invitado = salaInvitada && (lobby.salas.find(x => x.codigo === salaInvitada) || (mirada && mirada.sala)), v = lobby.vuelta;
@@ -1737,7 +1753,7 @@ export function crearUI(h) {
       ${ventanaSala ? '' : avisoDeSala()}
       <section class="caminos2"><button data-a="salaventana" data-v="crear"><b>Crear una sala</b><small>Elegís las reglas e invitás con un enlace o un código.</small></button>
         <button data-a="salaventana" data-v="buscar"><b>Buscar una sala</b><small>${libres ? `Hay ${libres} ${libres === 1 ? 'abierta' : 'abiertas'} ahora.` : 'Entrá con un código o mirá las abiertas.'}</small></button></section>${htmlSkins()}`,
-    invitado && abierta(invitado) ? `<button class="avanzar grande" data-a="unirse" data-v="${invitado.codigo}">Entrar a la sala</button>` : '') + htmlVentanaSala();
+    invitado && abierta(invitado) ? `<button class="avanzar grande" data-a="unirse" data-v="${invitado.codigo}">${invitado.aprobar ? 'Pedir entrar' : 'Entrar a la sala'}</button>` : '') + htmlVentanaSala();
   }
 
   // Dentro de una sala, esperando a que empiece.
@@ -1751,17 +1767,22 @@ export function crearUI(h) {
       const saca = soyAnfitrion && s.bots > minBots;
       lugares.push({ nombre: `Bot ${i + 1}`, nota: saca ? 'quitar' : 'al azar', marca: BOT, clase: 'bot', ...(saca ? { accion: 'botsala', v: s.bots - 1, titulo: 'Sacar un bot y dejar el lugar libre' } : {}) });
     }
-    while (lugares.length < 4) lugares.push({ nombre: 'Libre', nota: soyAnfitrion ? 'sumar bot' : 'esperando', marca: soyAnfitrion ? MAS : '', clase: 'libre', ...(soyAnfitrion ? { accion: 'botsala', v: s.bots + 1, titulo: 'Sumar un bot en este lugar' } : {}) });
-    const enlace = enlaceSala(s.codigo);
+    while (lugares.length < 4) lugares.push({ nombre: 'Libre', nota: soyAnfitrion ? 'sumar' : 'esperando', marca: soyAnfitrion ? MAS : '', clase: 'libre', ...(soyAnfitrion ? { accion: 'salaventana', v: 'sumar', titulo: 'Sumar un amigo o un bot en este lugar' } : {}) });
+    const piden = soyAnfitrion ? s.piden || [] : [], repite = yo && otros.some(j => j.civ === yo.civ);
     return htmlPortada({
       accion: 'civsala', civ: yo ? yo.civ : civElegida, gente: s.jugadores,
       color: yo && COLORES[yo.color] ? yo.color : miColor(), coloresTomados: otros.map(j => j.color),
-      estandarte: `<section><h3>${s.nombre}<span>${total} en la mesa</span></h3>${htmlMesa(lugares)}</section>
-        <section class="invita"><h3>Invitá a tus amigos<span>Código <b class="codigo">${s.codigo}</b></span></h3><div><input readonly value="${enlace}" aria-label="Enlace de la sala"><button data-a="copiar">Copiar</button></div>${enInternet ? '' : '<small>Tienen que estar en tu misma red.</small>'}${soyAnfitrion ? `<button class="tilde${s.privada ? ' on' : ''}" role="checkbox" aria-checked="${!!s.privada}" data-a="salapriv"><i></i><span><b>Sala privada</b><small>No aparece en la lista.</small></span></button>` : s.privada ? '<small>Es una sala privada: no aparece en la lista.</small>' : ''}</section>
+      nota: repite ? 'Hay más de uno con este imperio: los distingue el color.' : 'Pueden repetir imperio. El color es de uno solo.',
+      estandarte: `${piden.length ? `<section class="pedidos" role="status"><h3>${piden.length === 1 ? 'Alguien quiere entrar' : 'Quieren entrar'}</h3><ul>${piden.map(vestibulo.pedido).join('')}</ul></section>` : ''}<section><h3>${s.nombre}<span>${total} en la mesa</span></h3>${htmlMesa(lugares)}</section>
+        <section class="pase"><div class="cifras4" role="img" aria-label="Código de la sala: ${[...s.codigo].join(' ')}">${[...s.codigo].map(x => `<i>${x}</i>`).join('')}</div>
+          <div class="pasetexto"><h3>Invitá a tus amigos</h3><p>${enInternet ? 'Con el enlace o con este código llegan a la sala.' : 'Con el enlace o con este código llegan a la sala. Tienen que estar en tu misma red.'}</p></div>
+          <input class="oculto" readonly tabindex="-1" value="${enlaceSala(s.codigo)}" aria-label="Enlace de la sala">
+          <div class="pasebotones">${soyAnfitrion ? `<button data-a="salaventana" data-v="sumar">${dibujo('sumar')}<span>Invitar amigos</span></button>` : ''}${navigator.share ? `<button data-a="compartir">${dibujo('compartir')}<span>Compartir</span></button>` : ''}<button data-a="copiar">${dibujo('enlace')}<span>Copiar enlace</span></button></div></section>
+        ${soyAnfitrion ? `<section class="reglasala"><h3>Cómo es la sala</h3>${reglasSala(s)}</section>` : s.privada ? '<p class="tenue">Es una sala privada: no aparece en la lista.</p>' : ''}
         ${avisoSala ? `<p class="avisosala" role="status">${avisoSala}</p>` : ''}
         ${htmlOpciones(opcionesDe(s.op), soyAnfitrion, true)}${htmlSkins()}`,
       pie: `${soyAnfitrion ? '<button class="avanzar grande" data-a="iniciarsala">Empezar partida</button>' : '<p class="aguarda"><i class="ruedita"></i>Esperando al anfitrión</p>'}<button class="enlace" data-a="salirsala">Salir de la sala</button>`,
-    });
+    }) + (ventanaSala === 'sumar' ? vestibulo.htmlSumar() : '');
   }
 
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
@@ -2388,14 +2409,14 @@ export function crearUI(h) {
     const pista = dentro && (dentro.id ? `#${dentro.id}` : dentro.dataset.a ? `[data-a="${dentro.dataset.a}"][data-v="${dentro.dataset.v}"]` : null);
     const cursor = dentro && dentro.id === 'minombre' ? [dentro.value, dentro.selectionStart, dentro.selectionEnd] : null;
     // Las pantallas de la cuenta conservan lo escrito mientras se siga en la misma.
-    const de = capa.querySelector('.portada'), pagina = de && de.dataset.pag, escrito = pagina ? [...de.querySelectorAll('form input[id]')].map(x => [x.id, x.value]) : [];
+    const de = capa.querySelector('.portada'), pagina = de && de.dataset.pag, escrito = pagina ? [...de.querySelectorAll('form input[id]')].map(x => [x.id, x.value, x.checked]) : [];
     // Lo mismo la ventana de arriba, mientras sea la misma.
     const deArriba = () => [...capa.querySelectorAll('.ventana')].map(v => [v.dataset.ventana, v]), viejas = new Map(deArriba().map(([k, v]) => [k, { bajo: v.querySelector('.vrollo').scrollTop, tiras: [...v.querySelectorAll('.tanda')].map(x => x.scrollLeft), campos: [...v.querySelectorAll('input[id]')].map(x => [x.id, x.value]) }]));
     let bajado = [...capa.querySelectorAll('.portada, .elenco, .pano')].map(x => [x.classList[0], x.scrollTop, x.scrollLeft]);
     const velos = () => [...capa.querySelectorAll('.velo')], arriba = v => v.map(x => (x.querySelector('.ventana') || x).className + (x.querySelector('.ventana') || x).dataset.ventana).join(), teniaVelo = arriba(velos());
     return () => {
       const p = capa.querySelector('.portada'), civ = p.dataset.civ;
-      if (p.dataset.pag !== pagina) bajado = []; else for (const [id, x] of escrito) if ($(id)) $(id).value = x;
+      if (p.dataset.pag !== pagina) bajado = []; else for (const [id, x, si] of escrito) if ($(id)) { $(id).value = x; $(id).checked = si; }
       if (!civ) ponerEscenaPortada(p);
       else if (civ !== fondoCiv) {
         const img = new Image();
@@ -2504,6 +2525,7 @@ export function crearUI(h) {
     // Lo que se abre encima (asistente, skins) va suelto: adentro de la otra ventana heredaría su tamaño.
     capa.append(...capa.querySelectorAll('.caja .velo, .portada .velo'));
     if (portada) portada();
+    if (enInicio) vestibulo.despues(capa);
     ponerEscaparate(capa);
     ponerEstante(capa);
     if (bajado && capa.querySelector('.skinslista')) capa.querySelector('.skinslista').scrollTop = bajado;
@@ -2558,13 +2580,23 @@ export function crearUI(h) {
     },
     // Datos del servidor de salas: lista de salas abiertas o la sala en la que se está.
     sala(datos) {
+      const pedian = lobby.sala && lobby.sala.piden ? lobby.sala.piden.length : 0;
       lobby = { ...lobby, ...datos };
-      if (lobby.sala) { olvidarInvitacion(); ventanaSala = null; }
-      if (enInicio && !enAssets && menu === 'salas') { if ($('minombre')) leerNombre(); pintarCapa(); }
+      if (lobby.sala) { olvidarInvitacion(); if (ventanaSala !== 'sumar' || !soyAnfitrion()) ventanaSala = null; }
+      const llega = enInicio && lobby.sala && (lobby.sala.piden || []).length > pedian;
+      if (llega) sonido.carta();
+      if (enInicio && !enAssets && menu === 'salas') {
+        if ($('minombre')) leerNombre(); pintarCapa();
+        // En el celular el pedido queda más abajo que la portada: se lo trae a la vista.
+        const pedidos = llega && $('capa').querySelector('.pedidos'); if (pedidos) pedidos.scrollIntoView({ block: 'center' });
+      }
     },
     get invitacion() { return salaInvitada; },
     irASalas() { menu = 'salas'; pintarCapa(); h.salas('abrir'); },
-    salaAviso(texto) { avisoSala = texto; if (enInicio) pintarCapa(); },
+    salaAviso(texto) {
+      avisoSala = texto; if (!enInicio) return;
+      pintarCapa(); const dice = $('capa').querySelector('.avisosala'); if (texto && dice) dice.scrollIntoView({ block: 'center' });
+    },
     // Empieza una partida de sala: se sale del menú.
     enJuego() {
       enInicio = false; comercio = null; contra = null; contraMandada = null; manoPrevia = {}; detalle = null; descarte = null; e = null; ctx = null;
@@ -2580,8 +2612,9 @@ export function crearUI(h) {
     },
     // Los skins elegidos para los bots (null sin /admin).
     skinsBots: misSkinsBots,
-    // Lo que el anfitrión superpone para todos, o null. Se pide al empezar, cuando ya se salió del menú de la sala.
-    imponer: () => (desbloqueado() && impone.si ? { skins } : null),
+    // Las skins del anfitrión para todos, o null si cada uno ve las suyas. Se pide al empezar, cuando ya se salió del menú de la sala.
+    imponer: () => (enSala && enSala.anfitrion && enSala.impone ? { skins: misSkins() } : null),
+    avisar: () => vestibulo.avisar(),
     pintar(estado, contexto) {
       e = estado; ctx = contexto; YO = contexto.yo;
       if (!e.jugadores[YO] || enInicio) { pintarCapa(); return; }

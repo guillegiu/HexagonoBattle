@@ -62,6 +62,8 @@ function tapar(color, clase) {
 // premios: [{ id, rareza, clase, nombre, tipo, nuevo, polvo, retrato }], del más común al mejor. saldo(): el polvo que hay. otra(): texto para abrir otro, o vacío.
 // convertir(ids): lo hace el servidor. Devuelve true si se pidió otro. Si este equipo no puede dibujar en 3D, se ven los retratos.
 const LUCES = { raro: 0x5fb4f0, epico: 0xc78bf2, legendario: 0xffb52e };
+// El aura de cada objeto: el color de su rareza y cuánto brilla.
+const AURAS = { comun: [0xe2d8c2, 0.6], raro: [0x3fa4ff, 0.85], epico: [0xb45cff, 1], legendario: [0xffa61c, 1.15] };
 export function abrirPremios({ civ, color, premios, otra, saldo, suena, convertir }) {
   if (abierto) return Promise.resolve(false);
   const { el, vuelve } = tapar(color, 'premios'), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, dice = el.querySelector('.cdice');
@@ -82,8 +84,8 @@ export function abrirPremios({ civ, color, premios, otra, saldo, suena, converti
     function pintarPaso() {
       const x = premios[paso];
       el.dataset.rareza = x.rareza;
-      dice.innerHTML = `<div class="unosolo ${x.rareza}"><div class="cartel3d">${sello(x)}<h2>${x.nombre}</h2><p>${x.tipo}${x.nuevo ? '' : '. Ya lo tenías'}</p></div>
-        <div class="bandeja" aria-hidden="true">${premios.map((_, i) => `<i class="${i < paso ? 'fue' : i === paso ? 'on' : ''}">${i < paso ? hueco(i) : ''}</i>`).join('')}</div>${hueco(paso)}<button class="borde" data-si="sigue">${paso < premios.length - 1 ? 'Siguiente' : 'Ver todo'}</button></div>`;
+      dice.innerHTML = `<div class="unosolo ${x.rareza}">${hueco(paso)}<div class="cartel3d">${sello(x)}<h2>${x.nombre}</h2><p>${x.tipo}${x.nuevo ? '' : '. <b>Ya lo tenías</b>'}</p></div>
+        <div class="pasos"><div class="bandeja" aria-hidden="true">${premios.map((_, i) => `<i class="${i < paso ? 'fue' : i === paso ? 'on' : ''}">${i < paso ? hueco(i) : ''}</i>`).join('')}</div><button class="borde" data-si="sigue">${paso < premios.length - 1 ? 'Siguiente' : 'Ver todo'}</button></div></div>`;
       acomodar();
       dice.querySelector('button').focus({ preventScroll: true });
       suena(x.rareza === 'legendario' ? 'monumento' : x.rareza === 'epico' ? 'cofre-abre' : 'carta', x.rareza === 'comun' ? 0.45 : 0.6);
@@ -131,7 +133,7 @@ export function abrirPremios({ civ, color, premios, otra, saldo, suena, converti
     });
     addEventListener('keydown', tecla, true);
     const fallo = err => { console.error(err); plano = true; empezar(); };
-    traer().then(m => m.abrirCofre(el, { tipo: 'nada', civ, color, premios: premios.map(x => x.id), luz: LUCES[premios.at(-1).rareza], suena, cuando: { abre: () => el.classList.add('abierto'), muestra: () => { if (a) empezar(); else setTimeout(empezar, 60); } } }))
+    traer().then(m => m.abrirCofre(el, { tipo: 'nada', civ, color, premios: premios.map(x => x.id), auras: premios.map(x => AURAS[x.rareza]), luz: LUCES[premios.at(-1).rareza], suena, cuando: { abre: () => el.classList.add('abierto'), muestra: () => { if (a) empezar(); else setTimeout(empezar, 60); } } }))
       .then(x => { a = x; if (fuera) { if (a) a.salir(); } else el.classList.add('corre'); }, fallo);
   });
 }

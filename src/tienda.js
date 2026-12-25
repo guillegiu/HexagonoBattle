@@ -75,13 +75,13 @@ export function mostrarPolvo(n, foto) {
 }
 // yo(): los datos de la cuenta. puesto(grupo): qué variante lleva. bt: botón de la cuenta. ocupado(): hay un pedido en curso.
 export function crearTienda({ yo, puesto, bt, ocupado, mensajes }) {
-  let estante = 'civ', mirando = null, parte = '', oyendo = false, hoja = null, movidas = null, creando = false;
+  let estante = 'civ', mirando = null, parte = '', oyendo = false, hoja = null, movidas = null;
   const tiene = id => !!LIBRES[id] || yo().objetos.includes(id);
   // Apagado por un administrador: quien no lo tiene ni lo ve; quien lo tiene lo ve bloqueado por ahora.
   const apagado = id => (yo().apagados || []).includes(id), pausado = id => tiene(id) && apagado(id), seVe = id => tiene(id) || !apagado(id);
   const admin = () => yo().rol === 'admin';
   const TODOS = [...Object.values(LIBRES), ...Object.values(OBJETOS)], deEstante = k => TODOS.filter(o => seVe(o.id) && ESTANTES.find(x => x[0] === k)[2](o));
-  const estantes = () => `<div class="estantes" role="group" aria-label="Qué ver">${ESTANTES.map(([k, n]) => { const l = deEstante(k), m = l.filter(o => tiene(o.id)).length; return `<button class="${k === estante ? 'on' : ''}" aria-pressed="${k === estante}" data-a="cuenta" data-v="estante:${k}">${n} <small>${creando ? l.length - m : m}</small></button>`; }).join('')}${!creando && cuantos() ? `<button class="${estante === 'rep' ? 'on' : ''}" aria-pressed="${estante === 'rep'}" data-a="cuenta" data-v="estante:rep">Repetidos <small>${cuantos()}</small></button>` : ''}</div>`;
+  const estantes = () => `<div class="estantes" role="group" aria-label="Qué ver">${ESTANTES.map(([k, n]) => { const l = deEstante(k), m = l.filter(o => tiene(o.id)).length; return `<button class="${k === estante ? 'on' : ''}" aria-pressed="${k === estante}" data-a="cuenta" data-v="estante:${k}">${n} <small>${m}</small></button>`; }).join('')}${cuantos() ? `<button class="${estante === 'rep' ? 'on' : ''}" aria-pressed="${estante === 'rep'}" data-a="cuenta" data-v="estante:rep">Repetidos <small>${cuantos()}</small></button>` : ''}</div>`;
   const cuantos = () => (yo().repetidos || []).reduce((s, r) => s + r.n, 0);
   const lleva = o => o.grupo !== 'civ' && puesto(o.grupo) === o.variante;
   const CANDADO = '<svg class="candado" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.500a5 5 0 0 1 10 0V10" fill="none" stroke="currentColor" stroke-width="2.400"/><rect x="4.500" y="10" width="15" height="11" rx="2" fill="currentColor"/></svg>';
@@ -109,7 +109,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes }) {
         <li><span>Ganar con amigos</span><b>${polvo(PREMIOS.sala.ganar)}</b></li><li><span>Terminar con amigos</span><b>${polvo(PREMIOS.sala.terminar)}</b></li>
         <li><span>Ganar contra bots</span><b>${polvo(PREMIOS.bots.ganar)}</b></li><li><span>Terminar contra bots</span><b>${polvo(PREMIOS.bots.terminar)}</b></li></ul>
         <p class="tenue">Cada logro que tengas al final suma un poco más. Contra bots se ganan hasta ${PREMIOS.bots.dia} por día, y con amigos hasta ${PREMIOS.sala.dia.toLocaleString('es-AR')}. Los objetos repetidos también se convierten en polvo. No se compra con dinero.</p>
-        <p class="acciones">${bt('hoja:movidas', 'Tus movimientos')}</p></section>`;
+        <p class="acciones">${bt('hoja:movidas', 'Tus movimientos')}${bt('leer', 'Términos y condiciones')}</p></section>`;
   }
   // Copias de más: quedan guardadas hasta convertirlas en polvo.
   function htmlRepetidos() {
@@ -119,16 +119,15 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes }) {
     return `<section class="repes"><h3>Repetidos<span>${l.reduce((s, r) => s + r.n, 0)} para convertir</span></h3><ul>${l.map(r => `<li class="${r.rareza}">${retratoObjeto(r.objeto)}<span><b>${r.nombre}${r.n > 1 ? ` ×${r.n}` : ''}</b><small>${r.tipo}</small></span>${bt(`convertir:${r.objeto}`, `+${polvo(RAREZAS[r.rareza].repetido)}`, 'borde', `${ocupado() ? 'disabled' : ''} aria-label="Convertir ${r.nombre} en ${RAREZAS[r.rareza].repetido} de polvo"`)}</li>`).join('')}</ul>
       <p class="acciones">${bt('convertir', `Convertir todo, +${polvo(suma)}`, 'avanzar', ocupado() ? 'disabled' : '')}</p></section>`;
   }
-  // Siempre se ve lo que uno tiene. "Craftear" muestra lo que falta, y ahí se crea pagando con polvo.
+  // Primero lo que uno tiene; abajo, lo bloqueado, que se crea con polvo desde su ficha.
   function htmlColeccion() {
-    if (estante === 'rep' && (creando || !cuantos())) estante = 'civ';
-    const enRep = estante === 'rep';
-    const nombre = enRep ? '' : ESTANTES.find(x => x[0] === estante)[1].toLowerCase(), todos = enRep ? [] : deEstante(estante), lista = todos.filter(o => tiene(o.id) !== creando), grupos = [...new Set(lista.map(o => o.grupo))].sort((a, b) => ORDEN.indexOf(a) - ORDEN.indexOf(b));
-    const vacia = creando ? `<section class="espera"><h3>Ya tenés todo</h3><p>No queda nada por crear en ${nombre}.</p></section>` : `<section class="espera"><h3>Todavía no tenés ${nombre}</h3><p>Pueden salir en un cofre, o los creás vos con polvo.</p><p class="acciones">${bt('crear:si', 'Craftear', 'avanzar')}${bt('tienda', 'Ir por un cofre')}</p></section>`;
-    return `<section class="avancecol"><div>${creando ? `<h3>Craftear</h3><p>Esto es lo que te falta. Elegí algo y crealo con tu polvo. Tenés <b class="tengo">${polvo(yo().hexans)}</b></p>` : `<p class="tenue">Tocá algo para verlo o ponértelo. Los dados, el retrato y las caritas los ven todos; lo demás lo ves vos en tu tablero.</p>`}</div>
-        ${creando ? bt('crear:no', 'Volver a lo mío', 'borde') : bt('crear:si', 'Craftear', 'avanzar')}</section>
-      <section class="${creando ? 'forja' : ''}">${estantes()}
-      ${grupos.map(g => { const l = lista.filter(o => o.grupo === g).sort((a, b) => !!b.libre - !!a.libre || lleva(b) - lleva(a) || orden(a, b)); return `${grupos.length > 1 || estante === 'hex' ? `<h3>${DE_GRUPO[g].nombre}<span>${creando ? `${l.length} por crear` : l.length}</span></h3>` : ''}${grilla(l)}`; }).join('')}${!creando && estante === 'retrato' ? `<p class="tenue">Las caras de tus imperios también son tuyas. ${bt('ajustes', 'Elegir retrato')}</p>` : ''}</section>${enRep ? htmlRepetidos() : lista.length ? '' : vacia}`;
+    if (estante === 'rep' && !cuantos()) estante = 'civ';
+    if (estante === 'rep') return `<section>${estantes()}</section>${htmlRepetidos()}`;
+    const nombre = ESTANTES.find(x => x[0] === estante)[1].toLowerCase(), todos = deEstante(estante), mios = todos.filter(o => tiene(o.id)), faltan = todos.filter(o => !tiene(o.id));
+    const ordenar = l => grilla(l.sort((a, b) => ORDEN.indexOf(a.grupo) - ORDEN.indexOf(b.grupo) || !!b.libre - !!a.libre || lleva(b) - lleva(a) || orden(a, b)));
+    return `<section>${estantes()}
+      <h3>Tuyos</h3>${mios.length ? ordenar(mios) : `<p class="tenue">Todavía no tenés ${nombre}. Pueden salir en un cofre, o los creás con polvo desde acá abajo.</p>`}${estante === 'retrato' ? `<p class="tenue">Las caras de tus imperios también son tuyas. ${bt('ajustes', 'Elegir retrato')}</p>` : ''}</section>
+      ${faltan.length ? `<section class="faltan"><h3>Bloqueados<span>Tenés <b class="tengo">${polvo(yo().hexans)}</b></span></h3><p class="tenue">Tocá uno para ver qué trae y crearlo con polvo.</p>${ordenar(faltan)}</section>` : ''}`;
   }
   // Lo que se puede mirar de cada cosa. La primera parte es la que se abre.
   function partes({ grupo, variante }) {
@@ -171,6 +170,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes }) {
       cuerpo: `${mensajes()}<p class="queson"><b class="sellorareza ${o.rareza}">${o.libre ? 'Inicial' : RAREZAS[o.rareza].nombre}</b> ${d.tipo}</p><p class="lema${(d.nota || '').length > 130 ? ' largo' : ''}">${d.nota || ''}</p>
         <ul class="trae">${trae(o).map(x => `<li>${x}</li>`).join('')}</ul>
         ${retrato ? `<div class="asiseve"><span class="hexa" style="--c:${colorDe(yo())}"><span><img src="/retratos/${o.variante}.webp" alt=""></span></span><p>Así te van a ver los demás.</p></div>` : ''}
+        ${o.libre ? '' : `<p class="nota">Los objetos pueden cambiar o retirarse. Si este se retira, te devolvemos el 100 % de lo que cuesta crearlo. ${bt('leer', 'Leer más')}</p>`}
         ${oye ? bt(`oir:${mirando}`, oyendo ? 'Parar la música' : oye, 'borde', `aria-pressed="${oyendo}"`) : ''}` });
   }
   const HOJAS = {
@@ -178,7 +178,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes }) {
       const c = COFRE.chances, sin = 100 - c.comun; return `<tr><th><b class="sellorareza ${k}">${r.nombre}</b></th><td>${c[k]} %</td><td>${k === 'comun' ? 'Nunca' : `${Math.round(c[k] / sin * 100)} %`}</td><td>${polvo(r.repetido)}</td></tr>`; }).join('')}</tbody></table>
       <p>Dentro de cada rareza, las fichas, las caritas y los retratos salen más seguido; los mapas y los imperios, menos. Si pasan ${COFRE.tope} cofres sin un legendario, el siguiente lo trae seguro.</p>` }),
     movidas: () => ({ titulo: 'Tus movimientos', cuerpo: !movidas ? '<div class="espera"><div class="ruedita"></div></div>' : `<ul class="movidas">${movidas.map(m => {
-      const que = m.detalle && OBJETOS[m.detalle] ? describir(m.detalle).nombre : '', texto = { bienvenida: 'Regalo de bienvenida', compra: `Creaste ${que}`, cofre: 'Abriste un cofre', repetido: `${que}, convertido en polvo`, sala: 'Partida con amigos', bots: 'Partida contra bots', simulada: 'Compra simulada' }[m.motivo] || m.motivo;
+      const que = m.detalle && OBJETOS[m.detalle] ? describir(m.detalle).nombre : '', texto = { bienvenida: 'Regalo de bienvenida', compra: `Creaste ${que}`, cofre: 'Abriste un cofre', repetido: `${que}, convertido en polvo`, sala: 'Partida con amigos', bots: 'Partida contra bots', simulada: 'Compra simulada', retiro: `Se retiró ${que || 'un objeto'}: devolución` }[m.motivo] || m.motivo;
       return `<li><span>${texto}<small>${fecha.format(m.cuando)}</small></span><b class="${m.hexans < 0 ? 'menos' : 'mas'}">${m.hexans > 0 ? '+' : '−'}${Math.abs(m.hexans).toLocaleString('es-AR')}</b></li>`; }).join('')}</ul>` }),
   };
   return {
@@ -194,7 +194,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes }) {
     abrir(h) { callar(); hoja = HOJAS[h] ? h : null; mirando = null; },
     soltar() { callar(); const habia = !!(mirando || hoja); mirando = null; hoja = null; return habia; },
     set movidas(l) { movidas = l; },
-    estante(k) { estante = k; }, crear(si) { creando = si; },
+    estante(k) { estante = k; },
     // Muestra lo que salió. Devuelve true si se pide abrir otro.
     revelar: (salen, suena, convertir) => abrirPremios({
       civ: REINO[0], color: REINO[1], suena, convertir, saldo: () => yo().hexans,

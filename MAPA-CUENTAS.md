@@ -11,14 +11,20 @@ Rama `cuentas`. La rama `libre` es el juego de siempre, sin cuentas, para probar
 | Portada sin imperio, con escenas 3D para elegir (Assets, "Portada del juego") | Hecho: la de todos es la isla al amanecer | `src/vista/portadas.js` |
 | Assets: solo lo ve un administrador o quien pasó por `/admin` | Hecho | `puedeAssets` en `src/ui.js` |
 | Perfil de otros jugadores y buscador | Hecho | `src/cuenta.js` |
-| Tienda: vende solo cofres. Colección: muestra lo propio, y "Craftear" lo que falta, que se crea pagando polvo | Hecho | `src/tienda.js`, `src/juego/catalogo.js`, `src/tesoro.js` |
+| Tienda: vende solo cofres. Colección: lo propio arriba y lo bloqueado abajo; al tocar algo bloqueado se ve qué trae y se crea pagando polvo | Hecho | `src/tienda.js`, `src/juego/catalogo.js`, `src/tesoro.js` |
 | Polvo de hexarium (adentro del código, `hexans`). Un repetido se convierte en un montón de polvo en 3D | Hecho | `HACER.polvo` en `src/vista/objetos3d.js`, `mostrarPolvo` en `src/tienda.js` |
 | Todo en 3D: miniaturas vivas y vitrina grande con partes para probar | Hecho | `src/vista/estante.js`, `src/vista/escaparate.js`, `src/vista/escenarios.js`, `src/vista/encuadre.js` |
-| Control de mercado: en Assets, solo administradores. Una tilde saca un objeto de los cofres, de Craftear y de la vista; quien ya lo tenía lo ve temporalmente bloqueado. Quedan siempre 5 prendidos de cada rareza | Hecho | `src/mercado.js`, `servidor/cuentas.mjs` (tabla `apagados`) |
+| Control de mercado: en Assets, solo administradores. Una tilde saca un objeto de los cofres, de lo que se puede crear y de la vista; quien ya lo tenía lo ve temporalmente bloqueado. Quedan siempre 5 prendidos de cada rareza | Hecho | `src/mercado.js`, `servidor/cuentas.mjs` (tabla `apagados`) |
 | Retratos: 37 para crear o que salgan en cofres, más las caras de los imperios propios | Hecho | `src/vista/retratos.js`, `public/retratos/` |
 | Compra con dinero real | No hay: el polvo se gana jugando o convirtiendo repetidos | |
 | Foto de perfil en grande, la propia y la de otros | Hecho | `htmlFoto` en `src/cuenta.js` |
 | Salas: crear y buscar en una ventana, privadas, código | Hecho | `src/ui.js`, `servidor/salas.mjs` |
+| Salas: el anfitrión acepta o rechaza a quien pide entrar, invita amigos, y elige si todos ven sus mismas skins | Hecho | `servidor/salas.mjs`, `src/ui.js` (`htmlSala`) |
+| Varios jugadores con el mismo imperio. El color nunca se repite | Hecho | `servidor/salas.mjs` |
+| Amigos y avisos: solicitudes, estado de cada amigo, campana con contador y cartel al llegar | Hecho | `servidor/social.mjs`, `src/cuenta.js`, `src/social.css` |
+| Términos y condiciones: se aceptan al crear la cuenta, y quien ya tenía una los acepta al entrar | Hecho. Es un borrador en palabras simples: falta que lo revise un abogado | `src/juego/terminos.js` |
+| Ajustes en tres solapas: cómo te ven, cómo entrás y tu cuenta (sesiones, términos, borrar la cuenta) | Hecho | `htmlAjustes` en `src/cuenta.js` |
+| Retirar un objeto para siempre: se le saca a quien lo tenía y se le devuelve el 100 % de su costo, con un aviso | Hecho | `src/mercado.js`, `servidor/cuentas.mjs` (tablas `retirados` y `catalogo`) |
 | Volver a una partida, y que otro la siga llevando | Hecho | `src/main.js`, `servidor/salas.mjs` |
 | Ventana única para todos los avisos y opciones | Hecho | `src/ventana.js`, `src/ventana.css` |
 
@@ -52,12 +58,31 @@ El sorteo, los precios y los saldos los decide el servidor. El navegador solo mu
 4. Publicar la rama. En los registros aparece un enlace `/#alta=...`: con ese se crea el administrador, una sola vez.
 5. Desde "Accesos a la beta" se crean las invitaciones.
 
+## Amigos, avisos y términos
+
+- Los avisos se miran cada 40 segundos en el menú, y llegan al instante a quien tiene abierta la pantalla de salas. En plena partida no se muestran.
+- Quien fue rechazado sigue viendo "Solicitud enviada", y aunque insista no vuelve a molestar.
+- Si se borra un objeto del código, el servidor lo nota al arrancar y devuelve su costo solo.
+- Al cambiar el texto de los términos, subir `version`: todos lo vuelven a aceptar al entrar.
+
+## Registro
+
+- Con mail: se pide un enlace, y con él se eligen nombre y clave. El mismo camino sirve para recuperar la clave. Vence en 24 horas y sirve una vez.
+- Con Google o Discord: el servidor comprueba quién es (`servidor/registro.mjs`). Desde Ajustes se conectan, se quitan, y se suma o cambia el mail.
+- Las invitaciones de un administrador siguen andando.
+- Cada forma aparece en pantalla solo si el servidor de Railway tiene sus variables. Las claves nunca van al repositorio:
+  - Mail: `RESEND_API_KEY` y `CORREO_DESDE` (de un dominio verificado en Resend). Tope por día: `CORREO_TOPE`, 80 si no se dice.
+  - Google: `GOOGLE_CLIENT_ID`. En Google Cloud, los orígenes autorizados son las direcciones del juego.
+  - Discord: `DISCORD_CLIENT_ID` y `DISCORD_CLIENT_SECRET`. La dirección de vuelta es la del juego, terminada en `/`.
+  - `SITIOS`: direcciones del juego separadas por comas, si cambian. La primera es la que va en los mails.
+- En la computadora de desarrollo esas variables se leen de `.env.local`. Sin correo configurado, el enlace se muestra en la pantalla.
+
 ## Falta decidir
 
 - Cobro real: con qué medio, precios definitivos y las reglas de cada país sobre cofres pagos al azar.
 - Quien juega contra bots informa su propio resultado, así que se puede falsear. Por eso ahí el premio es bajo y con tope diario. En una sala lo informa el anfitrión.
-- Amigos agregados, avisos y partidas por puntaje.
+- Partidas por puntaje.
 
 ## Pruebas
 
-`node pruebas/sim.mjs`, `node pruebas/economia.mjs`, `node pruebas/servidor.mjs`.
+`node pruebas/sim.mjs`, `node pruebas/economia.mjs`, `node pruebas/servidor.mjs`, `node pruebas/registro.mjs`, `node pruebas/amigos.mjs`.

@@ -297,13 +297,26 @@ function vuelta(ahora) {
   for (const v of vivosL) { if (v.x === null && !v.quieto) v.giro += Math.min(d, 60) * 0.0006; dibujar(v.o, v.quieto ? 0.6 : ahora / 1000, v.giro); volcar(v.l); }
 }
 
+// Rayos finos que salen del centro, para el aura de los premios.
+let tRayos = null;
+function rayos() {
+  if (tRayos) return tRayos;
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const x = cv.getContext('2d'), d = x.createImageData(N, N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const u = (i - 127.5) / 127.5, v = (j - 127.5) / 127.5, r = Math.hypot(u, v), a = Math.atan2(v, u);
+    const k = 0.5 + 0.3 * Math.sin(a * 12) + 0.2 * Math.sin(a * 7 + 1.3), f = Math.max(0, 1 - r) ** 1.3 * Math.min(1, r * 3);
+    d.data.set([255, 255, 255, Math.max(0, k) ** 2 * f * 255], (j * N + i) * 4);
+  }
+  x.putImageData(d, 0, 0); return (tRayos = new THREE.CanvasTexture(cv));
+}
 // ---------- La apertura, a pantalla completa
 const sua = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rebota = x => { if (x >= 1) return 1; const c = 1.7; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
 // caja: el elemento donde se dibuja. suena(nombre, volumen). cuando: { abre, muestra }. Devuelve { saltar, salir, fin }.
 // tipo 'nada': el cofre se abre sin una figura propia adentro (los de la tienda). luz: color de lo que sale.
 // premios: ids de la tienda. Cada objeto sale del cofre y se queda donde la página le deja lugar: un elemento con data-h y su número. Ver "sitios".
-export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, luz = null, premios = [], suena = () => {}, cuando = {} }) {
+export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, luz = null, premios = [], auras = [], suena = () => {}, cuando = {} }) {
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, relic = tipo === 'monumento';
   const [c, o] = await Promise.all([pieza('cofre', civ, color), tipo === 'nada' ? { g: new THREE.Group(), vivos: [], frente: 0 } : pieza(tipo, civ, color)]);
   const obj3 = premios.length ? await import('./objetos3d.js') : null, objetos = obj3 ? await Promise.all(premios.map(id => obj3.objeto3d(id))) : [];
@@ -317,7 +330,10 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
   const N = relic ? 120 : 80, rr = azar(77), M = new THREE.Object3D(), mon = monedas(S, N, () => [0, -9, 0]), vuelo = Array.from({ length: N }, () => { const a = rr() * TAU, q = 0.5 + rr() * 1.3; return { x: Math.cos(a) * q, z: Math.sin(a) * q * 0.7 + 0.35, y: 3.4 + rr() * 2.6, d: rr() * 0.45, g: rr() * 9 }; }); mon.frustumCulled = false; mon.castShadow = false;
   const polvo = Array.from({ length: 14 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: brillo(), color: 0xb9a588, transparent: true, opacity: 0, depthWrite: false })); s.userData.a = i / 14 * TAU; S.add(s); return s; });
   // Los premios van en un plano pegado a la cámara: así cada uno cae justo en el hueco que le toca en la página.
-  const plano = grupo(S), P = objetos.map((x, i) => { const p = grupo(plano), inc = grupo(p), vu = grupo(inc); vu.add(x.g); inc.rotation.x = x.tilt; p.visible = false; return { x, p, vu, h: null, i, k: 0, sale: 0, fue: 0, lugar: null }; });
+  const plano = grupo(S), P = objetos.map((x, i) => { const p = grupo(plano), inc = grupo(p), vu = grupo(inc); vu.add(x.g); inc.rotation.x = x.tilt; p.visible = false;
+    // El aura va detrás del objeto, sin girar con él.
+    const [tono, fuerza] = auras[i] || [0, 0], capa = (map, z) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: tono, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); s.position.z = z; p.add(s); return s; };
+    return { x, p, vu, h: null, i, k: 0, sale: 0, fue: 0, lugar: null, fuerza, aura: fuerza ? [capa(brillo(), -1.7), capa(rayos(), -1.6), capa(brillo(), -1.5)] : null }; });
   // Polvo de oro de lo que se convierte.
   const NG = 220, og = new Float32Array(NG * 3).fill(-99), vg = Array.from({ length: NG }, () => null), geoG = new THREE.BufferGeometry(); geoG.setAttribute('position', new THREE.BufferAttribute(og, 3));
   const granos = new THREE.Points(geoG, new THREE.PointsMaterial({ map: brillo(), color: 0xffd36b, size: 0.16, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); granos.frustumCulled = false; plano.add(granos); let sigG = 0, bajaCofre = 0, tA = 0;
@@ -334,7 +350,7 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
   function limpiar() {
     cancelAnimationFrame(id); removeEventListener('resize', medir); marco.removeEventListener('pointerdown', baja); marco.removeEventListener('pointermove', mueve); removeEventListener('pointerup', suelta); lz2.remove();
     c.abrir(0); c.cerr.position.copy(c.cerr.userData.p); c.cerr.rotation.set(0, 0, 0); c.cerr.visible = true; sitio.clear();
-    for (const q of P) q.x.quitar(); geoG.dispose(); granos.material.dispose();
+    for (const q of P) { q.x.quitar(); if (q.aura) for (const s of q.aura) s.material.dispose(); } geoG.dispose(); granos.material.dispose();
     for (const m of [col, res, chispa, mon, ...polvo]) { if (m.geometry && !m.isSprite) m.geometry.dispose(); m.material.dispose(); } tl.dispose();
     r.setPixelRatio(1); r.setSize(LADO, LADO, false); ocupado = false; fin();
   }
@@ -354,6 +370,12 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
       q.p.position.set(l.x, l.y + (calmo ? 0 : Math.sin(t * 1.7 + q.i * 1.3) * l.e * 0.035), -D); q.p.scale.setScalar(Math.max(0.001, e2));
       q.vu.rotation.y = (q.x.vaiven ? Math.sin(viejo * 0.9) * 0.5 : viejo * 0.55 - 0.5) * (calmo ? 0 : 1) + vuelta + (q.k === 1 ? (t - q.fue) * 14 : 0);
       for (const f of q.x.vivos) f(t);
+      if (q.aura) {
+        const nace = calmo ? 1 : sua(0.1, 0.8, viejo), late = calmo ? 1 : 1 + Math.sin(t * 2.1 + q.i) * 0.06, [halo, ray, nucleo] = q.aura;
+        halo.scale.setScalar(4.7 * nace * late); halo.material.opacity = Math.min(1, 0.95 * q.fuerza) * nace;
+        ray.scale.setScalar(4.6 * nace * (2 - late)); ray.material.opacity = Math.min(1, 0.9 * q.fuerza) * nace; ray.material.rotation = calmo ? 0 : t * 0.16 + q.i;
+        nucleo.scale.setScalar(2.3 * nace * late); nucleo.material.opacity = 0.55 * q.fuerza * nace;
+      }
     }
     for (let i = 0; i < NG; i++) {
       const v = vg[i]; if (!v) continue;
@@ -390,7 +412,7 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
     const dist = Math.max(alto / 2 / tg / uh, ancho / 2 / (tg * an) / uw) + 0.6, my = 0.55 + 1.14 * le, tr = calmo ? 0 : Math.max(0, 1 - Math.abs(t - 0.4) / 0.18) * 0.04; cam.position.set(Math.sin(t * 60) * tr, my + dist * (0.26 - le * 0.12), dist); cam.lookAt(0, my + Math.sin(t * 77) * tr, 0);
     cam.setViewOffset(w, h, ladeado ? w * 0.17 * le : 0, ladeado || tipo === 'nada' ? 0 : h * 0.17 * le, w, h);
     // Con los premios afuera el cofre se aparta y baja la luz, para que se vean ellos.
-    if (P.length) { bajaCofre += ((dada ? 1 : 0) - bajaCofre) * (calmo ? 1 : 1 - Math.exp(-dt * 4)); cof.position.y -= bajaCofre * (P.every(q => q.h) ? 6 : 1.15); cof.position.z -= bajaCofre * 0.8; col.material.opacity *= 1 - bajaCofre * 0.55; res.material.opacity *= 1 - bajaCofre * 0.5; cam.updateMatrixWorld(); moverPremios(t, dt, tg, an); }
+    if (P.length) { bajaCofre += ((dada ? 1 : 0) - bajaCofre) * (calmo ? 1 : 1 - Math.exp(-dt * 4)); cof.position.y -= bajaCofre * 6; cof.position.z -= bajaCofre * 0.8; col.material.opacity *= 1 - bajaCofre * 0.55; res.material.opacity *= 1 - bajaCofre * 0.5; cam.updateMatrixWorld(); moverPremios(t, dt, tg, an); }
     r.render(esc, cam);
     if (sal && ahora - sal > 420) limpiar();
   }

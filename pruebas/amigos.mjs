@@ -1,0 +1,138 @@
+// Prueba amigos, avisos, permiso para entrar a una sala, objetos retirados, términos y borrar la cuenta. Usa una base temporal.
+// Uso: node pruebas/amigos.mjs
+
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { WebSocket } from 'ws';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { OBJETOS, RAREZAS, COFRE, BIENVENIDA } from '../src/juego/catalogo.js';
+import { crearPartida } from '../src/juego/reglas.js';
+
+const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-amigos-')), PUERTO = 5394;
+const esp = ms => new Promise(r => setTimeout(r, ms));
+let registro = '', mal = 0, srv;
+async function prender() {
+  registro = '';
+  srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir } });
+  srv.stdout.on('data', d => { registro += d; }); srv.stderr.on('data', d => { registro += d; });
+  for (let i = 0; i < 60 && !registro.includes('en el puerto'); i++) await esp(100);
+}
+const apagar = () => new Promise(r => { srv.on('exit', r); srv.kill(); });
+const ok = (nombre, si, x = '') => { if (!si) mal++; console.log(si ? 'bien' : 'MAL ', nombre, si ? '' : JSON.stringify(x).slice(0, 500)); };
+const api = async (que, d = {}, t = null) => { const r = await fetch(`http://127.0.0.1:${PUERTO}/api/${que}`, { method: 'POST', body: JSON.stringify(d), headers: t ? { Authorization: `Bearer ${t}` } : {} }); return { s: r.status, ...await r.json() }; };
+const ws = async t => {
+  const w = new WebSocket(`ws://127.0.0.1:${PUERTO}/salas`); w.m = [];
+  w.on('message', d => w.m.push(JSON.parse(d))); w.on('error', () => {});
+  await new Promise(r => w.on('open', r));
+  w.en = x => w.send(JSON.stringify(x)); w.ult = k => w.m.findLast(m => m.t === k); w.en({ t: 'soy', token: t });
+  return w;
+};
+const base = fn => { const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite'), b = new DatabaseSync(path.join(dir, 'cuentas.db')); try { return fn(b); } finally { b.close(); } };
+
+try {
+  await prender();
+  const clave = 'solo-para-la-prueba';
+  const A = (await api('alta', { alta: registro.match(/#alta=(\S+)/)[1], clave })).token;
+  const crear = async (usuario, x = {}) => (await api('alta', { alta: (await api('invitar', { usuario }, A)).alta, clave, nombre: usuario[0].toUpperCase() + usuario.slice(1), ...x })).token;
+  const [ana, beto, caro, dani] = [await crear('ana'), await crear('beto'), await crear('caro', { acepto: true }), await crear('dani')];
+  let r;
+  // Términos
+  r = await api('yo', {}, ana); ok('términos sin aceptar', r.yo.terminos === false, r.yo);
+  r = await api('yo', {}, caro); ok('aceptados al crear la cuenta', r.yo.terminos === true, r.yo);
+  r = await api('terminos', {}, ana); ok('aceptarlos después', r.yo.terminos === true, r.yo);
+
+  // Amigos
+  const pedir = (de, usuario, que = 'pedir') => api('amistad', { usuario, que }, de), avisos = async t => (await api('avisos', {}, t)).lista;
+  r = await pedir(ana, 'ana'); ok('nadie se agrega a sí mismo', r.s === 400, r);
+  r = await pedir(ana, 'fantasma'); ok('jugador que no existe', r.s === 404, r);
+  r = await pedir(ana, 'beto', '__proto__'); ok('pedido inventado', r.s === 404, r);
+  r = await pedir(ana, 'beto'); await pedir(ana, 'beto'); ok('solicitud enviada', r.lazo === 'enviada' && r.enviadas[0].usuario === 'beto' && !r.amigos.length, r);
+  let l = await avisos(beto); ok('al otro le llega un solo aviso, sin leer', l.length === 1 && l[0].tipo === 'amistad' && l[0].de.usuario === 'ana' && !l[0].visto && !('id' in l[0].de), l);
+  r = await api('ficha', { usuario: 'ana' }, beto); ok('el perfil dice que te la pidió', r.lazo === 'recibida', r.lazo);
+  r = await pedir(beto, 'ana', 'aceptar'); ok('aceptar', r.lazo === 'amigos' && r.amigos[0].usuario === 'ana' && !r.recibidas.length, r);
+  ok('el aviso atendido se va', !(await avisos(beto)).length); l = await avisos(ana); ok('y a quien la pidió le avisa', l[0].tipo === 'amigo' && l[0].de.usuario === 'beto', l);
+  await api('avisos', { leer: true }, ana); l = await avisos(ana); ok('leídos', l[0].visto, l);
+  await pedir(caro, 'ana'); r = await pedir(ana, 'caro', 'rechazar'); ok('rechazar', r.lazo === null && !r.recibidas.length, r);
+  r = await pedir(caro, 'ana'); ok('quien la pidió no se entera ni puede insistir', r.lazo === 'enviada' && !(await avisos(ana)).some(x => x.tipo === 'amistad'), r);
+  await pedir(caro, 'ana', 'quitar'); r = await pedir(caro, 'ana'); ok('ni retirándola y mandándola otra vez', r.lazo === 'enviada' && !(await avisos(ana)).some(x => x.tipo === 'amistad'), r);
+  await pedir(ana, 'caro'); r = await pedir(caro, 'ana', 'aceptar'); ok('quien dijo que no la puede pedir después', r.lazo === 'amigos', r);
+  await pedir(dani, 'beto'); r = await pedir(beto, 'dani'); ok('si los dos la piden, ya son amigos', r.lazo === 'amigos', r);
+  r = await pedir(beto, 'dani', 'quitar'); ok('dejar de ser amigos', r.lazo === null && r.amigos.length === 1, r);
+  r = await pedir(ana, 'dani', 'aceptar'); ok('no se acepta lo que nadie pidió', r.s === 409, r);
+  r = await api('jugadores', { texto: 'beto' }, ana); ok('el buscador dice quién ya es amigo', r.jugadores[0].lazo === 'amigos', r);
+
+  // Salas: pedir permiso
+  const h = await ws(ana), b = await ws(beto), c = await ws(caro), d = await ws(dani), sala = w => w.ult('sala')?.sala;
+  h.en({ t: 'crear', nombre: 'De Ana', civ: 'maya', color: 'rojo', bots: 3, impone: true }); await esp(80); const codigo = sala(h).codigo;
+  b.en({ t: 'unirse', codigo, civ: 'maya', color: 'rojo' }); await esp(80);
+  ok('entrar espera el permiso', b.ult('pidiendo')?.nombre === 'De Ana' && !b.ult('sala') && sala(h).jugadores.length === 1, b.m);
+  ok('el anfitrión ve quién es', sala(h).piden[0].usuario === 'beto' && sala(h).piden[0].partidas === 0 && !('id' in sala(h).piden[0]), sala(h).piden);
+  b.en({ t: 'admitir', asiento: sala(h).piden[0].asiento, si: true }); await esp(50); ok('no se acepta a sí mismo', !b.ult('sala'));
+  h.en({ t: 'admitir', asiento: sala(h).piden[0].asiento, si: true }); await esp(80);
+  ok('aceptado: adentro', sala(b)?.jugadores.length === 2 && !sala(h).piden.length && sala(b).impone === true, b.m);
+  ok('mismo imperio, distinto color', sala(h).jugadores.every(j => j.civ === 'maya') && sala(h).jugadores[0].color === 'rojo' && sala(h).jugadores[1].color !== 'rojo', sala(h).jugadores);
+  ok('los pedidos los ve solo el anfitrión', !('piden' in sala(b)) && !('invitados' in sala(b)), sala(b));
+  b.en({ t: 'color', color: 'rojo' }); await esp(50); ok('no se puede tomar el color de otro', sala(h).jugadores[1].color !== 'rojo', sala(h).jugadores);
+  d.en({ t: 'unirse', codigo }); await esp(60); h.en({ t: 'admitir', asiento: sala(h).piden[0].asiento, si: false }); await esp(60); ok('rechazado', /prefirió/.test(d.ult('negado')?.texto) && !d.ult('sala'), d.m);
+  d.en({ t: 'unirse', codigo }); await esp(60); ok('no puede insistir', d.ult('error') && !sala(h).piden.length, d.m);
+  // Invitar por nombre
+  b.en({ t: 'invitar', usuario: 'caro' }); await esp(50); ok('solo el anfitrión invita', !(await avisos(caro)).some(x => x.tipo === 'sala'));
+  h.en({ t: 'invitar', usuario: 'caro' }); h.en({ t: 'invitar', usuario: 'nadie' }); await esp(80);
+  l = await avisos(caro); ok('invitación con su aviso, al instante', l[0].tipo === 'sala' && l[0].codigo === codigo && l[0].vale && l[0].de.usuario === 'ana' && !!c.ult('aviso') && sala(h).invitados.join() === 'caro', l);
+  r = await api('amigos', {}, ana); ok('se ve dónde está cada amigo', r.amigos.find(x => x.usuario === 'beto').estado === 'sala' && r.amigos.find(x => x.usuario === 'caro').estado === 'linea', r.amigos);
+  c.en({ t: 'unirse', codigo, civ: 'maya' }); await esp(80); ok('el invitado entra sin esperar', sala(c)?.jugadores.length === 3, c.m);
+  d.en({ t: 'unirse', codigo }); h.en({ t: 'invitar', usuario: 'dani' }); await esp(60); d.en({ t: 'unirse', codigo }); await esp(80); ok('invitar levanta el rechazo', sala(d)?.jugadores.length === 4 && sala(h).bots === 0, d.m);
+  ok('cuatro del mismo imperio pueden, y los colores no se repiten', new Set(sala(h).jugadores.map(j => j.color)).size === 4, sala(h).jugadores);
+  ok('sala llena: la invitación ya no vale', !(await avisos(caro))[0].vale);
+  d.en({ t: 'salir' }); await esp(50); h.en({ t: 'aprobar', si: false }); await esp(40); d.en({ t: 'unirse', codigo }); await esp(60); ok('sin aprobación entran solos', sala(h).jugadores.length === 4, sala(h));
+  d.en({ t: 'salir' }); h.en({ t: 'aprobar', si: true }); await esp(50);
+  h.en({ t: 'iniciar' }); await esp(60); r = await api('amigos', {}, beto); ok('en partida', r.amigos.find(x => x.usuario === 'ana').estado === 'partida', r.amigos);
+  const e = crearPartida({ humanos: b.ult('iniciar').humanos, bots: b.ult('iniciar').bots, opciones: b.ult('iniciar').op });
+  ok('la partida arranca con imperios repetidos y colores distintos', e.jugadores.filter(j => j.civ === 'maya').length >= 2 && new Set(e.jugadores.map(j => j.color)).size === e.jugadores.length, e.jugadores.map(j => [j.civ, j.color]));
+  // Quien espera y se va, o la sala que se cierra
+  const g = await ws(dani), h2 = await ws(A); h2.en({ t: 'crear' }); await esp(60); const otra = sala(h2).codigo;
+  g.en({ t: 'unirse', codigo: otra }); await esp(50); g.en({ t: 'salir' }); await esp(50); ok('retira su pedido', !sala(h2).piden.length);
+  g.en({ t: 'unirse', codigo: otra }); await esp(50); g.close(); await esp(60); ok('si se corta, el pedido se va', !sala(h2).piden.length);
+  const g2 = await ws(dani); g2.en({ t: 'unirse', codigo: otra }); await esp(50); h2.en({ t: 'iniciar' }); await esp(60); ok('si empieza la partida, se le avisa', /empezó/.test(g2.ult('negado')?.texto), g2.m);
+  for (const w of [h, b, c, d, h2, g2]) w.close();
+
+  // Objetos retirados
+  const O = 'ficha:roma', precio = OBJETOS[O].precio, rep = RAREZAS[OBJETOS[O].rareza].repetido;
+  await api('comprar', { objeto: O }, ana); await api('comprar', { objeto: O }, beto); await api('vestir', { skins: { ficha: 'roma' } }, ana);
+  base(q => q.prepare("INSERT INTO repetidos (usuario, objeto, n) SELECT id, ?, 2 FROM usuarios WHERE usuario = 'beto'").run(O));
+  r = await api('retirar', { objeto: O, si: true }, ana); ok('un jugador no retira nada', r.s === 403, r);
+  r = await api('retirar', { objeto: O, si: true }, A); ok('retirar', r.retirados.join() === O && !r.duenios[O], r);
+  await api('retirar', { objeto: O, si: true }, A);
+  r = await api('yo', {}, ana); ok('devuelve el 100 %, una sola vez', r.yo.hexans === BIENVENIDA && !r.yo.objetos.includes(O) && !r.yo.skins?.ficha, r.yo);
+  r = await api('yo', {}, beto); ok('y las copias a su valor', r.yo.hexans === BIENVENIDA + 2 * rep && !r.yo.repetidos.length, [r.yo.hexans, rep, precio]);
+  l = await avisos(ana); ok('con su aviso', l[0].tipo === 'retiro' && l[0].objeto === O && l[0].polvo === precio, l);
+  r = await api('comprar', { objeto: O }, ana); ok('no se puede crear', r.s === 409, r);
+  r = await api('mercado', { objeto: O, si: true }, A); ok('no se prende como si estuviera apagado', r.s === 409, r);
+  r = await api('retirar', { objeto: O, si: false }, A); ok('reponer', !r.retirados.length && !r.yo.apagados.includes(O), r);
+  let n = 0; for (const o of Object.values(OBJETOS).filter(x => x.rareza === 'legendario')) { r = await api('retirar', { objeto: o.id, si: true }, A); if (r.s !== 409) n++; }
+  ok('quedan los justos para los cofres', Object.values(OBJETOS).filter(x => x.rareza === 'legendario').length - n === COFRE.objetos, n);
+  // Un objeto que se borra del código: al arrancar se devuelve con su último costo.
+  await apagar();
+  base(q => { q.exec("INSERT INTO catalogo (objeto, precio, repetido) VALUES ('mar:viejo', 900, 60)"); q.exec("INSERT INTO objetos (usuario, objeto, origen, cuando) SELECT id, 'mar:viejo', 'cofre', 1 FROM usuarios WHERE usuario = 'dani'"); });
+  await prender(); r = await api('yo', {}, dani); ok('borrado del código: también se devuelve', r.yo.hexans === BIENVENIDA + 900 && !r.yo.objetos.length, r.yo);
+  await apagar(); await prender(); r = await api('yo', {}, dani); ok('y no se repite en el próximo arranque', r.yo.hexans === BIENVENIDA + 900, r.yo);
+
+  // Sesiones y borrar la cuenta
+  const ana2 = (await api('entrar', { usuario: 'ana', clave })).token;
+  r = await api('sesiones', {}, ana2); ok('cuenta las sesiones', r.n === 2, r); r = await api('sesiones', { cerrar: true }, ana2); ok('cierra las demás', r.n === 1 && (await api('yo', {}, ana)).s === 401, r);
+  const j = (civ, puntos, gano) => ({ nombre: 'Bot', civ, color: 'rojo', puntos, gano, logros: [] });
+  await api('partida', { clave: 'partida-100', r: { meta: 10, turnos: 5, segundos: 100, jugadores: [j('roma', 10, true), j('china', 4, false)] } }, ana2);
+  r = await api('borrar', { clave, confirma: 'si' }, ana2); ok('borrar pide la palabra', r.s === 400, r);
+  r = await api('borrar', { clave: 'otra-cosa-mal', confirma: 'borrar' }, ana2); ok('y la clave', r.s === 400, r);
+  r = await api('borrar', { clave, confirma: 'Borrar' }, A); ok('el único administrador no se borra', r.s === 409, r);
+  r = await api('borrar', { clave, confirma: 'Borrar' }, ana2); ok('borra', r.s === 200, r);
+  ok('no queda nada suyo', (await api('yo', {}, ana2)).s === 401 && (await api('entrar', { usuario: 'ana', clave })).s === 401 && (await api('ficha', { usuario: 'ana' }, beto)).s === 404 && !(await api('amigos', {}, beto)).amigos.length);
+  ok('en las partidas queda sin nombre', base(q => q.prepare("SELECT nombre, usuario FROM lugares WHERE lugar = 0").get()).nombre === 'Jugador');
+} catch (e) { mal++; console.log(e); }
+await apagar();
+fs.rmSync(dir, { recursive: true, force: true });
+if (mal) console.log(registro.replace(/alta=\S+/g, 'alta=(oculto)'));
+console.log(mal ? `${mal} CON FALLAS` : 'OK');
+process.exit(mal ? 1 : 0);

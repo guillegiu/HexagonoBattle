@@ -567,7 +567,7 @@ function salas(que, dato) {
         return;
       }
       if (sala) cortado = true;
-      sala = null;
+      sala = null; ui.sala({ pidiendo: null });
       // 4000: el servidor cortó por inactividad. No se reintenta sola, para dejarlo descansar.
       if (codigo === 4000) { ui.sala({ conectado: false, sala: null, pausa: true }); return; }
       ui.sala({ conectado: false, sala: null, falla: `${motivo}, intento ${intentos + 1}` });
@@ -585,7 +585,9 @@ function salas(que, dato) {
   }
   if (que === 'salir') anotarLugar(null);
   if (!red) return;
-  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins, impone: dato.impone, bots: dato.bots, privada: dato.privada });
+  // Retira el pedido para entrar a una sala, sin perder el lugar guardado en otra.
+  if (que === 'retirar') { red.enviar({ t: 'salir' }); ui.sala({ pidiendo: null }); return; }
+  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins, impone: dato.impone, bots: dato.bots, privada: dato.privada, aprobar: dato.aprobar });
   else if (que === 'unirse') red.enviar({ t: 'unirse', codigo: dato.codigo, jugador: dato.jugador, civ: dato.civ, color: dato.color, skins: dato.skins });
   else red.enviar({ t: que, ...dato });
 }
@@ -597,8 +599,11 @@ function recibir(m) {
     if (dejando) return;
     sala = m.sala; miAsiento = m.tu; cortado = cortado && m.sala.enJuego;
     if (!(e && e.fase === 'fin')) anotarLugar({ codigo: m.sala.codigo, llave: m.llave, nombre: m.sala.nombre, enJuego: m.sala.enJuego, cuando: Date.now() });
-    if (!e && !m.sala.enJuego) ui.sala({ conectado: true, sala: m.sala, tu: m.tu, direcciones: m.direcciones, vuelta: null });
+    if (!e && !m.sala.enJuego) ui.sala({ conectado: true, sala: m.sala, tu: m.tu, direcciones: m.direcciones, vuelta: null, pidiendo: null });
   }
+  else if (m.t === 'pidiendo') ui.sala({ pidiendo: { codigo: m.codigo, nombre: m.nombre } });
+  else if (m.t === 'negado') { ui.sala({ pidiendo: null }); ui.salaAviso(m.texto); red.enviar({ t: 'listar' }); }
+  else if (m.t === 'aviso') ui.avisar();
   else if (m.t === 'mirada') {
     if (lugar && m.codigo === lugar.codigo && !sala) { if (m.sala) ui.sala({ vuelta: { ...lugar, enJuego: m.sala.enJuego } }); else { anotarLugar(null); ui.sala({ vuelta: null }); } }
     ui.sala({ mirada: m });
@@ -730,7 +735,7 @@ function iniciarSala(m) {
   if (sala && sala.anfitrion === miAsiento) {
     rol = 'anfitrion';
     e = R.crearPartida({ humanos: m.humanos, bots: m.bots, opciones: m.op, skinsBots: ui.skinsBots() });
-    // Superponer como admin: todos llevan los mismos skins, así cada uno ve igual el tablero, los bandidos y los dados.
+    // Las mismas skins para todos: valen las del anfitrión, así cada uno ve igual el tablero, los bandidos y los dados.
     const impone = ui.imponer();
     // El retrato es de cada uno y no se impone.
     if (impone) for (const p of e.jugadores) p.skins = { ...impone.skins, retrato: (p.skins && p.skins.retrato) || null };
