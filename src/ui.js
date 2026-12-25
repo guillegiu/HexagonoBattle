@@ -1686,7 +1686,7 @@ export function crearUI(h) {
     return `<div class="portada tapa casa" data-pag="casa"><header>${vestibulo.boton()}</header>
       <section class="titular"><h1>Hexarium</h1><p>Fundá pueblos, abrí caminos y quedate con la isla.</p>${vestibulo.tirita()}
         <nav class="jugar" aria-label="Jugar"><button class="avanzar" data-a="menu" data-v="jugar">Jugar</button></nav>
-        <nav class="rincones" aria-label="Tu cuenta y ayuda">${ir('perfil', 'Perfil')}${ir('historial', 'Historial')}${ir('coleccion', 'Colección', 'cuenta', 'coleccion', '', vestibulo.nuevos, 'Objetos nuevos')}${ir('tienda', 'Tienda', 'cuenta', 'tienda', '', miCuenta.yo && miCuenta.yo.cofres)}${ir('amigos', 'Amigos')}${ir('tutorial', 'Tutorial', 'guia', 'si', 'Un minuto en un mapa de práctica')}${puedeAssets() ? ir('assets', 'Assets', 'assets', 'si', 'Muestrario de piezas, terrenos, puertos y cartas') : ''}</nav></section></div>`;
+        <nav class="rincones" aria-label="Tu cuenta y ayuda">${ir('perfil', 'Perfil')}${ir('historial', 'Historial')}${ir('coleccion', 'Colección', 'cuenta', 'coleccion', '', vestibulo.nuevos, 'Objetos nuevos')}${ir('tienda', 'Tienda', 'cuenta', 'tienda', '', miCuenta.yo && !miCuenta.yo.sincofres && miCuenta.yo.cofres)}${ir('amigos', 'Amigos')}${ir('tutorial', 'Tutorial', 'guia', 'si', 'Un minuto en un mapa de práctica')}${puedeAssets() ? ir('assets', 'Assets', 'assets', 'si', 'Muestrario de piezas, terrenos, puertos y cartas') : ''}</nav></section></div>`;
   }
   function htmlMenu() {
     if (menu === 'casa') return htmlCasa();

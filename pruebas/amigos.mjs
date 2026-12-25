@@ -38,6 +38,7 @@ try {
   const crear = async (usuario, x = {}) => (await api('alta', { alta: (await api('invitar', { usuario }, A)).alta, clave, nombre: usuario[0].toUpperCase() + usuario.slice(1), ...x })).token;
   const [ana, beto, caro, dani] = [await crear('ana'), await crear('beto'), await crear('caro', { acepto: true }), await crear('dani')];
   let r;
+  for (const [quien, t] of [['un jugador', ana], ['un administrador', A]]) { const y = (await api('yo', {}, t)).yo; r = await api('cofre', {}, t); const l = (await api('avisos', {}, t)).lista; ok(`cofres cerrados: ${quien} no los abre, y los conserva`, r.s === 409 && y.sincofres && y.cofres === 1 && (await api('yo', {}, t)).yo.cofres === 1 && !l.some(a => a.tipo === 'cofre'), [r, y.cofres]); }
   // Términos
   r = await api('yo', {}, ana); ok('términos sin aceptar', r.yo.terminos === false, r.yo);
   r = await api('yo', {}, caro); ok('aceptados al crear la cuenta', r.yo.terminos === true, r.yo);

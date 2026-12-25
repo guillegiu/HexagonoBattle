@@ -47,6 +47,7 @@ El sorteo, los precios y los saldos los decide el servidor. El navegador solo mu
 
 - En la espera de una sala, el lugar se guarda 45 segundos.
 - En plena partida, quien se va o se corta conserva su lugar y figura desconectado. En sus turnos se lo espera 20 segundos y después pasan solos. Si llevaba la partida, sigue otra persona.
+- Los cofres están cerrados para todos: se juntan, pero no se abren. Se habilitan con `COFRES=abiertos` en las variables del servidor.
 - Lo que sale de un cofre figura como nuevo en la colección hasta que se mira su solapa (`objetos.visto`).
 - Al volver a la aplicación se le ofrece entrar de nuevo a la partida en curso, desde cualquier navegador con su cuenta.
 - Si no vuelve antes de que termine (o se van todos), pierde 100 de polvo (`PREMIOS.sala.abandono`), nunca debajo de cero, y le llega un aviso. Contra bots no se pierde nada.

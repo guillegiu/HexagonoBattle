@@ -141,17 +141,19 @@ const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || 
 const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: cambiaDia(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u) });
+const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: cambiaDia(), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u) });
 
 // ---- Cofre gratis: uno por día, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
 const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), cambiaDia = () => (diaDe() + 1) * DIA + HUSO;
+// Por ahora nadie abre cofres, tampoco los administradores. Se siguen juntando, sin avisar. Para habilitarlos: COFRES=abiertos en las variables del servidor.
+const sinCofres = () => process.env.COFRES !== 'abiertos';
 function sumarCofres(id) {
   const { cofres, diacofre } = porId(id), dia = diaDe();
   if (diacofre >= dia) return cofres;
   const hay = Math.min(COFRE.guardados, cofres + (diacofre ? dia - diacofre : 1));
   junto(() => {
     q('UPDATE usuarios SET cofres = ?, diacofre = ? WHERE id = ?').run(hay, dia, id);
-    if (hay > cofres) { q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(id); social.avisar(id, 'cofre', { n: hay }); }
+    if (hay > cofres && !sinCofres()) { q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(id); social.avisar(id, 'cofre', { n: hay }); }
   });
   return hay;
 }
@@ -500,6 +502,7 @@ const PROPIOS = {
   },
   // Gasta uno de los guardados. Un administrador puede seguir abriendo, para probar.
   cofre(d, { u }) {
+    if (sinCofres()) falla(409, 'Por ahora los cofres no se pueden abrir. Los que juntes quedan guardados.');
     const salen = junto(() => {
       sumarCofres(u.id);
       const { sinleg } = porId(u.id);
@@ -624,7 +627,7 @@ export function atenderCuentas(req, res, { publico = false } = {}) {
     const token = (/^Bearer (.+)$/.exec(req.headers.authorization || '') || [])[1], u = cuentaDe(token);
     if (!u) falla(401, 'La sesión venció. Entrá de nuevo.');
     social.marcar(u.id);
-    if (que === 'avisos') sumarCofres(u.id);
+    if (que === 'avisos') { sumarCofres(u.id); if (sinCofres()) q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(u.id); }
     if (tiene(DE_ADMIN, que)) { if (u.rol !== 'admin') falla(403, 'Solo para administradores.'); return DE_ADMIN[que](d, { u }); }
     return PROPIOS[que](d, { u, token, ...con });
   })().then(r => responder(200, r), e => {

@@ -12,7 +12,7 @@ import { OBJETOS, RAREZAS, COFRE, BIENVENIDA, PREMIOS } from '../src/juego/catal
 const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-prueba-')), PUERTO = 5391;
 const esp = ms => new Promise(r => setTimeout(r, ms));
 let registro = '', mal = 0;
-const srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, GRACIA_ESPERA_MS: 900, GRACIA_MANDO_MS: 900, GRACIA_VACIA_MS: 2500 } });
+const srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, COFRES: 'abiertos', GRACIA_ESPERA_MS: 900, GRACIA_MANDO_MS: 900, GRACIA_VACIA_MS: 2500 } });
 srv.stdout.on('data', d => { registro += d; }); srv.stderr.on('data', d => { registro += d; });
 const ok = (nombre, si, x = '') => { if (!si) mal++; console.log(si ? 'bien' : 'MAL ', nombre, si ? '' : JSON.stringify(x).slice(0, 400)); };
 const api = async (que, d = {}, t = null, cab = {}) => { const r = await fetch(`http://127.0.0.1:${PUERTO}/api/${que}`, { method: 'POST', body: JSON.stringify(d), headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}), ...cab } }); return { s: r.status, ...await r.json() }; };
