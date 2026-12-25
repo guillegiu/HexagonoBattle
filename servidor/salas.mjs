@@ -56,7 +56,9 @@ function avisarSala(s) {
 // Color de un jugador: el que pide si está libre; si no, el de su imperio o el primero que quede.
 const colorLibre = (s, ws, pedido) => [pedido, COLOR_DE_CIV[ws.civ], ...Object.keys(COLORES)]
   .find(k => COLORES[k] && !s.miembros.some(x => x !== ws && x.color === k));
-const ajustarBots = s => { s.bots = Math.max(s.miembros.length < 2 ? 1 : 0, Math.min(MAX - s.miembros.length, s.bots)); };
+// La mesa es siempre de 4: hacen falta dos personas para empezar, y los bots completan lo que falta.
+const MIN = 2;
+const ajustarBots = s => { s.bots = MAX - Math.max(MIN, s.miembros.length); };
 
 // La partida sigue en juego mientras no llegó su resultado.
 const viva = s => s.enJuego && !!s.mesa;
@@ -210,8 +212,7 @@ function recibir(ws, m) {
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
       ws.jugador = nombreDe(ws) || 'Anfitrión';
       vestir(ws, m);
-      const sala = { piden: [], invitados: new Set(), negados: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: 2, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true };
-      if (Number.isInteger(m.bots)) { sala.bots = m.bots; ajustarBots(sala); }
+      const sala = { piden: [], invitados: new Set(), negados: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true };
       ws.color = colorLibre(sala, ws, m.color);
       salas.set(codigo, sala);
       ws.sala = sala;
@@ -291,12 +292,6 @@ function recibir(ws, m) {
       avisarSala(s);
       avisarLista();
       break;
-    case 'bots':
-      if (!soyAnfitrion || s.enJuego) return;
-      s.bots = Number(m.n) || 0;
-      ajustarBots(s);
-      avisarSala(s);
-      break;
     // Opciones de la partida: las cambia solo el anfitrión y las ven todos antes de empezar.
     case 'opciones':
       if (!soyAnfitrion || s.enJuego) return;
@@ -311,6 +306,7 @@ function recibir(ws, m) {
       break;
     case 'iniciar':
       if (!soyAnfitrion || s.enJuego) return;
+      if (presentes(s).length < MIN) return enviar(ws, { t: 'error', texto: 'Hace falta al menos otra persona conectada para empezar.' });
       // Quien está sin conexión no entra a la partida.
       for (const x of s.miembros.filter(y => y.ausente)) salir(x);
       negarTodos(s, 'La partida empezó sin vos.');

@@ -236,7 +236,8 @@ export function crearUI(h) {
   let aLaVista = null, llega = null;
   const susCartas = p => (aLaVista !== null && p.id === YO && e.fase !== 'fin' ? p.cartas.slice(0, aLaVista) : p.cartas);
   const susPuntos = (id, ocultos = true) => { const p = e.jugadores[id]; return puntos(e, id, ocultos) - (ocultos ? p.cartas.filter(c => c.tipo === 'monumento').length - susCartas(p).filter(c => c.tipo === 'monumento').length : 0); };
-  let enInicio = true, civElegida = 'egipto', rivales = 3;
+  let enInicio = true, civElegida = 'egipto';
+  const rivales = 3; // contra bots la mesa es siempre de 4
   // elegirRecurso: carta que espera que se elijan materiales ({ tipo: 'invento' | 'monopolio', sel: [] }).
   let comercio = null, ayuda = false, elegirRecurso = null, aviso = '';
   let manoPrevia = {};
@@ -360,7 +361,7 @@ export function crearUI(h) {
   let miNombre = '';
   // Ventana abierta en "Con amigos" (null, 'crear', 'buscar' o, dentro de una sala propia, 'sumar') y lo elegido para la sala nueva.
   let ventanaSala = null;
-  const nuevaSala = { bots: 1, privada: false, aprobar: true };
+  const nuevaSala = { privada: false, aprobar: true };
   // Código de la sala a la que lleva un enlace de invitación (?sala=1234), o null.
   let salaInvitada = (new URLSearchParams(location.search).get('sala') || '').match(/^\d{4}$/)?.[0] || null;
   const olvidarInvitacion = () => { if (salaInvitada) { salaInvitada = null; history.replaceState(null, '', location.pathname); } };
@@ -567,7 +568,7 @@ export function crearUI(h) {
     if (!b || b.disabled) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (a !== 'carta') aviso = '';
-    if (['civ', 'rivales', 'info', 'ayuda', 'cerrar', 'comercio', 'desc', 'construir', 'minimizar', 'bono', 'salirpartida'].includes(a)) sonido.clic();
+    if (['civ', 'info', 'ayuda', 'cerrar', 'comercio', 'desc', 'construir', 'minimizar', 'bono', 'salirpartida'].includes(a)) sonido.clic();
     if ((a === 'civ' || a === 'civsala') && civCerrada(v)) return;
     if (a === 'assets' && v === 'si' && !puedeAssets()) return;
     // Sin haber entrado no se juega: solo responde la pantalla de acceso y el sonido.
@@ -579,7 +580,6 @@ export function crearUI(h) {
     else if (a === 'dispver') { as.disp = v; sonido.clic(); panelMin = false; pintarDemo(); pintarCapa(); }
     else if (a === 'disp') { disp = v; guardado('imperios-panel', v); sonido.clic(); panelMin = false; if (demo) pintarDemo(); else { ponerPantalla(); pintarPanel(); } pintarCapa(); }
     else if (a === 'civ') { if ($('minombre')) leerNombre(); civElegida = v; sonido.muestra(v); pintarCapa(); }
-    else if (a === 'rivales') { rivales = Number(v); pintarCapa(); }
     else if (a === 'opmeta' || a === 'opseg' || a === 'oplogro' || a === 'opclasica') cambiarOpcion(a, v);
     else if (a === 'nada') return;
     else if (a === 'costos') { costos = !costos; gestosAbierto = utiles = false; if (!chica.matches) guardado('imperios-costos', costos ? 'si' : 'no'); sonido.clic(); repintar(); $('panel').querySelector(':is(.esquina, .utiles) [data-a=costos]').focus({ preventScroll: true }); }
@@ -626,7 +626,6 @@ export function crearUI(h) {
       if (v === 'salas') h.salas('abrir');
       pintarCapa();
     } else if (a === 'salaventana') { sonido.clic(); if ($('minombre')) leerNombre(); avisoSala = ''; avisoReglas = ''; ventanaSala = v || null; if (v === 'sumar') vestibulo.sumar(); pintarCapa(); }
-    else if (a === 'salabots') { sonido.clic(); nuevaSala.bots = Number(v); pintarCapa(); }
     else if (a === 'salapriv') { sonido.clic(); if (lobby.sala) h.salas('privada', { si: !lobby.sala.privada }); else { nuevaSala.privada = !nuevaSala.privada; pintarCapa(); } }
     else if (a === 'salaaprobar') { sonido.clic(); if (lobby.sala) h.salas('aprobar', { si: !lobby.sala.aprobar }); else { nuevaSala.aprobar = !nuevaSala.aprobar; pintarCapa(); } }
     else if (a === 'admitir') { sonido.clic(); const [asiento, si] = v.split(':'); h.salas('admitir', { asiento: Number(asiento), si: si === 'si' }); }
@@ -639,14 +638,13 @@ export function crearUI(h) {
       pintarCapa();
     }
     else if (a === 'compartir') { sonido.clic(); try { await navigator.share({ title: 'Hexarium', text: `Te invito a jugar a Hexarium. El código de la sala es ${lobby.sala.codigo}.`, url: enlaceSala(lobby.sala.codigo) }); } catch { /* se arrepintió */ } }
-    else if (a === 'crearsala') { avisoSala = ''; sonido.clic(); h.salas('crear', { jugador: leerNombre(), sala: $('nombresala') ? $('nombresala').value.trim() : '', bots: nuevaSala.bots, privada: nuevaSala.privada, civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si, aprobar: nuevaSala.aprobar }); }
+    else if (a === 'crearsala') { avisoSala = ''; sonido.clic(); h.salas('crear', { jugador: leerNombre(), sala: $('nombresala') ? $('nombresala').value.trim() : '', privada: nuevaSala.privada, civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si, aprobar: nuevaSala.aprobar }); }
     else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor(), skins: misSkins() }); }
     else if (a === 'volversala') { sonido.clic(); avisoSala = ''; h.volver(); }
     else if (a === 'dejarsala') { sonido.clic(); h.dejar(); }
     else if (a === 'cortarespera') { sonido.clic(); h.nueva(); }
     else if (a === 'salirsala') { ventanaSala = null; h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
     else if (a === 'civsala') { sonido.muestra(v); h.salas('civ', { civ: v }); }
-    else if (a === 'botsala') { if (ventanaSala) { ventanaSala = null; pintarCapa(); } h.salas('bots', { n: Number(v) }); }
     else if (a === 'iniciarsala') h.salas('iniciar', {});
     else if (a === 'repisa') { repisaMin = !repisaMin; repisaVista = firmaRepisa; sonido.clic(); if (demo) pintarDemo(); else pintarPanel(); }
     else if (a === 'ofertamin' || a === 'ofertaver') { ofertaMin = a === 'ofertamin'; sonido.clic(); pintarPanel(); pintarCapa(); }
@@ -1677,9 +1675,7 @@ export function crearUI(h) {
     if (menu === 'salas') return lobby.sala ? htmlSala() : htmlSalas();
     const mesa = htmlMesa([
       { civ: civElegida, rostro: skins && skins.retrato ? `r:${skins.retrato}` : null, nombre: 'Vos', nota: CIVS[civElegida].nombre, color: COLORES[miColor()].color, clase: 'yo' },
-      ...[0, 1].map(i => ({ nombre: `Bot ${i + 1}`, nota: 'al azar', marca: BOT, clase: 'bot' })),
-      rivales === 3 ? { nombre: 'Bot 3', nota: 'quitar', marca: BOT, clase: 'bot', accion: 'rivales', v: 2, titulo: 'Sacar este bot de la partida' }
-        : { nombre: 'Libre', nota: 'sumar bot', marca: MAS, clase: 'libre', accion: 'rivales', v: 3, titulo: 'Sumar un tercer bot' },
+      ...Array.from({ length: rivales }, (_, i) => ({ nombre: `Bot ${i + 1}`, nota: 'al azar', marca: BOT, clase: 'bot' })),
     ]);
     return htmlPortada({
       accion: 'civ', civ: civElegida, color: miColor(),
@@ -1725,9 +1721,8 @@ export function crearUI(h) {
           <div class="dosen"><div><h3>Puntos para ganar</h3>${elige('opmeta', Array.from({ length: META_MAX - META_MIN + 1 }, (_, i) => META_MIN + i), op.meta)}</div>
           <div><h3>Segundos por turno</h3>${elige('opseg', SEGUNDOS, op.segundos)}</div></div>
           <div><h3>Logros en juego<span>2 puntos cada uno</span></h3><div class="tanda">${LOGROS.map(k => `<button class="${op.logros.includes(k) ? 'on' : ''}" aria-pressed="${op.logros.includes(k)}" data-a="oplogro" data-v="${k}">${BONOS[k].nombre}</button>`).join('')}</div>${avisoReglas ? `<p class="notapaso alerta" role="status">${avisoReglas}</p>` : ''}</div>
-          <div><h3>Bots para completar la mesa<span>se pueden cambiar en la sala</span></h3>${elige('salabots', [0, 1, 2, 3], nuevaSala.bots, n => n || 'Ninguno')}</div>
           <div class="reglasala"><h3>Cómo es la sala</h3>${reglasSala({ ...nuevaSala, impone: impone.si })}</div>`,
-        pie: '<p>El imperio y el color los elegís adentro, mientras esperan.</p><div><button class="avanzar" data-a="crearsala">Crear la sala</button></div>' });
+        pie: '<p>Se juega de a 4: hacen falta al menos 2 personas y los bots completan la mesa.</p><div><button class="avanzar" data-a="crearsala">Crear la sala</button></div>' });
     }
     if (ventanaSala === 'buscar') {
       const l = [...lobby.salas].sort((a, b) => abierta(b) - abierta(a));
@@ -1761,19 +1756,18 @@ export function crearUI(h) {
     const s = lobby.sala;
     const soyAnfitrion = s.anfitrion === lobby.tu;
     const yo = s.jugadores.find(j => j.asiento === lobby.tu), otros = s.jugadores.filter(j => j.asiento !== lobby.tu);
-    const minBots = s.jugadores.length < 2 ? 1 : 0, total = s.jugadores.length + s.bots;
+    const listos = s.jugadores.filter(j => !j.ausente).length >= 2, n = s.jugadores.length;
     const lugares = s.jugadores.map(j => ({ civ: j.civ, rostro: j.retrato ? `r:${j.retrato}` : null, color: colorDe(j), nombre: j.asiento === lobby.tu ? `${j.nombre} (vos)` : j.nombre, nota: j.ausente ? 'sin conexión' : j.asiento === s.anfitrion ? 'anfitrión' : CIVS[j.civ].nombre, marca: j.asiento === s.anfitrion ? CORONA : '', clase: `${j.asiento === lobby.tu ? 'yo' : ''}${j.ausente ? ' ausente' : ''}`, ...(miCuenta.yo && j.usuario && j.asiento !== lobby.tu ? { accion: 'cuenta', v: `ver:${j.usuario}`, titulo: `Ver el perfil de ${j.nombre}` } : {}) }));
-    for (let i = 0; i < s.bots; i++) {
-      const saca = soyAnfitrion && s.bots > minBots;
-      lugares.push({ nombre: `Bot ${i + 1}`, nota: saca ? 'quitar' : 'al azar', marca: BOT, clase: 'bot', ...(saca ? { accion: 'botsala', v: s.bots - 1, titulo: 'Sacar un bot y dejar el lugar libre' } : {}) });
-    }
-    while (lugares.length < 4) lugares.push({ nombre: 'Libre', nota: soyAnfitrion ? 'sumar' : 'esperando', marca: soyAnfitrion ? MAS : '', clase: 'libre', ...(soyAnfitrion ? { accion: 'salaventana', v: 'sumar', titulo: 'Sumar un amigo o un bot en este lugar' } : {}) });
+    // Falta la segunda persona: su lugar queda libre. Los demás los tienen los bots, y cada amigo que llega ocupa uno.
+    const suma = soyAnfitrion ? { accion: 'salaventana', v: 'sumar' } : {};
+    if (n < 2) lugares.push({ nombre: 'Falta uno', nota: soyAnfitrion ? 'invitar' : 'esperando', marca: soyAnfitrion ? MAS : '', clase: 'libre', ...suma, titulo: 'Invitar a alguien a este lugar' });
+    for (let i = 0; i < s.bots; i++) lugares.push({ nombre: `Bot ${i + 1}`, nota: soyAnfitrion ? 'invitar' : 'al azar', marca: BOT, clase: 'bot', ...suma, titulo: soyAnfitrion ? 'Invitar a alguien en lugar de este bot' : '' });
     const piden = soyAnfitrion ? s.piden || [] : [], repite = yo && otros.some(j => j.civ === yo.civ);
     return htmlPortada({
       accion: 'civsala', civ: yo ? yo.civ : civElegida, gente: s.jugadores,
       color: yo && COLORES[yo.color] ? yo.color : miColor(), coloresTomados: otros.map(j => j.color),
       nota: repite ? 'Hay más de uno con este imperio: los distingue el color.' : 'Pueden repetir imperio. El color es de uno solo.',
-      estandarte: `${piden.length ? `<section class="pedidos" role="status"><h3>${piden.length === 1 ? 'Alguien quiere entrar' : 'Quieren entrar'}</h3><ul>${piden.map(vestibulo.pedido).join('')}</ul></section>` : ''}<section><h3>${s.nombre}<span>${total} en la mesa</span></h3>${htmlMesa(lugares)}</section>
+      estandarte: `${piden.length ? `<section class="pedidos" role="status"><h3>${piden.length === 1 ? 'Alguien quiere entrar' : 'Quieren entrar'}</h3><ul>${piden.map(vestibulo.pedido).join('')}</ul></section>` : ''}<section><h3>${s.nombre}<span>${n === 1 ? '1 persona' : `${n} personas`}${s.bots ? `, ${s.bots === 1 ? '1 bot' : `${s.bots} bots`}` : ''}</span></h3>${htmlMesa(lugares)}</section>
         <section class="pase"><div class="cifras4" role="img" aria-label="Código de la sala: ${[...s.codigo].join(' ')}">${[...s.codigo].map(x => `<i>${x}</i>`).join('')}</div>
           <div class="pasetexto"><h3>Invitá a tus amigos</h3><p>${enInternet ? 'Con el enlace o con este código llegan a la sala.' : 'Con el enlace o con este código llegan a la sala. Tienen que estar en tu misma red.'}</p></div>
           <input class="oculto" readonly tabindex="-1" value="${enlaceSala(s.codigo)}" aria-label="Enlace de la sala">
@@ -1781,7 +1775,7 @@ export function crearUI(h) {
         ${soyAnfitrion ? `<section class="reglasala"><h3>Cómo es la sala</h3>${reglasSala(s)}</section>` : s.privada ? '<p class="tenue">Es una sala privada: no aparece en la lista.</p>' : ''}
         ${avisoSala ? `<p class="avisosala" role="status">${avisoSala}</p>` : ''}
         ${htmlOpciones(opcionesDe(s.op), soyAnfitrion, true)}${htmlSkins()}`,
-      pie: `${soyAnfitrion ? '<button class="avanzar grande" data-a="iniciarsala">Empezar partida</button>' : '<p class="aguarda"><i class="ruedita"></i>Esperando al anfitrión</p>'}<button class="enlace" data-a="salirsala">Salir de la sala</button>`,
+      pie: `${soyAnfitrion ? `${listos ? '' : '<p class="faltagente" role="status">Falta al menos otra persona para empezar.</p>'}<button class="avanzar grande" data-a="iniciarsala" ${listos ? '' : 'disabled'}>Empezar partida</button>` : '<p class="aguarda"><i class="ruedita"></i>Esperando al anfitrión</p>'}<button class="enlace" data-a="salirsala">Salir de la sala</button>`,
     }) + (ventanaSala === 'sumar' ? vestibulo.htmlSumar() : '');
   }
 

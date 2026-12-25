@@ -459,16 +459,15 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (!avisos.length) return '<section class="espera"><h3>Sin avisos</h3><p>Acá vas a ver las solicitudes de amistad, las invitaciones a jugar y las novedades de tus objetos.</p></section>';
     return `<ul class="listavisos">${avisos.map(a => `<li class="${a.visto ? '' : 'nuevo'}">${caraAviso(a)}<div><p>${textoAviso(a)}</p><small>${a.visto ? '' : '<b>Nuevo</b> '}<time datetime="${new Date(a.cuando).toISOString()}">${hace(a.cuando)}</time></small></div><span class="hace">${botonesAviso(a)}</span></li>`).join('')}</ul>`;
   }
-  // Sumar a la mesa: un bot, un amigo o alguien que se busca.
+  // Sumar a la mesa: un amigo o alguien que se busca. Los bots ya completan los lugares.
   function htmlSumar() {
     const s = sala(); if (!s) return '';
-    const llena = s.dentro.length + s.bots >= 4, l = amigos ? amigos.amigos : null, fila = (j, dice) => persona(j, dice, j.usuario === cuenta.yo.usuario ? '' : botonInvitar(j.usuario));
+    const l = amigos ? amigos.amigos : null, fila = (j, dice) => persona(j, dice, j.usuario === cuenta.yo.usuario ? '' : botonInvitar(j.usuario));
     return ventana({ id: 'sumar', titulo: 'Sumar a la mesa', clase: 'chica', cerrar: ['salaventana', ''],
       arriba: `<form class="buscador" data-forma="hallar"><input id="mbusca" name="texto" maxlength="20" autocomplete="off" placeholder="Nombre o usuario" aria-label="Buscar por nombre o usuario"><button type="submit" class="avanzar">Buscar</button></form>`,
       cuerpo: `${mensajes()}${hallados ? `<section><h3>Encontrados</h3>${hallados.lista.length ? `<ul class="personas">${hallados.lista.map(j => fila(j, `<small>${j.usuario === cuenta.yo.usuario ? 'Sos vos' : esc(j.usuario)}</small>`)).join('')}</ul>` : '<p>No hay nadie con ese nombre.</p>'}</section>` : ''}
         <section><h3>Tus amigos</h3>${!l ? '<div class="espera"><div class="ruedita"></div></div>' : l.length ? `<ul class="personas">${l.map(j => fila(j, punto(j.estado))).join('')}</ul>` : '<p>Todavía no tenés amigos agregados. Buscá a alguien por su nombre.</p>'}</section>
-        <p class="nota">A quien invites le llega un aviso y entra sin pedir permiso.${llena && s.bots ? ' Si la mesa está completa, ocupa el lugar de un bot.' : ''}</p>`,
-      pie: llena ? '' : `<p>¿No viene nadie más?</p><div><button data-a="botsala" data-v="${s.bots + 1}">Sumar un bot</button></div>` });
+        <p class="nota">A quien invites le llega un aviso y entra sin pedir permiso.${s.bots && s.dentro.length > 1 ? ' Ocupa el lugar de un bot.' : ''}</p>` });
   }
   // ---- Términos
   function htmlTerminos() {

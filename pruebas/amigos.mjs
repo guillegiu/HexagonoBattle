@@ -65,12 +65,15 @@ try {
 
   // Salas: pedir permiso
   const h = await ws(ana), b = await ws(beto), c = await ws(caro), d = await ws(dani), sala = w => w.ult('sala')?.sala;
-  h.en({ t: 'crear', nombre: 'De Ana', civ: 'maya', color: 'rojo', bots: 3, impone: true }); await esp(80); const codigo = sala(h).codigo;
+  h.en({ t: 'crear', nombre: 'De Ana', civ: 'maya', color: 'rojo', bots: 0, impone: true }); await esp(80); const codigo = sala(h).codigo;
+  ok('sola, la mesa espera a otra persona y a dos bots', sala(h).bots === 2, sala(h));
+  h.en({ t: 'iniciar' }); await esp(50); ok('una persona sola no puede empezar', !h.ult('iniciar') && /otra persona/.test(h.ult('error')?.texto), h.m);
   b.en({ t: 'unirse', codigo, civ: 'maya', color: 'rojo' }); await esp(80);
   ok('entrar espera el permiso', b.ult('pidiendo')?.nombre === 'De Ana' && !b.ult('sala') && sala(h).jugadores.length === 1, b.m);
   ok('el anfitrión ve quién es', sala(h).piden[0].usuario === 'beto' && sala(h).piden[0].partidas === 0 && !('id' in sala(h).piden[0]), sala(h).piden);
   b.en({ t: 'admitir', asiento: sala(h).piden[0].asiento, si: true }); await esp(50); ok('no se acepta a sí mismo', !b.ult('sala'));
   h.en({ t: 'admitir', asiento: sala(h).piden[0].asiento, si: true }); await esp(80);
+  ok('dos personas: dos bots, y no se pueden sacar', sala(h).bots === 2); h.en({ t: 'bots', n: 0 }); await esp(40); ok('siempre de 4', sala(h).bots === 2);
   ok('aceptado: adentro', sala(b)?.jugadores.length === 2 && !sala(h).piden.length && sala(b).impone === true, b.m);
   ok('mismo imperio, distinto color', sala(h).jugadores.every(j => j.civ === 'maya') && sala(h).jugadores[0].color === 'rojo' && sala(h).jugadores[1].color !== 'rojo', sala(h).jugadores);
   ok('los pedidos los ve solo el anfitrión', !('piden' in sala(b)) && !('invitados' in sala(b)), sala(b));
@@ -82,7 +85,7 @@ try {
   h.en({ t: 'invitar', usuario: 'caro' }); h.en({ t: 'invitar', usuario: 'nadie' }); await esp(80);
   l = await avisos(caro); ok('invitación con su aviso, al instante', l[0].tipo === 'sala' && l[0].codigo === codigo && l[0].vale && l[0].de.usuario === 'ana' && !!c.ult('aviso') && sala(h).invitados.join() === 'caro', l);
   r = await api('amigos', {}, ana); ok('se ve dónde está cada amigo', r.amigos.find(x => x.usuario === 'beto').estado === 'sala' && r.amigos.find(x => x.usuario === 'caro').estado === 'linea', r.amigos);
-  c.en({ t: 'unirse', codigo, civ: 'maya' }); await esp(80); ok('el invitado entra sin esperar', sala(c)?.jugadores.length === 3, c.m);
+  c.en({ t: 'unirse', codigo, civ: 'maya' }); await esp(80); ok('el invitado entra sin esperar', sala(c)?.jugadores.length === 3 && sala(h).bots === 1, c.m);
   d.en({ t: 'unirse', codigo }); h.en({ t: 'invitar', usuario: 'dani' }); await esp(60); d.en({ t: 'unirse', codigo }); await esp(80); ok('invitar levanta el rechazo', sala(d)?.jugadores.length === 4 && sala(h).bots === 0, d.m);
   ok('cuatro del mismo imperio pueden, y los colores no se repiten', new Set(sala(h).jugadores.map(j => j.color)).size === 4, sala(h).jugadores);
   ok('sala llena: la invitación ya no vale', !(await avisos(caro))[0].vale);
@@ -90,13 +93,14 @@ try {
   d.en({ t: 'salir' }); h.en({ t: 'aprobar', si: true }); await esp(50);
   h.en({ t: 'iniciar' }); await esp(60); r = await api('amigos', {}, beto); ok('en partida', r.amigos.find(x => x.usuario === 'ana').estado === 'partida', r.amigos);
   const e = crearPartida({ humanos: b.ult('iniciar').humanos, bots: b.ult('iniciar').bots, opciones: b.ult('iniciar').op });
+  ok('la partida es de 4', e.jugadores.length === 4, e.jugadores.length);
   ok('la partida arranca con imperios repetidos y colores distintos', e.jugadores.filter(j => j.civ === 'maya').length >= 2 && new Set(e.jugadores.map(j => j.color)).size === e.jugadores.length, e.jugadores.map(j => [j.civ, j.color]));
   // Quien espera y se va, o la sala que se cierra
   const g = await ws(dani), h2 = await ws(A); h2.en({ t: 'crear' }); await esp(60); const otra = sala(h2).codigo;
   g.en({ t: 'unirse', codigo: otra }); await esp(50); g.en({ t: 'salir' }); await esp(50); ok('retira su pedido', !sala(h2).piden.length);
   g.en({ t: 'unirse', codigo: otra }); await esp(50); g.close(); await esp(60); ok('si se corta, el pedido se va', !sala(h2).piden.length);
-  const g2 = await ws(dani); g2.en({ t: 'unirse', codigo: otra }); await esp(50); h2.en({ t: 'iniciar' }); await esp(60); ok('si empieza la partida, se le avisa', /empezó/.test(g2.ult('negado')?.texto), g2.m);
-  for (const w of [h, b, c, d, h2, g2]) w.close();
+  const g2 = await ws(dani); g2.en({ t: 'unirse', codigo: otra }); await esp(50); const b2 = await ws(beto); h2.en({ t: 'aprobar', si: false }); await esp(40); b2.en({ t: 'unirse', codigo: otra }); await esp(50); h2.en({ t: 'iniciar' }); await esp(60); ok('si empieza la partida, se le avisa', /empezó/.test(g2.ult('negado')?.texto), g2.m);
+  for (const w of [h, b, c, d, h2, g2, b2]) w.close();
 
   // Objetos retirados
   const O = 'ficha:roma', precio = OBJETOS[O].precio, rep = RAREZAS[OBJETOS[O].rareza].repetido;

@@ -587,7 +587,7 @@ function salas(que, dato) {
   if (!red) return;
   // Retira el pedido para entrar a una sala, sin perder el lugar guardado en otra.
   if (que === 'retirar') { red.enviar({ t: 'salir' }); ui.sala({ pidiendo: null }); return; }
-  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins, impone: dato.impone, bots: dato.bots, privada: dato.privada, aprobar: dato.aprobar });
+  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins, impone: dato.impone, privada: dato.privada, aprobar: dato.aprobar });
   else if (que === 'unirse') red.enviar({ t: 'unirse', codigo: dato.codigo, jugador: dato.jugador, civ: dato.civ, color: dato.color, skins: dato.skins });
   else red.enviar({ t: que, ...dato });
 }

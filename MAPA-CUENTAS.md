@@ -20,6 +20,7 @@ Rama `cuentas`. La rama `libre` es el juego de siempre, sin cuentas, para probar
 | Foto de perfil en grande, la propia y la de otros | Hecho | `htmlFoto` en `src/cuenta.js` |
 | Salas: crear y buscar en una ventana, privadas, código | Hecho | `src/ui.js`, `servidor/salas.mjs` |
 | Salas: el anfitrión acepta o rechaza a quien pide entrar, invita amigos, y elige si todos ven sus mismas skins | Hecho | `servidor/salas.mjs`, `src/ui.js` (`htmlSala`) |
+| La mesa es siempre de 4. Contra bots, tres bots. En una sala, de 2 a 4 personas y los bots completan | Hecho | `servidor/salas.mjs` (`ajustarBots`), `src/ui.js` |
 | Varios jugadores con el mismo imperio. El color nunca se repite | Hecho | `servidor/salas.mjs` |
 | Amigos y avisos: solicitudes, estado de cada amigo, campana con contador y cartel al llegar | Hecho | `servidor/social.mjs`, `src/cuenta.js`, `src/social.css` |
 | Términos y condiciones: se aceptan al crear la cuenta, y quien ya tenía una los acepta al entrar | Hecho. Es un borrador en palabras simples: falta que lo revise un abogado | `src/juego/terminos.js` |
