@@ -53,7 +53,7 @@ El sorteo, los precios y los saldos los decide el servidor. El navegador solo mu
 - Si no vuelve antes de que termine (o se van todos), pierde 100 de polvo (`PREMIOS.sala.abandono`), nunca debajo de cero, y le llega un aviso. Contra bots no se pierde nada.
 - La partida corre en el navegador del anfitrión. Si se corta, los demás esperan 60 segundos y después la lleva otro.
 - Si se cortan todos, la sala espera 5 minutos.
-- Si el servidor se reinicia (por ejemplo, al publicar), las salas abiertas se pierden: no se guardan en disco.
+- Si el servidor se reinicia (por ejemplo, al publicar), las salas siguen: se guardan en la base a cada segundo si cambiaron y se recuperan al arrancar. Cada navegador vuelve solo. Durante los primeros 20 segundos nadie figura ausente, y a quien se le cortó por el reinicio no se le cobra si la partida queda sin nadie. Si el servidor estuvo apagado más de 30 minutos, ya no se retoman. Lo prueba `pruebas/reinicio.mjs`.
 
 ## Railway, antes de publicar las cuentas
 

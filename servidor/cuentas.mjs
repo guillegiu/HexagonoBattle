@@ -62,8 +62,10 @@ const TABLAS = `
   CREATE TABLE IF NOT EXISTS apagados (objeto TEXT PRIMARY KEY, cuando INTEGER NOT NULL, usuario INTEGER REFERENCES usuarios(id) ON DELETE SET NULL);
   CREATE TABLE IF NOT EXISTS vinculos (via TEXT NOT NULL, sub TEXT NOT NULL, usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, cuando INTEGER NOT NULL, PRIMARY KEY (via, sub), UNIQUE (usuario, via));
   CREATE TABLE IF NOT EXISTS enlaces (huella TEXT PRIMARY KEY, correo TEXT NOT NULL, usuario INTEGER REFERENCES usuarios(id) ON DELETE CASCADE, cuando INTEGER NOT NULL, usado INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE IF NOT EXISTS salas (codigo TEXT PRIMARY KEY, datos TEXT NOT NULL, cuando INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS retirados (objeto TEXT PRIMARY KEY, cuando INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS catalogo (objeto TEXT PRIMARY KEY, precio INTEGER NOT NULL, repetido INTEGER NOT NULL);${TABLAS_SOCIAL}`;
+// salas: las que están abiertas, para recuperarlas si el servidor se reinicia (ver salas.mjs).
 // retirados: objetos que ya no vuelven, salvo que un administrador los reponga. catalogo: lo último que costó cada uno, para poder devolverlo si se borra del código.
 // vinculos: con qué cuentas de afuera entra cada uno. enlaces: los que se mandaron por correo; con usuario, es para sumarle ese correo a su cuenta.
 // Cuentas en uso: con clave, con Google o Discord, o con una sesión abierta (la de administrador local no tiene ninguna de las dos).
@@ -103,6 +105,9 @@ export function abrirCuentas({ publico = false, carpeta = null } = {}) {
   revisarCatalogo();
   return true;
 }
+export function guardarSala(codigo, datos) { if (db) q('INSERT OR REPLACE INTO salas (codigo, datos, cuando) VALUES (?, ?, ?)').run(codigo, datos, Date.now()); }
+export function olvidarSala(codigo) { if (db) q('DELETE FROM salas WHERE codigo = ?').run(codigo); }
+export const salasGuardadas = () => (db ? q('SELECT codigo, datos, cuando FROM salas').all() : []);
 export function cerrarCuentas() { if (db) { hechas.clear(); db.close(); db = null; } }
 
 const nuevaAlta = id => { const t = ficha(); q('UPDATE usuarios SET alta = ?, altavence = ? WHERE id = ?').run(huella(t), Date.now() + DURA_ALTA, id); return t; };

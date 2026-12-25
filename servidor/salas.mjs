@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { parseEnv } from 'node:util';
 import { opcionesDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
-import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, castigarMesa, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe } from './cuentas.mjs';
+import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, castigarMesa, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe, guardarSala, olvidarSala, salasGuardadas } from './cuentas.mjs';
 import { civLibre } from '../src/juego/catalogo.js';
 
 const CIVS = Object.keys(IMPERIOS);
@@ -22,6 +22,7 @@ const OCIO = Number(process.env.OCIO_MS) || 10 * 60 * 1000; // sin partida y sin
 // figura desconectado, y sus turnos pasan solos a los 20 segundos. Lo mismo si se fue porque quiso. Si se corta quien la lleva,
 // la partida espera un momento y después la toma otra persona.
 const GRACIA_ESPERA = Number(process.env.GRACIA_ESPERA_MS) || 45000, GRACIA_MANDO = Number(process.env.GRACIA_MANDO_MS) || 20000, GRACIA_VACIA = Number(process.env.GRACIA_VACIA_MS) || 5 * 60000;
+const GUARDA_VIEJA = Number(process.env.GUARDA_VIEJA_MS) || 30 * 60000; // si el servidor estuvo apagado más que esto, las salas ya no se retoman
 let publico = false; // en internet no se anuncian las direcciones de la red local
 
 const enviar = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -44,6 +45,7 @@ function avisarLista() {
 }
 
 function avisarSala(s) {
+  s.sucia = true;
   const sala = {
     codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, privada: s.privada, aprobar: s.aprobar,
     jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color, retrato: (m.skins && m.skins.retrato) || null, usuario: m.cuenta ? m.cuenta.usuario : null, ausente: !!m.ausente })),
@@ -65,7 +67,8 @@ const ajustarBots = s => { s.bots = MAX - Math.max(MIN, s.miembros.length); };
 const viva = s => s.enJuego && !!s.mesa;
 const presentes = s => s.miembros.filter(m => !m.ausente);
 // Quiénes están y quiénes no, para que el navegador que lleva la partida ponga o saque bots.
-const quienes = s => ({ presentes: presentes(s).map(m => m.asiento), fueron: s.miembros.filter(m => m.ausente && m.quiso).map(m => m.asiento) });
+// Recién reiniciado el servidor, los que se cortaron por eso cuentan como presentes: están volviendo.
+const quienes = s => ({ presentes: s.miembros.filter(m => !m.ausente || (s.tregua && s.cayeron.has(m.asiento))).map(m => m.asiento), fueron: s.miembros.filter(m => m.ausente && m.quiso).map(m => m.asiento) });
 const anfitrionDe = s => s.miembros.find(m => m.asiento === s.anfitrion);
 const marcarMesa = (s, asiento, si) => { const l = s.mesa && s.mesa.find(m => m.asiento === asiento); if (l) l.abandono = si; };
 // Quien pidió entrar y está esperando la respuesta. texto: por qué se le dice que no.
@@ -86,9 +89,12 @@ function entrar(s, ws, m) {
 }
 function cerrar(s) {
   negarTodos(s, 'La sala se cerró.');
+  // A quien se le cortó por un reinicio del servidor no se le cobra que la partida quede sin nadie.
+  for (const a of s.cayeron) marcarMesa(s, a, false);
   if (viva(s) && s.ultimo) try { castigarMesa({ clave: s.clave, mesa: s.mesa, sala: s.nombre }); } catch (err) { console.error('Abandono sin anotar:', err.message); }
   for (const m of s.miembros) { m.sala = null; enviar(m, { t: 'cerrada' }); }
   salas.delete(s.codigo);
+  olvidar(s);
 }
 // Otra persona pasa a llevar la partida, desde el último estado que mandó quien la llevaba.
 function pasarMando(s, a) {
@@ -163,6 +169,7 @@ function volver(ws, m) {
   ws.sala = s;
   s.miembros[s.miembros.indexOf(antes)] = ws;
   s.vacia = null;
+  s.cayeron.delete(ws.asiento);
   marcarMesa(s, ws.asiento, false);
   const manda = ws.asiento === s.anfitrion;
   avisarSala(s);
@@ -180,11 +187,48 @@ function vencerEsperas() {
   const ya = Date.now();
   for (const s of [...salas.values()]) {
     if (s.vacia && ya - s.vacia > (s.enJuego ? GRACIA_VACIA : GRACIA_ESPERA)) { cerrar(s); avisarLista(); continue; }
+    if (s.tregua && ya > s.tregua) {
+      s.tregua = 0;
+      if (s.enJuego) for (const m of s.miembros) if (m.ausente && s.cayeron.has(m.asiento) && m.asiento !== s.anfitrion) enviar(anfitrionDe(s), { t: 'salio', asiento: m.asiento });
+    }
     if (s.enJuego) {
       const otro = presentes(s)[0];
       if (s.espera && ya > s.espera && otro) { if (s.ultimo) pasarMando(s, otro); else cerrar(s); }
     } else for (const m of s.miembros.filter(x => x.ausente && ya - x.ausente > GRACIA_ESPERA)) salir(m);
   }
+}
+
+// ---- Reinicios del servidor (por ejemplo, al publicar). Las salas se guardan a cada segundo si cambiaron, sin esperar un aviso
+// de apagado, que puede no llegar. Al arrancar se recuperan con todos desconectados; cada navegador vuelve solo con su llave.
+const DE_SALA = ['codigo', 'nombre', 'anfitrion', 'bots', 'enJuego', 'op', 'impone', 'privada', 'aprobar', 'asientos', 'clave', 'mesa', 'ultimo'];
+const DE_MIEMBRO = ['asiento', 'jugador', 'civ', 'color', 'skins', 'llave', 'cuenta', 'ausente', 'quiso'];
+const tomar = (o, claves) => Object.fromEntries(claves.map(k => [k, o[k]]));
+function olvidar(s) { try { olvidarSala(s.codigo); } catch (err) { console.error('Sala sin borrar:', err.message); } }
+export function guardarSalas() {
+  for (const s of salas.values()) {
+    if (!s.sucia || (s.enJuego && !s.mesa)) continue;
+    s.sucia = false;
+    try { guardarSala(s.codigo, JSON.stringify({ ...tomar(s, DE_SALA), invitados: [...s.invitados], negados: [...s.negados], cayeron: [...s.cayeron], miembros: s.miembros.map(m => tomar(m, DE_MIEMBRO)) })); } catch (err) { console.error('Sala sin guardar:', err.message); }
+  }
+}
+export function recuperarSalas() {
+  const ya = Date.now();
+  let n = 0;
+  for (const f of salasGuardadas()) {
+    if (salas.has(f.codigo)) continue;
+    let d = null;
+    try { d = JSON.parse(f.datos); } catch { /* ilegible: se descarta */ }
+    if (!d || !Array.isArray(d.miembros) || !d.miembros.length || ya - f.cuando > GUARDA_VIEJA) { olvidar(f); continue; }
+    const s = { ...tomar(d, DE_SALA), piden: [], invitados: new Set(d.invitados), negados: new Set(d.negados), cayeron: new Set(d.cayeron), vacia: ya, tregua: ya + GRACIA_MANDO, espera: d.enJuego ? ya + GRACIA_MANDO : null, sucia: true };
+    s.miembros = d.miembros.map(m => {
+      if (!m.ausente) s.cayeron.add(m.asiento);
+      return { ...m, ausente: s.enJuego && m.ausente ? m.ausente : ya, readyState: 3, sala: s };
+    });
+    for (const m of s.miembros) { marcarMesa(s, m.asiento, true); nAsiento = Math.max(nAsiento, m.asiento); }
+    salas.set(s.codigo, s);
+    n++;
+  }
+  if (n) console.log(`Salas recuperadas: ${n}`);
 }
 
 // Lo que cada uno puede usar: lo libre y lo que tiene. Si su sesión se cerró estando en la sala, solo lo libre.
@@ -228,7 +272,7 @@ function recibir(ws, m) {
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
       ws.jugador = nombreDe(ws) || 'Anfitrión';
       vestir(ws, m);
-      const sala = { piden: [], invitados: new Set(), negados: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true };
+      const sala = { piden: [], invitados: new Set(), negados: new Set(), cayeron: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true };
       ws.color = colorLibre(sala, ws, m.color);
       salas.set(codigo, sala);
       ws.sala = sala;
@@ -272,6 +316,7 @@ function recibir(ws, m) {
     case 'skins':
       if (!s || s.enJuego) return;
       ws.skins = skinsPara(ws, m.skins);
+      s.sucia = true;
       break;
     // El anfitrión le dice que sí o que no a quien pidió entrar.
     case 'admitir': {
@@ -344,6 +389,7 @@ function recibir(ws, m) {
       s.asientos = s.miembros.map(x => x.asiento);
       s.clave = crypto.randomUUID();
       s.mesa = s.miembros.map(x => ({ asiento: x.asiento, usuario: x.cuenta ? x.cuenta.id : null, nombre: x.jugador, abandono: false }));
+      s.sucia = true;
       for (const x of s.miembros) {
         enviar(x, { t: 'iniciar', asientos: s.miembros.map(y => y.asiento), humanos: s.miembros.map(y => ({ nombre: y.jugador, civ: y.civ, color: y.color, skins: y.skins })), bots: s.bots, op: s.op });
       }
@@ -356,7 +402,7 @@ function recibir(ws, m) {
     case 'estado':
     case 'ev':
       if (!soyAnfitrion) return;
-      if (m.t === 'estado') s.ultimo = m.e;
+      if (m.t === 'estado') { s.ultimo = m.e; s.sucia = true; }
       for (const x of s.miembros) if (x !== ws) enviar(x, m);
       break;
     // Resultado final: lo manda el anfitrión, una vez por partida. Quién ocupaba cada lugar lo pone el servidor.
@@ -364,6 +410,7 @@ function recibir(ws, m) {
       if (!soyAnfitrion || !s.mesa) return;
       try { if (guardarPartida({ clave: s.clave, modo: 'sala', r: m.r, mesa: s.mesa, sala: s.nombre })) for (const x of s.miembros) if (x.cuenta) enviar(x, { t: 'premio' }); } catch (err) { console.error('Resultado sin guardar:', err.message); }
       s.mesa = null;
+      olvidar(s);
       break;
     case 'accion':
       if (!s || soyAnfitrion) return;
@@ -418,6 +465,7 @@ export function adjuntarSalas(httpServer, op = {}) {
     avisarLista();
   });
   setInterval(vencerEsperas, Math.min(3000, GRACIA_ESPERA / 4)).unref();
+  setInterval(guardarSalas, 1000).unref();
   // Latido: mantiene viva la conexión en redes de celular y suelta las que quedaron colgadas.
   setInterval(() => {
     for (const ws of conectados) {
@@ -439,7 +487,8 @@ function conTodo(server) {
     for (const k of ['RESEND_API_KEY', 'CORREO_DESDE', 'GOOGLE_CLIENT_ID', 'DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET']) if (hay[k] && !process.env[k]) process.env[k] = hay[k];
   } catch { /* sin archivo */ }
   abrirCuentas();
-  server.httpServer.on('close', cerrarCuentas);
+  recuperarSalas();
+  server.httpServer.on('close', () => { guardarSalas(); cerrarCuentas(); });
   server.middlewares.use((req, res, sigue) => { if (!atenderCuentas(req, res)) sigue(); });
 }
 
