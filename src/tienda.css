@@ -24,7 +24,7 @@
 .polvera.va .antes { animation: deshace 0.75s ease-in forwards; } .polvera.va .monton { animation: monta 0.6s 0.65s cubic-bezier(0.2, 1.4, 0.4, 1) both; } .polvera.va .monton:first-child { animation-delay: 0s; } .polvera.sale { opacity: 0; transition: opacity 0.35s; }
 @keyframes deshace { 40% { transform: scale(1.12); } to { transform: scale(0.05) rotate(200deg); opacity: 0; } } @keyframes monta { from { transform: scale(0.05); opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .polvera .antes { display: none; } .polvera .monton { opacity: 1; animation: none !important; } }
-.barracol { display: block; height: 9px; background: rgba(0, 0, 0, 0.45); } .barracol i { display: block; height: 100%; background: var(--oro); }
+
 .ganar .monto { color: var(--oro); }
 
 .objgrande { display: grid; place-items: center; border-radius: 4px; overflow: hidden; background: linear-gradient(color-mix(in oklab, var(--r) 60%, #3d2d18), #2c2012); border: 3px solid var(--r); } .objgrande > img { width: 100%; max-height: 40dvh; aspect-ratio: 264 / 190; object-fit: cover; object-position: 50% 20%; display: block; }

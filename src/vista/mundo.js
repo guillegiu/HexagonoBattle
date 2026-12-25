@@ -8,7 +8,6 @@ import { Dados } from './dados3d.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { TEMAS_DADO, crearDado } from './dadostema.js';
 import { crearConstruccion } from './construcciones.js';
-import { TALLAS, tallar } from './tallas.js';
 import { ESCALA, PUNTA_GRANDE, radioDe, azarFijo, baseCostera, puertaCiudad } from './despejar.js';
 import { crearCaminoNuevo, crearUnionNueva } from './caminos.js';
 import { ponerMar } from './mares.js';
@@ -1117,43 +1116,6 @@ export class Mundo {
       this.muestra.push({ id: civ, x, z, r: 1.3 });
     });
     this.encuadrar(-col * 1.65, col * 1.65, -filas * 1.35, filas * 1.35, true);
-  }
-
-  // Tamaños de pueblos y ciudades, uno al lado del otro: tres casillas de verdad con una ciudad, sus caminos y un pueblo.
-  galeriaTallas(civ) {
-    const { poner, cartel, hex } = this.mesaMuestra();
-    const ids = Object.keys(TALLAS), W = Math.sqrt(3), color = CIVS[civ].color;
-    // En una pantalla angosta van de a dos.
-    const col = this.cam.aspect < 1.2 ? 2 : 4, filas = ids.length / col, dx = 3.9, dz = 4.6;
-    ids.forEach((id, i) => {
-      const x = ((i % col) - (col - 1) / 2) * dx, z = (Math.floor(i / col) - (filas - 1) / 2) * dz - 0.25;
-      [['montana', -W / 2, -0.5, 8], ['pradera', W / 2, -0.5, 5], ['campos', 0, 1, 9]].forEach(([t, hx, hz, n]) => {
-        hex(TERRENOS[t].color, x + hx, z + hz, crearAdornos(t, Math.random));
-        const ficha = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 28), new THREE.MeshStandardMaterial({ color: 0xf6ecd2 }));
-        ficha.position.set(x + hx, ALTO + 0.02, z + hz + FICHA_Z);
-        const num = new THREE.Mesh(new THREE.CircleGeometry(0.25, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texturaNumero(n) }));
-        num.position.set(x + hx, ALTO + 0.042, z + hz + FICHA_Z);
-        this.tablero.add(ficha, num);
-      });
-      // La ciudad en la esquina que comparten las tres, y el pueblo a dos caminos.
-      const tramo = (ax, az, bx, bz, n1, n2) => {
-        const m = poner(crearCaminoNuevo(civ, color), x + (ax + bx) / 2, z + (az + bz) / 2);
-        m.rotation.y = -Math.atan2(bz - az, bx - ax);
-        m.userData.recortar(n1, n2);
-      };
-      tramo(0, 0, W / 2, 0.5, 2, 0);
-      tramo(W / 2, 0.5, W / 2, 1.5, 0, 1);
-      poner(crearUnionNueva(civ, color, [Math.atan2(-0.5, -W / 2), Math.PI / 2]), x + W / 2, z + 0.5);
-      tallar(poner(crearConstruccion(civ, 2, color), x, z), id, 2);
-      tallar(poner(crearConstruccion(civ, 1, color), x + W / 2, z + 1.5), id, 1);
-      cartel(TALLAS[id].corto || TALLAS[id].nombre, x, z + 2.45, 0.12, 2.2);
-      this.muestra.push({ id, x, z: z + 0.3, r: 1.9 });
-    });
-    this.encuadrar(-col * dx / 2 + 0.1, col * dx / 2 - 0.1, filas > 1 ? -filas * dz / 2 + 0.3 : -1, filas > 1 ? filas * dz / 2 : 1.6, true);
-  }
-  // Cambia el tamaño de las piezas de una partida de muestra ya armada.
-  probarTalla(id) {
-    for (const u of this.edificios.values()) tallar(u.obj, id, u.clave.endsWith(':2') ? 2 : 1);
   }
 
   // Acerca la vista a un punto del tablero, dejando lugar para el panel de abajo.

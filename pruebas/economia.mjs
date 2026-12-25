@@ -1,7 +1,7 @@
 // Revisa la economía del polvo de hexarium: que abrir cofres no dé ganancia, cuánto cuesta completar todo y qué tan seguido sale cada cosa.
 // Uso: node pruebas/economia.mjs
 
-import { OBJETOS, COFRE, RAREZAS, PREMIOS, sortearCofre } from '../src/juego/catalogo.js';
+import { OBJETOS, COFRE, RAREZAS, PREMIOS, sortearCofre, probabilidades, puedeApagar } from '../src/juego/catalogo.js';
 
 const N = 3000, total = Object.keys(OBJETOS).length, suma = l => l.reduce((a, b) => a + b, 0);
 const mediana = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
@@ -25,6 +25,15 @@ for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'caritas', 'retrato'
 revisar(vuelta < COFRE.precio * 0.75, `con todo repetido un cofre devuelve ${Math.round(vuelta)} de ${COFRE.precio}`);
 revisar(peorRacha <= COFRE.tope, `nunca pasan más de ${peorRacha} cofres sin legendario`);
 revisar(Object.values(OBJETOS).every(o => o.precio > RAREZAS[o.rareza].repetido * 3), 'lo que devuelve un repetido queda lejos del precio');
+
+// La probabilidad que muestra Control de mercado, contra cofres sorteados de verdad, con todo prendido y con cosas apagadas.
+for (const no of [new Set(), new Set(['mar:lava', 'civ:orcos', 'dado:lava', 'retrato:oveja', 'ficha:roma', 'bandidos:lobos'])]) {
+  const p = probabilidades(no), veces = {}, C = 400000;
+  for (let i = 0; i < C; i++) for (const o of sortearCofre(0, Math.random, no)) veces[o.id] = (veces[o.id] || 0) + 1;
+  const peor = Math.max(...Object.keys(OBJETOS).map(id => Math.abs((veces[id] || 0) / C - p[id]) / Math.max(1e-9, Math.sqrt(Math.max(p[id], 1e-6) / C))));
+  revisar(peor < 5 && Math.abs(suma(Object.values(p)) - COFRE.objetos) < 1e-9 && [...no].every(id => !veces[id]), `la probabilidad que se muestra es la real con ${no.size} apagados (${peor.toFixed(1)} desvíos el peor)`);
+}
+revisar(puedeApagar('mar:lava', new Set()), 'se puede apagar mientras queden de sobra');
 
 // Una persona que abre cofres hasta tener la mitad y hasta tener todo, usando también lo que devuelven los repetidos.
 const mitad = [], todo = [];

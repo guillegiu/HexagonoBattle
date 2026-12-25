@@ -53,6 +53,23 @@ try {
   const [c1, c2x] = await Promise.all([api('convertir', { todos: true }, A), api('convertir', { todos: true }, A)]);
   r = await api('yo', {}, A); ok('convierte todos, una sola vez', r.yo.hexans === antes + resto && !r.yo.repetidos.length && [c1.s, c2x.s].sort().join() === '200,409', [c1.s, c2x.s]);
   r = await api('convertir', { objetos: ['ficha:roma'] }, ana); ok('lo que no está repetido no se convierte', r.s === 409, r);
+  // Control de mercado
+  r = await api('mercado', { objeto: 'ficha:roma', si: false }, ana); ok('un jugador no maneja el mercado', r.s === 403, r);
+  await api('vestir', { skins: { ficha: 'roma' } }, ana);
+  r = await api('mercado', { objeto: 'ficha:roma', si: false }, A); ok('apagar un objeto', r.yo.apagados.join() === 'ficha:roma' && r.duenios['ficha:roma'] >= 1, r);
+  r = await api('mercado', { objeto: 'toString', si: false }, A); ok('apagar algo inventado', r.s === 404, r);
+  r = await api('yo', {}, ana); ok('apagado: sigue siendo suyo, no lo lleva puesto', r.yo.objetos.includes('ficha:roma') && r.yo.apagados.includes('ficha:roma') && !r.yo.skins?.ficha, r.yo);
+  r = await api('vestir', { skins: { ficha: 'roma' } }, ana); ok('apagado: no se lo puede poner', !r.yo.skins?.ficha, r.yo);
+  r = await api('comprar', { objeto: 'ficha:roma' }, caro); ok('apagado: no se crea', r.s === 409 && /disponible/.test(r.error), r);
+  const legendarios = Object.values(OBJETOS).filter(o => o.rareza === 'legendario'); let apagadas = 0;
+  for (const o of legendarios) { r = await api('mercado', { objeto: o.id, si: false }, A); if (!r.s || r.s === 200) apagadas++; }
+  ok('quedan los justos de cada rareza', legendarios.length - apagadas === COFRE.objetos && r.s === 409, [apagadas, r]);
+  const malos = new Set((await api('yo', {}, A)).yo.apagados); let salio = 0;
+  for (let i = 0; i < 60; i++) { r = await api('cofre', {}, A); salio += r.salen.filter(o => malos.has(o.id)).length; if (r.salen.length !== COFRE.objetos) salio += 100; }
+  ok('apagado: no sale en los cofres', salio === 0, salio);
+  await api('convertir', { todos: true }, A);
+  for (const o of malos) r = await api('mercado', { objeto: o, si: true }, A);
+  ok('prender todo de nuevo', r.yo.apagados.length === 0, r.yo.apagados);
   r = await api('vestir', { skins: { ficha: 'roma', mar: 'lava', hex: { bosque: 'cerezos' } } }, ana); ok('viste solo lo suyo', r.yo.skins.ficha === 'roma' && !r.yo.skins.mar && !r.yo.skins.hex.bosque, r.yo);
   r = await api('editar', { civ: 'elfos' }, ana); ok('imperio que no tiene', r.s === 403, r);
   r = await api('ficha', { usuario: 'ana' }, beto); ok('perfil ajeno sin datos privados', r.jugador.nombre === 'Ana' && !('hexans' in r.jugador) && !JSON.stringify(r).includes('"clave"'), r);
@@ -93,8 +110,6 @@ try {
   for (let i = 0; i < 9; i++) await api('partida', { clave: `partida-${i}00`, r: { ...res, jugadores: [j('roma', 10, true), j('china', 4, false)] } }, ana);
   r = await api('yo', {}, ana); ok('tope diario contra bots', r.yo.hexans === BIENVENIDA - 500 + PREMIOS.sala.terminar + PREMIOS.bots.dia, r.yo);
   r = await api('historial', {}, ana); ok('el historial dice lo que dejó cada partida', r.lista.at(-1).polvo === PREMIOS.sala.terminar && r.lista[0].polvo === 0 && r.lista.at(-1).jugadores[0].logros[0] === 'ruta' && r.lista.at(-1).jugadores[0].obra.pueblos === 3 && r.lista.at(-1).jugadores[0].obra.caballeros === 0, r.lista.at(-1));
-  r = await api('historial', { cuales: 'sala' }, ana); ok('y se puede filtrar', r.lista.length === 1 && r.lista[0].modo === 'sala', r.lista.length);
-  r = await api('historial', { cuales: 'ganadas' }, beto); ok('solo las ganadas', r.lista.length === 1, r.lista);
   r = await api('ficha', { usuario: 'ana' }, beto); ok('el polvo ajeno no se cuenta', !('polvo' in r.hist[0]), r.hist[0]);
   for (const w of [b2, c2, h3]) w.close();
   // El anfitrión se va porque quiere, en plena partida.

@@ -1173,6 +1173,11 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 /* Fases de lo que pasa en cada mapa: con el panel minimizado quedan a mano, sin el nombre. */
 .apanel .rollo > h4 { margin: 14px 0 8px; }
 .achips.fases button { min-height: 40px; }
+/* Páginas de adentro de una solapa de Assets: un renglón arriba del panel, que en el celular se desliza. */
+.asubs { display: flex; flex: none; gap: 2px; overflow-x: auto; margin: -4px -4px 8px; border-bottom: 1px solid #6b5a3c; scrollbar-width: none; }
+.asubs button { flex: none; min-height: 40px; padding: 6px 11px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; box-shadow: none; font-size: 15px; color: #dccfb2; }
+.asubs button:hover { background: rgba(246, 217, 138, 0.12); }
+.asubs button.on { border-bottom-color: #f6d98a; color: #f6d98a; }
 .apanel.min > h4, .abarra.solo .apags { display: none; }
 .apanel.min .achips.fases { margin-top: 8px; }
 .apanel.min .achips.fases button { flex: 1; min-height: 44px; padding: 6px 4px; }

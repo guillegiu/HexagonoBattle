@@ -14,12 +14,15 @@ Rama `cuentas`. La rama `libre` es el juego de siempre, sin cuentas, para probar
 | Tienda: vende solo cofres. Colección: muestra lo propio, y "Craftear" lo que falta, que se crea pagando polvo | Hecho | `src/tienda.js`, `src/juego/catalogo.js`, `src/tesoro.js` |
 | Polvo de hexarium (adentro del código, `hexans`). Un repetido se convierte en un montón de polvo en 3D | Hecho | `HACER.polvo` en `src/vista/objetos3d.js`, `mostrarPolvo` en `src/tienda.js` |
 | Todo en 3D: miniaturas vivas y vitrina grande con partes para probar | Hecho | `src/vista/estante.js`, `src/vista/escaparate.js`, `src/vista/escenarios.js`, `src/vista/encuadre.js` |
+| Control de mercado: en Assets, solo administradores. Una tilde saca un objeto de los cofres, de Craftear y de la vista; quien ya lo tenía lo ve temporalmente bloqueado. Quedan siempre 5 prendidos de cada rareza | Hecho | `src/mercado.js`, `servidor/cuentas.mjs` (tabla `apagados`) |
 | Retratos: 37 para crear o que salgan en cofres, más las caras de los imperios propios | Hecho | `src/vista/retratos.js`, `public/retratos/` |
 | Compra con dinero real | No hay: el polvo se gana jugando o convirtiendo repetidos | |
 | Foto de perfil en grande, la propia y la de otros | Hecho | `htmlFoto` en `src/cuenta.js` |
 | Salas: crear y buscar en una ventana, privadas, código | Hecho | `src/ui.js`, `servidor/salas.mjs` |
 | Volver a una partida, y que otro la siga llevando | Hecho | `src/main.js`, `servidor/salas.mjs` |
 | Ventana única para todos los avisos y opciones | Hecho | `src/ventana.js`, `src/ventana.css` |
+
+El historial es una lista corrida, sin filtros: un renglón por partida, y al tocarlo se abre el detalle. La colección no muestra cuánto falta del total.
 
 ## Economía
 

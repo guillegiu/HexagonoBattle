@@ -141,7 +141,7 @@ function barco(civ, color) {
 
 // ---- Mapas: el mar de verdad, con su historia, sobre un mundo sin partida.
 const FORMA = lugares(2);
-function mapa(id, parte, { sonido } = {}) {
+function mapa(id) {
   const d = MARES.find(x => x.id === id), b = base(), e = b.escena, isl = grupo(e), playa = new THREE.Color();
   e.background = new THREE.Color(d.cielo); e.fog = new THREE.Fog(d.cielo, ...d.niebla);
   const sol = new THREE.DirectionalLight(d.sol[0], d.sol[1]); sol.position.set(-7, 14, 6); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -0.001; Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
@@ -150,23 +150,11 @@ function mapa(id, parte, { sonido } = {}) {
   const mundo = { estado: { puertos: [], casillas: FORMA.map(([x, z]) => ({ x, z })) }, escena: e, sol, hemi, playa: { color: playa }, espumas: [], mar: {}, puertos: [], muestra: true, jugando: () => false };
   const mar = ponerMar(mundo, id), s = mar.secuencia; mar.alcance(...d.niebla);
   isl.traverse(m => { if (m.isMesh && m.geometry.type === 'CylinderGeometry' && m.geometry.parameters.radiusBottom === 1.2) m.material.color.copy(playa); });
-  mundo.alCataclismo = que => { if (sonido) (mar.planeta ? sonido.planeta : sonido.secuencia)(que); };
   b.v.push(t => mar.cuadro(t));
-  const fase = parte && parte.startsWith('fase') ? Number(parte.slice(4)) : -1;
-  if (s && fase < 0) for (let i = 0; i < 2; i++) mar.cuadro(2 + i * 0.05);
+  if (s) for (let i = 0; i < 2; i++) mar.cuadro(2 + i * 0.05);
   const vista = d.vista || [0, 0.62, 0.78, 24], v = new THREE.Vector3(...vista.slice(0, 3));
   const enc = { mira: [0, 0, 0], lejos: vista[3] * 0.92, alto: Math.atan2(v.y, Math.hypot(v.x, v.z)), giro: Math.atan2(v.x, v.z), vaiven: 0.35, fov: 42 };
-  const repetir = fase >= 0 && s ? () => s.ver(fase) : null; if (repetir) repetir();
-  return { escena: e, enc, repetir, cuadro: (t, dt) => { for (const f of b.v) f(t, dt); }, toma: fase >= 0 && s ? parada => tomaDe(s, fase, parada) : null, tiembla: () => (s ? s.temblor : 0), quitar() { mar.quitar(); b.quitar(); } };
-}
-// Desde dónde se ve bien cada fase: la misma cuenta que en la partida (mundo.js, tomaDeFase).
-function tomaDe(s, i, parada) {
-  if (s.toma) {
-    const [a, b, c, x, y, z] = (parada && s.tomaAlta && (s.tomaAlta[i].length ? s.tomaAlta[i] : s.tomaAlta)) || s.toma[i] || s.toma[0], t = new THREE.Vector3(x, y, z);
-    return { t, c: new THREE.Vector3(a, b, c).sub(t).multiplyScalar(parada && !s.tomaAlta ? 1.45 : 1).add(t) };
-  }
-  const p = s.posicion, a = Math.atan2(-p.z, -p.x) + (parada ? -0.12 : -0.42), t = new THREE.Vector3(p.x * 0.6, s.alto || 2.4, p.z * 0.6);
-  return { t, c: new THREE.Vector3(Math.cos(a) * 0.92, 0.4, Math.sin(a) * 0.92).setLength((s.lejos || 21) * (parada ? 1.28 : 1)).add(t) };
+  return { escena: e, enc, cuadro: (t, dt) => { for (const f of b.v) f(t, dt); }, quitar() { mar.quitar(); b.quitar(); } };
 }
 
 // ---- Hexágonos
@@ -240,9 +228,12 @@ async function sola(id, enc, op) {
   return { ...cerrar(b, enc), quitar() { o.quitar(); b.quitar(); } };
 }
 // El cofre de la tienda, con algunas de las cosas que pueden salir dándole vueltas.
-const MUESTRAS = ['dado:lava', 'retrato:dragon', 'montana:volcan', 'caritas:orcos', 'bandidos:aranas', 'ficha:egipto'];
+// Las primeras seis que estén en el mercado: lo apagado no se muestra.
+const MUESTRAS = ['dado:lava', 'retrato:dragon', 'montana:volcan', 'caritas:orcos', 'bandidos:aranas', 'ficha:egipto', 'dado:hielo', 'retrato:kraken', 'ficha:muertos', 'caritas:elfos', 'bandidos:goblins', 'retrato:abeja'];
+let fuera = [];
+export const sinMuestras = ids => { fuera = ids; };
 async function cofre(id) {
-  const b = salon(id, { suelo: -0.95, ancho: 1.5 }), [c, ...L] = await Promise.all([id, ...MUESTRAS].map(x => objeto3d(x))), g = grupo(b.escena);
+  const b = salon(id, { suelo: -0.95, ancho: 1.5 }), [c, ...L] = await Promise.all([id, ...MUESTRAS.filter(x => !fuera.includes(x)).slice(0, 6)].map(x => objeto3d(x))), g = grupo(b.escena);
   g.add(c.g); g.scale.setScalar(1.1); const caja = new THREE.Box3().setFromObject(g); g.position.y = b.suelo - caja.min.y; sombras(g);
   b.v.push(t => { const u = (t % 4.5) / 0.6; g.rotation.z = u < 1 ? Math.sin(u * 25) * 0.035 * (1 - u) : 0; });
   const P = L.map((o, i) => { const p = grupo(b.escena), q = grupo(p); q.add(o.g); q.rotation.x = o.tilt * 0.6; p.scale.setScalar(0.44); sombras(p); return { p, q, o, a: i / L.length * TAU }; });
@@ -261,7 +252,7 @@ export async function armar(id, parte, o) {
     return ['aldea', 'ciudad', 'camino'].includes(parte) ? nace(v, parte, { ...o, color }) : parte === 'guerrero' ? guerreros(id, v, color) : parte === 'reliquia' ? reliquia(id, v, color) : parte === 'barco' ? barco(v, color) : reino(v, color);
   }
   if (que === 'cofre') return cofre(id);
-  if (que === 'mar') return mapa(v, parte, o);
+  if (que === 'mar') return mapa(v);
   if (que === 'dado') return parte === 'tirar' ? tirada(v, o) : sola(id, { mira: [0, 0, 0], radio: 1.35, alto: 0.3, giro: 0.5, vueltas: 0.5 });
   if (que === 'bandidos') return amenaza(v, parte === 'mover', o);
   if (que === 'ficha') return fichas(id, v, parte);

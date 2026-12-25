@@ -18,6 +18,7 @@ import { CONSTRUCCIONES } from './vista/construcciones.js';
 import { CAMINOS } from './vista/caminos.js';
 import { BLOQUEOS } from './vista/bloqueos.js';
 import { crearCompleta } from './completa.js';
+import { crearMercado } from './mercado.js';
 import { LISTA_MUDANZAS } from './vista/mudanzas.js';
 import { MARES } from './vista/mares.js';
 import { TITULOS } from './vista/secuencias.js';
@@ -26,7 +27,6 @@ import { APARICIONES } from './vista/apariciones.js';
 import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { notaConquista } from './vista/conquista.js';
-import { TALLAS } from './vista/tallas.js';
 import { caritaDe, IMPERIOS_CARITAS } from './caritas.js';
 import { CORREDORES } from './vista/rutas.js';
 import { HAZANAS } from './vista/hazanas.js';
@@ -43,6 +43,17 @@ import { guiaVista, guiaDescartada, htmlBienvenida, htmlAyuda } from './guia.js'
 const CANDADO = `<svg class="candado" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`;
 const TUERCA = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>`;
 const FOCO = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>`;
+// Herramientas de la disposición flotante.
+const util = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const UTIL = {
+  avisar: util('<path d="M4 5h16v11h-9l-4.5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>'),
+  puntos: util('<path d="M12 3.5l2.5 5.3 5.800.7-4.3 4 1.1 5.800L12 16.5l-5.1 2.800L8 13.5l-4.3-4 5.800-.7z"/>'),
+  costos: util('<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
+  centrar: util('<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>'),
+  mas: util('<path d="M5 7h14M5 12h14M5 17h14"/>'),
+  bajar: util('<path d="M6 9.5l6 6 6-6"/>'), subir: util('<path d="M6 14.5l6-6 6 6"/>'),
+};
+const UTIL_X = '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="#ffe7a6" stroke-width="5" stroke-linecap="round"><path d="M11 11l18 18M29 11L11 29"/></svg>';
 const PLANO = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 4.5-8 4.5-8-4.5z"/><path d="M4 13l8 4.5 8-4.5" opacity="0.55"/></svg>`;
 const PESTANAS = [['reg', 'Registro'], ['logros', 'Logros'], ['cartas', 'Tesoros'], ['mapa', 'Mapa'], ['reglas', 'Reglas'], ['fondo', 'Fondo']];
 
@@ -123,12 +134,23 @@ const GL = {
 const BOTON = {
   dados: svg(`<g stroke="#3b2f1c" stroke-width="1.4" stroke-linejoin="round"><rect x="3" y="14" width="19" height="19" rx="4" fill="#fff8e6" transform="rotate(-12 12.5 23.5)"/><rect x="19" y="6" width="18" height="18" rx="4" fill="#f6d98a" transform="rotate(14 28 15)"/></g><g fill="#3b2f1c"><circle cx="8.5" cy="20.5" r="1.7"/><circle cx="12.5" cy="23.5" r="1.7"/><circle cx="16.5" cy="26.5" r="1.7"/><circle cx="25" cy="11.5" r="1.6"/><circle cx="31" cy="18.5" r="1.6"/><circle cx="31.5" cy="11" r="1.6"/><circle cx="24.5" cy="19" r="1.6"/></g>`),
   comprar: svg(`<g stroke="#3b2413" stroke-width="1.4" stroke-linejoin="round"><path d="M14 12c-6 5-9 11-9 16 0 6 5 8 13 8s13-2 13-8c0-5-3-11-9-16z" fill="#b27a3c"/><path d="M13 6h10l-1.5 6h-7z" fill="#8a5a2b"/><path d="M12.5 12h11" stroke="#f6d98a" stroke-width="2.2" stroke-linecap="round"/></g><circle cx="30" cy="27" r="7.5" fill="#f6d98a" stroke="#8a6a12" stroke-width="1.6"/><path d="M30 23v8M27.5 25.5c0-1.5 5-1.5 5 0s-5 1.5-5 3 5 1.500 5 0" fill="none" stroke="#8a6a12" stroke-width="1.4" stroke-linecap="round"/>`),
+  // Los de la disposición flotante: una obra con su martillo y una balanza.
+  obra: svg(`<g stroke="#2a1a0c" stroke-width="1.4" stroke-linejoin="round"><path d="M6 20h20v14H6z" fill="#f4e4bd"/><path d="M3 21 16 9l13 12z" fill="#d8583c"/><path d="M12.5 34v-8h7v8z" fill="#8a5a2b"/><g transform="rotate(38 28 20)"><path d="M26.4 14h3.4v21h-3.4z" fill="#c98f4a"/><path d="M21 7h11.5l3 3.5-3 3.5H21z" fill="#cfd6dc"/></g></g>`),
+  balanza: svg(`<g stroke="#2a1a0c" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M18.5 7h3v24h-3z" fill="#e3a836"/><path d="M11 31h18v4H11z" fill="#c98f4a"/><path d="M5 9.5h30v3H5z" fill="#f2c84b"/><circle cx="20" cy="7" r="3" fill="#ffe7a6"/><path d="M8 12.5 3 23M8 12.5 13 23M32 12.5 27 23M32 12.5 37 23" stroke="#f6d98a" fill="none"/><path d="M4.5 22.5 8 17.5l3.5 5z" fill="#6cc26a"/><path d="M28.5 18h7v4.5h-7z" fill="#e8743a"/><path d="M2 23h12c0 4-2.5 5.5-6 5.5S2 27 2 23zM26 23h12c0 4-2.5 5.5-6 5.5S26 27 26 23z" fill="#e3a836"/></g>`),
   comerciar: svg(`<g fill="none" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14h24" stroke="#f6d98a"/><path d="M24 7l7 7-7 7" stroke="#f6d98a"/><path d="M34 27H10" stroke="#7fc4ee"/><path d="M16 20l-7 7 7 7" stroke="#7fc4ee"/></g>`),
 };
 const PARLANTE = si => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" fill-opacity="0.25"/>${si ? '<path d="M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg>`;
 // Formas de acomodar la pantalla de la partida en una computadora (ver pantalla.css). La primera es la que viene puesta.
+// Solapas de Assets. Las que juntan varias páginas llevan la lista; 'futuros:x' es una clase de skin.
+const SOLAPAS = [
+  ['modelos', 'Modelos', [['piezas', 'Piezas del juego'], ['futuros:hex', 'Hexágonos'], ['futuros:cons', 'Construcciones'], ['futuros:cam', 'Caminos'], ['futuros:via', 'Caminantes'], ['futuros:bloq', 'Amenazas'], ['futuros:pue', 'Puertos'], ['futuros:dados', 'Dados'], ['fichas', 'Monedas']]],
+  ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros']]],
+  ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Control de mercado'],
+  ['desestimados', 'Desestimados', [['escenas', 'Escenas'], ['marcos', 'Marcos 3D']]],
+];
 const DISPOSICIONES = [
-  ['esquinas', 'Esquinas', 'Tu mano abajo a la izquierda y las acciones a la derecha. El medio queda libre. Es la que viene puesta.'],
+  ['flotante', 'Flotante', 'Las herramientas a la izquierda, Comprar y Comerciar en dos hexágonos grandes y Terminar turno abajo a la derecha. Es la que viene puesta.'],
+  ['esquinas', 'Esquinas', 'Tu mano abajo a la izquierda y las acciones a la derecha. El medio queda libre.'],
   ['barra', 'Barra', 'Todo en una sola fila finita, abajo.'],
   ['lateral', 'Columna', 'Una columna a la derecha, de arriba a abajo. Deja libre todo el alto del mapa, a cambio de ancho.'],
   ['clasica', 'Clásica', 'El panel grande de antes, con la guarda del imperio. Para monitores altos.'],
@@ -165,6 +187,8 @@ export function crearUI(h) {
   // Cómo se acomoda la pantalla. Queda guardado en este navegador.
   const leido = clave => { try { return localStorage.getItem(clave); } catch { return null; } };
   const guardado = (clave, valor) => { try { localStorage.setItem(clave, valor); } catch { /* sin almacenamiento */ } };
+  // Esquinas era la que venía puesta: a quien la tenía guardada se le pasa a la nueva, una sola vez.
+  if (!leido('imperios-panel-nuevo')) { guardado('imperios-panel-nuevo', 'si'); if (leido('imperios-panel') === 'esquinas') guardado('imperios-panel', DISPOSICIONES[0][0]); }
   let disp = DISPOSICIONES.some(([k]) => k === leido('imperios-panel')) ? leido('imperios-panel') : DISPOSICIONES[0][0];
   // En una computadora las tarjetas muestran cara, nombre y puntos: esta es la que está agrandada con el resto.
   let jugAbierta = null;
@@ -217,18 +241,15 @@ export function crearUI(h) {
   let comercio = null, ayuda = false, elegirRecurso = null, aviso = '';
   let manoPrevia = {};
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
-  // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Agregados futuros.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'tortuga', mano: 'caballeros', ficha: 'todas', fichafoco: 'isla', ruta: 'china', nace: 'muertos', nacetipo: 'ciudad', nacemodo: 'nueva', talla: 'prop', tallamodo: 'nueva', tallafoco: 'bosque', tallaciv: 'maya', prop: 'todas' };
+  // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Modelos.
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'tortuga', mano: 'caballeros', ficha: 'todas', fichafoco: 'isla', ruta: 'china', nace: 'muertos', nacetipo: 'ciudad', nacemodo: 'nueva', sub: {}, prop: 'todas' };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
-  // Tamaños: 'lado' los compara juntos; con uno elegido, se ve en una isla con partida empezada.
   const verNacer = () => h.muestra('aparicion', { civ: as.nace, tipo: as.nacetipo, modo: as.nacemodo, sonido: as.nacesonido });
-  const verTallas = (nueva, armar = true) => (as.talla === 'prop' ? h.muestra('talladem', { civ: as.tallaciv, modo: as.tallamodo, foco: as.tallafoco, nueva, armar }) : as.talla === 'lado' ? h.muestra('tallas', as.tallaciv) : h.muestra('tallaisla', { civ: as.tallaciv, talla: as.talla, nueva }));
   const verFichas = (nueva, mirar = nueva) => (as.ficha === 'todas' ? h.muestra('fichas') : h.muestra('fichaisla', { civ: as.ficha === 'actual' ? null : as.ficha, foco: as.fichafoco, nueva, mirar }));
   function elegirFicha(v) { const deTodas = as.ficha === 'todas'; as.ficha = v; sonido.clic(); verFichas(deTodas); pintarCapa(); }
   function elegirMuestra(id) {
     if (enAssets && as.pag === 'fichas') { if (as.ficha === 'todas') elegirFicha(id); return; }
-    if (enAssets && as.pag === 'tallas') { if (as.talla === 'lado') { as.talla = id; sonido.clic(); verTallas(true); pintarCapa(); } return; }
     // En "Mover bandidos", tocar una casilla los manda ahí.
     if (enAssets && as.pag === 'mudanza') { h.muestra('mudar', Number(id.replace('casilla-', ''))); return; }
     if (!enAssets || as.pag !== 'futuros') return;
@@ -418,8 +439,8 @@ export function crearUI(h) {
   const editando = () => (skinDuenio === 'yo' ? skins : skinsBots[skinDuenio]);
   // Cuántos bots puede vestir quien mira: en una sala, solo el anfitrión.
   const botsVestibles = () => (menu !== 'salas' ? rivales : soyAnfitrion() && !impone.si ? lobby.sala.bots : 0);
-  // El fondo es de quien mira: a un bot no le corresponde.
-  const gruposDe = quien => (quien === 'yo' ? GRUPOS : GRUPOS.filter(g => !['mar', 'ficha', 'caritas', 'retrato'].includes(g.id)));
+  // El fondo es de quien mira: a un bot no le corresponde. El retrato es de la cuenta y se cambia solo desde el perfil.
+  const gruposDe = quien => GRUPOS.filter(g => !(quien === 'yo' ? ['retrato'] : ['mar', 'ficha', 'caritas', 'retrato']).includes(g.id));
   const skinsAlAzar = quien => {
     const s = { hex: {} };
     for (const g of gruposDe(quien)) { const l = quien === 'yo' ? g.lista.filter(v => suyo(`${g.id}:${v.id}`)) : g.lista; if (!l.length) continue; const id = l[Math.floor(Math.random() * l.length)].id; if (TERRENOS[g.id]) s.hex[g.id] = id; else s[g.id] = id; }
@@ -438,7 +459,7 @@ export function crearUI(h) {
   }
   function guardarSkins(s) {
     if (skinDuenio !== 'yo') { guardarSkinsBots(skinsBots.map((x, i) => (i === skinDuenio ? s : x))); return; }
-    ponerSkins(skinsDe(s));
+    ponerSkins(skinsDe({ ...s, retrato: (skins && skins.retrato) || null }));
     if (menu === 'salas' && lobby.sala) h.salas('skins', { skins });
     pintarCapa();
   }
@@ -458,14 +479,14 @@ export function crearUI(h) {
     </div>` : '';
     const n = desbloqueado() ? botsVestibles() : 0;
     if (skinDuenio !== 'yo' && skinDuenio >= n) skinDuenio = 'yo';
-    const puestos = elegidos(skins), vestidos = skinsBots.slice(0, n).filter(Boolean).length;
+    const puestos = elegidos(skins).filter(x => x.que !== 'retrato'), vestidos = skinsBots.slice(0, n).filter(Boolean).length;
     const barraBots = n ? `<div class="ajustes resumen skinsbar">
       <span class="dato"><small>Skins de los bots</small><b>${vestidos ? `${vestidos} de ${n} con skins` : 'Todo original'}</b></span>
       <span class="linea"><button data-a="skinbots" data-v="azar"><b>Al azar</b></button>${vestidos ? '<button data-a="skinbots" data-v="original"><b>Original</b></button>' : ''}
       <button data-a="skindueno" data-v="0"><b>Personalizar</b></button></span>
     </div>` : '';
     const barra = `${barraImpone}<div class="ajustes resumen skinsbar">
-      <span class="dato"><small>${para ? 'Aspecto para todos' : 'Tus skins'}</small><b>${puestos.length ? `${puestos.length} de ${GRUPOS.length}` : 'Todo original'}</b></span>
+      <span class="dato"><small>${para ? 'Aspecto para todos' : 'Tus skins'}</small><b>${puestos.length ? `${puestos.length} de ${gruposDe('yo').length}` : 'Todo original'}</b></span>
       <span class="skinsmini">${puestos.map(x => `<i title="${x.grupo}: ${x.v.nombre}">${fotoSkin(x.que, x.v)}</i>`).join('')}</span>
       <button data-a="skindueno" data-v="yo"><b>Personalizar</b></button>
     </div>${barraBots}`;
@@ -473,14 +494,14 @@ export function crearUI(h) {
     if (!g) return barra;
     const suyos = editando(), bot = skinDuenio !== 'yo';
     const puesto = skinDe(suyos, g.id);
-    const nota = para ? 'Lo ven todos los jugadores de la sala, y reemplaza lo que haya elegido cada uno.' : bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : g.id === 'mar' ? 'Lo que rodea la isla. Lo ves solo vos. El kraken aparece solo en el original.' : g.id === 'ficha' ? 'Los números de tu tablero. Los ves solo vos.' : g.id === 'caritas' ? 'Las ven todos cuando mandás una desde Avisar.' : g.id === 'retrato' ? 'La cara que ven los demás en la sala, en la partida y en tu perfil.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
+    const nota = para ? 'Lo ven todos los jugadores de la sala, y reemplaza lo que haya elegido cada uno.' : bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : g.id === 'mar' ? 'Lo que rodea la isla. Lo ves solo vos. El kraken aparece solo en el original.' : g.id === 'ficha' ? 'Los números de tu tablero. Los ves solo vos.' : g.id === 'caritas' ? 'Las ven todos cuando mandás una desde Avisar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
     // Lo que todavía no se tiene va al final y lleva a la tienda.
-    const mios = g.lista.filter(v => bot || suyo(`${g.id}:${v.id}`)), faltan = g.lista.filter(v => !mios.includes(v));
+    const mios = g.lista.filter(v => bot || suyo(`${g.id}:${v.id}`)), apagado = v => miCuenta.apagado(`${g.id}:${v.id}`), faltan = g.lista.filter(v => !mios.includes(v) && (!apagado(v) || miCuenta.esSuyo(`${g.id}:${v.id}`)));
     return `${barra}${ventana({
       id: `skins-${skinDuenio}-${g.id}`, titulo: para ? 'Aspecto para todos' : 'Personalizar', clase: 'grande', cerrar: ['skintab', 'cerrar'],
       arriba: `<div class="solapas2">${n ? `<div class="tanda">${['yo', ...Array(n).keys()].map(d => `<button class="${d === skinDuenio ? 'on' : ''}" aria-pressed="${d === skinDuenio}" data-a="skindueno" data-v="${d}">${d === 'yo' ? 'Vos' : `Bot ${d + 1}`}${(d === 'yo' ? skins : skinsBots[d]) ? '<i></i>' : ''}</button>`).join('')}</div>` : ''}
         <div class="tanda">${gruposDe(skinDuenio).map(x => `<button class="${x === g ? 'on' : ''}" aria-pressed="${x === g}" data-a="skintab" data-v="${x.id}">${x.nombre}${skinDe(suyos, x.id) ? '<i></i>' : ''}</button>`).join('')}</div></div>`,
-      cuerpo: `<div class="skinslista">${[null, ...mios].map(v => `<button class="skin${v === puesto ? ' on' : ''}" aria-pressed="${v === puesto}" data-a="skin" data-v="${g.id}:${v ? v.id : ''}" title="${v ? v.nota : 'El de siempre.'}">${fotoSkin(g.id, v)}<b>${v ? v.nombre : 'Original'}</b></button>`).join('')}${faltan.map(v => `<button class="skin cerrado" data-a="cuenta" data-v="objeto:${g.id}:${v.id}" title="Verlo y crearlo con polvo">${fotoSkin(g.id, v)}${CANDADO}<b>${v.nombre}</b><small>${OBJETOS[`${g.id}:${v.id}`].precio.toLocaleString('es-AR')} de polvo</small></button>`).join('')}</div>
+      cuerpo: `<div class="skinslista">${[null, ...mios].map(v => `<button class="skin${v === puesto ? ' on' : ''}" aria-pressed="${v === puesto}" data-a="skin" data-v="${g.id}:${v ? v.id : ''}" title="${v ? v.nota : 'El de siempre.'}">${fotoSkin(g.id, v)}<b>${v ? v.nombre : 'Original'}</b></button>`).join('')}${faltan.map(v => `<button class="skin cerrado" data-a="cuenta" data-v="objeto:${g.id}:${v.id}" title="${apagado(v) ? 'Es tuyo, pero está bloqueado por ahora' : 'Verlo y crearlo con polvo'}">${fotoSkin(g.id, v)}${CANDADO}<b>${v.nombre}</b><small>${apagado(v) ? 'Temporalmente bloqueado' : `${OBJETOS[`${g.id}:${v.id}`].precio.toLocaleString('es-AR')} de polvo`}</small></button>`).join('')}</div>
         <p>${nota}</p>`,
       pie: `<div><button data-a="skintodo" data-v="azar">Al azar</button><button data-a="skintodo" data-v="original">Todo original</button></div><button class="avanzar" data-a="skintab" data-v="cerrar">Listo</button>`,
     })}`;
@@ -523,6 +544,7 @@ export function crearUI(h) {
     if (ev.key === 'Escape' && $('ayudajuego').innerHTML) { verAyuda(false); return; }
     if (ev.key === 'Escape' && e && !enInicio && !$('capa').classList.contains('visible') && (detalle || jugAbierta !== null || recMenu)) { if (recMenu) { recMenu = null; pintarPanel(); return; } jugAbierta = null; if (detalle) h.inspeccionar(null); else pintarJugadores(); return; }
     if (ev.key === 'Escape' && enInicio && !enAssets && !enGuia && (vestibulo.hayEncima || vestibulo.abierta)) { vestibulo.volver(); return; }
+    if (ev.key === 'Escape' && enInicio && enAssets && as.pag === 'mercado' && ferial.encima()) { ferial.tocar('no'); return; }
     if (ev.key === 'Escape' && enInicio && !enAssets && ventanaSala) { ventanaSala = null; avisoSala = ''; sonido.clic(); pintarCapa(); return; }
     if (ev.key === 'Escape' && enInicio && !enAssets && (asistente !== null || skinTab)) { asistente = null; skinTab = null; sonido.clic(); pintarCapa(); }
   });
@@ -555,7 +577,7 @@ export function crearUI(h) {
     // Sin haber entrado no se juega: solo responde la pantalla de acceso y el sonido.
     if (enInicio && !enAssets && vestibulo.afuera && !['cuenta', 'audioabrir', 'sonido', 'musica', 'completa'].includes(a)) { pintarCapa(); return; }
     // La muestra de Assets es solo para mirar: responden los botones que la acomodan.
-    if (demo && b.closest('#panel, #jugadores') && !['verjug', 'minimizar', 'repisa'].includes(a)) return;
+    if (demo && b.closest('#panel, #jugadores') && !['verjug', 'minimizar', 'repisa', 'utiles', 'gestos', 'costos'].includes(a)) return;
     if (a === 'audioabrir') { audioAbierto = !audioAbierto; sonido.clic(); pintarAudio(); audio.querySelector('.abreaudio').focus({ preventScroll: true }); }
     else if (a === 'verjug' && !chica.matches) { jugAbierta = jugAbierta === Number(v) ? null : Number(v); sonido.clic(); if (demo) pintarDemo(); else pintarJugadores(); }
     else if (a === 'dispver') { as.disp = v; sonido.clic(); panelMin = false; pintarDemo(); pintarCapa(); }
@@ -564,8 +586,10 @@ export function crearUI(h) {
     else if (a === 'rivales') { rivales = Number(v); pintarCapa(); }
     else if (a === 'opmeta' || a === 'opseg' || a === 'oplogro' || a === 'opclasica') cambiarOpcion(a, v);
     else if (a === 'nada') return;
-    else if (a === 'costos') { costos = !costos; gestosAbierto = false; if (!chica.matches) guardado('imperios-costos', costos ? 'si' : 'no'); sonido.clic(); pintarPanel(); $('panel').querySelector('.esquina [data-a=costos]').focus({ preventScroll: true }); }
-    else if (a === 'gestos') { gestosAbierto = !gestosAbierto; sonido.clic(); pintarPanel(); }
+    else if (a === 'costos') { costos = !costos; gestosAbierto = utiles = false; if (!chica.matches) guardado('imperios-costos', costos ? 'si' : 'no'); sonido.clic(); repintar(); $('panel').querySelector(':is(.esquina, .utiles) [data-a=costos]').focus({ preventScroll: true }); }
+    else if (a === 'utiles') { utiles = !utiles; sonido.clic(); repintar(); $('panel').querySelector('[data-a=utiles]').focus({ preventScroll: true }); }
+    else if (a === 'demover') { as.demover = v; sonido.clic(); pintarDemo(); pintarCapa(); }
+    else if (a === 'gestos') { gestosAbierto = !gestosAbierto; utiles = false; sonido.clic(); repintar(); }
     else if (a === 'gesto') { const [t, r] = v.split(':'); gestosAbierto = false; sonido.clic(); h.gesto(t, r); pintarPanel(); }
     else if (a === 'copiar') copiarInvitacion(b);
     else if (a === 'asistente') { sonido.clic(); avisoReglas = ''; asistente = v === 'cerrar' ? null : Number(v); pintarCapa(); }
@@ -626,29 +650,30 @@ export function crearUI(h) {
     else if (a === 'assetsvar') { assetsVar = v; sonido.clic(); pintarCapa(); }
     else if (a === 'assetspag') {
       sonido.clic();
-      if (as.pag !== v) {
+      const [pag, tipo = as.tipo] = v.split(':');
+      if (as.pag !== pag || as.tipo !== tipo) {
         const habia = as.pag;
-        as.pag = v; as.min = false;
+        as.pag = pag; as.tipo = tipo; as.min = false;
         sonido.probar(null); as.tema = null; sonido.musica.mares(v === 'mares');
         if (habia === 'pantalla') quitarDemo();
-        if (v === 'futuros') verFuturos();
+        if (pag === 'futuros') verFuturos();
         else if (v === 'conquista') { as.conq = null; h.muestra('conquista', 'egipto'); }
         else if (v === 'logros') h.muestra('ruta', as.ruta);
         else if (v === 'mudanza') h.muestra('mudanza', as.mud);
         else if (v === 'nacer') verNacer();
-        else if (v === 'tallas') verTallas(true);
         else if (v === 'pantalla') verDemo();
         else if (v === 'fichas') verFichas(true);
+        else if (v === 'mercado') ferial.abrir();
         else if (v === 'mares') h.muestra('mar', { id: as.mar, nueva: true });
-        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'tallas', 'mares', 'pantalla', 'fichas'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'mares', 'pantalla', 'fichas'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
+    else if (a === 'mercado') ferial.tocar(v);
     else if (a === 'assetsmin') { as.min = !as.min; sonido.clic(); pintarCapa(); }
     else if (a === 'assetssec') { if (!as.cerradas.delete(v)) as.cerradas.add(v); sonido.clic(); pintarCapa(); }
     else if (a === 'assetstodas') { as.cerradas = new Set(v === 'cerrar' ? SECCIONES_CARTAS : []); sonido.clic(); pintarCapa(); }
     else if (a === 'assetszona') { as.zona = v; sonido.clic(); h.muestra('zona', v); pintarCapa(); }
-    else if (a === 'futtipo') { as.tipo = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futmat') { as.mat = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futciv') { as.civ = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futver') elegirMuestra(v);
@@ -668,10 +693,6 @@ export function crearUI(h) {
     else if (a === 'naceciv' || a === 'nacetipo' || a === 'nacemodo') { as.nacesonido = null; as[a === 'naceciv' ? 'nace' : a] = v; sonido.clic(); pintarCapa(); verNacer(); }
     else if (a === 'nacever') { sonido.clic(); verNacer(); }
     else if (a === 'mudver') { sonido.clic(); h.muestra('mudar'); }
-    else if (a === 'tallaver') { const deLado = as.talla === 'lado' || as.talla === 'prop'; as.talla = v; sonido.clic(); verTallas(v === 'prop' ? false : deLado); pintarCapa(); }
-    else if (a === 'tallamodo') { as.tallamodo = v; sonido.clic(); verTallas(false); pintarCapa(); }
-    else if (a === 'tallafoco') { as.tallafoco = v; sonido.clic(); verTallas(false, false); pintarCapa(); }
-    else if (a === 'tallaciv') { as.tallaciv = v; sonido.clic(); verTallas(true); pintarCapa(); }
     else if (a === 'fasever') { sonido.clic(); as.fase = +v; as.min = true; pintarCapa(); h.muestra(as.mar === 'actual' ? 'kraken' : 'fasemapa', +v); }
     else if (a === 'fichaver') elegirFicha(v);
     else if (a === 'fichafoco') { as.fichafoco = v; sonido.clic(); verFichas(false, true); pintarCapa(); }
@@ -690,7 +711,7 @@ export function crearUI(h) {
       // Con una pieza ya elegida, el mismo botón cancela la colocación.
       if (ctx.modo) h.modo(ctx.modo); else { construir = true; pintarCapa(); }
     }
-    else if (a === 'minimizar') { panelMin = !panelMin; if (demo) pintarDemo(); else pintarPanel(); }
+    else if (a === 'minimizar') { panelMin = !panelMin; utiles = false; if (demo) pintarDemo(); else pintarPanel(); }
     else if (a === 'ubicar') h.ubicar();
     else if (a === 'verjug' || a === 'fichajug') h.inspeccionar(detalle && detalle.clase === 'jugador' && detalle.id === Number(v) ? null : { clase: 'jugador', id: Number(v) });
     else if (a === 'cerrardet') h.inspeccionar(null);
@@ -920,7 +941,9 @@ export function crearUI(h) {
   // Mensajes rápidos ("quiero" / "doy" un recurso, o una carita): un globo al lado de la tarjeta de quien lo manda, por unos segundos.
   const GLOBO_DURA = 6000;
   const globos = {};
-  let gestosAbierto = false, recMenu = null;
+  // utiles: en el celular, las herramientas de la disposición flotante que no entran a la vista.
+  let gestosAbierto = false, recMenu = null, utiles = false;
+  const repintar = () => { if (demo) pintarDemo(); else pintarPanel(); };
   // Tabla de costos: se abre con su botón y queda a la vista hasta que se cierra. En la computadora se recuerda.
   // Si la tabla chica ya entra en el panel, el botón no hace falta.
   const verPrecios = () => { const q = $('panel').querySelector('.precios'); $('panel').classList.toggle('conprecios', !!q && getComputedStyle(q).display !== 'none'); };
@@ -1443,7 +1466,8 @@ export function crearUI(h) {
   function pintarDemo() {
     const de = [e, ctx, YO, aviso, aLaVista];
     e = demo; aLaVista = null; YO = 0; aviso = '';
-    ctx = { yo: 0, modo: null, pista: 'Construí, comprá o usá un tesoro, comerciá o terminá el turno.', puede: { comercio: true, terminar: true, camino: true, aldea: true, carta: true }, jugables: ['explorador'], reloj: null };
+    const m = as.demover, si = m !== 'espera';
+    ctx = { yo: 0, modo: null, pista: si ? m === 'fin' ? 'No te queda nada por hacer: terminá el turno.' : 'Construí, comprá o usá un tesoro, comerciá o terminá el turno.' : 'Está jugando otro. Mirá tus cartas mientras tanto.', puede: { comercio: si && m !== 'fin', terminar: si, camino: si && m !== 'fin', aldea: si && m !== 'fin', carta: si && m !== 'fin' }, jugables: si && m !== 'fin' ? ['explorador'] : [], reloj: null };
     try { ponerPantalla(as.disp); pintarJugadores(); pintarPanel(); } finally { [e, ctx, YO, aviso, aLaVista] = de; }
   }
   function verDemo() {
@@ -1474,7 +1498,7 @@ export function crearUI(h) {
     if (e && !enInicio && tesorosDe !== e.jugadores[YO].civ + colorDe(e.jugadores[YO])) { tesorosDe = e.jugadores[YO].civ + colorDe(e.jugadores[YO]); prepararTesoros(e.jugadores[YO].civ, colorDe(e.jugadores[YO])); }
     pintarCentro();
     if (panelMin || demo || ctx.modo || e.fase === 'fin') recMenu = null;
-    const nadaMas = !demo && sinAcciones();
+    const nadaMas = demo ? as.demover === 'fin' : sinAcciones();
     const yo = e.jugadores[YO];
     const mano = manoHtml(yo, true);
     manoPrevia = { ...yo.res };
@@ -1515,10 +1539,27 @@ export function crearUI(h) {
       const si = puedePagar(yo, costoDe(yo.civ, t));
       return `<tr class="${si ? 'alcanza' : ''}"><th scope="row">${GL[t]}${n}</th><td>${costoTengo(yo, t)}</td><td class="paga">${si ? `<span title="Te alcanza">${glifo('<path d="M4 10.5l4 4 8-9"/>')}</span>` : ''}</td></tr>`;
     }).join('')}</table><button class="x" data-a="costos" aria-label="Cerrar los costos" title="Cerrar. Se vuelve a abrir con el botón Costos.">×</button></section>`;
+    const flota = raiz.dataset.disp === 'flotante';
+    const herramienta = (a, dibujo, nombre, nota, clase = '', extra = '') => `<button data-a="${a}" class="${clase}" title="${nota}" ${extra}>${dibujo}<span>${nombre}</span></button>`;
+    const barraUtiles = () => `<nav class="utiles${utiles ? ' todas' : ''}" aria-label="Herramientas">
+        ${herramienta('gestos', UTIL.avisar, 'Avisar', 'Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una carita.', gestosAbierto ? 'on' : '', `aria-expanded="${gestosAbierto}"`)}
+        ${herramienta('centrar', UTIL.centrar, 'Centrar', 'Vuelve a centrar el mapa. Arrastrar lo mueve, el botón derecho lo gira y la rueda acerca. Con el teclado: W A S D o las flechas mueven, Q y E giran.')}
+        ${herramienta('memo', UTIL.puntos, 'Puntos', 'Ayudamemoria: qué recursos cosechás y de qué formas podés sumar puntos.', memo && !demo ? 'on otra' : 'otra')}
+        ${herramienta('costos', UTIL.costos, 'Costos', 'Qué materiales lleva cada cosa. Queda abierta hasta que la cierres.', costos ? 'on otra' : 'otra', `aria-expanded="${costos}"`)}
+        ${herramienta('ubicar', FOCO, 'Lo mío', 'Ilumina tus pueblos, ciudades y caminos y lleva la vista ahí.', 'otra')}
+        ${herramienta('plano', PLANO, 'Plano', 'Vista plana: mantené apretado para esconder árboles, cerros y demás adornos.', 'otra capas')}
+        ${herramienta('minimizar', panelMin ? UTIL.subir : UTIL.bajar, panelMin ? 'Mostrar' : 'Ocultar', panelMin ? 'Mostrar tus cartas y acciones' : 'Esconder tus cartas y acciones para ver mejor el mapa', panelMin ? '' : 'otra')}
+        ${herramienta('utiles', UTIL.mas, utiles ? 'Menos' : 'Más', utiles ? 'Mostrar menos herramientas' : 'Mostrar todas las herramientas', 'abremas', `aria-expanded="${utiles}"`)}
+      </nav>`;
+    const mandos = () => `<div class="mandos">
+        <button data-a="construir" class="hexboton ${ctx.modo ? 'on' : algo ? 'listo' : ''}" ${algo || ctx.modo ? '' : 'disabled'} title="${ctx.modo ? `Colocando: ${nombreModo}. Tocá para cancelar.` : 'Camino, pueblo, ciudad o tesoro'}"><i>${ctx.modo ? UTIL_X : BOTON.obra}</i><b>${ctx.modo ? 'Cancelar' : 'Comprar'}</b></button>
+        <button data-a="comercio" class="hexboton" ${p.comercio ? '' : 'disabled'} title="Con el banco o con los rivales"><i>${BOTON.balanza}</i><b>Comerciar</b></button>
+        <button class="finturno${nadaMas ? ' toca' : ''}" data-a="terminar" ${p.terminar ? '' : 'disabled'}><b>Terminar turno</b></button>
+      </div>`;
     const esquina = `${ofertaChica}${repisa || conteo ? `<div class="trofeos${repisaMin || !repisa ? ' cerrada"' : ' abierta" data-a="repisa" title="Tocá el fondo para esconder tus logros"'}>${conteo}${repisa}</div>` : ''}${gestosAbierto ? `<div class="gestos" data-a="nada">
           ${[['quiero', 'Quiero'], ['doy', 'Doy']].map(([t, n]) => `<div><span>${n}</span>${RES.map(r => `<button data-a="gesto" data-v="${t}:${r}" title="${n} ${RES_INFO[r].nombre.toLowerCase()}">${icono(r)}<small>${RES_INFO[r].nombre}</small></button>`).join('')}</div>`).join('')}
           <div class="caras"><span>Caritas</span>${Object.keys(CARITAS).map(k => `<button data-a="gesto" data-v="cara:${k}" title="${CARITAS[k]}">${caraDe(yo, k)}</button>`).join('')}</div>
-        </div>` : ''}${costos && !gestosAbierto && !recMenu ? tablaCostos : ''}<div class="esquina">
+        </div>` : ''}${costos && !gestosAbierto && !recMenu ? tablaCostos : ''}${flota ? barraUtiles() : `<div class="esquina">
         <button data-a="gestos" class="${gestosAbierto ? 'on' : ''}" title="Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una carita. Aparece al lado de tu tarjeta."><b>Avisar</b></button>
         <button data-a="memo" class="${memo ? 'on' : ''}" title="Ayudamemoria: qué recursos cosechás y de qué formas podés sumar puntos."><b>Puntos</b></button>
         <button data-a="costos" class="${costos ? 'on' : ''}" aria-expanded="${costos}" title="Qué materiales lleva cada cosa. Queda abierta hasta que la cierres."><b>Costos</b></button>
@@ -1527,7 +1568,7 @@ export function crearUI(h) {
         <button data-a="ubicar" class="foco" title="¿Dónde estoy? Ilumina tus pueblos, ciudades y caminos y lleva la vista ahí.">${FOCO}</button>
         <button data-a="plano" class="foco capas" title="Vista plana: mantené apretado para esconder árboles, cerros y demás adornos, y ver de un vistazo las construcciones de todos.">${PLANO}</button>
         <button data-a="minimizar" class="flechita" title="${panelMin ? 'Mostrar tus cartas y acciones' : 'Minimizar para ver mejor el mapa'}" aria-label="${panelMin ? 'Mostrar el panel' : 'Minimizar el panel'}"><b>${panelMin ? '▴' : '▾'}</b></button>
-      </div>`;
+      </div>`}`;
     const panel = $('panel');
     panel.classList.toggle('min', panelMin);
     panel.classList.toggle('miturno', e.actual === YO && e.fase !== 'fin');
@@ -1538,7 +1579,7 @@ export function crearUI(h) {
           <span class="pista">${aviso || (demo ? ctx.pista : guiaTurno())}</span>
           ${misPuntos}
           <span class="minis">${RES.map(r => `<span>${icono(r)}<b>${yo.res[r]}</b></span>`).join('')}</span>
-          ${p.terminar ? `<button class="principal${nadaMas ? ' toca' : ''}" data-a="terminar"><b>Terminar turno</b></button>` : ''}
+          ${p.terminar ? `<button class="${flota ? 'finturno' : 'principal'}${nadaMas ? ' toca' : ''}" data-a="terminar"><b>Terminar turno</b></button>` : ''}
         </div>`;
       verPrecios();
       return;
@@ -1553,12 +1594,12 @@ export function crearUI(h) {
           ${[...TIPOS, ['carta', 'Tesoro']].map(([t, n]) => `<tr class="${puedePagar(yo, costoDe(yo.civ, t)) ? 'alcanza' : ''}"><td>${n}</td><td>${costoTengo(yo, t)}</td></tr>`).join('')}
         </table>
       </div>
-      <div class="fila">
+      ${flota ? mandos() : `<div class="fila">
         <button data-a="construir" class="conico ${ctx.modo ? 'on' : algo ? 'listo' : ''}" ${algo || ctx.modo ? '' : 'disabled'}>
           <i class="icb">${BOTON.comprar}</i><b>${ctx.modo ? `Colocando: ${nombreModo}` : 'Comprar'}</b><span class="costo">${ctx.modo ? 'tocá para cancelar' : 'camino, pueblo, ciudad o tesoro'}</span></button>
         <button class="conico" data-a="comercio" ${p.comercio ? '' : 'disabled'}><i class="icb">${BOTON.comerciar}</i><b>Comerciar</b><span class="costo">banco o rivales</span></button>
         <button class="principal${nadaMas ? ' toca' : ''}" data-a="terminar" ${p.terminar ? '' : 'disabled'}><b>Terminar turno</b></button>
-      </div>`;
+      </div>`}`;
     verPrecios();
     ubicarMenu();
   }
@@ -1572,8 +1613,9 @@ export function crearUI(h) {
   function htmlPortada({ accion, civ, color, gente = [], coloresTomados = [], estandarte, pie = '' }) {
     const c = CIVS[civ];
     const elenco = Object.entries(CIVS).map(([id, x]) => {
-      const cerrado = civCerrada(id), tienda = cerrado && miCuenta.yo, suyos = gente.filter(j => j.civ === id), nombres = suyos.map(j => (j.asiento === lobby.tu ? 'Vos' : j.nombre.replace(/[&<>"]/g, '')));
-      return `<button class="rival${id === civ ? ' on' : ''}${cerrado ? ' bloqueada' : ''}${suyos.length ? ' elegida' : ''}" data-a="${tienda ? 'cuenta' : accion}" data-v="${tienda ? `objeto:civ:${id}` : id}" style="--c:${x.color}" ${tienda ? '' : `aria-pressed="${id === civ}"`} ${tienda ? `title="${x.nombre}: se consigue en la tienda"` : cerrado ? 'disabled title="Bloqueado"' : nombres.length ? `title="${x.nombre}: ${nombres.join(', ')}"` : ''}>
+      const pausa = miCuenta.apagado(`civ:${id}`), cerrado = civCerrada(id), tienda = cerrado && miCuenta.yo, suyos = gente.filter(j => j.civ === id), nombres = suyos.map(j => (j.asiento === lobby.tu ? 'Vos' : j.nombre.replace(/[&<>"]/g, '')));
+      if (pausa && !suyos.length && !miCuenta.esSuyo(`civ:${id}`)) return ''; // fuera del mercado: no se muestra a quien no lo tiene
+      return `<button class="rival${id === civ ? ' on' : ''}${cerrado ? ' bloqueada' : ''}${suyos.length ? ' elegida' : ''}" data-a="${tienda ? 'cuenta' : accion}" data-v="${tienda ? `objeto:civ:${id}` : id}" style="--c:${x.color}" ${tienda ? '' : `aria-pressed="${id === civ}"`} ${tienda ? `title="${x.nombre}: ${pausa ? 'temporalmente bloqueado' : 'se consigue en la tienda'}"` : cerrado ? 'disabled title="Bloqueado"' : nombres.length ? `title="${x.nombre}: ${nombres.join(', ')}"` : ''}>
         ${hexa(id, '', suyos.length ? `background:${reparto(suyos.map(colorDe))}` : '')}${cerrado ? CANDADO : ''}<b>${x.nombre}</b>${nombres.length ? `<small>${nombres.join(', ')}</small>` : ''}</button>`;
     }).join('');
     const telas = Object.entries(COLORES).map(([k, x]) => `<button class="tela${k === color ? ' on' : ''}" data-a="micolor" data-v="${k}" style="--c:${x.color}" aria-label="${x.nombre}" aria-pressed="${k === color}"
@@ -1723,22 +1765,29 @@ export function crearUI(h) {
   }
 
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
+  // Control de mercado: solo para la cuenta de un administrador, porque los cambios los guarda el servidor.
+  const ferial = crearMercado({ cuenta: miCuenta, pintar: () => { if (enInicio && enAssets && as.pag === 'mercado') pintarCapa(); }, clic: () => sonido.clic() });
   function htmlAssets() {
+    const solapas = SOLAPAS.filter(([k]) => k !== 'mercado' || ferial.puede());
     const recursos = RES.map(r => `<div class="naipe" style="--c:${RES_INFO[r].color}"><span class="cant">3</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></div>`).join('');
-    const pags = [['piezas', 'Piezas 3D'], ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['tesoros', 'Tesoros'], ['futuros', 'Agregados futuros'], ['marcos', 'Marcos 3D'], ['escenas', 'Escenas'], ['conquista', 'Conquista'], ['logros', 'Logros animados'], ['mudanza', 'Mover la amenaza'], ['nacer', 'Construir'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['tallas', 'Tamaños'], ['mares', 'Mares'], ['fichas', 'Fichas de números'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas']];
+    const aqui = as.pag === 'futuros' ? `futuros:${as.tipo}` : as.pag, grupo = solapas.find(([k, , subs]) => k === aqui || (subs && subs.some(([x]) => x === aqui)));
+    if (grupo[2]) as.sub[grupo[0]] = aqui;
+    const irA = ([k, , subs]) => (subs ? as.sub[k] || subs[0][0] : k);
+    const subsolapas = grupo[2] && !as.min ? `<div class="asubs" role="group" aria-label="${grupo[1]}">${grupo[2].map(([k, n]) => `<button class="${k === aqui ? 'on' : ''}" aria-pressed="${k === aqui}" data-a="assetspag" data-v="${k}">${n}</button>`).join('')}</div>` : '';
     const barra = `<div class="barra abarra ${as.min && as.pag === 'mares' && as.fase != null ? 'solo' : ''}">
         <b>Assets</b>
-        <div class="apags">${pags.map(([k, n]) => `<button class="${as.pag === k ? 'on' : ''}" data-a="assetspag" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
+        <div class="apags">${solapas.map(g => `<button class="${g === grupo ? 'on' : ''}" data-a="assetspag" data-v="${irA(g)}"><b>${g[1]}</b></button>`).join('')}</div>
         <button class="principal" data-a="assets" data-v="no"><b>Volver</b></button>
       </div>`;
     const panel = (titulo, cuerpo, { extra = '', clase = '', fijo = '' } = {}) => `<div class="apanel ${clase} ${as.min ? 'min' : ''}">
-        <div class="acab"><h3>${titulo}</h3>${as.min ? '' : extra}<button class="aminimo" data-a="assetsmin">${as.min ? 'Mostrar' : 'Minimizar'}</button></div>
+        ${subsolapas}<div class="acab"><h3>${titulo}</h3>${as.min ? '' : extra}<button class="aminimo" data-a="assetsmin">${as.min ? 'Mostrar' : 'Minimizar'}</button></div>
         ${as.min ? fijo : `<div class="rollo">${cuerpo}</div>`}
       </div>`;
     const chips = (accion, lista, on) => `<div class="achips">${lista.map(([k, n]) => `<button class="${on === k ? 'on' : ''}" data-a="${accion}" data-v="${k}">${n}</button>`).join('')}</div>`;
+    if (as.pag === 'mercado') return barra + panel('Control de mercado', ferial.html(), { clase: 'alto' }) + ferial.encima();
     if (as.pag === 'sonidos') {
       // Cada skin con su sonido nuevo, si ya lo tiene, y el original para comparar.
-      const grupos = GRUPOS.filter(g => !['mar', 'retrato'].includes(g.id));
+      const grupos = GRUPOS.filter(g => TERRENOS[g.id] || ['dado', 'bandidos'].includes(g.id));
       const hoy = g => (g.id === 'dado' ? null : g.id === 'bandidos' ? 'res-ladron' : `res-${TERRENOS[g.id].res || 'desierto'}`);
       // El editor es una herramienta local: en internet no está.
       const editar = n => (import.meta.env.DEV ? `<button data-a="soneditar" data-v="${n}" title="Abre ${n} en el editor de pistas">Editar</button>` : '');
@@ -1752,7 +1801,7 @@ export function crearUI(h) {
       }).join('')}</div></section>`).join('');
       const alConstruir = Object.entries(CIVS).map(([k, c]) => `<div class="sonciv"><b style="--c:${c.color}">${c.nombre}</b>${chips('sonprobar', TIPOS.map(([t, n]) => [`nacer-${k}-${t}`, n]), null)}</div>${TIPOS.filter(([t]) => NACER_PROPUESTOS[`${k}-${t}`]).map(([t, n]) => `<div class="sonciv otros"><b>${n}: opciones</b>${chips('sonprobar', NACER_PROPUESTOS[`${k}-${t}`].map(([a, nombre], i) => [a, `${i + 1}. ${nombre}`]), null)}</div>`).join('')}`).join('');
       const nuevos = [['musica/menu', 'Música del menú'], ['musica/fondo', 'Partida 1'], ['musica/partida2', 'Partida 2'], ['musica/final', 'Alguien por ganar'], ['musica/espacio', 'Mapas del espacio'], ['musica/sueno', 'La gran tortuga'], ['musica/mapa-flor', 'La gran flor'], ['musica/mapa-mesa', 'La mesa'], ['musica/mapa-lava', 'Mar de lava'], ['musica/mapa-nubes', 'Mar de nubes'], ['musica/mapa-hielo', 'Mar congelado'], ['musica/mapa-pantano', 'Pantano tóxico'], ['musica/mapa-abismo', 'Fondo del océano'], ['musica/mapa-dunas', 'Mar de arena'], ['musica/mapa-neon', 'Red de neón'], ['inicio', 'Empieza la partida'], ['saqueo', 'Saqueo'], ['alerta', 'A un punto de ganar'], ['vitoreo', 'Festejo al ganar'], ['descubrir', 'Descubrir una carta'], ['monumento', 'Descubrir un monumento']];
-      return barra + panel('Sonidos', `<section class="songrupo"><h4>Música y momentos</h4>${chips('sonprobar', nuevos, null)}</section><section class="songrupo"><h4>Al construir</h4><p class="anota">Para oírlos junto con la animación, andá a la pestaña "Construir".</p>${alConstruir}</section><h4>Skins</h4><p class="anota">${hechos} de ${total} con sonido propio${propuestos ? `. Hay ${propuestos} opciones nuevas para elegir (borde punteado)` : ''}. En la partida suenan al tocar la casilla o la amenaza. "Original" es el que suena sin skin. Tocar el mismo otra vez lo corta.${import.meta.env.DEV ? ' "Editar" lo abre en el editor de pistas.' : ''}</p>${cuerpo}`, { clase: 'alto', extra: '<button data-a="sonprobar" data-v="">Cortar</button>' });
+      return barra + panel('Sonidos', `<section class="songrupo"><h4>Música y momentos</h4>${chips('sonprobar', nuevos, null)}</section><section class="songrupo"><h4>Al construir</h4><p class="anota">Para oírlos junto con la animación, andá a Animaciones, Construir.</p>${alConstruir}</section><h4>Skins</h4><p class="anota">${hechos} de ${total} con sonido propio${propuestos ? `. Hay ${propuestos} opciones nuevas para elegir (borde punteado)` : ''}. En la partida suenan al tocar la casilla o la amenaza. "Original" es el que suena sin skin. Tocar el mismo otra vez lo corta.${import.meta.env.DEV ? ' "Editar" lo abre en el editor de pistas.' : ''}</p>${cuerpo}`, { clase: 'alto', extra: '<button data-a="sonprobar" data-v="">Cortar</button>' });
     }
     if (as.pag === 'marcos') {
       // Marcos propuestos, puestos alrededor de un panel y un recuadro de muestra con los materiales reales.
@@ -1775,13 +1824,6 @@ export function crearUI(h) {
       return barra + panel('Caritas de cada imperio', `<p class="anota">Las tres de "Avisar", con la cara de cada imperio. Abajo de cada una, el tamaño del menú de la partida. En el juego siguen las actuales hasta que las apruebes.</p>
         <div class="muestracaritas">${fila('Actuales, iguales para todos', carita, '#c9a85a')}${IMPERIOS_CARITAS.map(c => fila(CIVS[c].nombre, k => caritaDe(c, k), CIVS[c].color)).join('')}</div>`, { clase: 'alto' });
     }
-    if (as.pag === 'tallas') {
-      const t = TALLAS[as.talla];
-      return barra + panel('Tamaño de pueblos y ciudades', `${chips('tallaver', [['prop', 'En la partida'], ['lado', 'Lado a lado'], ...Object.entries(TALLAS).map(([k, x]) => [k, x.corto || x.nombre])], as.talla)}
-        ${chips('tallaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.tallaciv)}
-        ${as.talla === 'prop' ? `<div class="dosfilas">${chips('tallamodo', [['hoy', 'Antes'], ['nueva', 'Después']], as.tallamodo)}${chips('tallafoco', [['bosque', 'Bosque'], ['puerto', 'Puerto'], ['numero', 'Número'], ['isla', 'Isla entera']], as.tallafoco)}</div>` : ''}
-        <p class="anota">${as.talla === 'prop' && as.tallamodo === 'hoy' ? 'Así era antes, sobre la misma isla.' : as.talla === 'prop' ? { bosque: 'La ciudad tiene prioridad: árboles, cerros y la amenaza le dejan su círculo libre.', puerto: 'Un malecón de piedra baja hasta el mar, el muelle se corre y la pasarela sale de la ciudad.', numero: 'El número se corre hacia el centro para que la ciudad de abajo no lo tape.', isla: 'Pueblos un 35 % y ciudades un 30 % más grandes, todo junto.' }[as.tallafoco] : t ? `<b>${t.nombre}.</b> ${t.nota} Cambiá de tamaño para comparar sobre la misma isla.` : 'Los cuatro tamaños sobre casillas de verdad. Tocá uno para verlo en una isla entera.'}</p>`, { clase: 'fijo' });
-    }
     if (as.pag === 'pantalla') {
       const d = DISPOSICIONES.find(([k]) => k === as.disp) || DISPOSICIONES[0], usada = d[0] === disp;
       // Sin título y en un renglón: lo que hay que mirar es la pantalla de atrás.
@@ -1789,11 +1831,12 @@ export function crearUI(h) {
       return barra + (as.min ? `<div class="apanel apantalla min">${minimo}</div>` : `<div class="apanel apantalla">
         <div class="acab">${chips('dispver', DISPOSICIONES.map(([k, n]) => [k, k === disp ? `${n} <small>en uso</small>` : n]), d[0])}<button class="principal" data-a="disp" data-v="${d[0]}" ${usada ? 'disabled' : ''}>Usar en mis partidas</button>${minimo}</div>
         <p class="anota">${d[2]}</p>
-        <p class="anota solocel">En el celular la pantalla ya tiene su propio diseño y esto no la cambia.</p></div>`);
+        <div class="acab">${chips('demover', [['turno', 'Tu turno'], ['fin', 'Sin nada por hacer'], ['espera', 'Juega otro']], as.demover || 'turno')}</div>
+        ${d[0] === 'flotante' ? '' : '<p class="anota solocel">Esta no cambia el celular, que tiene su propio diseño.</p>'}</div>`);
     }
     if (as.pag === 'fichas') {
       const d = FICHAS[as.ficha];
-      return barra + panel('Fichas de números', `${chips('fichaver', [['todas', 'Todas'], ['actual', 'La de siempre'], ...Object.keys(FICHAS).map(k => [k, FICHAS[k].material])], as.ficha)}
+      return barra + panel('Monedas con los números', `${chips('fichaver', [['todas', 'Todas'], ['actual', 'La de siempre'], ...Object.keys(FICHAS).map(k => [k, FICHAS[k].material])], as.ficha)}
         ${as.ficha === 'todas' ? '' : chips('fichafoco', [['isla', 'Isla entera'], ['cerca', 'De cerca']], as.fichafoco)}
         <p class="anota">${d ? `<b>${d.material}, para ${CIVS[as.ficha].nombre}.</b> ${d.nota}` : as.ficha === 'todas' ? 'Un material por imperio, en grande. El número va tallado y oscuro en todas, y tallado en rojo en el 6 y el 8. Los puntos de abajo se mantienen. Tocá una para verla en una isla. En las partidas siguen las de siempre hasta que las apruebes.' : 'La ficha que se usa hoy en las partidas, para comparar sobre la misma isla.'}</p>`);
     }
@@ -1923,25 +1966,25 @@ export function crearUI(h) {
       return barra + panel('Cartas y logros', cuerpo, { clase: 'alto', extra: `<button data-a="assetstodas" data-v="${todas[0]}">${todas[1]}</button>` });
     }
     if (as.pag === 'futuros') {
-      const tipos = chips('futtipo', [['hex', 'Hexágonos'], ['dados', 'Dados'], ['cons', 'Construcciones'], ['cam', 'Caminos'], ['via', 'Caminantes'], ['bloq', 'Amenazas'], ['pue', 'Puertos']], as.tipo);
+      const nombre = grupo[2].find(([x]) => x === aqui)[1];
       if (as.tipo === 'via') {
-        return barra + panel('Agregados futuros', `${chips('futciv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.civ)}
-          <p class="anota">${as.civ === 'todos' ? 'Los que pasan por los caminos de cada imperio. Tocá uno para verlos en su camino.' : 'En la partida se van turnando: al llegar a una punta, cada tanto uno se va y aparece otro.'}</p>`, { extra: tipos });
+        return barra + panel(nombre, `${chips('futciv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.civ)}
+          <p class="anota">${as.civ === 'todos' ? 'Los que pasan por los caminos de cada imperio. Tocá uno para verlos en su camino.' : 'En la partida se van turnando: al llegar a una punta, cada tanto uno se va y aparece otro.'}</p>`);
       }
       if (porImperio()) {
         const que = as.tipo === 'cam' ? 'sus caminos con los' : 'sus construcciones con las', notas = as.tipo === 'cam' ? CAMINOS : CONSTRUCCIONES;
         const cuerpo = `${chips('futciv', [['todos', 'Todos'], ...Object.entries(CIVS).map(([k, c]) => [k, c.nombre])], as.civ)}
           <p class="anota">${as.civ === 'todos' ? 'Tocá un imperio para comparar ' + que + ' que usaba antes el juego.' : `<b>${CIVS[as.civ].nombre}.</b> ${notas[as.civ].nota} Tocá una pieza para acercarte y otra vez para volver.`}</p>`;
-        return barra + panel('Agregados futuros', cuerpo, { extra: tipos });
+        return barra + panel(nombre, cuerpo);
       }
       if (as.tipo === 'bloq') {
         const b = BLOQUEOS.find(x => x.id === as.sel);
-        return barra + panel('Agregados futuros', `${chips('futver', BLOQUEOS.map(x => [x.id, x.nombre]), as.sel)}
-          <p class="anota">${b ? `<b>${b.nombre}.</b> ${b.nota}` : 'Tocá una casilla para acercarte y otra vez para volver. La primera es la que usa hoy el juego.'}</p>`, { extra: tipos });
+        return barra + panel(nombre, `${chips('futver', BLOQUEOS.map(x => [x.id, x.nombre]), as.sel)}
+          <p class="anota">${b ? `<b>${b.nombre}.</b> ${b.nota}` : 'Tocá una casilla para acercarte y otra vez para volver. La primera es la que usa hoy el juego.'}</p>`);
       }
       if (as.tipo === 'pue') {
-        return barra + panel('Agregados futuros', `${chips('futver', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.sel)}
-          <p class="anota">Pendientes: puertos con el estilo de cada imperio. En la partida todos usan el puerto de madera, aunque tengan dueño. Tocá uno para acercarte y otra vez para volver.</p>`, { extra: tipos });
+        return barra + panel(nombre, `${chips('futver', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.sel)}
+          <p class="anota">Pendientes: puertos con el estilo de cada imperio. En la partida todos usan el puerto de madera, aunque tengan dueño. Tocá uno para acercarte y otra vez para volver.</p>`);
       }
       const esHex = as.tipo === 'hex';
       const lista = !esHex ? TEMAS_DADO : as.mat === 'todos' ? Object.values(FUTUROS).flat() : FUTUROS[as.mat];
@@ -1950,7 +1993,7 @@ export function crearUI(h) {
       const cuerpo = `${filtro}
         ${esHex && as.mat === 'todos' ? '' : chips('futver', lista.map(x => [x.id, x.nombre]), as.sel)}
         <p class="anota">${sel ? `<b>${sel.nombre}.</b> ${sel.nota}` : esHex ? 'Tocá una casilla para acercarte y otra vez para volver. A la izquierda está la que usa hoy el juego.' : 'Tocá un dado para tirarlo. En esta muestra siempre sale un 1, para ver despertar la figura.'}</p>`;
-      return barra + panel('Agregados futuros', cuerpo, { extra: tipos });
+      return barra + panel(nombre, cuerpo);
     }
     return barra + panel('Piezas del juego', `${chips('assetszona', [['todo', 'Ver todo'], ['terrenos', 'Terrenos'], ['imperios', 'Imperios'], ['puertos', 'Puertos']], as.zona)}
       <p class="anota">Arrastrá para mover, botón derecho para girar, rueda para acercar.</p>`, { extra: '<button data-a="probardados">Tirar dados</button>' });
@@ -2400,8 +2443,9 @@ export function crearUI(h) {
     }
     if (enInicio && enAssets) {
       $('capa').dataset.obra = '';
-      const rollo = $('capa').querySelector('.apanel .rollo'), alto = rollo ? rollo.scrollTop : 0;
+      const rollo = $('capa').querySelector('.apanel .rollo'), alto = rollo ? rollo.scrollTop : 0, tenia = document.activeElement, foco = tenia && $('capa').contains(tenia) && tenia.dataset.a === 'mercado' ? tenia.dataset.v : null;
       $('capa').innerHTML = htmlAssets();
+      if (as.pag === 'mercado') { ponerEstante($('capa')); ferial.foco($('capa'), foco); }
       ponerMarcos3d($('capa'));
       ponerFotos($('capa'));
       const esc = $('capa').querySelector('canvas[data-escena]');
@@ -2410,13 +2454,15 @@ export function crearUI(h) {
       if (por) import('./vista/portadas.js').then(m => m.montarPortadas(por, () => sonido.clic()));
       const tes = $('tesoprop');
       if (tes) import('./tesoros-ui.js').then(m => m.montarTesoros(tes, { sonido, arteRes, mini, foto, ponerFotos, civ: civElegida }));
-      const nuevo = $('capa').querySelector('.apanel .rollo');
+      const nuevo = $('capa').querySelector('.apanel .rollo'), aqui = [as.pag, as.tipo, as.prop].join();
       // Se conserva lo bajado solo si sigue la misma página, y la pestaña elegida queda siempre a la vista.
-      if (nuevo && as.vista === as.pag + as.prop) nuevo.scrollTop = alto;
-      as.vista = as.pag + as.prop;
+      if (nuevo && as.vista === aqui) nuevo.scrollTop = alto;
+      as.vista = aqui;
       $('capa').className = 'visible libre';
-      const tira = $('capa').querySelector('.apags'), on = tira.querySelector('.on');
-      if (on) tira.scrollLeft = on.offsetLeft - tira.offsetLeft - (tira.clientWidth - on.offsetWidth) / 2;
+      for (const tira of $('capa').querySelectorAll('.apags, .asubs, .mercontrol .achips, .mercontrol thead tr')) {
+        const on = tira.querySelector('.on');
+        if (on) tira.scrollLeft = on.offsetLeft - tira.offsetLeft - (tira.clientWidth - on.offsetWidth) / 2;
+      }
       raiz.classList.add('en-inicio');
       return;
     }

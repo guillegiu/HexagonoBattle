@@ -68,16 +68,45 @@ const alAzar = (lista, peso, azar) => {
   let n = azar() * lista.reduce((s, x) => s + peso(x), 0);
   return lista.find(x => (n -= peso(x)) < 0) || lista[lista.length - 1];
 };
+// Un administrador puede apagar objetos desde Assets, Control de mercado: no salen, no se crean y quien ya los tenía no los puede usar.
+// De cada rareza quedan prendidos por lo menos los que entran en un cofre: así el sorteo siempre cumple los porcentajes publicados.
+export const MINIMO = COFRE.objetos;
+const NADA = new Set();
+const prendidos = (rareza, apagados) => porRareza[rareza].filter(o => !apagados.has(o.id));
+export const puedeApagar = (id, apagados) => apagados.has(id) || prendidos(OBJETOS[id].rareza, apagados).length > MINIMO;
 // Sortea un cofre. sinLegendario: cuántos cofres seguidos lleva sin uno. azar() devuelve de 0 a 1.
-export function sortearCofre(sinLegendario, azar) {
+export function sortearCofre(sinLegendario, azar, apagados = NADA) {
   const salen = [];
   for (let i = 0; i < COFRE.objetos; i++) {
     const ultimo = i === COFRE.objetos - 1;
     const seguro = ultimo && sinLegendario >= COFRE.tope && !salen.some(o => o.rareza === 'legendario');
     const rareza = seguro ? 'legendario' : alAzar(ultimo ? ORDEN.slice(1) : ORDEN, r => COFRE.chances[r], azar);
-    salen.push(alAzar(porRareza[rareza].filter(o => !salen.includes(o)), o => o.peso, azar));
+    salen.push(alAzar(prendidos(rareza, apagados).filter(o => !salen.includes(o)), o => o.peso, azar));
   }
   return salen;
+}
+
+// Con qué probabilidad (0 a 1) aparece cada objeto en un cofre cualquiera, sin contar el legendario asegurado. Es la cuenta exacta, no una simulación.
+export function probabilidades(apagados = NADA) {
+  const N = COFRE.objetos - 1, C = COFRE.chances, sinComun = 100 - C.comun, r = {};
+  for (const rareza of ORDEN) {
+    // Los objetos del mismo peso tienen la misma suerte: se cuentan juntos.
+    const pesos = new Map(); for (const o of prendidos(rareza, apagados)) pesos.set(o.peso, (pesos.get(o.peso) || 0) + 1);
+    const P = [...pesos.keys()], hay = P.map(p => pesos.get(p)), p = C[rareza] / 100, ultimo = rareza === 'comun' ? 0 : C[rareza] / sinComun;
+    // salidos[k]: cuántos de cada peso se esperan al sacar k objetos de esta rareza.
+    const salidos = Array.from({ length: N + 2 }, () => P.map(() => 0));
+    const sacar = (quedan, chance, k) => {
+      const total = quedan.reduce((s, n, i) => s + n * P[i], 0);
+      if (k > N || !total) return;
+      quedan.forEach((n, i) => { if (!n) return; const q = chance * n * P[i] / total; for (let j = k + 1; j <= N + 1; j++) salidos[j][i] += q; sacar(quedan.map((x, y) => x - (y === i)), q, k + 1); });
+    };
+    sacar(hay, 1, 0);
+    // Cuántos de esta rareza trae el cofre: los primeros lugares, y el último, que nunca es común.
+    const cuantos = Array(N + 2).fill(0); let comb = 1;
+    for (let k = 0; k <= N; k++) { const b = comb * p ** k * (1 - p) ** (N - k); cuantos[k] += b * (1 - ultimo); cuantos[k + 1] += b * ultimo; comb = comb * (N - k) / (k + 1); }
+    for (const o of porRareza[rareza]) { const i = P.indexOf(o.peso); r[o.id] = apagados.has(o.id) ? 0 : cuantos.reduce((s, q, k) => s + q * salidos[k][i], 0) / hay[i]; }
+  }
+  return r;
 }
 
 // ---- Qué puede usar cada cuenta. tiene(id) dice si el objeto es suyo.

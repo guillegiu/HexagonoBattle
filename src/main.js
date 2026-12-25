@@ -16,6 +16,7 @@ import './guia.css';
 import './comercio.css';
 import './pantalla.css';
 import './costos.css';
+import './flotante.css';
 import './salas.css';
 import { crearOnda } from './onda.js';
 import { crearCinematica } from './cinematica.js';
@@ -234,25 +235,6 @@ function muestra(que, v) {
   else if (que === 'via') mundo.galeriaCaminantes(v);
   else if (que === 'cons') mundo.galeriaConstrucciones(v);
   else if (que === 'pieza') mundo.verPieza(v);
-  else if (que === 'tallas') mundo.galeriaTallas(v);
-  else if (que === 'tallaisla') {
-    // La misma isla sirve para todos los tamaños; se arma de nuevo solo al cambiar de imperio.
-    if (v.nueva) { mundo.girarSolo(false); mundo.construir(partidaPorGanar(v.civ).e, null, { grande: false, semilla: 1 }); mundo.camaraInicial(); }
-    mundo.probarTalla(v.talla);
-  }
-  else if (que === 'talladem') {
-    // La misma isla y los mismos árboles antes y después; se arma otra solo al cambiar de imperio.
-    if (v.nueva || !demoTallas) demoTallas = islaDeCiudades(v.civ);
-    if (v.armar) {
-      mundo.girarSolo(false);
-      mundo.construir(demoTallas.e, null, { grande: v.modo !== 'hoy', semilla: demoTallas.semilla });
-    }
-    const p = demoTallas.focos[v.foco], pu = v.foco === 'puerto' && demoTallas.e.puertos[p.puerto];
-    // El puerto se mira desde el mar y del lado de la ciudad, para que el cartel no la tape.
-    const lado = pu ? Math.sign((p.x - pu.x) * -pu.nz + (p.z - pu.z) * pu.nx) : 0;
-    if (v.foco === 'isla') mundo.camaraInicial();
-    else mundo.mirarPunto(p, 3.7, pu ? { x: pu.nx * 0.7 - pu.nz * 0.71 * lado, z: pu.nz * 0.7 + pu.nx * 0.71 * lado } : undefined);
-  }
   else if (que === 'mar') {
     if (v.nueva) { mundo.girarSolo(false); mundo.construir(partidaPorGanar('egipto').e); mundo.camaraInicial(); }
     const lejos = (mundo.otroMar && mundo.otroMar.vista) || mundo.miraFase;
@@ -285,38 +267,6 @@ function muestra(que, v) {
   else if (que === 'hazana') probarHazana(v);
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);
-}
-
-// Isla para comparar tamaños: una ciudad pegada a un bosque y a los bandidos, otra en un puerto y otra justo debajo de un número.
-let demoTallas = null;
-function islaDeCiudades(civ) {
-  for (;;) {
-    const d = R.crearPartida({ civ, bots: 3, todosBots: true }), V = d.vertices, lejos = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) > 1.9;
-    const T = (v, t) => v.casillas.filter(c => d.casillas[c].terreno === t).length;
-    const bosque = V.find(v => v.casillas.length === 3 && T(v, 'bosque') && T(v, 'pradera') + T(v, 'montana') && T(v, 'bosque') + T(v, 'montana') + T(v, 'pradera') === 3);
-    if (!bosque) continue;
-    const cerco = d.casillas[bosque.casillas.find(c => d.casillas[c].terreno !== 'bosque')];
-    const bajo = v => v.casillas.map(c => d.casillas[c]).find(c => c.num && c !== cerco && v.z - c.z > 0.9);
-    const numero = V.find(v => v.casillas.length === 3 && bajo(v) && bajo(v).terreno !== 'bosque' && lejos(v, bosque));
-    const puerto = numero && V.find(v => v.puerto !== null && v.casillas.length === 2 && lejos(v, bosque) && lejos(v, numero));
-    if (!puerto) continue;
-    d.barbaros = cerco.id;
-    const ciudades = [bosque, puerto, numero];
-    for (const v of ciudades) v.edificio = { dueno: 0, nivel: 2 };
-    // De cada ciudad salen dos caminos seguidos y, donde entra, un pueblo en la punta.
-    for (const v of ciudades) {
-      const salida = v.aristas.map(i => d.aristas[i]).find(a => { const w = V[a.a === v.id ? a.b : a.a]; return a.dueno === null && !ciudades.some(c => c !== v && w.vecinos.includes(c.id)) && w.vecinos.length === 3; });
-      if (!salida) continue;
-      salida.dueno = 0;
-      const w = V[salida.a === v.id ? salida.b : salida.a], otra = w.aristas.map(i => d.aristas[i]).find(a => a.dueno === null);
-      if (!otra) continue;
-      otra.dueno = 0;
-      const x = V[otra.a === w.id ? otra.b : otra.a];
-      if (!x.edificio && !x.vecinos.some(n => V[n].edificio)) x.edificio = { dueno: 0, nivel: 1 };
-    }
-    Object.assign(d, { fase: 'principal', actual: 1 });
-    return { e: d, semilla: 1 + Math.floor(Math.random() * 1e6), focos: { bosque, puerto, numero } };
-  }
 }
 
 // Muestra de las apariciones: una esquina libre en el medio de la isla donde se construye lo elegido.

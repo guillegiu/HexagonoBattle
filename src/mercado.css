@@ -1,0 +1,24 @@
+/* Assets, Control de mercado. */
+.mercontrol { display: flex; flex-direction: column; gap: 10px; min-width: 0; font-size: 16px; color: #f3e7cd; }
+.mercontrol .mal { margin: 0; padding: 9px 12px; background: #6d2115; border-radius: 6px; }
+.mercontrol table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.mercontrol thead th { position: sticky; top: 0; z-index: 2; padding: 0 10px; background: #2a231a; text-align: left; font-weight: 600; } .mercontrol thead th.ver { padding-left: 12px; }
+.mercontrol thead button { min-height: 44px; padding: 0; border: 0; background: none; box-shadow: none; font: 600 16px var(--texto); color: #f6d98a; white-space: nowrap; } .mercontrol thead i { display: inline-block; width: 1.3em; font-style: normal; font-size: 12px; text-align: center; }
+.mercontrol :is(td, tbody th) { padding: 8px 10px; border-bottom: 1px solid #4a3e2b; text-align: left; vertical-align: middle; font-weight: 400; }
+.mercontrol td.ver { width: 124px; padding-left: 0; } .mercontrol td.ver > * { display: block; width: 124px; height: 90px; object-fit: cover; border-radius: 6px; background: rgba(0, 0, 0, 0.3); } .mercontrol td.ver .trio { display: flex; align-items: center; justify-content: center; }
+.mercontrol tbody th b { font: 600 20px/1.15 var(--titulo); } .mercontrol small { display: block; font-size: 14px; opacity: 0.8; } .mercontrol .achips small { display: inline; }
+.mercontrol .chance b { font-size: 18px; font-variant-numeric: tabular-nums; } .mercontrol .costo { white-space: nowrap; font-size: 17px; }
+.mercontrol .fuera td.ver > * { filter: grayscale(1); opacity: 0.45; } .mercontrol .fuera :is(th, .chance, .rar, .costo) { opacity: 0.6; }
+.mercontrol .llave button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 4px; border: 0; background: none; box-shadow: none; font: 600 16px var(--texto); color: inherit; }
+.mercontrol .llave i { position: relative; flex: none; width: 48px; height: 28px; box-sizing: border-box; border: 2px solid #8d7b5c; border-radius: 14px; background: #1b1610; } .mercontrol .llave i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #a8977a; transition: transform 0.15s; }
+.mercontrol .llave [aria-checked="true"] i { background: #3d8a4a; border-color: #8fd69a; } .mercontrol .llave [aria-checked="true"] i::after { transform: translateX(20px); background: #fff; }
+.obj.pausado .lamina canvas, .obj.pausado .lamina img { filter: grayscale(0.85); opacity: 0.6; } :is(.portada, .salon) .obj.pausado .cinta { background: #5a4a36; color: #fff2d2; padding: 5px 10px; font-size: 14px; line-height: 1.1; text-align: center; }
+@media (max-width: 700px), (max-height: 520px) { .mercontrol .achips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .mercontrol .achips button { flex: none; } }
+/* En el celular cada fila pasa a ser una ficha; el orden queda en una tira arriba. */
+@media (max-width: 700px) {
+  .mercontrol :is(table, tbody, thead) { display: block; } .mercontrol thead { position: sticky; top: 0; z-index: 2; background: #2a231a; } .mercontrol thead tr { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; } .mercontrol thead th { position: static; padding: 0; } .mercontrol thead th.ver { display: none; }
+  .mercontrol tbody tr { display: grid; grid-template: "ver nom nom" auto "ver cha lla" auto "ver cos rar" auto / 104px 1fr auto; gap: 2px 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid #4a3e2b; }
+  .mercontrol :is(td, tbody th) { padding: 0; border: 0; } .mercontrol td.ver { grid-area: ver; width: 104px; } .mercontrol td.ver > * { width: 104px; height: 84px; }
+  .mercontrol tbody th { grid-area: nom; } .mercontrol .chance { grid-area: cha; } .mercontrol .llave { grid-area: lla; } .mercontrol .costo { grid-area: cos; } .mercontrol .rar { grid-area: rar; }
+}
+@media (prefers-reduced-motion: reduce) { .mercontrol .llave i::after { transition: none; } }

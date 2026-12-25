@@ -20,7 +20,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 
 let sesion = leer(LLAVE, null); // { token, yo }
 if (!sesion || !sesion.token || !sesion.yo || !CIVS[sesion.yo.civ] || !COLORES[sesion.yo.color]) sesion = null;
-if (sesion) sesion.yo = { hexans: 0, sinleg: 0, objetos: [], repetidos: [], skins: null, ...sesion.yo };
+if (sesion) sesion.yo = { hexans: 0, sinleg: 0, objetos: [], repetidos: [], apagados: [], skins: null, ...sesion.yo };
 let alCambiar = () => {}, alPremio = () => {};
 // Datos nuevos de la propia cuenta. Si vienen de una partida, se avisa cuánto se ganó.
 function ponerYo(yo, dePartida = false) {
@@ -73,7 +73,12 @@ export const cuenta = {
     if (!sesion) return;
     try { const d = await pedir('yo'); if (sesion) ponerSesion({ ...sesion, yo: d.yo }); mandarCola(); } catch { /* pedir ya la cerró si venció */ }
   },
-  tiene: id => !!sesion && sesion.yo.objetos.includes(id),
+  // Lo que puede usar: lo suyo que no esté apagado por un administrador.
+  tiene: id => !!sesion && sesion.yo.objetos.includes(id) && !cuenta.apagado(id),
+  esSuyo: id => !!sesion && sesion.yo.objetos.includes(id),
+  apagado: id => !!sesion && (sesion.yo.apagados || []).includes(id),
+  // Control de mercado, solo administradores: prende o apaga un objeto, o sin datos trae cuántos lo tienen.
+  async mercado(datos = {}) { const d = await pedir('mercado', datos); ponerYo(d.yo); return d.duenios; },
   // El servidor ya anotó una partida de sala: se trae el saldo nuevo.
   async cobrar() { try { ponerYo((await pedir('yo')).yo, true); } catch { /* se verá al volver a entrar */ } },
   // Lo que se lleva puesto queda en la cuenta. Se ve enseguida; el servidor descarta lo que no sea propio.
@@ -110,8 +115,8 @@ const EN_CASA = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(locat
 // puesto(grupo): variante que se lleva puesta. poner(grupo, variante): se la pone. jugarCon(civ): la elige para jugar.
 export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon }) {
   // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'coleccion', 'tienda', 'ajustes' o 'accesos'.
-  // cuales: qué partidas se ven en el historial (null: todas).
-  let cuales = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, enlace = null, invitado = null;
+  // detalle: la partida del historial que está abierta.
+  let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, enlace = null, invitado = null;
   // Otro jugador: null, { usuario, d } con su perfil, o { busca } con el buscador.
   let otro = null;
   // La foto de alguien, en grande: { quien, nombre, propia }.
@@ -135,7 +140,7 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
     const esta = pag;
     try {
       if (esta === 'perfil') est = (await pedir('perfil')).est;
-      else if (esta === 'historial') { const de = cuales, d = await pedir('historial', { cuales: de }); if (de !== cuales) return; hist = d; }
+      else if (esta === 'historial') hist = await pedir('historial');
       else if (esta === 'accesos') gente = (await pedir('usuarios')).usuarios;
       else if (esta === 'alta' && !invitado) invitado = await pedir('altaver', { alta });
       else return;
@@ -176,9 +181,9 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
   const ACCIONES = {
     ir,
     salir: () => hacer(async () => { try { await pedir('salir'); } catch { /* igual se cierra acá */ } ponerSesion(null); est = hist = gente = null; pag = null; }),
-    mas: () => hacer(async () => { const d = await pedir('historial', { antes: hist.lista.at(-1).id, cuales }); hist = { lista: [...hist.lista, ...d.lista], mas: d.mas }; }),
+    mas: () => hacer(async () => { const d = await pedir('historial', { antes: hist.lista.at(-1).id }); hist = { lista: [...hist.lista, ...d.lista], mas: d.mas }; }),
     civ: v => hacer(async () => { const d = await pedir('editar', { civ: v, color: COLOR_DE_CIV[v] }); ponerYo(d.yo); if (puesto('retrato')) poner('retrato', null); }),
-    cuales: v => { cuales = v || null; hist = null; limpiar(); pintar(); traer(); },
+    partida: v => { detalle = detalle === +v ? null : +v; pintar(); },
     convertir: v => hacer(async () => { const foto = copiarObjeto(v), d = await pedir('convertir', v ? { objetos: [v] } : { todos: true }); ponerYo(d.yo); suena('magia', 0.45); const suma = d.hechos.reduce((s, x) => s + x.polvo, 0); if (!mostrarPolvo(suma, foto)) aviso = `Listo: sumaste ${suma.toLocaleString('es-AR')} de polvo de hexarium.`; }),
     enlace: v => hacer(async () => { const d = await pedir('enlace', { id: +v }); gente = d.usuarios; enlace = d; }),
     suspender: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: false })).usuarios; enlace = null; }),
@@ -270,42 +275,33 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
       <section><h3>Victorias por modo</h3><ul class="renglones">${modo(est.modos.sala, 'Con amigos')}${modo(est.modos.bots, 'Contra bots')}</ul></section>
       <section><h3>${propio ? 'Tus imperios' : 'Imperios que jugó'}</h3><ul class="imperios">${civs.map(([id, c]) => `<li style="--c:${CIVS[id].color}">${hexa(id)}<span><b>${CIVS[id].nombre}</b><small>${veces(c.n, 'partida', 'partidas')}, ${veces(c.g, 'ganada', 'ganadas')}</small>
         <i class="victorias" aria-hidden="true"><i style="width:${Math.round(c.g / c.n * 100)}%"></i></i></span></li>`).join('')}</ul></section>
-      <section><h3>Logros al terminar</h3><ul class="medallas">${Object.entries(NOMBRE_LOGRO).map(([k, n]) => `<li>${foto(`/bonos/${k}-${propio ? cuenta.yo.civ : otro.d.jugador.civ}.jpeg`, 'lam')}<b>${est.logros[k]}</b><small>${n}</small></li>`).join('')}</ul></section>`;
+`;
   }
 
-  const FILTROS = [['', 'Todas'], ['ganadas', 'Ganadas'], ['sala', 'Con amigos'], ['bots', 'Contra bots']];
+  // Una lista corrida: una partida por renglón, y al tocarla se abre cómo terminó.
   function htmlHistorial() {
-    const filtro = `<div class="estantes" role="group" aria-label="Qué partidas ver">${FILTROS.map(([k, n]) => `<button class="${k === (cuales || '') ? 'on' : ''}" aria-pressed="${k === (cuales || '')}" data-a="cuenta" data-v="cuales:${k}">${n}</button>`).join('')}</div>`;
-    if (!hist) return filtro + cargando('tu historial');
-    if (!hist.lista.length) return `${filtro}<section class="espera"><h3>${cuales ? 'Ninguna de estas todavía' : 'Sin partidas todavía'}</h3><p>${cuales === 'ganadas' ? 'Cuando ganes una partida la vas a ver acá.' : 'Acá queda cada partida que termines: quiénes jugaron, con qué llegó cada uno y cuánto polvo te dejó.'}</p></section>`;
-    return `${filtro}${htmlCronica(hist.lista)}${hist.mas ? `<p class="centro">${bt('mas', 'Ver más', 'borde', ocupado ? 'disabled' : '')}</p>` : ''}`;
-  }
-  const nombreDe = j => (j.bot ? esc(j.nombre) : `<b>${esc(j.nombre)}</b>`);
-  // En una o dos frases, cómo terminó la partida para quien la mira.
-  function relato(p, mio, propio) {
-    const primero = p.jugadores.find(j => j.gano), segundo = p.jugadores.find(j => !j.gano), con = j => (j.nombre === CIVS[j.civ].nombre ? nombreDe(j) : `${nombreDe(j)}, con ${CIVS[j.civ].nombre}`);
-    const n = Math.abs(primero.puntos - (mio.gano ? segundo.puntos : mio.puntos)), pts = veces(n, 'punto', 'puntos'), logros = mio.logros.map(k => NOMBRE_LOGRO[k]);
-    const y = logros.length ? ` ${propio ? 'Terminaste' : 'Terminó'} con ${lista(logros)}.` : '';
-    if (mio.abandono) return `${propio ? 'Dejaste' : 'Dejó'} la partida antes del final. La ganó ${con(primero)}.`;
-    if (mio.gano) return `${propio ? 'Le sacaste' : 'Le sacó'} ${pts} a ${con(segundo)}.${y}`;
-    return `Ganó ${con(primero)}. ${n ? `${propio ? 'Quedaste' : 'Quedó'} a ${pts}.` : `${propio ? 'Terminaste' : 'Terminó'} con los mismos puntos.`}${y}`;
+    if (!hist) return cargando('tu historial');
+    if (!hist.lista.length) return '<section class="espera"><h3>Sin partidas todavía</h3><p>Acá queda cada partida que termines.</p></section>';
+    return `${htmlCronica(hist.lista)}${hist.mas ? `<p class="centro">${bt('mas', 'Ver más', 'borde', ocupado ? 'disabled' : '')}</p>` : ''}`;
   }
   const OBRAS = [['ciudades', 'ciudad', 'ciudades'], ['pueblos', 'pueblo', 'pueblos'], ['caminos', 'camino', 'caminos'], ['reliquias', 'reliquia', 'reliquias'], ['caballeros', 'caballero', 'caballeros']];
   const tiempo = s => (s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : `${Math.round(s / 60)} min`);
   // propio: el historial de quien mira; si no, el de otro jugador.
   function htmlCronica(partidas, propio = true) {
     return `<ol class="cronica">${partidas.map(p => {
-      const puesto = p.jugadores.findIndex(j => j.yo), mio = p.jugadores[puesto], gane = !!mio.gano && !mio.abandono, tope = Math.max(p.meta, ...p.jugadores.map(j => j.puntos));
-      const datos = [p.modo === 'sala' ? 'Con amigos' : 'Contra bots', `A ${p.meta} puntos`, ...(p.segundos >= 60 ? [`Duró ${tiempo(p.segundos)}`] : []), ...(p.turnos ? [veces(p.turnos, 'turno', 'turnos')] : [])];
-      return `<li class="${gane ? 'gane' : ''}"><header>${hexa(mio.civ, '', `background:${mio.color ? COLORES[mio.color].color : CIVS[mio.civ].color}`)}<div><b>${mio.abandono ? (propio ? 'Te fuiste antes' : 'Se fue antes') : !propio && !puesto ? 'Ganó' : PUESTO[puesto]}<i> con ${CIVS[mio.civ].nombre}</i></b>
-          <time datetime="${new Date(p.fin).toISOString()}">${fechaLarga.format(p.fin)}</time></div>${p.polvo ? `<span class="dejo" title="Polvo de hexarium que te dejó">+${polvo(p.polvo)}</span>` : ''}</header>
-        <p>${relato(p, mio, propio)}</p>
-        <ol class="tabla">${p.jugadores.map((j, i) => {
-          const obra = j.obra ? OBRAS.filter(([k]) => j.obra[k]).map(([k, u, v]) => veces(j.obra[k], u, v)) : [];
-          return `<li class="${j.yo ? 'yo' : ''}" style="--c:${j.color ? COLORES[j.color].color : CIVS[j.civ].color}"><i class="pos">${i + 1}</i>${hexa(j.civ)}<div><b>${!j.yo && j.usuario && j.usuario !== cuenta.yo.usuario ? bt(`ver:${j.usuario}`, esc(j.nombre), 'enlace quienes', `title="Ver el perfil de ${esc(j.nombre)}"`) : j.yo && propio ? 'Vos' : esc(j.nombre)}</b> <span>${j.nombre === CIVS[j.civ].nombre ? 'Bot' : CIVS[j.civ].nombre}${j.abandono ? ', se fue antes' : ''}</span>
-            ${obra.length || j.logros.length ? `<small>${[...j.logros.map(k => `<em>${NOMBRE_LOGRO[k]}</em>`), lista(obra)].filter(Boolean).join(' ')}</small>` : ''}<i class="victorias" aria-hidden="true"><i style="width:${Math.round(j.puntos / tope * 100)}%"></i></i></div><strong>${j.puntos}<span class="oculto"> puntos</span></strong></li>`; }).join('')}</ol>
-        <ul class="datos">${datos.map(x => `<li>${x}</li>`).join('')}</ul></li>`;
+      const puesto = p.jugadores.findIndex(j => j.yo), mio = p.jugadores[puesto], abierta = detalle === p.id;
+      return `<li><button class="partida" data-a="cuenta" data-v="partida:${p.id}" aria-expanded="${abierta}">${hexa(mio.civ, '', `background:${mio.color ? COLORES[mio.color].color : CIVS[mio.civ].color}`)}
+          <span class="como"><b>${mio.abandono ? (propio ? 'Te fuiste antes' : 'Se fue antes') : !propio && !puesto ? 'Ganó' : PUESTO[puesto]}</b><small><time datetime="${new Date(p.fin).toISOString()}">${fechaLarga.format(p.fin)}</time></small></span>
+          <span class="hizo"><b>${veces(mio.puntos, 'punto', 'puntos')}</b>${p.polvo ? `<small title="Polvo de hexarium que te dejó">+${polvo(p.polvo)}</small>` : ''}</span><i class="flecha" aria-hidden="true"></i></button>${abierta ? htmlDetalle(p, propio) : ''}</li>`;
     }).join('')}</ol>`;
+  }
+  function htmlDetalle(p, propio) {
+    const tope = Math.max(p.meta, ...p.jugadores.map(j => j.puntos)), datos = [p.modo === 'sala' ? 'Con amigos' : 'Contra bots', `A ${p.meta} puntos`, ...(p.segundos >= 60 ? [`Duró ${tiempo(p.segundos)}`] : []), ...(p.turnos ? [veces(p.turnos, 'turno', 'turnos')] : [])];
+    return `<div class="detalle"><ol class="tabla">${p.jugadores.map((j, i) => {
+      const obra = j.obra ? OBRAS.filter(([k]) => j.obra[k]).map(([k, u, v]) => veces(j.obra[k], u, v)) : [];
+      return `<li class="${j.yo ? 'yo' : ''}" style="--c:${j.color ? COLORES[j.color].color : CIVS[j.civ].color}"><i class="pos">${i + 1}</i>${hexa(j.civ)}<div><b>${!j.yo && j.usuario && j.usuario !== cuenta.yo.usuario ? bt(`ver:${j.usuario}`, esc(j.nombre), 'enlace quienes', `title="Ver el perfil de ${esc(j.nombre)}"`) : j.yo && propio ? 'Vos' : esc(j.nombre)}</b> <span>${j.nombre === CIVS[j.civ].nombre ? 'Bot' : CIVS[j.civ].nombre}${j.abandono ? ', se fue antes' : ''}</span>
+            ${obra.length || j.logros.length ? `<small>${[...j.logros.map(k => `<em>${NOMBRE_LOGRO[k]}</em>`), lista(obra)].filter(Boolean).join(' ')}</small>` : ''}<i class="victorias" aria-hidden="true"><i style="width:${Math.round(j.puntos / tope * 100)}%"></i></i></div><strong>${j.puntos}<span class="oculto"> puntos</span></strong></li>`; }).join('')}</ol>
+        <ul class="datos">${datos.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
   }
 
   // Encima de cualquier pantalla: el perfil de otro jugador o el buscador.
@@ -316,7 +312,7 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
       if (!d) return ventana({ id: 'otro', titulo: 'Jugador', cerrar: ['cuenta', 'soltar'], cuerpo: error ? mensajes() : '<div class="espera"><div class="ruedita"></div><p role="status">Buscando su perfil</p></div>', pie: vuelve });
       const j = d.jugador;
       return ventana({ id: `otro-${otro.usuario}`, titulo: esc(j.nombre), clase: 'fichaotro', cerrar: ['cuenta', 'soltar'], pie: vuelve,
-        cuerpo: `<div class="quienes2" style="--c:${COLORES[j.color].color}">${botonFoto(j, false)}<p>Usuario <b>${esc(j.usuario)}</b><br>Prefiere a ${CIVS[j.civ].nombre}, y juega desde ${mesAno.format(j.creado)}.<br>Tiene ${j.objetos} de ${Object.keys(OBJETOS).length} objetos de la colección.</p></div>
+        cuerpo: `<div class="quienes2" style="--c:${COLORES[j.color].color}">${botonFoto(j, false)}<p>Usuario <b>${esc(j.usuario)}</b><br>Prefiere a ${CIVS[j.civ].nombre}, y juega desde ${mesAno.format(j.creado)}.<br>Tiene ${veces(j.objetos, 'objeto', 'objetos')} en su colección.</p></div>
           ${htmlCifras(d.est, false)}<section><h3>Lo que lleva puesto</h3>${puestos(j.skins, 'Todo original.')}</section>
           ${d.hist.length ? `<section><h3>Últimas partidas</h3>${htmlCronica(d.hist, false)}</section>` : ''}` });
     }

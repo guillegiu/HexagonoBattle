@@ -15,7 +15,7 @@ export const PROPUESTAS = [
     ['Robots', 3, 'Torres de engranajes a vapor, vías con luces y autómatas. Una clase rara, para partidas en broma.'],
   ] },
   { id: 'skins', nombre: 'Skins', ideas: [
-    ['Puertos de cada imperio', 2, 'Ya hay una primera versión en Agregados futuros: falta que la apruebes y llevarla a la partida.'],
+    ['Puertos de cada imperio', 2, 'Ya hay una primera versión en Assets, Modelos: falta que la apruebes y llevarla a la partida.'],
     ['Marcos 3D del panel', 2, 'En espera desde la última revisión. Se pueden rehacer con menos volumen y más detalle.'],
     ['Estaciones del año', 2, 'La isla entera en otoño, invierno con nieve o primavera con flores. Lo elige quien arma la sala.'],
     ['Isla volcánica', 2, 'Arena negra, ríos de lava entre las casillas y un volcán que humea cuando sale un 7.'],

@@ -1,4 +1,4 @@
-// Pueblos y ciudades grandes que tienen prioridad sobre lo que los rodea. En Assets (Tamaños) se compara con cómo era antes.
+// Pueblos y ciudades grandes que tienen prioridad sobre lo que los rodea.
 //  - despejar: saca, corre o achica los adornos de una casilla que pisan una ciudad.
 //  - baseCostera: el malecón de piedra que baja hasta el mar cuando la ciudad se asoma al agua.
 //  - puertaCiudad: la entrada donde el camino llega a la muralla.
