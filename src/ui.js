@@ -360,7 +360,7 @@ export function crearUI(h) {
   let menu = 'casa', lobby = { conectado: false, salas: [], sala: null, tu: null, direcciones: [] }, avisoSala = '';
   let miNombre = '';
   // Ventana abierta en "Con amigos" (null, 'crear', 'buscar' o, dentro de una sala propia, 'sumar') y lo elegido para la sala nueva.
-  let ventanaSala = null;
+  let ventanaSala = null, cuentaInicio = 0;
   const nuevaSala = { privada: false, aprobar: true };
   // Código de la sala a la que lleva un enlace de invitación (?sala=1234), o null.
   let salaInvitada = (new URLSearchParams(location.search).get('sala') || '').match(/^\d{4}$/)?.[0] || null;
@@ -443,7 +443,7 @@ export function crearUI(h) {
   // Cuántos bots puede vestir quien mira: en una sala, solo el anfitrión.
   const botsVestibles = () => (menu !== 'salas' ? rivales : soyAnfitrion() && !lobby.sala.impone ? lobby.sala.bots : 0);
   // El fondo es de quien mira: a un bot no le corresponde. El retrato es de la cuenta y se cambia solo desde el perfil.
-  const gruposDe = quien => GRUPOS.filter(g => !(quien === 'yo' ? ['retrato'] : ['mar', 'ficha', 'caritas', 'retrato']).includes(g.id));
+  const gruposDe = quien => GRUPOS.filter(g => !(quien === 'yo' ? ['retrato'] : ['mar', 'ficha', ...Object.keys(CARITAS), 'retrato']).includes(g.id));
   const skinsAlAzar = quien => {
     const s = { hex: {} };
     for (const g of gruposDe(quien)) { const l = quien === 'yo' ? g.lista.filter(v => suyo(`${g.id}:${v.id}`)) : g.lista; if (!l.length) continue; const id = l[Math.floor(Math.random() * l.length)].id; if (TERRENOS[g.id]) s.hex[g.id] = id; else s[g.id] = id; }
@@ -471,7 +471,7 @@ export function crearUI(h) {
     if (TERRENOS[que]) s.hex[que] = id; else s[que] = id;
     return s;
   }
-  const fotoSkin = (que, v) => (que === 'retrato' ? `<img src="${v ? `/retratos/${v.id}` : `/facciones/cara/${miCuenta.yo ? miCuenta.yo.civ : civElegida}`}.webp" alt="" loading="lazy">` : que === 'caritas' ? `<span class="lacara">${['enojo', 'risa', 'triste'].map(x => (v ? caritaDe(v.id, x) : carita(x))).join('')}</span>` : `<img data-skin="${que}:${v ? v.id : 'original'}" alt="">`);
+  const fotoSkin = (que, v) => (que === 'retrato' ? `<img src="${v ? `/retratos/${v.id}` : `/facciones/cara/${miCuenta.yo ? miCuenta.yo.civ : civElegida}`}.webp" alt="" loading="lazy">` : CARITAS[que] ? `<span class="lacara">${v ? caritaDe(v.id, que) : carita(que)}</span>` : `<img data-skin="${que}:${v ? v.id : 'original'}" alt="">`);
   function htmlSkins() {
     if (menu === 'salas' && lobby.sala && lobby.sala.impone && !soyAnfitrion()) return '<div class="ajustes resumen skinsbar"><span class="dato"><small>Aspecto del mapa y los dados</small><b>Las skins del anfitrión, iguales para todos</b></span></div>';
     if (!conSkins()) return '';
@@ -493,7 +493,7 @@ export function crearUI(h) {
     if (!g) return barra;
     const suyos = editando(), bot = skinDuenio !== 'yo';
     const puesto = skinDe(suyos, g.id);
-    const nota = para ? 'Lo ven todos los jugadores de la sala, y reemplaza lo que haya elegido cada uno.' : bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : g.id === 'mar' ? 'Lo que rodea la isla. Lo ves solo vos. El kraken aparece solo en el original.' : g.id === 'ficha' ? 'Los números de tu tablero. Los ves solo vos.' : g.id === 'caritas' ? 'Las ven todos cuando mandás una desde Avisar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
+    const nota = para ? 'Lo ven todos los jugadores de la sala, y reemplaza lo que haya elegido cada uno.' : bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : g.id === 'mar' ? 'Lo que rodea la isla. Lo ves solo vos. El kraken aparece solo en el original.' : g.id === 'ficha' ? 'Los números de tu tablero. Los ves solo vos.' : CARITAS[g.id] ? 'La ven todos cuando la mandás desde Avisar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
     // Lo que todavía no se tiene va al final y no se toca: se consigue desde la colección.
     const mios = g.lista.filter(v => bot || suyo(`${g.id}:${v.id}`)), apagado = v => miCuenta.apagado(`${g.id}:${v.id}`), faltan = g.lista.filter(v => !mios.includes(v) && (!apagado(v) || miCuenta.esSuyo(`${g.id}:${v.id}`)));
     return `${barra}${ventana({
@@ -650,6 +650,7 @@ export function crearUI(h) {
     else if (a === 'cortarespera') { sonido.clic(); if (!e) h.nueva(); else { salirConf = true; pintarCapa(); } }
     else if (a === 'salirsala') { ventanaSala = null; h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
     else if (a === 'civsala') { sonido.muestra(v); h.salas('civ', { civ: v }); }
+    else if (a === 'quitarde') { sonido.clic(); ventanaSala = null; h.salas('quitar', { asiento: Number(v) }); pintarCapa(); }
     else if (a === 'iniciarsala') h.salas('iniciar', {});
     else if (a === 'repisa') { repisaMin = !repisaMin; repisaVista = firmaRepisa; sonido.clic(); if (demo) pintarDemo(); else pintarPanel(); }
     else if (a === 'ofertamin' || a === 'ofertaver') { ofertaMin = a === 'ofertamin'; sonido.clic(); pintarPanel(); pintarCapa(); }
@@ -921,8 +922,20 @@ export function crearUI(h) {
   // ¿El reloj que corre es el mío? En el descarte y el sorteo corre para varios a la vez.
   const relojMio = () => e && e.fase !== 'fin' && (e.fase === 'descartar' ? !!(e.descartes && e.descartes[YO])
     : e.fase === 'sorteo' ? !(e.sorteo && e.sorteo.tiros[YO]) : e.actual === YO);
+  // Le toca a alguien que no está: todos ven cuánto falta para que la partida siga sin esa persona.
+  const siNoVuelve = ms => (ms > 0 ? `Si no vuelve en <b>${Math.ceil(ms / 1000)} s</b>, la partida sigue.` : 'La partida sigue.');
+  function pintarEspera(falta) {
+    const cuenta = document.querySelector('#conexion [data-hasta]'); if (cuenta) cuenta.innerHTML = siNoVuelve(cuenta.dataset.hasta - Date.now());
+    const p = e && !enInicio && !['fin', 'sorteo', 'descartar'].includes(e.fase) && e.jugadores[e.actual], si = !!p && !!p.ausente && p.id !== YO && falta > 0 && !$('conexion');
+    let el = $('esperavuelta'); const clave = si ? `${e.turno}:${e.prep ? e.prep.idx : ''}:${p.id}` : '';
+    if (el && el.dataset.de !== clave) { el.remove(); el = null; }
+    if (!si || (!el && falta < 3000)) return;
+    if (!el) { el = document.createElement('div'); el.id = 'esperavuelta'; el.dataset.de = clave; el.setAttribute('role', 'status'); el.style.setProperty('--c', colorDe(p)); el.innerHTML = `<b class="seg" aria-hidden="true"></b><span><b>Esperamos a ${nombreDe(p)}</b><small>Si no vuelve, su turno pasa y la partida sigue.</small></span>`; $('ui').append(el); }
+    el.firstElementChild.textContent = Math.ceil(falta / 1000);
+  }
   function pintarReloj() {
     const falta = ctx && ctx.reloj ? ctx.reloj - Date.now() : null;
+    pintarEspera(falta);
     const seg = falta === null ? null : Math.ceil(falta / 1000);
     let c = $('cuentaatras');
     if (seg !== null && seg >= 1 && seg <= CUENTA_DESDE && relojMio()) {
@@ -978,7 +991,7 @@ export function crearUI(h) {
     gestosListos = true;
   }
   let gestosListos = false;
-  const caraDe = (p, x) => (p.skins && skinDe(p.skins, 'caritas') ? caritaDe(p.skins.caritas, x) : carita(x));
+  const caraDe = (p, x) => (p.skins && skinDe(p.skins, x) ? caritaDe(p.skins[x], x) : carita(x));
   function globo(p) {
     const g = globos[p.id];
     if (!g || Date.now() >= g.hasta) return '';
@@ -1667,8 +1680,8 @@ export function crearUI(h) {
     jugarCon: civ => { civElegida = civ; sonido.muestra(civ); if (menu === 'salas' && lobby.sala) h.salas('civ', { civ }); pintarCapa(); } });
 
   // Los cuatro lugares de la mesa. Cada uno: { civ, nombre, nota, color, accion, v, titulo, clase }.
-  const htmlMesa = lugares => `<div class="mesa">${lugares.map(l => `<${l.accion ? 'button' : 'div'} class="lugar ${l.clase || ''}" ${l.accion ? `data-a="${l.accion}" data-v="${l.v}" title="${l.titulo}"` : ''} style="--c:${l.color || '#8a7a5c'}">
-      ${hexa(l.rostro || l.civ, l.civ ? '' : 'vacia')}${l.marca || ''}${l.num || ''}<b>${l.nombre}</b><small>${l.nota}</small></${l.accion ? 'button' : 'div'}>`).join('')}</div>`;
+  const htmlMesa = lugares => `<div class="mesa">${lugares.map(l => `${l.quitar ? '<div class="conquitar">' : ''}<${l.accion ? 'button' : 'div'} class="lugar ${l.clase || ''}" ${l.accion ? `data-a="${l.accion}" data-v="${l.v}" title="${l.titulo}"` : ''} style="--c:${l.color || '#8a7a5c'}">
+      ${hexa(l.rostro || l.civ, l.civ ? '' : 'vacia')}${l.marca || ''}${l.num || ''}<b>${l.nombre}</b><small>${l.nota}</small></${l.accion ? 'button' : 'div'}>${l.quitar ? `<button class="quitarle" data-a="salaventana" data-v="quitar:${l.quitar.asiento}" title="Sacar de la sala" aria-label="Sacar a ${l.nombre} de la sala"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"><path d="M4 4l16 16M20 4L4 20"/></svg></button></div>` : ''}`).join('')}</div>`;
   // La cara de un bot: un autómata de bronce, del mundo del juego.
   const BOT = '<svg class="marca robot" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5v8" stroke="#e9c877" stroke-width="3.500" stroke-linecap="round"/><circle cx="32" cy="5.500" r="4" fill="#59d0c4"/><path d="M8 29h6v13H8zM50 29h6v13h-6z" fill="#8d6330"/><path d="M19 13h26l7 8v24l-8 9H20l-8-9V21z" fill="#c08a45"/><path d="M19 13h26l7 8H12z" fill="#e3b468"/><path d="M12 45l8 9h24l8-9z" fill="#94672f"/><rect x="17" y="24" width="30" height="13" rx="6.500" fill="#2a1c10"/><circle cx="25" cy="30.500" r="4.300" fill="#59d0c4"/><circle cx="39" cy="30.500" r="4.300" fill="#59d0c4"/><circle cx="26.500" cy="29" r="1.400" fill="#fff"/><circle cx="40.500" cy="29" r="1.400" fill="#fff"/><path d="M22 43h20v5H22z" fill="#2a1c10"/><path d="M27 43v5M32 43v5M37 43v5" stroke="#c08a45" stroke-width="2"/><g fill="#ffe2a0"><circle cx="17.500" cy="20" r="1.500"/><circle cx="46.500" cy="20" r="1.500"/></g></svg>';
   const MAS = '<svg class="marca" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>';
@@ -1682,11 +1695,11 @@ export function crearUI(h) {
   function htmlInicio() { return vestibulo.afuera ? vestibulo.htmlAcceso() : htmlMenu() + (ofrecer && !vestibulo.abierta && !vestibulo.frena ? htmlBienvenida() : '') + vestibulo.html(); }
   // La portada del juego: no es de ningún imperio. Se elige con quién jugar, y recién ahí el imperio.
   function htmlCasa() {
-    const ir = (k, n, a = 'cuenta', v = k, t = '', n2 = 0, que = 'Cofres para abrir') => `<button data-a="${a}" data-v="${v}" ${t ? `title="${t}"` : ''}>${dibujo(k === 'amigos' ? 'gente' : k)}<span>${n}</span>${n2 ? `<em title="${que}">${n2}</em>` : ''}</button>`;
+    const ir = (k, n, a = 'cuenta', v = k, t = '', n2 = 0, que = '') => `<button data-a="${a}" data-v="${v}" ${t ? `title="${t}"` : ''}>${dibujo(k === 'amigos' ? 'gente' : k)}<span>${n}</span>${n2 ? `<em title="${que}">${n2}</em>` : ''}</button>`;
     return `<div class="portada tapa casa" data-pag="casa"><header>${vestibulo.boton()}</header>
       <section class="titular"><h1>Hexarium</h1><p>Fundá pueblos, abrí caminos y quedate con la isla.</p>${vestibulo.tirita()}
-        <nav class="jugar" aria-label="Jugar"><button class="avanzar" data-a="menu" data-v="jugar">Jugar</button></nav>
-        <nav class="rincones" aria-label="Tu cuenta y ayuda">${ir('perfil', 'Perfil')}${ir('historial', 'Historial')}${ir('coleccion', 'Colección', 'cuenta', 'coleccion', '', vestibulo.nuevos, 'Objetos nuevos')}${ir('tienda', 'Tienda', 'cuenta', 'tienda', '', miCuenta.yo && !miCuenta.yo.sincofres && miCuenta.yo.cofres)}${ir('amigos', 'Amigos')}${ir('tutorial', 'Tutorial', 'guia', 'si', 'Un minuto en un mapa de práctica')}${puedeAssets() ? ir('assets', 'Assets', 'assets', 'si', 'Muestrario de piezas, terrenos, puertos y cartas') : ''}</nav></section></div>`;
+        <nav class="jugar" aria-label="Jugar y tienda"><button class="avanzar" data-a="menu" data-v="jugar">Jugar</button><button class="avanzar segundo" data-a="cuenta" data-v="tienda">${dibujo('tienda')}<span>Tienda</span>${miCuenta.yo && !miCuenta.yo.sincofres && miCuenta.yo.cofres ? `<em title="Cofres para abrir">${miCuenta.yo.cofres}</em>` : ''}</button></nav>
+        <nav class="rincones" aria-label="Tu cuenta y ayuda">${ir('perfil', 'Perfil')}${ir('historial', 'Historial')}${ir('coleccion', 'Colección', 'cuenta', 'coleccion', '', vestibulo.nuevos, 'Objetos nuevos')}${ir('amigos', 'Amigos')}${ir('tutorial', 'Tutorial', 'guia', 'si', 'Un minuto en un mapa de práctica')}${puedeAssets() ? ir('assets', 'Assets', 'assets', 'si', 'Muestrario de piezas, terrenos, puertos y cartas') : ''}</nav></section></div>`;
   }
   function htmlMenu() {
     if (menu === 'casa') return htmlCasa();
@@ -1770,12 +1783,15 @@ export function crearUI(h) {
   }
 
   // Dentro de una sala, esperando a que empiece.
+  const htmlQuitar = j => (!j ? '' : ventana({ id: 'quitardesala', titulo: `¿Sacar a ${j.nombre} de la sala?`, clase: 'chica', cerrar: ['salaventana', ''],
+    cuerpo: '<p>Su lugar lo ocupa un bot. Para que vuelva a entrar, vas a tener que invitarlo.</p>',
+    pie: `<div><button data-a="salaventana" data-v="">Cancelar</button><button class="avanzar" data-a="quitarde" data-v="${j.asiento}">Sacar de la sala</button></div>` }));
   function htmlSala() {
     const s = lobby.sala;
     const soyAnfitrion = s.anfitrion === lobby.tu;
     const yo = s.jugadores.find(j => j.asiento === lobby.tu), otros = s.jugadores.filter(j => j.asiento !== lobby.tu);
     const listos = s.jugadores.filter(j => !j.ausente).length >= 2, n = s.jugadores.length;
-    const lugares = s.jugadores.map((j, i) => ({ num: numero(i, j.color), civ: j.civ, rostro: j.retrato ? `r:${j.retrato}` : null, color: colorDe(j), nombre: j.nombre, nota: j.ausente ? 'sin conexión' : CIVS[j.civ].nombre, marca: j.asiento === s.anfitrion ? CORONA : '', clase: `${j.asiento === lobby.tu ? 'yo' : ''}${j.ausente ? ' ausente' : ''}`, ...(miCuenta.yo && j.usuario && j.asiento !== lobby.tu ? { accion: 'cuenta', v: `ver:${j.usuario}`, titulo: `Ver el perfil de ${j.nombre}` } : {}) }));
+    const lugares = s.jugadores.map((j, i) => ({ num: numero(i, j.color), civ: j.civ, rostro: j.retrato ? `r:${j.retrato}` : null, color: colorDe(j), nombre: j.nombre, nota: j.ausente ? 'sin conexión' : CIVS[j.civ].nombre, marca: j.asiento === s.anfitrion ? CORONA : '', clase: `${j.asiento === lobby.tu ? 'yo' : ''}${j.ausente ? ' ausente' : ''}`, quitar: soyAnfitrion && j.asiento !== lobby.tu ? j : null, ...(miCuenta.yo && j.usuario && j.asiento !== lobby.tu ? { accion: 'cuenta', v: `ver:${j.usuario}`, titulo: `Ver el perfil de ${j.nombre}` } : {}) }));
     // Falta la segunda persona: su lugar queda libre. Los demás los tienen los bots, y cada amigo que llega ocupa uno.
     const suma = soyAnfitrion ? { accion: 'salaventana', v: 'sumar' } : {};
     if (n < 2) lugares.push({ nombre: 'Falta uno', nota: soyAnfitrion ? 'invitar' : 'esperando', marca: soyAnfitrion ? MAS : '', clase: 'libre', ...suma, titulo: 'Invitar a alguien a este lugar' });
@@ -1794,7 +1810,7 @@ export function crearUI(h) {
         ${avisoSala ? `<p class="avisosala" role="status">${avisoSala}</p>` : ''}
         ${htmlOpciones(opcionesDe(s.op), soyAnfitrion, true)}${htmlSkins()}`,
       pie: `${soyAnfitrion ? `${listos ? '' : '<p class="faltagente" role="status">Falta al menos otra persona para empezar.</p>'}<button class="avanzar grande" data-a="iniciarsala" ${listos ? '' : 'disabled'}>Empezar partida</button>` : '<p class="aguarda"><i class="ruedita"></i>Esperando al anfitrión</p>'}<button class="enlace" data-a="salirsala">Salir de la sala</button>`,
-    }) + (ventanaSala === 'sumar' ? vestibulo.htmlSumar() : '');
+    }) + (ventanaSala === 'sumar' ? vestibulo.htmlSumar() : ventanaSala && ventanaSala.startsWith('quitar:') ? htmlQuitar(s.jugadores.find(j => `quitar:${j.asiento}` === ventanaSala)) : '');
   }
 
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
@@ -2599,11 +2615,12 @@ export function crearUI(h) {
       if (enInicio && !enAssets) { if ($('minombre')) $('minombre').remove(); pintarCapa(); }
     },
     // Aviso de conexión: quién se cortó o que se está volviendo a entrar. Sin texto se va. salir: ofrece dejar la partida.
-    conexion(texto, salir = false) {
+    // hasta: cuándo se deja de esperar a quien se cortó. Se ve la cuenta regresiva.
+    conexion(texto, salir = false, hasta = 0) {
       let el = $('conexion');
       if (!texto) { if (el) el.remove(); return; }
       if (!el) { el = document.createElement('div'); el.id = 'conexion'; el.setAttribute('role', 'status'); raiz.append(el); }
-      el.innerHTML = `<i class="ruedita"></i><span>${texto}</span>${salir ? '<button data-a="cortarespera">Salir de la partida</button>' : ''}`;
+      el.innerHTML = `<i class="ruedita"></i><span>${texto}${hasta ? ` <span data-hasta="${hasta}"></span>` : ''}</span>${salir ? '<button data-a="cortarespera">Salir de la partida</button>' : ''}`;
     },
     // Polvo ganado al terminar.
     premio(n) {
@@ -2615,7 +2632,7 @@ export function crearUI(h) {
     sala(datos) {
       const pedian = lobby.sala && lobby.sala.piden ? lobby.sala.piden.length : 0;
       lobby = { ...lobby, ...datos };
-      if (lobby.sala) { olvidarInvitacion(); if (ventanaSala !== 'sumar' || !soyAnfitrion()) ventanaSala = null; }
+      if (lobby.sala) { olvidarInvitacion(); const saca = ventanaSala && ventanaSala.startsWith('quitar:') && lobby.sala.jugadores.some(j => `quitar:${j.asiento}` === ventanaSala); if (!(ventanaSala === 'sumar' || saca) || !soyAnfitrion()) ventanaSala = null; }
       const llega = enInicio && lobby.sala && (lobby.sala.piden || []).length > pedian;
       if (llega) sonido.aviso();
       if (enInicio && !enAssets && menu === 'salas') {
@@ -2642,6 +2659,20 @@ export function crearUI(h) {
       $('capa').innerHTML = '<div class="caja"><h2>Repartiendo el mapa...</h2></div>';
       $('capa').className = 'visible';
       raiz.classList.remove('en-inicio');
+    },
+    // Cuenta 3, 2, 1 sobre el mapa recién armado. Mientras, el sorteo espera tapado.
+    async contar() {
+      const mia = ++cuentaInicio;
+      let el = $('cuentainicio'); if (el) el.remove();
+      el = document.createElement('div'); el.id = 'cuentainicio'; el.setAttribute('role', 'status'); el.innerHTML = '<p>La partida empieza en</p><b></b>';
+      raiz.append(el); raiz.classList.add('contando');
+      for (const n of [3, 2, 1]) {
+        const b = document.createElement('b'); b.textContent = n; el.lastElementChild.replaceWith(b);
+        sonido.tic(n === 1);
+        await new Promise(ok => setTimeout(ok, 1000));
+        if (mia !== cuentaInicio || enInicio) { if (mia === cuentaInicio) { el.remove(); raiz.classList.remove('contando'); } return; }
+      }
+      el.remove(); raiz.classList.remove('contando');
     },
     // Los skins elegidos para los bots (null sin /admin).
     skinsBots: misSkinsBots,

@@ -147,6 +147,9 @@ try {
   antesA = await saldo(ana); antesB = await saldo(beto); q3.close(); await esp(40); p3.en({ t: 'salir' }); await esp(60); ok('con todos afuera, la partida todavía se ofrece', (await api('avisos', {}, beto)).curso !== null);
   q.close(); await esp(4200); ok('nadie volvió: pierden todos', await saldo(ana) === antesA - PREMIOS.sala.abandono && await saldo(beto) === antesB - PREMIOS.sala.abandono && (await api('avisos', {}, beto)).curso === null, [antesA, await saldo(ana), antesB, await saldo(beto)]); p3.close();
   const z = await ws(); z.en({ t: 'mirar', codigo: p.ult('sala').sala.codigo }); await esp(60); ok('la sala vacía se cierra', z.ult('mirada').sala === null, z.m); z.close();
+  // Dejó dos partidas: se le ofrece la última.
+  const dejar = async nombre => { const x = await ws(ana), y = await ws(beto); x.en({ t: 'crear', nombre, aprobar: false }); await esp(50); const { codigo } = x.ult('sala').sala; y.en({ t: 'unirse', codigo }); await esp(50); x.en({ t: 'iniciar' }); await esp(40); x.en({ t: 'estado', e: { n: 1 } }); await esp(40); x.close(); await esp(50); };
+  await dejar('Vieja'); await dejar('Nueva'); r = await api('avisos', {}, ana); ok('con dos partidas dejadas ofrece la última', r.curso.nombre === 'Nueva', r.curso);
 } catch (e) { mal++; console.log(e); }
 srv.kill(); await esp(300);
 fs.rmSync(dir, { recursive: true, force: true });

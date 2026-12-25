@@ -243,9 +243,9 @@ function recibir(ws, m) {
       if (!sala) return enviar(ws, { t: 'error', texto: 'Esa sala ya no existe.' });
       if (sala.enJuego) return enviar(ws, { t: 'error', texto: 'Esa partida ya empezó.' });
       if (sala.miembros.length >= MAX) return enviar(ws, { t: 'error', texto: 'La sala está llena.' });
+      if (sala.negados.has(ws.cuenta.id)) return enviar(ws, { t: 'error', texto: 'El anfitrión prefirió no sumarte a esta sala.' });
       // Sin invitación del anfitrión hay que esperar a que él diga que sí.
       if (sala.aprobar && !sala.invitados.has(ws.cuenta.id)) {
-        if (sala.negados.has(ws.cuenta.id)) return enviar(ws, { t: 'error', texto: 'El anfitrión prefirió no sumarte a esta sala.' });
         for (const x of sala.piden.filter(y => y.cuenta && y.cuenta.id === ws.cuenta.id)) soltarPedido(x, 'Lo pediste desde otra pestaña.');
         if (sala.piden.length >= 12) return enviar(ws, { t: 'error', texto: 'Hay mucha gente esperando para entrar. Probá en un rato.' });
         ws.pide = sala; ws.pedido = m; ws.cara = caraDe(ws.cuenta.id); sala.piden.push(ws);
@@ -280,6 +280,19 @@ function recibir(ws, m) {
       if (!x) return;
       const pedido = x.pedido;
       if (m.si === true) { soltarPedido(x); entrar(s, x, pedido); } else { s.negados.add(x.cuenta.id); soltarPedido(x, 'El anfitrión prefirió no sumarte a esta sala.'); }
+      avisarSala(s);
+      avisarLista();
+      break;
+    }
+    // El anfitrión saca a alguien antes de empezar. Para que vuelva tiene que invitarlo.
+    case 'quitar': {
+      if (!soyAnfitrion || s.enJuego) return;
+      const x = s.miembros.find(y => y.asiento === m.asiento);
+      if (!x || x === ws) return;
+      x.sala = null; s.miembros = s.miembros.filter(y => y !== x);
+      if (x.cuenta) { s.negados.add(x.cuenta.id); s.invitados.delete(x.cuenta.id); }
+      ajustarBots(s);
+      enviar(x, { t: 'fuera', texto: 'El anfitrión te sacó de la sala.' });
       avisarSala(s);
       avisarLista();
       break;
@@ -367,7 +380,12 @@ function recibir(ws, m) {
 enlazarSalas({
   estado: id => { let r = null; for (const w of conectados) if (w.cuenta && w.cuenta.id === id) { if (w.sala) return w.sala.enJuego ? 'partida' : 'sala'; r = 'linea'; } return r; },
   // La partida que esa cuenta dejó y todavía se juega, con la llave de su lugar.
-  curso: id => { for (const s of salas.values()) { const m = viva(s) && s.ultimo && s.miembros.find(x => x.ausente && x.cuenta && x.cuenta.id === id); if (m) return { codigo: s.codigo, llave: m.llave, nombre: s.nombre, con: s.miembros.filter(x => x !== m).map(x => x.jugador) }; } return null; },
+  // La partida que dejó y todavía se juega. Si hay más de una, la última.
+  curso: id => {
+    let r = null;
+    for (const s of salas.values()) { const m = viva(s) && s.ultimo && s.miembros.find(x => x.ausente && x.cuenta && x.cuenta.id === id); if (m && (!r || m.ausente >= r.m.ausente)) r = { s, m }; }
+    return r && { codigo: r.s.codigo, llave: r.m.llave, nombre: r.s.nombre, con: r.s.miembros.filter(x => x !== r.m).map(x => x.jugador) };
+  },
   hay: codigo => { const s = salas.get(String(codigo)); return !!s && !s.enJuego && s.miembros.length < MAX; },
   empujar: id => { for (const w of conectados) if (w.cuenta && w.cuenta.id === id) enviar(w, { t: 'aviso' }); },
 });

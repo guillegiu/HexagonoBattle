@@ -21,7 +21,7 @@ const cofres = 200000;
 vuelta /= cofres;
 console.log(`${total} objetos. Comprarlos uno por uno cuesta ${suma(Object.values(OBJETOS).map(o => o.precio))} de polvo.`);
 for (const r in cuenta) console.log(`  ${r}: uno cada ${(cofres / cuenta[r]).toFixed(1)} cofres`);
-for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'caritas', 'retrato']) console.log(`  ${g}: uno cada ${(cofres / grupos[g]).toFixed(1)} cofres`);
+for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'enojo', 'risa', 'triste', 'retrato']) console.log(`  ${g}: uno cada ${(cofres / grupos[g]).toFixed(1)} cofres`);
 const porSala = PREMIOS.sala.ganar * 0.3 + PREMIOS.sala.terminar * 0.7 + PREMIOS.sala.logro * 0.8;
 revisar(vuelta < 1125, `con todo repetido un cofre deja ${Math.round(vuelta)} de polvo, como ${(vuelta / porSala).toFixed(1)} partidas con amigos`);
 revisar(peorRacha <= COFRE.tope, `nunca pasan más de ${peorRacha} cofres sin legendario`);

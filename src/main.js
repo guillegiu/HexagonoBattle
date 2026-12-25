@@ -108,7 +108,7 @@ let reintento = 0, intentos = 0;
 let miAsiento = null;
 let pidDe = new Map();
 // Lugar en una sala: con su llave se vuelve a entrar si se corta la conexión o se recarga la página.
-// El de esta pestaña se retoma solo; el que quedó de otra se ofrece en "Con amigos".
+// Si la partida todavía no empezó, el de esta pestaña se retoma solo. Con la partida en juego se queda en el inicio y se le pregunta.
 const LUGAR = 'imperios-lugar';
 let lugar = null, cortado = false, dejando = false;
 function anotarLugar(l) {
@@ -614,6 +614,7 @@ function recibir(m) {
   }
   else if (m.t === 'pidiendo') ui.sala({ pidiendo: { codigo: m.codigo, nombre: m.nombre } });
   else if (m.t === 'negado') { ui.sala({ pidiendo: null }); ui.salaAviso(m.texto); red.enviar({ t: 'listar' }); }
+  else if (m.t === 'fuera') { sala = null; anotarLugar(null); ui.sala({ sala: null, vuelta: null }); ui.salaAviso(m.texto); red.enviar({ t: 'listar' }); }
   else if (m.t === 'aviso') ui.avisar();
   else if (m.t === 'mirada') {
     if (lugar && m.codigo === lugar.codigo && !sala) { if (m.sala) ui.sala({ vuelta: { ...lugar, enJuego: m.sala.enJuego } }); else { anotarLugar(null); ui.sala({ vuelta: null }); } }
@@ -629,7 +630,7 @@ function recibir(m) {
   }
   else if (m.t === 'volviste') volviste(m);
   else if (m.t === 'mando') tomarMando(m);
-  else if (m.t === 'espera') { soltarPedidos(); esperando = true; ui.conexion(`Se cortó la conexión de ${m.nombre}, que lleva la partida. En un momento sigue`, true); }
+  else if (m.t === 'espera') { soltarPedidos(); esperando = true; ui.conexion(m.falta > 0 ? `Se cortó la conexión de <b>${m.nombre}</b>.` : `<b>${m.nombre}</b> dejó la partida. En un momento sigue.`, true, m.falta > 0 ? Date.now() + m.falta : 0); }
   else if (m.t === 'sigue') { soltarPedidos(); esperando = false; ui.conexion(null); }
   else if (m.t === 'volvio') alVolver(m.asiento);
   else if (m.t === 'premio') cuenta.cobrar();
@@ -663,14 +664,14 @@ addEventListener('pagehide', () => { if (red) red.cerrar(); });
 function soltarPedidos() { for (const ok of pendientes.values()) ok(null); pendientes.clear(); }
 let esperando = false;
 
-// Al abrir la página: si esta pestaña estaba en una sala, vuelve sola; si el lugar quedó de otra, se ofrece.
+// Al abrir la página: si esta pestaña estaba en una sala que no empezó, vuelve sola.
 function retomarLugar() {
   const mio = leerLugar('sessionStorage');
   lugar = mio || leerLugar('localStorage');
   if (!cuenta.token || !lugar || enAdmin() || ui.invitacion) return;
-  if (mio) cortado = true;
-  // Con una partida en curso, el servidor avisa y se pregunta si quiere volver.
-  if (mio) ui.irASalas();
+  // Con una partida en curso, el servidor avisa y se pregunta si quiere volver. Se mira otra vez por si todavía no se había enterado del corte.
+  if (lugar.enJuego) { for (const ms of [900, 3000]) setTimeout(() => ui.avisar(), ms); return; }
+  if (mio) { cortado = true; ui.irASalas(); }
 }
 
 // Marca quiénes están conectados. Solo en el navegador que lleva la partida. fueron: los que se fueron porque quisieron.
@@ -711,7 +712,7 @@ function volviste(m) {
   YO = pid;
   rol = 'invitado';
   esperando = m.falta > 0;
-  ui.conexion(esperando ? 'Se cortó la conexión de quien lleva la partida. En un momento sigue' : null, true);
+  ui.conexion(esperando ? 'Se cortó la conexión de quien lleva la partida.' : null, true, Date.now() + m.falta);
   if (m.manda) { tomarMando(m); return; }
   if (m.e) recibirEstado(m.e);
 }
@@ -738,6 +739,7 @@ function tomarMando(m) {
 function iniciarSala(m) {
   reiniciar();
   asientosDe = m.asientos; esperando = false;
+  if (lugar) anotarLugar({ ...lugar, enJuego: true, cuando: Date.now() });
   YO = m.asientos.indexOf(miAsiento);
   pidDe = new Map(m.asientos.map((a, i) => [a, i]));
   mundo.girarSolo(false);
@@ -754,6 +756,7 @@ function iniciarSala(m) {
   } else {
     rol = 'invitado';
     e = null;
+    ui.contar();
   }
 }
 
@@ -1222,7 +1225,13 @@ setInterval(() => {
 
 // Arranque de una partida: primero se ve el sorteo de dados que decide quién empieza.
 // Cada persona tira sus dados con un botón; los bots tiran solos, uno tras otro.
-function arrancar() {
+async function arrancar() {
+  const id = partida;
+  refrescar();
+  await ui.contar();
+  if (id !== partida || !e) return;
+  // El tiempo para tirar corre desde que termina la cuenta.
+  reloj.clave = null;
   refrescar();
   botsSortean();
 }

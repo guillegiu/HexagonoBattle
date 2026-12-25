@@ -4,6 +4,7 @@
 /* La campana, al lado del perfil. */
 .portada .campana { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; border: 0; color: var(--papel); }
 .portada .campana:hover { background: none; color: var(--oro); } .portada .campana.hay { color: var(--oro); }
+.portada .barratienda { display: inline-flex; flex: none; white-space: nowrap; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0; background: none; border: 0; color: var(--papel); font: 600 20px/1 var(--titulo); text-shadow: inherit; } .portada .barratienda:hover { background: none; color: var(--oro); } .barratienda svg { width: 24px; height: 24px; flex: none; }
 .campana i { position: absolute; top: 3px; right: 1px; min-width: 19px; height: 19px; box-sizing: border-box; padding: 0 5px; border-radius: 10px; background: #b3331d; color: #fff; font: 700 13px/19px var(--texto); text-align: center; }
 
 /* Listas de personas: sirven en la ventana oscura y sobre pergamino. */
@@ -66,5 +67,9 @@
 .salon .vrollo.amigos .recibidas { margin-bottom: 22px; } .reglamento .espera p { margin-left: auto; margin-right: auto; text-align: center; }
 .portada .pasebotones { grid-template-columns: 1fr 1fr; } .portada .pasebotones button:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
 /* En el celular, la fila de arriba deja lugar a los botones de pantalla y sonido. */
+/* Sin lugar para el texto queda el dibujo. En el inicio del celular ya está el botón grande. */
+@media (max-width: 520px), (max-height: 520px) { .barratienda span { display: none; } .portada .barratienda { justify-content: center; } .portada.casa .barratienda { display: none; } }
+@media (max-width: 1100px) and (min-width: 521px) { .portada > header .marcajuego { display: none; } }
+@media (max-width: 520px) { .portada:not(.casa) > header { flex-wrap: nowrap; gap: 6px; } .portada:not(.casa) .irtienda.irtienda { font-size: 21px; } .portada:not(.casa) .irtienda .monto { margin-right: 0; } .portada > header .micuenta { flex: none; } }
 @media (max-width: 520px) { .portada > header .micuenta b { display: none; } .portada.casa > header::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 110px; background: linear-gradient(rgba(16, 10, 6, 0.72), transparent); pointer-events: none; } }
 .faltagente { margin: 0 0 8px; font-size: 16px; text-align: center; }

@@ -1,6 +1,6 @@
 // Tienda, colección y cofres de la cuenta. Los precios y los sorteos los decide el servidor: acá solo se muestran.
 import './tienda.css';
-import { CIVS, CIVS_RESERVADAS, TERRENOS, colorDe } from './juego/consts.js';
+import { CARITAS, CIVS, CIVS_RESERVADAS, TERRENOS, colorDe } from './juego/consts.js';
 import { OBJETOS, RAREZAS, COFRE, PREMIOS } from './juego/catalogo.js';
 import { GRUPOS } from './vista/skins.js';
 import { ventana, polvo } from './ventana.js';
@@ -30,23 +30,23 @@ export function describir(id) {
   const o = cosa(id), { grupo, variante } = o;
   if (grupo === 'civ') return { ...o, nombre: CIVS[variante].nombre, tipo: 'Imperio', nota: LEMAS[variante] };
   const g = DE_GRUPO[grupo], v = g.lista.find(x => x.id === variante);
-  const tipo = { dado: 'Dados', bandidos: 'Amenaza', mar: 'Mapa', ficha: 'Fichas de números', caritas: 'Caritas', retrato: 'Retrato' }[grupo] || `Hexágono de ${g.nombre.toLowerCase()}`;
+  const tipo = { dado: 'Dados', bandidos: 'Amenaza', mar: 'Mapa', ficha: 'Fichas de números', enojo: 'Carita', risa: 'Carita', triste: 'Carita', retrato: 'Retrato' }[grupo] || `Hexágono de ${g.nombre.toLowerCase()}`;
   return { ...o, nombre: v.nombre, tipo, nota: v.nota };
 }
 // La figura quieta, para cuando no se puede dibujar en 3D.
 export const fotoObjeto = id => {
   const { grupo, variante } = cosa(id);
   return grupo === 'civ' ? `<img src="/facciones/cara/${variante}.webp" alt="" loading="lazy">` : grupo === 'retrato' ? `<img src="/retratos/${variante}.webp" alt="" loading="lazy">`
-    : grupo === 'caritas' ? `<span class="trio">${['enojo', 'risa', 'triste'].map(x => caritaDe(variante, x)).join('')}</span>` : `<img data-skin="${id}" alt="">`;
+    : CARITAS[grupo] ? `<span class="trio">${caritaDe(variante, grupo)}</span>` : `<img data-skin="${id}" alt="">`;
 };
 export const retratoObjeto = id => (hay3d() ? `<canvas data-obj3d="${id}" aria-hidden="true"></canvas>` : fotoObjeto(id));
 
 const HEX = ['bosque', 'barrial', 'campos', 'pradera', 'montana', 'desierto'];
 export const ESTANTES = [
   ['civ', 'Imperios', o => o.grupo === 'civ'], ['mar', 'Mapas', o => o.grupo === 'mar'], ['hex', 'Hexágonos', o => HEX.includes(o.grupo)],
-  ['dado', 'Dados', o => o.grupo === 'dado'], ['bandidos', 'Amenazas', o => o.grupo === 'bandidos'], ['ficha', 'Fichas', o => o.grupo === 'ficha'], ['caritas', 'Caritas', o => o.grupo === 'caritas'], ['retrato', 'Retratos', o => o.grupo === 'retrato'],
+  ['dado', 'Dados', o => o.grupo === 'dado'], ['bandidos', 'Amenazas', o => o.grupo === 'bandidos'], ['ficha', 'Fichas', o => o.grupo === 'ficha'], ['caritas', 'Caritas', o => !!CARITAS[o.grupo]], ['retrato', 'Retratos', o => o.grupo === 'retrato'],
 ];
-const ORDEN = ['civ', 'mar', ...HEX, 'dado', 'bandidos', 'ficha', 'retrato', 'caritas'];
+const ORDEN = ['civ', 'mar', ...HEX, 'dado', 'bandidos', 'ficha', 'retrato', ...Object.keys(CARITAS)];
 const VALE = { legendario: 0, epico: 1, raro: 2, comun: 3 };
 const fecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
@@ -155,7 +155,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
     if (grupo === 'dado') return ['Se tiran con su propia estela', 'La figura despierta cuando sale un 1', 'Los ven todos los de la mesa'];
     if (grupo === 'bandidos') return ['Reemplaza a los bandidos en tu tablero', 'Se muda de casilla a su manera, con sonido'];
     if (grupo === 'ficha') return ['Los diez números de tu tablero', 'El 6 y el 8 siguen resaltados'];
-    if (grupo === 'caritas') return ['Risa, enojo y tristeza', 'Las mandás en la partida y las ven todos'];
+    if (CARITAS[grupo]) return ['La mandás en la partida desde Avisar', 'La ven todos los de la mesa', 'Podés mezclar caritas de distintos imperios'];
     if (grupo === 'retrato') return ['Tu cara en el perfil, las salas y la partida', 'Lo ven todos los que juegan con vos'];
     return [`Todas las casillas de ${TERRENOS[grupo].nombre.toLowerCase()} de tu tablero`, 'Se mueve durante toda la partida', (SONIDOS_SKIN[grupo] || {})[variante] ? 'Suena distinto cuando produce' : ''].filter(Boolean);
   }
@@ -188,7 +188,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
       const c = COFRE.chances, sin = 100 - c.comun; return `<tr><th><b class="sellorareza ${k}">${r.nombre}</b></th><td>${c[k]} %</td><td>${k === 'comun' ? 'Nunca' : `${Math.round(c[k] / sin * 100)} %`}</td><td>${polvo(r.repetido)}</td></tr>`; }).join('')}</tbody></table>
       <p>Dentro de cada rareza, las fichas, las caritas y los retratos salen más seguido; los mapas y los imperios, menos. Si pasan ${COFRE.tope} cofres sin un legendario, el siguiente lo trae seguro.</p>` }),
     movidas: () => ({ titulo: 'Tus movimientos', cuerpo: !movidas ? '<div class="espera"><div class="ruedita"></div></div>' : `<ul class="movidas">${movidas.map(m => {
-      const que = m.detalle && OBJETOS[m.detalle] ? describir(m.detalle).nombre : '', texto = { bienvenida: 'Regalo de bienvenida', compra: `Creaste ${que}`, cofre: 'Abriste un cofre', repetido: `${que}, convertido en polvo`, sala: 'Partida con amigos', bots: 'Partida contra bots', simulada: 'Compra simulada', retiro: `Se retiró ${que || 'un objeto'}: devolución` }[m.motivo] || m.motivo;
+      const que = m.detalle && OBJETOS[m.detalle] ? describir(m.detalle).nombre : 'un objeto', texto = { bienvenida: 'Regalo de bienvenida', compra: `Creaste ${que}`, cofre: 'Abriste un cofre', repetido: `Repetido convertido en polvo: ${que}`, sala: 'Partida con amigos', bots: 'Partida contra bots', simulada: 'Compra simulada', retiro: `Se retiró ${que}: devolución` }[m.motivo] || m.motivo;
       return `<li><span>${texto}<small>${fecha.format(m.cuando)}</small></span><b class="${m.hexans < 0 ? 'menos' : 'mas'}">${m.hexans > 0 ? '+' : '−'}${Math.abs(m.hexans).toLocaleString('es-AR')}</b></li>`; }).join('')}</ul>` }),
   };
   return {

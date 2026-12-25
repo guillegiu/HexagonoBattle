@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CIVS, COLORES, LOGROS, META_MIN, META_MAX, skinsDe } from '../src/juego/consts.js';
+import { CARITAS, CIVS, COLORES, LOGROS, META_MIN, META_MAX, skinsDe } from '../src/juego/consts.js';
 import { OBJETOS, COFRE, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeApagar, MINIMO, puedeCiv, skinsPropios } from '../src/juego/catalogo.js';
 import { TERMINOS } from '../src/juego/terminos.js';
 import { crearSocial, TABLAS_SOCIAL } from './social.mjs';
@@ -185,9 +185,19 @@ function devolver(objeto, precio, repetido) {
   const [grupo, variante] = objeto.split(':'); if (grupo === 'civ') q("UPDATE usuarios SET civ = 'egipto' WHERE civ = ?").run(variante);
   return duenios.size;
 }
+// Las caritas venían de a tres en un solo objeto (caritas:orcos). Quien lo tenía recibe las tres sueltas; las copias repetidas valen lo mismo que antes.
+function separarCaritas() {
+  for (const x of Object.keys(CARITAS)) {
+    q("INSERT OR IGNORE INTO objetos (usuario, objeto, origen, cuando, visto) SELECT usuario, ? || substr(objeto, 8), origen, cuando, visto FROM objetos WHERE objeto LIKE 'caritas:%'").run(x);
+    for (const t of ['apagados', 'retirados']) q(`INSERT OR IGNORE INTO ${t} (objeto, cuando) SELECT ? || substr(objeto, 8), cuando FROM ${t} WHERE objeto LIKE 'caritas:%'`).run(x);
+  }
+  q("INSERT OR IGNORE INTO repetidos (usuario, objeto, n) SELECT usuario, 'risa' || substr(objeto, 8), n FROM repetidos WHERE objeto LIKE 'caritas:%'").run();
+  for (const t of ['objetos', 'repetidos', 'apagados', 'retirados', 'catalogo']) q(`DELETE FROM ${t} WHERE objeto LIKE 'caritas:%'`).run();
+}
 // Al arrancar: lo que se borró del código se devuelve igual, con el último costo que tuvo. Después se anotan los costos de hoy.
 function revisarCatalogo() {
   junto(() => {
+    separarCaritas();
     for (const x of q('SELECT * FROM catalogo').all()) if (!Object.hasOwn(OBJETOS, x.objeto)) { const n = devolver(x.objeto, x.precio, x.repetido); q('DELETE FROM catalogo WHERE objeto = ?').run(x.objeto); console.log(`Cuentas: ${x.objeto} ya no existe. Se devolvió a ${n} cuentas.`); }
     for (const o of Object.values(OBJETOS)) q('INSERT INTO catalogo (objeto, precio, repetido) VALUES (?1, ?2, ?3) ON CONFLICT (objeto) DO UPDATE SET precio = ?2, repetido = ?3').run(o.id, o.precio, RAREZAS[o.rareza].repetido);
   });

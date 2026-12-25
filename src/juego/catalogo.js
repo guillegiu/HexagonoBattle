@@ -1,7 +1,7 @@
 // Catálogo de la tienda y economía del polvo de hexarium. Lo usan el navegador y el servidor: acá no hay nada de dibujo.
 // Cada objeto se llama grupo:variante ("mar:lava", "bosque:cerezos", "civ:orcos"). Lo que no figura acá es de todos.
 
-import { CIVS, CIVS_RESERVADAS, SUELTOS, TERRENOS } from './consts.js';
+import { CARITAS, CIVS, CIVS_RESERVADAS, SUELTOS, TERRENOS } from './consts.js';
 
 export const RAREZAS = {
   comun: { nombre: 'Común', plural: 'comunes', color: '#c9c2b2', repetido: 60 },
@@ -13,7 +13,7 @@ export const RAREZAS = {
 // Precio directo según qué es y qué tan raro es. Los imperios y los mapas son lo más caro.
 const PRECIOS = {
   retrato: { comun: 400, raro: 900, epico: 2000, legendario: 6000 },
-  caritas: { comun: 400, raro: 900 },
+  carita: { comun: 200, raro: 500 },
   ficha: { comun: 500, raro: 1000 },
   hex: { comun: 600, raro: 1200, epico: 2500, legendario: 6000 },
   dado: { raro: 1500, epico: 3000, legendario: 7000 },
@@ -22,7 +22,7 @@ const PRECIOS = {
   civ: { legendario: 18000 },
 };
 // Dentro de una misma rareza, cuánto más o menos sale cada grupo.
-const PESO = { retrato: 0.6, caritas: 1.5, ficha: 1.5, mar: 0.5, civ: 0.4 };
+const PESO = { retrato: 0.6, carita: 0.5, ficha: 1.5, mar: 0.5, civ: 0.4 };
 
 const GRUPO = {
   bosque: { comun: 'otono nevado', raro: 'cerezos halloween' },
@@ -38,7 +38,8 @@ const GRUPO = {
     legendario: 'dragon kraken trol ent anubis parca',
   },
   ficha: { comun: 'roma china maya india elfos', raro: 'egipto orcos muertos' },
-  caritas: { comun: 'egipto roma china maya india', raro: 'orcos muertos elfos' },
+  // Cada carita es un objeto aparte: enojo, risa y tristeza de cada imperio.
+  ...Object.fromEntries(Object.keys(CARITAS).map(x => [x, { comun: 'egipto roma china maya india', raro: 'orcos muertos elfos' }])),
   dado: { raro: 'egipto roma china maya india orcos muertos elfos', epico: 'halloween cerezo', legendario: 'lava hielo' },
   bandidos: { raro: 'goblins incendio aranas lobos', epico: 'toxica tormenta tornado selva helada', legendario: 'dragon' },
   mar: { epico: 'dunas nubes hielo pantano flor neon', legendario: 'mesa espacio galaxia tortuga lava abismo' },
@@ -48,7 +49,7 @@ const GRUPO = {
 // { 'mar:lava': { id, grupo, variante, rareza, precio, peso } }
 export const OBJETOS = {};
 for (const [grupo, por] of Object.entries(GRUPO)) for (const [rareza, lista] of Object.entries(por)) for (const variante of lista.split(' ')) {
-  const id = `${grupo}:${variante}`, clase = TERRENOS[grupo] ? 'hex' : grupo;
+  const id = `${grupo}:${variante}`, clase = TERRENOS[grupo] ? 'hex' : CARITAS[grupo] ? 'carita' : grupo;
   OBJETOS[id] = { id, grupo, variante, rareza, precio: PRECIOS[clase][rareza], peso: PESO[clase] || 1 };
 }
 

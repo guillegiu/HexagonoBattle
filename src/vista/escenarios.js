@@ -2,7 +2,7 @@
 // armar(id, parte, o) devuelve { escena, cuadro(t, dt), enc, quitar() }. enc: { mira, radio o lejos, alto, giro, vueltas, fov }; repetir() vuelve a mostrar lo que pasa.
 // o: { r: dibujante, color, sonido }. Los sonidos solo se usan cuando la parte tiene algo que se mueve.
 import * as THREE from 'three';
-import { CIVS, TERRENOS } from '../juego/consts.js';
+import { CARITAS, CIVS, TERRENOS } from '../juego/consts.js';
 import { OBJETOS } from '../juego/catalogo.js';
 import { crearAdornos, crearBarco, crearCaminante, FICHA_Z } from './piezas.js';
 import { crearConstruccion } from './construcciones.js';
@@ -223,13 +223,13 @@ function tirada(id, { sonido }) {
 async function sola(id, enc, op) {
   const b = salon(id, op), o = await objeto3d(id), g = grupo(b.escena); sombras(o.g); g.add(o.g); g.rotation.x = Math.max(0, o.tilt - (enc.alto || 0));
   // Las caritas son claras y planas: con toda la luz de la vitrina se lavan.
-  if (id.startsWith('caritas:')) o.g.traverse(m => { if (m.isMesh) m.material = [m.material].flat().map(x => { const q = x.clone(); q.color.multiplyScalar(0.5); return q; }); if (m.isMesh && m.material.length === 1) m.material = m.material[0]; });
+  if (CARITAS[id.split(':')[0]]) o.g.traverse(m => { if (m.isMesh) m.material = [m.material].flat().map(x => { const q = x.clone(); q.color.multiplyScalar(0.5); return q; }); if (m.isMesh && m.material.length === 1) m.material = m.material[0]; });
   b.v.push(t => { for (const f of o.vivos) f(t); g.position.y = Math.sin(t * 1.2) * 0.04; });
   return { ...cerrar(b, enc), quitar() { o.quitar(); b.quitar(); } };
 }
 // El cofre de la tienda, con algunas de las cosas que pueden salir dándole vueltas.
 // Las primeras seis que estén en el mercado: lo apagado no se muestra.
-const MUESTRAS = ['dado:lava', 'retrato:dragon', 'montana:volcan', 'caritas:orcos', 'bandidos:aranas', 'ficha:egipto', 'dado:hielo', 'retrato:kraken', 'ficha:muertos', 'caritas:elfos', 'bandidos:goblins', 'retrato:abeja'];
+const MUESTRAS = ['dado:lava', 'retrato:dragon', 'montana:volcan', 'risa:orcos', 'bandidos:aranas', 'ficha:egipto', 'dado:hielo', 'retrato:kraken', 'ficha:muertos', 'enojo:elfos', 'bandidos:goblins', 'retrato:abeja'];
 let fuera = [];
 export const sinMuestras = ids => { fuera = ids; };
 async function cofre(id) {
@@ -256,7 +256,7 @@ export async function armar(id, parte, o) {
   if (que === 'dado') return parte === 'tirar' ? tirada(v, o) : sola(id, { mira: [0, 0, 0], radio: 1.35, alto: 0.3, giro: 0.5, vueltas: 0.5 });
   if (que === 'bandidos') return amenaza(v, parte === 'mover', o);
   if (que === 'ficha') return fichas(id, v, parte);
-  if (que === 'caritas') return sola(id, { mira: [0, 0.02, 0], radio: 1.3, alto: 0.04, giro: 0, vaiven: 0.32 });
+  if (CARITAS[que]) return sola(id, { mira: [0, 0.02, 0], radio: 1.3, alto: 0.04, giro: 0, vaiven: 0.32 });
   if (que === 'retrato') return figura(id, v);
   const f = FUTUROS[que].find(x => x.id === v); return parte === 'isla' ? enLaIsla(que, f) : casillaSola(que, f);
 }
@@ -278,7 +278,7 @@ export async function armarChica(id) {
   if (que === 'civ') {
     const c = casilla('pradera', null, new THREE.Group()), q = crearConstruccion(v, 2, CIVS[v].color); q.scale.setScalar(2.35); q.position.y = ALTO; g.add(c, q); if (q.userData.animar) v2.push(q.userData.animar);
     const s = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()); enc = { mira: [0, s.y * 0.45, 0], radio: Math.max(1.02, s.y * 0.58), alto: 0.42, giro: 0.4, vueltas: 0.3 };
-  } else { o = await objeto3d(id); g.add(o.g); g.rotation.x = 0; enc.alto = o.tilt; if (o.vaiven) { enc.vueltas = 0; enc.vaiven = que === 'caritas' ? 0.3 : 0.8; enc.giro = 0; } v2.push(...o.vivos); }
+  } else { o = await objeto3d(id); g.add(o.g); g.rotation.x = 0; enc.alto = o.tilt; if (o.vaiven) { enc.vueltas = 0; enc.vaiven = CARITAS[que] ? 0.3 : 0.8; enc.giro = 0; } v2.push(...o.vivos); }
   return { escena: comun, g, enc, cuadro: t => { for (const f of v2) f(t); }, quitar() { g.removeFromParent(); if (o) o.quitar(); else g.traverse(m => { if (m.geometry) m.geometry.dispose(); }); } };
 }
 export const calorTerreno = que => TERRENOS[que] && TERRENOS[que].color;

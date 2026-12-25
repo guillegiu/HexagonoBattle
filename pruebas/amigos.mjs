@@ -91,6 +91,11 @@ try {
   ok('cuatro del mismo imperio pueden, y los colores no se repiten', new Set(sala(h).jugadores.map(j => j.color)).size === 4, sala(h).jugadores);
   ok('sala llena: la invitación ya no vale', !(await avisos(caro))[0].vale);
   d.en({ t: 'salir' }); await esp(50); h.en({ t: 'aprobar', si: false }); await esp(40); d.en({ t: 'unirse', codigo }); await esp(60); ok('sin aprobación entran solos', sala(h).jugadores.length === 4, sala(h));
+  const deDani = () => sala(h).jugadores.find(j => j.usuario === 'dani');
+  b.en({ t: 'quitar', asiento: deDani().asiento }); h.en({ t: 'quitar', asiento: sala(h).anfitrion }); await esp(50); ok('solo el anfitrión saca gente, y no a sí mismo', sala(h).jugadores.length === 4, sala(h));
+  h.en({ t: 'quitar', asiento: deDani().asiento }); await esp(60); ok('sacado: su lugar es de un bot', /sacó/.test(d.ult('fuera')?.texto) && !deDani() && sala(h).bots === 1, d.m);
+  d.en({ t: 'unirse', codigo }); await esp(60); ok('no vuelve solo, aunque la sala no pida permiso', !deDani(), sala(h));
+  h.en({ t: 'invitar', usuario: 'dani' }); await esp(50); d.en({ t: 'unirse', codigo }); await esp(60); ok('si lo invitan, vuelve', !!deDani(), d.m);
   d.en({ t: 'salir' }); h.en({ t: 'aprobar', si: true }); await esp(50);
   h.en({ t: 'iniciar' }); await esp(60); r = await api('amigos', {}, beto); ok('en partida', r.amigos.find(x => x.usuario === 'ana').estado === 'partida', r.amigos);
   const e = crearPartida({ humanos: b.ult('iniciar').humanos, bots: b.ult('iniciar').bots, opciones: b.ult('iniciar').op });

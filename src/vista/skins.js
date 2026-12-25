@@ -3,7 +3,7 @@
 // Los dados los ven todos cuando tira. Acá está el catálogo y el taller que saca las fotos.
 
 import * as THREE from 'three';
-import { TERRENOS, CIVS } from '../juego/consts.js';
+import { CARITAS, TERRENOS, CIVS } from '../juego/consts.js';
 import { crearAdornos, crearBloqueo } from './piezas.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
@@ -21,7 +21,7 @@ export const GRUPOS = [
   { id: 'mar', nombre: 'Fondo', lista: MARES },
   { id: 'ficha', nombre: 'Fichas', lista: Object.entries(FICHAS).map(([id, f]) => ({ id, nombre: f.material, nota: f.nota })) },
   // Las caritas son dibujos planos: no pasan por el taller de fotos.
-  { id: 'caritas', nombre: 'Caritas', lista: IMPERIOS_CARITAS.map(id => ({ id, nombre: CIVS[id].nombre, nota: `Enojo, risa y tristeza con la cara de ${CIVS[id].nombre}. Las ven todos cuando las mandás.` })) },
+  ...Object.entries({ enojo: 'Enojo', risa: 'Risa', triste: 'Tristeza' }).map(([x, n]) => ({ id: x, nombre: `Carita: ${n.toLowerCase()}`, lista: IMPERIOS_CARITAS.map(id => ({ id, nombre: `${n} de ${CIVS[id].nombre}`, nota: `${CARITAS[x]}, con la cara de ${CIVS[id].nombre}. La ven todos cuando la mandás.` })) })),
   // Tampoco: su imagen ya está hecha, en public/retratos.
   { id: 'retrato', nombre: 'Retrato', lista: RETRATOS },
 ];

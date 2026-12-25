@@ -1,7 +1,7 @@
 // Los objetos de la tienda como piezas sueltas en 3D: lo que sale volando de un cofre.
 // Cada uno viene centrado y de tamaño parecido. { g, vivos: [t =>], tilt: cuánto se inclina hacia quien mira, vaiven: se hamaca en vez de dar vueltas, quitar() }
 import * as THREE from 'three';
-import { TERRENOS } from '../juego/consts.js';
+import { CARITAS, TERRENOS } from '../juego/consts.js';
 import { crearAdornos } from './piezas.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
@@ -82,14 +82,6 @@ const HACER = {
     [[8, -0.24, 0.05], [5, 0.24, -0.05]].forEach(([n, x, z]) => { const f = crearFicha(v, n); f.rotation.x = Math.PI / 2; f.position.set(x, z, z); g.add(f); });
     return { g, r: 0.54, tilt: -0.08, vaiven: true, ajena: true };
   },
-  async caritas(v) {
-    const g = new THREE.Group();
-    // Las tres del mismo tamaño y sin pisarse: una arriba y dos abajo.
-    for (const [x, px, py] of [['risa', 0, 0.62], ['enojo', -0.68, -0.52], ['triste', 0.68, -0.52]]) {
-      const m = medalla(await cuadrada(deSvg(caritaDe(v, x)), 256, '#f6e7c0', 0.8), 28, 0.64, 0.12); m.position.set(px, py, 0); g.add(m);
-    }
-    return { g, r: 1.34, tilt: 0, vaiven: true };
-  },
   // Un mapa entero, en miniatura.
   async mar(v) { return (await import('./maqueta.js')).maqueta(v); },
   async civ(v) { const o = await pieza('explorador', v), g = new THREE.Group(); g.add(o.g); const c = o.caja.getCenter(new THREE.Vector3()), s = o.caja.getSize(new THREE.Vector3()); o.g.position.set(0, -c.y, 0); return { g, r: Math.max(s.x, s.y) * 0.56, tilt: 0.12, vivos: o.vivos, ajena: true }; },
@@ -99,6 +91,8 @@ const HACER = {
     return { g: G, r: alta ? 1.55 : 1.24, tilt: 0.42, vivos: a ? [a] : [] };
   },
 };
+// Una carita: la medalla con la cara de ese imperio.
+for (const x of Object.keys(CARITAS)) HACER[x] = async v => { const g = new THREE.Group(); g.add(medalla(await cuadrada(deSvg(caritaDe(v, x)), 384, '#f6e7c0', 0.8), 36, 1, 0.16)); return { g, r: 1.12, tilt: 0, vaiven: true }; };
 // Un retrato: la figura asomada en su marco hexagonal, con el fondo de su color.
 HACER.retrato = v => {
   const d = RETRATOS.find(x => x.id === v), o = crearRetrato(v), g = new THREE.Group(), borde = new THREE.Mesh(new THREE.CylinderGeometry(1, 0.94, 0.2, 6), oro()), cara = new THREE.Mesh(new THREE.CircleGeometry(0.88, 6, Math.PI / 2), mate(d.fondo));
