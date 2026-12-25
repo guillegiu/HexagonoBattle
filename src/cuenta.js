@@ -6,12 +6,13 @@ import { API } from './red.js';
 import { CIVS, COLORES, COLOR_DE_CIV } from './juego/consts.js';
 import { ventana, polvo } from './ventana.js';
 import { icono } from './iconos.js';
-import { OBJETOS } from './juego/catalogo.js';
+import { PREMIOS, OBJETOS } from './juego/catalogo.js';
 import { hay3d } from './vista/estante.js';
 import { crearTienda, describir, retratoObjeto, mostrarPolvo, copiarObjeto } from './tienda.js';
 import { repetirEscaparate } from './vista/escaparate.js';
 import { elegidos } from './vista/skins.js';
 import { RETRATOS } from './vista/retratos.js';
+import { figura } from './tesoro.js';
 import { TERMINOS } from './juego/terminos.js';
 import './social.css';
 import { NOMBRE_VIA, LOGO_DISCORD, sePuede, ponerGoogle, irADiscord, vuelta } from './ingreso.js';
@@ -115,12 +116,13 @@ const veces = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 // En la computadora donde corre el juego en desarrollo se entra como administrador sin clave (ver "local" en el servidor).
 const EN_CASA = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname);
 
+const NADIE = 'No encontramos a nadie. Escribí el mail completo, o al menos las 3 primeras letras del usuario, sin espacios.';
 const DONDE = { linea: 'En línea', sala: 'En una sala', partida: 'Jugando' };
 const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : fecha.format(t); };
 
 // puesto(grupo): variante que se lleva puesta. poner(grupo, variante): se la pone. jugarCon(civ): la elige para jugar.
 // enMenu(): si se está en el menú, donde se pueden mostrar avisos. sala(): la sala propia, si se la lleva, para invitar gente: { codigo, bots, dentro, invitados } o null.
-export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon }) {
+export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon, sinSala }) {
   // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'coleccion', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
   // detalle: la partida del historial que está abierta.
   let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, enlace = null, invitado = null;
@@ -134,6 +136,10 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   let hallados = null;
   // La foto de alguien, en grande: { quien, nombre, propia }.
   let grande = null;
+  // La partida que dejó y todavía se juega: { codigo, llave, nombre, con }. cursoVisto: ya se le preguntó por esa. dejada: la acaba de dejar, no hace falta preguntarle.
+  let curso = null, cursoVisto = null, dejada = false;
+  const preguntaCurso = () => !!curso && cursoVisto !== curso.llave && !!cuenta.yo && cuenta.yo.terminos !== false && sinSala();
+  const castigo = () => { const n = Math.min(PREMIOS.sala.abandono, cuenta.yo ? cuenta.yo.hexans : 0); return n ? `${n} de polvo de hexarium` : 'el polvo que ibas a ganar'; };
   // Sin sesión: 'entrar', 'crear', 'clave' (la olvidó) o 'enviado'. mandado: { correo, enlace } del último mail.
   let modo = 'entrar', mandado = null;
   // Con qué se puede entrar en este servidor: { correo, google: { id, sello }, discord }. null: todavía no se sabe.
@@ -155,7 +161,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   const limpiar = () => { error = ''; aviso = ''; };
   const bt = (v, texto, clase = 'enlace', extra = '') => `<button class="${clase}" data-a="cuenta" data-v="${v}" ${extra}>${texto}</button>`;
   const mensajes = () => (error ? `<p class="avisosala" role="alert">${esc(error)}</p>` : '') + (aviso ? `<p class="avisobien" role="status">${esc(aviso)}</p>` : '');
-  const tienda = crearTienda({ yo: () => cuenta.yo, puesto, bt, ocupado: () => ocupado, mensajes });
+  const tienda = crearTienda({ yo: () => cuenta.yo, puesto, bt, ocupado: () => ocupado, mensajes, vistos: l => pedir('vistos', { objetos: l }).catch(() => { /* queda como nuevo para la próxima */ }) });
   async function hacer(fn) {
     if (ocupado) return;
     ocupado = true; limpiar(); pintar();
@@ -177,7 +183,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     } catch (e) { if (pag === esta) error = e.message; }
     if (pag === esta) pintar();
   }
-  function ir(a) {
+  function ir(a, solapa) {
+    tienda.dejar(); if (a === 'coleccion' && cuenta.yo) tienda.entrar(solapa);
     limpiar(); forma++; enlace = null; otro = null; terminos = false; ajuste = 'cara'; cambia = null; modo = 'entrar'; mandado = null; tienda.soltar();
     pag = cuenta.yo ? a || null : null;
     if (cartelito && ['amigos', 'avisos'].includes(pag)) cartelito.remove();
@@ -198,40 +205,53 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { ultimoToque = Date.now(); }, { passive: true, capture: true });
   async function traerAvisos() {
     if (!cuenta.yo) return;
-    let l; try { l = (await pedir('avisos')).lista; } catch { return; }
+    let l, c; try { ({ lista: l, curso: c } = await pedir('avisos')); } catch { return; }
+    const otroCurso = (c && c.llave) !== (curso && curso.llave); curso = c || null;
+    if (curso && dejada) cursoVisto = curso.llave; dejada = false;
     const antes = avisos, nuevos = l.filter(a => !a.visto && antes && !antes.some(b => b.id === a.id)), faltan = l.filter(a => !a.visto).length;
     const igual = antes && JSON.stringify(antes) === JSON.stringify(l) && sinver === faltan;
     avisos = l; sinver = faltan;
-    if (igual) return;
-    if (nuevos.some(a => a.tipo === 'retiro')) try { ponerYo((await pedir('yo')).yo); } catch { /* se verá al volver a entrar */ }
+    // Al entrar, el cofre del día se muestra aunque no haya llegado recién.
+    const cofre = !antes && l.find(a => a.tipo === 'cofre' && !a.visto); if (cofre) nuevos.push(cofre);
+    if (igual) { if (otroCurso && enMenu()) pintar(); return; }
+    if (nuevos.some(a => ['retiro', 'cofre', 'abandono'].includes(a.tipo))) try { ponerYo((await pedir('yo')).yo); } catch { /* se verá al volver a entrar */ }
     if (nuevos.some(a => a.tipo === 'amistad' || a.tipo === 'amigo') && amigos) try { amigos = await pedir('amigos'); } catch { /* queda lo que había */ }
     if (!enMenu()) return;
-    if (nuevos.length) { mostrarAviso(nuevos[0]); suena('carta'); }
+    if (nuevos.length && cuenta.yo.terminos !== false) { mostrarAviso(nuevos[0]); sonarAviso(nuevos[0]); }
     pintar();
   }
   const mirarAvisos = () => { if (cuenta.yo && enMenu() && !document.hidden && Date.now() - ultimoToque < 600000) traerAvisos(); };
   setTimeout(mirarAvisos, 1200); setInterval(mirarAvisos, 40000); document.addEventListener('visibilitychange', () => { if (!document.hidden) mirarAvisos(); });
+  // El navegador no deja sonar nada hasta el primer toque: si el aviso llega antes, suena con ese toque.
+  function sonarAviso(a) {
+    const el = cartelito, que = a.tipo === 'abandono' ? 'aviso-malo' : 'aviso';
+    if (!navigator.userActivation || navigator.userActivation.hasBeenActive) suena(que);
+    else addEventListener('pointerup', () => setTimeout(() => { if (el.isConnected) suena(que); }, 60), { once: true });
+  }
   // El aviso recién llegado, abajo de todo por unos segundos.
   function mostrarAviso(a) {
     if (cartelito) cartelito.remove();
     const el = cartelito = document.createElement('div');
-    el.id = 'avisito'; el.setAttribute('role', 'status');
+    el.id = 'avisito'; el.className = a.tipo; el.setAttribute('role', 'status');
     el.innerHTML = `${caraAviso(a)}<p>${textoAviso(a)}</p>${botonesAviso(a, false) || bt('avisos', 'Ver', 'borde')}${bt('sacaraviso', '×', 'cerrarx', 'aria-label="Cerrar el aviso"')}`;
     document.getElementById('ui').append(el);
     setTimeout(() => el.remove(), 12000);
   }
-  const caraAviso = a => (a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono('coleccion')}</span>`);
+  const caraAviso = a => (a.tipo === 'cofre' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono('coleccion')}</span>`);
   function textoAviso(a) {
     const de = a.de ? `<b>${esc(a.de.nombre)}</b>` : '';
     if (a.tipo === 'amistad') return `${de} te mandó una solicitud de amistad.`;
     if (a.tipo === 'amigo') return `${de} aceptó tu solicitud. Ya son amigos.`;
     if (a.tipo === 'sala') return `${de} te invitó a su sala, <b>${esc(a.sala)}</b>.`;
+    if (a.tipo === 'abandono') return `Te desconectaste de una partida${a.sala ? ` en <b>${esc(a.sala)}</b>` : ''} y terminó sin vos. ${a.polvo ? `Perdiste ${polvo(a.polvo)}.` : 'No ganaste polvo por ella.'}`;
+    if (a.tipo === 'cofre') return a.n > 1 ? `Tenés <b>${a.n} cofres gratis</b> para abrir.` : 'Llegó tu <b>cofre gratis</b> de hoy.';
     if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
     return '';
   }
   function botonesAviso(a, dice = true) {
     if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
     if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
+    if (a.tipo === 'cofre') return cuenta.yo.cofres ? bt('cofre', 'Abrir', 'borde', nada()) : '';
     if (a.tipo === 'retiro' && dice) return bt('leer', 'Por qué');
     return a.tipo === 'amigo' && dice ? bt(`ver:${a.de.usuario}`, 'Ver perfil') : '';
   }
@@ -277,7 +297,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     }); },
     sacaraviso: () => { if (cartelito) cartelito.remove(); },
     leer: () => { terminos = true; pintar(); },
-    acepto: () => hacer(async () => { ponerYo((await pedir('terminos')).yo); }),
+    acepto: () => hacer(async () => { ponerYo((await pedir('terminos')).yo); const a = (avisos || []).find(x => x.tipo === 'cofre' && !x.visto); if (a && enMenu()) mostrarAviso(a); }),
     ajuste: v => { limpiar(); ajuste = v; cambia = null; mandado = null; pintar(); traer(); },
     cambia: v => { limpiar(); cambia = cambia === v ? null : v; pintar(); const c = document.querySelector('.renglonajuste form input:not([hidden])'); if (cambia && c) c.focus({ preventScroll: true }); },
     cerrarotras: () => hacer(async () => { sesiones = (await pedir('sesiones', { cerrar: true })).n; aviso = 'Listo: quedó abierta solo esta.'; }),
@@ -294,13 +314,12 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     discord: () => hacer(() => irADiscord(opc.discord)),
     desconectar: v => hacer(async () => { ponerYo((await pedir('desconectar', { via: v })).yo); aviso = `Ya no se entra con ${NOMBRE_VIA[v]}.`; }),
     ver: v => visitar(v),
-    gente: () => buscar(''),
     foto: () => { const j = otro && otro.d ? otro.d.jugador : null, u = j || cuenta.yo; grande = { quien: rostro(u), nombre: u.nombre, color: u.color, propia: !j }; pintar(); },
     retratar: () => { grande = null; ir('ajustes'); },
-    soltar: () => { limpiar(); if (terminos) terminos = false; else if (grande) grande = null; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
+    soltar: () => { limpiar(); if (preguntaCurso()) cursoVisto = curso.llave; else if (terminos) terminos = false; else if (grande) grande = null; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
     // Tienda y colección.
     estante: v => { tienda.estante(v); pintar(); },
-    retratos: () => { ir('coleccion'); tienda.estante('retrato'); pintar(); },
+    retratos: () => ir('coleccion', 'retrato'),
     objeto: v => { limpiar(); tienda.ver(v); pintar(); },
     parte: v => { tienda.parte(v); pintar(); },
     repetir: () => repetirEscaparate(),
@@ -311,7 +330,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     jugarcon: v => { ir(null); jugarCon(v); },
 
     cofre: () => hacer(async () => {
+      if (cartelito) cartelito.remove();
       for (let sigue = true; sigue;) { const d = await pedir('cofre'); ponerYo(d.yo); sigue = await tienda.revelar(d.salen, suena, async objetos => ponerYo((await pedir('convertir', { objetos })).yo)); }
+      if (!cuenta.yo.cofres && avisos) { avisos = avisos.filter(a => a.tipo !== 'cofre'); sinver = avisos.filter(a => !a.visto).length; }
     }),
     irentrar: () => { alta = null; invitado = null; ir(null); },
     reintentar: () => { limpiar(); pintar(); traer(); },
@@ -376,6 +397,13 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
 
   const puestos = (skins, vacio) => { const l = elegidos(skins).filter(x => OBJETOS[`${x.que}:${x.v.id}`]); return l.length ? `<ul class="puestos">${l.map(x => `<li>${retratoObjeto(`${x.que}:${x.v.id}`)}<span><b>${x.v.nombre}</b><small>${describir(`${x.que}:${x.v.id}`).tipo}</small></span></li>`).join('')}</ul>` : `<p class="vacio">${vacio}</p>`; };
   const botonFoto = (u, propia) => `<button class="verfoto" data-a="cuenta" data-v="foto" style="--c:${COLORES[u.color].color}" title="Ver la foto en grande" aria-label="${propia ? 'Ver tu foto en grande' : `Ver la foto de ${esc(u.nombre)} en grande`}">${hexa(rostro(u))}</button>`;
+  function htmlCurso() {
+    if (!preguntaCurso()) return '';
+    const con = curso.con.map(esc);
+    return ventana({ id: 'encurso', titulo: 'Tenés una partida en curso', clase: 'chica', cerrar: ['cuenta', 'soltar'],
+      cuerpo: `<p>${esc(curso.nombre)}${con.length ? `, con ${con.join(', ').replace(/, ([^,]*)$/, ' y $1')}` : ''}. ¿Querés volver a entrar?</p><p>Si no volvés antes de que termine, perdés <b>${castigo()}</b>.</p>`,
+      pie: `<div>${bt('soltar', 'Ahora no', '')}<button class="avanzar" data-a="volversala">Volver a la partida</button></div>` });
+  }
   // La foto en grande: el retrato, vivo y en 3D; la cara de un imperio, con su ilustración entera.
   function htmlFoto() {
     if (!grande) return '';
@@ -417,7 +445,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       const puesto = p.jugadores.findIndex(j => j.yo), mio = p.jugadores[puesto], abierta = detalle === p.id;
       return `<li><button class="partida" data-a="cuenta" data-v="partida:${p.id}" aria-expanded="${abierta}">${hexa(mio.civ, '', `background:${mio.color ? COLORES[mio.color].color : CIVS[mio.civ].color}`)}
           <span class="como"><b>${mio.abandono ? (propio ? 'Te fuiste antes' : 'Se fue antes') : !propio && !puesto ? 'Ganó' : PUESTO[puesto]}</b><small><time datetime="${new Date(p.fin).toISOString()}">${fechaLarga.format(p.fin)}</time></small></span>
-          <span class="hizo"><b>${veces(mio.puntos, 'punto', 'puntos')}</b>${p.polvo ? `<small title="Polvo de hexarium que te dejó">+${polvo(p.polvo)}</small>` : ''}</span><i class="flecha" aria-hidden="true"></i></button>${abierta ? htmlDetalle(p, propio) : ''}</li>`;
+          <span class="hizo"><b>${veces(mio.puntos, 'punto', 'puntos')}</b>${p.polvo ? `<small title="Polvo de hexarium que te ${p.polvo < 0 ? 'costó' : 'dejó'}">${p.polvo < 0 ? '−' : '+'}${polvo(Math.abs(p.polvo))}</small>` : ''}</span><i class="flecha" aria-hidden="true"></i></button>${abierta ? htmlDetalle(p, propio) : ''}</li>`;
     }).join('')}</ol>`;
   }
   function htmlDetalle(p, propio) {
@@ -447,11 +475,11 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   const punto = e => `<small class="donde ${e || 'no'}">${DONDE[e] || 'Desconectado'}</small>`;
   const persona = (j, dice, botones) => `<li style="--c:${COLORES[j.color].color}"><button class="quienes3" data-a="cuenta" data-v="ver:${j.usuario}" title="Ver el perfil de ${esc(j.nombre)}">${hexa(rostro(j))}<span><b>${esc(j.nombre)}</b>${dice}</span></button><span class="hace">${botones}</span></li>`;
   function htmlAmigos() {
-    const busca = `<form class="buscaamigo" data-forma="buscar"><label for="abusca">Buscar jugadores</label><div><input id="abusca" name="texto" maxlength="20" autocomplete="off" placeholder="Nombre o usuario"><button class="borde" type="submit">Buscar</button></div></form>`;
+    const busca = `<form class="buscaamigo" data-forma="buscar"><label for="abusca">Agregar a un amigo</label><div><input id="abusca" name="texto" required maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usuario o mail"><button class="borde" type="submit">Buscar</button></div><p class="nota">Tu usuario es <b>${esc(cuenta.yo.usuario)}</b>. Pasalo para que te agreguen.</p></form>`;
     if (!amigos) return busca + cargando('tus amigos');
     const { amigos: l, recibidas: r, enviadas: e } = amigos;
     return `${r.length ? `<section class="recibidas"><h3>Quieren ser tus amigos<span>${r.length}</span></h3><ul class="personas">${r.map(j => persona(j, `<small>${esc(j.usuario)}</small>`, botonesLazo(j.usuario, 'recibida', true))).join('')}</ul></section>` : ''}${busca}
-      <section><h3>Tus amigos<span>${l.length || ''}</span></h3>${l.length ? `<ul class="personas">${l.map(j => persona(j, punto(j.estado), botonInvitar(j.usuario))).join('')}</ul>` : '<p class="tenue">Todavía no agregaste a nadie. Buscá a alguien por su nombre, o abrí el perfil de quien jugó con vos desde el historial.</p>'}</section>
+      <section><h3>Tus amigos<span>${l.length || ''}</span></h3>${l.length ? `<ul class="personas">${l.map(j => persona(j, punto(j.estado), botonInvitar(j.usuario))).join('')}</ul>` : '<p class="tenue">Todavía no agregaste a nadie. Buscá a alguien por su usuario o su mail, o abrí el perfil de quien jugó con vos desde el historial.</p>'}</section>
       ${e.length ? `<section><h3>Solicitudes enviadas</h3><ul class="personas">${e.map(j => persona(j, '<small>Falta que responda</small>', bt(`amistad:quitar:${j.usuario}`, 'Cancelar', 'enlace', nada()))).join('')}</ul></section>` : ''}`;
   }
   function htmlAvisos() {
@@ -464,9 +492,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const s = sala(); if (!s) return '';
     const l = amigos ? amigos.amigos : null, fila = (j, dice) => persona(j, dice, j.usuario === cuenta.yo.usuario ? '' : botonInvitar(j.usuario));
     return ventana({ id: 'sumar', titulo: 'Sumar a la mesa', clase: 'chica', cerrar: ['salaventana', ''],
-      arriba: `<form class="buscador" data-forma="hallar"><input id="mbusca" name="texto" maxlength="20" autocomplete="off" placeholder="Nombre o usuario" aria-label="Buscar por nombre o usuario"><button type="submit" class="avanzar">Buscar</button></form>`,
-      cuerpo: `${mensajes()}${hallados ? `<section><h3>Encontrados</h3>${hallados.lista.length ? `<ul class="personas">${hallados.lista.map(j => fila(j, `<small>${j.usuario === cuenta.yo.usuario ? 'Sos vos' : esc(j.usuario)}</small>`)).join('')}</ul>` : '<p>No hay nadie con ese nombre.</p>'}</section>` : ''}
-        <section><h3>Tus amigos</h3>${!l ? '<div class="espera"><div class="ruedita"></div></div>' : l.length ? `<ul class="personas">${l.map(j => fila(j, punto(j.estado))).join('')}</ul>` : '<p>Todavía no tenés amigos agregados. Buscá a alguien por su nombre.</p>'}</section>
+      arriba: `<form class="buscador" data-forma="hallar"><input id="mbusca" name="texto" required maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usuario o mail" aria-label="Buscar por usuario o mail"><button type="submit" class="avanzar">Buscar</button></form>`,
+      cuerpo: `${mensajes()}${hallados ? `<section><h3>Encontrados</h3>${hallados.lista.length ? `<ul class="personas">${hallados.lista.map(j => fila(j, `<small>${j.usuario === cuenta.yo.usuario ? 'Sos vos' : esc(j.usuario)}</small>`)).join('')}</ul>` : `<p>${NADIE}</p>`}</section>` : ''}
+        <section><h3>Tus amigos</h3>${!l ? '<div class="espera"><div class="ruedita"></div></div>' : l.length ? `<ul class="personas">${l.map(j => fila(j, punto(j.estado))).join('')}</ul>` : '<p>Todavía no tenés amigos agregados. Buscá a alguien por su usuario o su mail.</p>'}</section>
         <p class="nota">A quien invites le llega un aviso y entra sin pedir permiso.${s.bots && s.dentro.length > 1 ? ' Ocupa el lugar de un bot.' : ''}</p>` });
   }
   // ---- Términos
@@ -492,8 +520,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     }
     const b = otro.busca;
     return ventana({ id: 'gente', titulo: 'Jugadores', clase: 'chica', cerrar: ['cuenta', 'soltar'],
-      arriba: `<form class="buscador" data-forma="buscar"><input id="qtexto" name="texto" maxlength="20" autocomplete="off" placeholder="Nombre o usuario" aria-label="Nombre o usuario" value="${esc(b.texto)}"><button type="submit" class="avanzar">Buscar</button></form>`,
-      cuerpo: `${mensajes()}${!b.lista ? '<div class="espera"><div class="ruedita"></div></div>' : b.lista.length ? `<ul class="personas">${b.lista.map(j => persona(j, `<small>${j.usuario === cuenta.yo.usuario ? 'Sos vos' : veces(j.partidas, 'partida', 'partidas')}</small>`, botonesLazo(j.usuario, j.lazo, true))).join('')}</ul>` : `<p>${b.texto ? 'No hay nadie con ese nombre.' : 'Todavía no hay otros jugadores.'}</p>`}` });
+      arriba: `<form class="buscador" data-forma="buscar"><input id="qtexto" name="texto" required maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usuario o mail" aria-label="Usuario o mail" value="${esc(b.texto)}"><button type="submit" class="avanzar">Buscar</button></form>`,
+      cuerpo: `${mensajes()}${!b.lista ? '<div class="espera"><div class="ruedita"></div></div>' : b.lista.length ? `<ul class="personas">${b.lista.map(j => persona(j, `<small>${j.usuario === cuenta.yo.usuario ? 'Sos vos' : `${esc(j.usuario)}, ${veces(j.partidas, 'partida', 'partidas')}`}</small>`, botonesLazo(j.usuario, j.lazo, true))).join('')}</ul>` : `<p>${NADIE}</p>`}` });
   }
 
   // Ajustes, en tres solapas: cómo te ven, con qué entrás y la cuenta en sí.
@@ -523,7 +551,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const riesgo = !yo.correo && !van.length;
     return `${riesgo ? '<p class="ojo"><b>No podrías recuperar tu cuenta.</b> Si te olvidás la clave, hace falta un mail, Google o Discord para volver a entrar.</p>' : ''}
       <ul class="listaajustes">${renglon('usuario', 'Usuario', esc(yo.usuario), '<small>No se cambia</small>')}
-        ${renglon('correo', 'Mail', yo.correo ? `${esc(yo.correo)}. Sirve para entrar y recuperar la clave.` : 'Sin mail', opc && opc.correo ? (yo.correo ? 'Cambiar' : 'Agregar') : '<small>No disponible por ahora</small>', opc && opc.correo ? mail : '')}
+        ${renglon('correo', 'Mail', yo.correo ? `${esc(yo.correo)}. Sirve para entrar, recuperar la clave y que te encuentren tus amigos.` : 'Sin mail', opc && opc.correo ? (yo.correo ? 'Cambiar' : 'Agregar') : '<small>No disponible por ahora</small>', opc && opc.correo ? mail : '')}
         ${renglon('clave', 'Clave', conClave ? 'Puesta' : 'Sin clave: entrás solo con otra cuenta', conClave ? 'Cambiar' : 'Agregar', clave)}
         ${['google', 'discord'].filter(hay).map(via).join('')}</ul>
       ${mandado && mandado.enlace ? `<p class="nota">Estás en tu computadora y acá no se mandan mails: <a href="${esc(mandado.enlace)}" data-enlace>abrir el enlace</a>.</p>` : ''}`;
@@ -562,14 +590,18 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Sin sesión, o con un enlace de alta abierto, no hay menú: solo la pantalla de acceso.
     get afuera() { return !cuenta.yo || pag === 'alta'; },
     get abierta() { return pag !== null && !this.afuera; },
-    cerrar() { otro = grande = null; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
+    cerrar() { otro = grande = null; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
     // Escape: cierra lo de más arriba.
-    volver() { if (terminos) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
-    get hayEncima() { return !!(terminos || grande || otro || tienda.encima()); },
+    volver() { if (terminos || preguntaCurso()) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
+    get hayEncima() { return !!(preguntaCurso() || terminos || grande || otro || tienda.encima()); },
     // Todavía no aceptó los términos: nada se puede usar hasta que responda.
     get frena() { return !!cuenta.yo && cuenta.yo.terminos === false; },
-    encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + htmlFoto() : '') + htmlTerminos(),
-    avisar: traerAvisos, htmlSumar,
+    encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
+    get curso() { return curso; }, castigo, mirado() { if (curso) cursoVisto = curso.llave; curso = null; },
+    dejo() { dejada = true; setTimeout(traerAvisos, 900); },
+    // Ya se le preguntó y dijo que no: queda a mano en el inicio.
+    tirita: () => (curso && !preguntaCurso() ? `<button class="tirita" data-a="volversala"><b>Tenés una partida en curso</b><span>${esc(curso.nombre)}</span><u>Volver a entrar</u></button>` : ''),
+    avisar: traerAvisos, htmlSumar, get nuevos() { return tienda.nuevos; },
     // Se abre la ventana para sumar gente a la mesa.
     async sumar() { hallados = null; limpiar(); try { amigos = await pedir('amigos'); } catch (e) { amigos = amigos || { amigos: [], recibidas: [], enviadas: [] }; error = e.message; } pintar(); },
     // Quién espera que el anfitrión lo deje entrar.
@@ -595,7 +627,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       return `<div class="velo" data-a="cuenta" data-v="ir"><div class="salon ventana" data-ventana="cuenta-${pag}-${forma}" role="dialog" aria-modal="true" aria-label="${TITULOS[pag]}" data-a="nada" style="--c:${COLORES[yo.color].color}">
         <aside><div class="quiensoy">${botonFoto(yo, true)}<div><b>${esc(yo.nombre)}</b><small>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</small></div></div>
           <p class="saldo" title="Tu polvo de hexarium">${polvo(yo.hexans)}</p>
-          <nav aria-label="Secciones">${solapa('perfil', 'Perfil')}${solapa('historial', 'Historial')}${solapa('coleccion', 'Colección', n ? `<em title="${veces(n, 'repetido', 'repetidos')} para convertir">${n}</em>` : '')}${solapa('tienda', 'Tienda')}
+          <nav aria-label="Secciones">${solapa('perfil', 'Perfil')}${solapa('historial', 'Historial')}${solapa('coleccion', 'Colección', tienda.nuevos ? `<em title="${veces(tienda.nuevos, 'objeto nuevo', 'objetos nuevos')}">${tienda.nuevos}</em>` : n ? `<em title="${veces(n, 'repetido', 'repetidos')} para convertir">${n}</em>` : '')}${solapa('tienda', 'Tienda', yo.cofres ? `<em title="${veces(yo.cofres, 'cofre', 'cofres')} para abrir">${yo.cofres}</em>` : '')}
             <i></i>${solapa('amigos', 'Amigos', amigos && amigos.recibidas.length ? `<em title="${veces(amigos.recibidas.length, 'solicitud', 'solicitudes')} sin responder">${amigos.recibidas.length}</em>` : '')}${solapa('avisos', 'Avisos', sinver ? `<em title="${sinver} sin leer">${sinver}</em>` : '')}${solapa('ajustes', 'Ajustes')}${yo.rol === 'admin' ? solapa('accesos', 'Accesos') : ''}<button data-a="cuenta" data-v="salir">${icono('salir')}<span>Cerrar sesión</span></button></nav></aside>
         <header><h2>${TITULOS[pag]}</h2><button class="cerrarx" data-a="cuenta" data-v="ir" aria-label="Cerrar">×</button></header>
         <div class="vrollo ${pag}" tabindex="-1">${this.encima() ? '' : mensajes()}${CUERPOS[pag]()}</div></div></div>${this.encima()}`;

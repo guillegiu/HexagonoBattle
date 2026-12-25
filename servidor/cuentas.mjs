@@ -69,8 +69,9 @@ const TABLAS = `
 // Cuentas en uso: con clave, con Google o Discord, o con una sesión abierta (la de administrador local no tiene ninguna de las dos).
 const LISTA = '(clave IS NOT NULL OR id IN (SELECT usuario FROM vinculos) OR id IN (SELECT usuario FROM sesiones))';
 // Columnas que se sumaron después: se agregan a las bases que ya existían.
+// visto: si su dueño ya lo miró en la colección. Lo que había antes de que existiera cuenta como visto.
 // obra: con qué terminó cada jugador (pueblos, ciudades, caminos, reliquias, caballeros), para contar la partida en el historial.
-const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" } };
+const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' } };
 function ponerAlDia() {
   for (const [tabla, columnas] of Object.entries(COLUMNAS)) {
     const hay = db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
@@ -140,7 +141,20 @@ const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || 
 const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), repetidos: repetidosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u) });
+const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: cambiaDia(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u) });
+
+// ---- Cofre gratis: uno por día, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
+const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), cambiaDia = () => (diaDe() + 1) * DIA + HUSO;
+function sumarCofres(id) {
+  const { cofres, diacofre } = porId(id), dia = diaDe();
+  if (diacofre >= dia) return cofres;
+  const hay = Math.min(COFRE.guardados, cofres + (diacofre ? dia - diacofre : 1));
+  junto(() => {
+    q('UPDATE usuarios SET cofres = ?, diacofre = ? WHERE id = ?').run(hay, dia, id);
+    if (hay > cofres) { q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(id); social.avisar(id, 'cofre', { n: hay }); }
+  });
+  return hay;
+}
 
 // ---- Polvo de hexarium y objetos. En la base el polvo se llama hexans, su primer nombre. Todo cambio de saldo pasa por mover, que deja su renglón en movimientos.
 
@@ -176,7 +190,7 @@ function revisarCatalogo() {
     for (const o of Object.values(OBJETOS)) q('INSERT INTO catalogo (objeto, precio, repetido) VALUES (?1, ?2, ?3) ON CONFLICT (objeto) DO UPDATE SET precio = ?2, repetido = ?3').run(o.id, o.precio, RAREZAS[o.rareza].repetido);
   });
 }
-const dar = (id, objeto, origen) => !!q('INSERT OR IGNORE INTO objetos (usuario, objeto, origen, cuando) VALUES (?, ?, ?, ?)').run(id, objeto, origen, Date.now()).changes;
+const dar = (id, objeto, origen) => !!q('INSERT OR IGNORE INTO objetos (usuario, objeto, origen, cuando, visto) VALUES (?, ?, ?, ?, ?)').run(id, objeto, origen, Date.now(), origen === 'compra' ? 1 : 0).changes;
 // Paga lo que dejó una partida, hasta el tope del día. Devuelve cuánto fue.
 function premiar(id, modo, fila, clave) {
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
@@ -185,6 +199,15 @@ function premiar(id, modo, fila, clave) {
   if (premio > 0) mover(id, premio, modo, clave);
   return premio;
 }
+// Dejó una partida con otras personas y no volvió: pierde polvo, sin quedar debajo de cero, y le llega el aviso.
+function castigar(id, clave, sala) {
+  const u = porId(id); if (!u) return;
+  const polvo = Math.min(PREMIOS.sala.abandono, u.hexans);
+  if (polvo) mover(id, -polvo, 'abandono', clave);
+  social.avisar(id, 'abandono', { polvo, sala });
+}
+// La partida se cerró sin resultado porque se fueron todos.
+export function castigarMesa({ clave, mesa, sala }) { if (db) junto(() => { for (const m of mesa) if (m.usuario && m.abandono) castigar(m.usuario, clave, sala); }); }
 function skinsDeCuenta(u) { try { return skinsDe(skinsPropios(skinsDe(JSON.parse(u.skins || 'null')), tieneObjeto(u.id))); } catch { return null; } }
 // Para las salas: qué puede usar esa cuenta.
 export const armarioDe = id => { const tiene = tieneObjeto(id); return { civ: c => puedeCiv(c, tiene), skins: s => skinsDe(skinsPropios(skinsDe(s), tiene)) }; };
@@ -203,7 +226,7 @@ function anotarFallo(k) {
 
 const OBRA = ['pueblos', 'ciudades', 'caminos', 'reliquias', 'caballeros'];
 // Guarda el resultado final. mesa: por lugar, { usuario, nombre, abandono } de las personas; el resto son bots. Devuelve si quedó guardado.
-export function guardarPartida({ clave, modo, r, mesa }) {
+export function guardarPartida({ clave, modo, r, mesa, sala = '' }) {
   if (!db || !r || !Array.isArray(r.jugadores) || !mesa.some(m => m.usuario)) return false;
   if (typeof clave !== 'string' || !/^[\w-]{8,64}$/.test(clave)) return false;
   const js = r.jugadores, meta = entero(r.meta, META_MIN, META_MAX);
@@ -221,7 +244,8 @@ export function guardarPartida({ clave, modo, r, mesa }) {
     if (!p.changes) return true; // ya estaba: el mismo resultado mandado dos veces
     filas.forEach((f, i) => { q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros, obra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros, f.obra.some(Boolean) ? f.obra.join(',') : '');
-      if (f.usuario) premiar(f.usuario, modo, { ...f, logros: f.logros ? f.logros.split(',').length : 0 }, clave);
+      if (f.usuario && f.abandono && modo === 'sala') castigar(f.usuario, clave, sala);
+      else if (f.usuario) premiar(f.usuario, modo, { ...f, logros: f.logros ? f.logros.split(',').length : 0 }, clave);
     });
     return true;
   });
@@ -448,10 +472,17 @@ const PROPIOS = {
     const u = q('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1 AND ' + LISTA).get(String(d.usuario ?? '').slice(0, 40)) || falla(404, 'No encontramos a ese jugador.');
     return { jugador: { ...publica(u), rol: undefined, skins: skinsDeCuenta(u), objetos: objetosDe(u.id).length }, lazo: social.lazo(yo.id, u.id), est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
   },
+  // Por usuario (como empieza) o por mail, que tiene que estar entero: así nadie puede ir adivinando mails. El mail nunca se devuelve.
   jugadores(d, { u: yo }) {
-    const texto = limpio(d.texto, 20).toLowerCase().replace(/[%_\\]/g, ''), como = `%${texto}%`;
+    const crudo = String(d.texto ?? '').trim().slice(0, 120), mail = crudo.includes('@'), k = `buscar ${yo.id}`;
+    let como;
+    if (mail) {
+      if (frenado(k, 20)) falla(429, 'Buscaste muchos mails. Probá de nuevo en unos minutos.');
+      anotarFallo(k); como = correoDe(crudo);
+    } else { como = crudo.toLowerCase().replace(/[^a-z0-9._-]/g, ''); if (como.length < 3 || como !== crudo.toLowerCase()) como = null; }
+    if (!como) return { jugadores: [] };
     return { jugadores: conRetrato(q(`SELECT id, usuario, nombre, civ, color, skins, (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u
-      WHERE activo = 1 AND ${LISTA} AND (usuario LIKE ? OR lower(nombre) LIKE ?) ORDER BY visto DESC LIMIT 20`).all(como, como)).map(({ id, ...j }) => ({ ...j, lazo: social.lazo(yo.id, id) })) };
+      WHERE activo = 1 AND ${LISTA} AND ${mail ? 'correo = ?' : 'substr(usuario, 1, length(?1)) = ?1'} ORDER BY length(usuario), usuario LIMIT 20`).all(como)).map(({ id, ...j }) => ({ ...j, lazo: social.lazo(yo.id, id) })) };
   },
   // ---- Tienda. Los precios y el sorteo los pone siempre el servidor.
   movimientos: (d, { u }) => ({ lista: q('SELECT hexans, saldo, motivo, detalle, cuando FROM movimientos WHERE usuario = ? ORDER BY id DESC LIMIT 30').all(u.id) }),
@@ -461,11 +492,19 @@ const PROPIOS = {
     junto(() => { if (!dar(u.id, o.id, 'compra')) falla(409, 'Ya lo tenés.'); mover(u.id, -o.precio, 'compra', o.id); });
     return { yo: mia(porId(u.id)) };
   },
-  // Un administrador los abre sin pagar, para poder probar.
+  // Ya los miró en su colección: dejan de figurar como nuevos.
+  vistos(d, { u }) {
+    const l = Array.isArray(d.objetos) ? d.objetos.filter(o => typeof o === 'string').slice(0, 400) : [];
+    junto(() => { for (const o of l) q('UPDATE objetos SET visto = 1 WHERE usuario = ? AND objeto = ?').run(u.id, o); });
+    return {};
+  },
+  // Gasta uno de los guardados. Un administrador puede seguir abriendo, para probar.
   cofre(d, { u }) {
     const salen = junto(() => {
+      sumarCofres(u.id);
       const { sinleg } = porId(u.id);
-      if (u.rol !== 'admin') mover(u.id, -COFRE.precio, 'cofre');
+      if (!q('UPDATE usuarios SET cofres = cofres - 1 WHERE id = ? AND cofres > 0').run(u.id).changes && u.rol !== 'admin') falla(409, 'No te quedan cofres. Mañana llega otro.');
+      if (!porId(u.id).cofres) q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(u.id);
       const lista = sortearCofre(sinleg, () => crypto.randomInt(2 ** 32) / 2 ** 32, apagados()).map(o => {
         const nuevo = dar(u.id, o.id, 'cofre');
         if (!nuevo) q('INSERT INTO repetidos (usuario, objeto, n) VALUES (?, ?, 1) ON CONFLICT (usuario, objeto) DO UPDATE SET n = n + 1').run(u.id, o.id);
@@ -585,6 +624,7 @@ export function atenderCuentas(req, res, { publico = false } = {}) {
     const token = (/^Bearer (.+)$/.exec(req.headers.authorization || '') || [])[1], u = cuentaDe(token);
     if (!u) falla(401, 'La sesión venció. Entrá de nuevo.');
     social.marcar(u.id);
+    if (que === 'avisos') sumarCofres(u.id);
     if (tiene(DE_ADMIN, que)) { if (u.rol !== 'admin') falla(403, 'Solo para administradores.'); return DE_ADMIN[que](d, { u }); }
     return PROPIOS[que](d, { u, token, ...con });
   })().then(r => responder(200, r), e => {

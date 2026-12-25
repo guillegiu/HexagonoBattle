@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 
 const E = process.env;
 const SITIOS = (E.SITIOS || 'https://jugar-hexarium.vercel.app,https://hexagonobattle.vercel.app').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+import { armarCorreo } from './correo.mjs';
 export const TOPE_CORREOS = Number(E.CORREO_TOPE) || 80;
 
 export const hayCorreo = () => !!(E.RESEND_API_KEY && E.CORREO_DESDE);
@@ -20,16 +21,10 @@ export const SITIO = SITIOS[0];
 
 // ---- Correo
 
-const PAPEL = { crear: ['Creá tu cuenta de Hexarium', 'Confirmá tu mail y elegí tu nombre y tu clave para empezar a jugar.', 'Crear mi cuenta'], clave: ['Elegí una clave nueva', 'Con este botón entrás a elegir otra clave para tu cuenta de Hexarium.', 'Elegir clave nueva'], sumar: ['Confirmá tu mail', 'Este mail va a quedar unido a tu cuenta de Hexarium, para entrar y recuperar la clave.', 'Confirmar mail'] };
 export async function mandarCorreo(para, tipo, enlace) {
-  const [titulo, texto, boton] = PAPEL[tipo], nota = 'Sirve una sola vez y vence en 24 horas. Si no lo pediste, no hagas nada.';
-  const html = `<!doctype html><html lang="es"><body style="margin:0;padding:32px 16px;background:#211810;font-family:Georgia,serif;color:#f5ebd3"><table role="presentation" align="center" width="100%" style="max-width:480px;margin:auto"><tr><td>
-<p style="margin:0 0 24px;font-size:30px;font-weight:bold;color:#f2bd4b">Hexarium</p><h1 style="margin:0 0 12px;font-size:26px">${titulo}</h1><p style="margin:0 0 26px;font-size:17px;line-height:1.5">${texto}</p>
-<p style="margin:0 0 26px"><a href="${enlace}" style="display:inline-block;padding:15px 30px;background:#f2bd4b;color:#2a1a05;font-size:18px;font-weight:bold;text-decoration:none">${boton}</a></p>
-<p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:#cdbf9f">${nota}</p><p style="margin:0;font-size:13px;line-height:1.5;color:#cdbf9f;word-break:break-all">Si el botón no anda, copiá esta dirección: ${enlace}</p></td></tr></table></body></html>`;
   const r = await fetch(`${E.RESEND_API || 'https://api.resend.com'}/emails`, {
     method: 'POST', signal: AbortSignal.timeout(12000), headers: { Authorization: `Bearer ${E.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: E.CORREO_DESDE, to: [para], subject: titulo, html, text: `${texto}\n\n${enlace}\n\n${nota}` }),
+    body: JSON.stringify({ from: E.CORREO_DESDE, to: [para], ...armarCorreo(tipo, enlace, SITIO) }),
   });
   if (!r.ok) throw new Error(`correo: ${r.status} ${(await r.text()).slice(0, 200)}`);
 }

@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { parseEnv } from 'node:util';
 import { opcionesDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
-import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe } from './cuentas.mjs';
+import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, castigarMesa, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe } from './cuentas.mjs';
 import { civLibre } from '../src/juego/catalogo.js';
 
 const CIVS = Object.keys(IMPERIOS);
@@ -19,8 +19,9 @@ let nAsiento = 0;
 let puerto = 0;
 const OCIO = Number(process.env.OCIO_MS) || 10 * 60 * 1000; // sin partida y sin mover nada: se corta a los 10 minutos
 // Reconexión: a quien se le corta se le guarda el lugar. En la espera, un rato corto. En plena partida, mientras dure:
-// lo sigue un bot hasta que vuelva. Si se corta quien la lleva, la partida espera y después la toma otra persona.
-const GRACIA_ESPERA = Number(process.env.GRACIA_ESPERA_MS) || 45000, GRACIA_MANDO = Number(process.env.GRACIA_MANDO_MS) || 60000, GRACIA_VACIA = Number(process.env.GRACIA_VACIA_MS) || 5 * 60000;
+// figura desconectado, y sus turnos pasan solos a los 20 segundos. Lo mismo si se fue porque quiso. Si se corta quien la lleva,
+// la partida espera un momento y después la toma otra persona.
+const GRACIA_ESPERA = Number(process.env.GRACIA_ESPERA_MS) || 45000, GRACIA_MANDO = Number(process.env.GRACIA_MANDO_MS) || 20000, GRACIA_VACIA = Number(process.env.GRACIA_VACIA_MS) || 5 * 60000;
 let publico = false; // en internet no se anuncian las direcciones de la red local
 
 const enviar = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -64,7 +65,7 @@ const ajustarBots = s => { s.bots = MAX - Math.max(MIN, s.miembros.length); };
 const viva = s => s.enJuego && !!s.mesa;
 const presentes = s => s.miembros.filter(m => !m.ausente);
 // Quiénes están y quiénes no, para que el navegador que lleva la partida ponga o saque bots.
-const quienes = s => ({ presentes: presentes(s).map(m => m.asiento) });
+const quienes = s => ({ presentes: presentes(s).map(m => m.asiento), fueron: s.miembros.filter(m => m.ausente && m.quiso).map(m => m.asiento) });
 const anfitrionDe = s => s.miembros.find(m => m.asiento === s.anfitrion);
 const marcarMesa = (s, asiento, si) => { const l = s.mesa && s.mesa.find(m => m.asiento === asiento); if (l) l.abandono = si; };
 // Quien pidió entrar y está esperando la respuesta. texto: por qué se le dice que no.
@@ -85,6 +86,7 @@ function entrar(s, ws, m) {
 }
 function cerrar(s) {
   negarTodos(s, 'La sala se cerró.');
+  if (viva(s) && s.ultimo) try { castigarMesa({ clave: s.clave, mesa: s.mesa, sala: s.nombre }); } catch (err) { console.error('Abandono sin anotar:', err.message); }
   for (const m of s.miembros) { m.sala = null; enviar(m, { t: 'cerrada' }); }
   salas.delete(s.codigo);
 }
@@ -103,12 +105,19 @@ function salir(ws) {
   if (ws.pide) { const de = ws.pide; soltarPedido(ws); avisarSala(de); }
   const s = ws.sala;
   if (!s) return;
+  // En plena partida el lugar no se pierde: queda guardado, como si se hubiera cortado, y puede volver mientras dure.
+  if (viva(s) && !ws.ausente && (s.ultimo || ws.asiento !== s.anfitrion)) {
+    const sombra = { ausente: null, quiso: true, readyState: 3 };
+    for (const k of ['asiento', 'jugador', 'civ', 'color', 'skins', 'llave', 'cuenta']) sombra[k] = ws[k];
+    s.miembros[s.miembros.indexOf(ws)] = sombra;
+    ws.sala = null; ws.asiento = ++nAsiento;
+    ausentar(s, sombra);
+    return;
+  }
   ws.sala = null;
   s.miembros = s.miembros.filter(m => m !== ws);
-  marcarMesa(s, ws.asiento, true);
   const quedan = presentes(s);
-  if (ws.asiento === s.anfitrion && viva(s) && s.ultimo && quedan.length) pasarMando(s, quedan[0]);
-  else if (ws.asiento === s.anfitrion || !quedan.length) cerrar(s);
+  if (ws.asiento === s.anfitrion || !quedan.length) cerrar(s);
   else {
     if (s.enJuego) enviar(anfitrionDe(s), { t: 'salio', asiento: ws.asiento });
     ajustarBots(s);
@@ -123,14 +132,21 @@ function cortar(ws) {
   const s = ws.sala;
   if (!s) return;
   if (s.enJuego && !viva(s)) { salir(ws); return; }
-  ws.ausente = Date.now();
-  marcarMesa(s, ws.asiento, true);
-  if (!presentes(s).length) s.vacia = Date.now();
-  if (s.enJuego) {
-    if (ws.asiento === s.anfitrion) {
-      s.espera = Date.now() + GRACIA_MANDO;
-      for (const m of s.miembros) enviar(m, { t: 'espera', nombre: ws.jugador, falta: GRACIA_MANDO });
-    } else enviar(anfitrionDe(s), { t: 'salio', asiento: ws.asiento });
+  ausentar(s, ws);
+}
+
+// Alguien ya no está pero conserva su lugar. Si se fue quien lleva la partida, sigue otro: enseguida si quiso irse; si se cortó, se lo espera un momento.
+function ausentar(s, m) {
+  m.ausente = Date.now();
+  marcarMesa(s, m.asiento, true);
+  const quedan = presentes(s);
+  if (!quedan.length) s.vacia = Date.now();
+  if (s.enJuego && m.asiento !== s.anfitrion) enviar(anfitrionDe(s), { t: 'salio', asiento: m.asiento, quiso: !!m.quiso });
+  else if (s.enJuego && m.quiso && quedan.length) { pasarMando(s, quedan[0]); avisarLista(); return; }
+  else if (s.enJuego) {
+    const falta = m.quiso ? 0 : GRACIA_MANDO;
+    s.espera = Date.now() + falta;
+    for (const x of quedan) enviar(x, { t: 'espera', nombre: m.jugador, falta });
   }
   avisarSala(s);
   avisarLista();
@@ -151,7 +167,7 @@ function volver(ws, m) {
   const manda = ws.asiento === s.anfitrion;
   avisarSala(s);
   if (s.enJuego) {
-    enviar(ws, { t: 'volviste', manda, asientos: s.asientos, e: s.ultimo, ausentes: s.miembros.filter(x => x.ausente).map(x => x.asiento), ...quienes(s), falta: s.espera && !manda ? Math.max(0, s.espera - Date.now()) : 0 });
+    enviar(ws, { t: 'volviste', manda, asientos: s.asientos, e: s.ultimo, ausentes: s.miembros.filter(x => x.ausente).map(x => x.asiento), ...quienes(s), falta: s.espera && !manda ? Math.max(1, s.espera - Date.now()) : 0 });
     if (manda) { s.espera = null; for (const x of s.miembros) if (x !== ws) enviar(x, { t: 'sigue' }); }
     else enviar(anfitrionDe(s), { t: 'volvio', asiento: ws.asiento });
     // Todos se habían cortado y volvió primero un invitado: si quien la llevaba no vuelve, vencerEsperas le pasa la partida.
@@ -333,7 +349,7 @@ function recibir(ws, m) {
     // Resultado final: lo manda el anfitrión, una vez por partida. Quién ocupaba cada lugar lo pone el servidor.
     case 'resultado':
       if (!soyAnfitrion || !s.mesa) return;
-      try { if (guardarPartida({ clave: s.clave, modo: 'sala', r: m.r, mesa: s.mesa })) for (const x of s.miembros) if (x.cuenta) enviar(x, { t: 'premio' }); } catch (err) { console.error('Resultado sin guardar:', err.message); }
+      try { if (guardarPartida({ clave: s.clave, modo: 'sala', r: m.r, mesa: s.mesa, sala: s.nombre })) for (const x of s.miembros) if (x.cuenta) enviar(x, { t: 'premio' }); } catch (err) { console.error('Resultado sin guardar:', err.message); }
       s.mesa = null;
       break;
     case 'accion':
@@ -350,6 +366,8 @@ function recibir(ws, m) {
 // Para los avisos: dónde está un jugador, si una sala se puede abrir, y la forma de decirle que mire ya.
 enlazarSalas({
   estado: id => { let r = null; for (const w of conectados) if (w.cuenta && w.cuenta.id === id) { if (w.sala) return w.sala.enJuego ? 'partida' : 'sala'; r = 'linea'; } return r; },
+  // La partida que esa cuenta dejó y todavía se juega, con la llave de su lugar.
+  curso: id => { for (const s of salas.values()) { const m = viva(s) && s.ultimo && s.miembros.find(x => x.ausente && x.cuenta && x.cuenta.id === id); if (m) return { codigo: s.codigo, llave: m.llave, nombre: s.nombre, con: s.miembros.filter(x => x !== m).map(x => x.jugador) }; } return null; },
   hay: codigo => { const s = salas.get(String(codigo)); return !!s && !s.enJuego && s.miembros.length < MAX; },
   empujar: id => { for (const w of conectados) if (w.cuenta && w.cuenta.id === id) enviar(w, { t: 'aviso' }); },
 });

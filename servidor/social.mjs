@@ -11,7 +11,7 @@ const MAX_AVISOS = 40, DURA_SALA = 30 * 60 * 1000, EN_LINEA = 60 * 1000;
 
 export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LISTA }) {
   // Lo que saben las salas: dónde está cada uno, si una sala sigue abierta y cómo avisar al instante. Se conecta al arrancar.
-  let salas = { estado: () => null, hay: () => false, empujar: () => {} };
+  let salas = { estado: () => null, hay: () => false, empujar: () => {}, curso: () => null };
   const vistos = new Map(); // la última vez que cada cuenta pidió algo
   const quien = usuario => (typeof usuario === 'string' && q(`SELECT id, usuario, nombre FROM usuarios WHERE usuario = ? AND activo = 1 AND ${LISTA}`).get(usuario.slice(0, 40))) || falla(404, 'No encontramos a ese jugador.');
   const entre = (a, b) => q('SELECT * FROM amistades WHERE (de = ?1 AND a = ?2) OR (de = ?2 AND a = ?1) ORDER BY estado = 1 DESC').all(a, b);
@@ -80,7 +80,7 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
         junto(() => HACER[d.que](u, o));
         return { ...amigos(d, { u }), lazo: lazo(u.id, o.id) };
       },
-      // Los avisos, del más nuevo al más viejo. Con { leer: true } quedan todos vistos.
+      // Los avisos, del más nuevo al más viejo. Con { leer: true } quedan todos vistos. curso: la partida que dejó y sigue, para volver a entrar.
       avisos(d, { u }) {
         const filas = q(`SELECT x.id, x.tipo, x.datos, x.cuando, x.visto, x.de, o.usuario, o.nombre, o.civ, o.color, o.skins, o.activo FROM avisos x LEFT JOIN usuarios o ON o.id = x.de WHERE x.usuario = ? ORDER BY x.id DESC`).all(u.id);
         const lista = filas.filter(f => !f.de || f.activo).map(f => {
@@ -89,7 +89,7 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
           return { id: f.id, tipo: f.tipo, cuando: f.cuando, visto: !!f.visto, de, ...datos, ...(f.tipo === 'sala' ? { vale: Date.now() - f.cuando < DURA_SALA && salas.hay(datos.codigo) } : {}) };
         });
         if (d.leer === true) q('UPDATE avisos SET visto = 1 WHERE usuario = ? AND visto = 0').run(u.id);
-        return { lista };
+        return { lista, curso: salas.curso(u.id) };
       },
     },
   };

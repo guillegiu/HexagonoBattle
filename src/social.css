@@ -58,7 +58,7 @@
 @media (max-width: 840px) and (min-height: 521px) {
   .personas li { flex-wrap: wrap; gap: 0 10px; padding: 4px 0; } .personas .hace { margin-left: auto; padding-bottom: 6px; } .personas .hace:empty { display: none; }
   .listavisos li { flex-wrap: wrap; padding: 12px 8px; } .listavisos .hace { flex-basis: 100%; padding-left: 58px; box-sizing: border-box; } .listavisos .hace:empty { display: none; }
-  #avisito { width: calc(100vw - 24px); flex-wrap: wrap; } #avisito p { flex: 1 1 60%; } #avisito .cerrarx { margin-left: auto; }
+  #avisito { width: calc(100vw - 24px); flex-wrap: wrap; } #avisito p { flex: 1 1 60%; } #avisito .cerrarx { margin-left: auto; } #avisito.cofre { flex-wrap: nowrap; gap: 8px; padding: 6px 4px 6px 10px; } #avisito.cofre p { flex: 1; }
 }
 @media (max-height: 520px) { .cifras4 i { width: 42px; font-size: 28px; } .piedetexto { margin-top: 6px; } }
 @media (prefers-reduced-motion: reduce) { #avisito { animation: none; } }

@@ -44,7 +44,7 @@ try {
   r = await api('terminos', {}, ana); ok('aceptarlos después', r.yo.terminos === true, r.yo);
 
   // Amigos
-  const pedir = (de, usuario, que = 'pedir') => api('amistad', { usuario, que }, de), avisos = async t => (await api('avisos', {}, t)).lista;
+  const pedir = (de, usuario, que = 'pedir') => api('amistad', { usuario, que }, de), avisos = async t => (await api('avisos', {}, t)).lista.filter(a => a.tipo !== 'cofre'); // el del cofre diario se prueba en servidor.mjs
   r = await pedir(ana, 'ana'); ok('nadie se agrega a sí mismo', r.s === 400, r);
   r = await pedir(ana, 'fantasma'); ok('jugador que no existe', r.s === 404, r);
   r = await pedir(ana, 'beto', '__proto__'); ok('pedido inventado', r.s === 404, r);

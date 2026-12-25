@@ -5,7 +5,8 @@ import { TERRENOS } from '../juego/consts.js';
 import { crearAdornos } from './piezas.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
-import { crearDado } from './dadostema.js';
+import { crearDado, TEMAS_DADO } from './dadostema.js';
+import { Estela } from './dadofiguras.js';
 import { crearFicha, letraLista } from './fichas.js';
 import { fotoDe } from './skins.js';
 import { caritaDe } from '../caritas.js';
@@ -52,7 +53,29 @@ async function cuadrada(src, lado, fondo, zoom = 1) {
 const deSvg = html => { const s = html.slice(html.indexOf('<svg'), html.indexOf('</svg>') + 6).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"'); return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}`; };
 
 const HACER = {
-  async dado(v) { const g = crearDado(v), vida = g.userData.vida; return { g, r: 0.86, tilt: 0.42, vivos: vida ? [t => vida(t, 0.6)] : [] }; },
+  // El dado rueda, cae en 1 y despierta su figura, igual que en una partida.
+  async dado(v) {
+    const g = new THREE.Group(), d = crearDado(v), vida = d.userData.vida, tema = TEMAS_DADO.find(x => x.id === v), eje = new THREE.Vector3(0.5, 0.2, -1).normalize(), q = new THREE.Quaternion(), RODAR = 1.15;
+    const estela = tema && tema.fx ? new Estela(g) : null; if (estela) estela.preparar(tema.fx);
+    d.userData.rueda = true; d.position.y = 0.5; g.add(d); g.position.y = -0.55;
+    const G = new THREE.Group(); G.add(g); let golpes = 0, listo = false, antes = 0;
+    // seg: segundos desde que salió del cofre. Devuelve true en el momento en que despierta.
+    const nace = (seg, t, quieta) => {
+      const dt = Math.min(0.05, Math.max(0, seg - antes)); antes = seg; if (quieta) seg = Math.max(seg, 4);
+      const k = Math.min(1, seg / RODAR), resto = (1 - k) ** 2, quieto = seg - RODAR; let ya = false, des = 0;
+      d.position.set(-2.4 * resto, 0.5 + 2.2 * resto * Math.abs(Math.cos(k * Math.PI * 3)), 0); d.quaternion.setFromAxisAngle(eje, 12 * resto); d.scale.setScalar(1);
+      if (estela && k < 1) { estela.soltar(d.position, 1, 0.5); const n = Math.floor(k * 3 + 0.5); if (n > golpes) { golpes = n; estela.soltar(d.position, 9, 1.6); } }
+      if (k >= 1) {
+        if (!listo && !quieta) { listo = ya = true; if (estela) { estela.anillo(d.position, true); estela.soltar(d.position, 45, 3); } }
+        des = Math.min(1, quieto / 0.45); d.position.y += des * (0.3 + Math.sin(quieto * 4) * 0.06); d.scale.setScalar(1 + 0.16 * Math.exp(-quieto * 5) * Math.cos(quieto * 16) + des * 0.22);
+        d.quaternion.premultiply(q.setFromEuler(new THREE.Euler(0.2 * des, Math.sin(quieto * 1.6) * 0.16 * des, 0)));
+        if (estela) { estela.resplandor(d.position, des, quieto); if (!quieta && Math.random() < 0.3) estela.soltar(d.position, 1, 1.2); }
+      }
+      if (vida) vida(t, des, Math.max(0, quieto)); if (estela) estela.mover(dt);
+      return ya;
+    };
+    return { g: G, r: 1.32, tilt: 0.92, fijo: true, nace, vivos: [t => nace(0, t, true)] };
+  },
   async ficha(v) {
     await letraLista(v);
     const g = new THREE.Group();
@@ -67,8 +90,8 @@ const HACER = {
     }
     return { g, r: 1.34, tilt: 0, vaiven: true };
   },
-  // Un mapa entero no entra en la mano: va su vista en un medallón con la forma de un hexágono.
-  async mar(v) { return { g: medalla(await cuadrada(await fotoDe(`mar:${v}`), 256, '#000', 1.12), 6, 1, 0.26), r: 1.02, tilt: 0, vaiven: true }; },
+  // Un mapa entero, en miniatura.
+  async mar(v) { return (await import('./maqueta.js')).maqueta(v); },
   async civ(v) { const o = await pieza('explorador', v), g = new THREE.Group(); g.add(o.g); const c = o.caja.getCenter(new THREE.Vector3()), s = o.caja.getSize(new THREE.Vector3()); o.g.position.set(0, -c.y, 0); return { g, r: Math.max(s.x, s.y) * 0.56, tilt: 0.12, vivos: o.vivos, ajena: true }; },
   async bandidos(v) {
     const d = BLOQUEOS.find(x => x.id === v), g = casilla('pradera', null, crearBloqueoNuevo(d)), alta = ['dragon', 'tornado'].includes(v), a = g.userData.animar;
@@ -113,9 +136,9 @@ export async function objeto3d(id) {
   else { const c = casilla(grupo, FUTUROS[grupo].find(x => x.id === v)), a = c.userData.animar, g = new THREE.Group(); c.position.y = -0.3; g.add(c); let antes = 0; o = { g, r: 1.2, tilt: 0.62, vivos: a ? [t => { a(t, Math.min(0.05, Math.max(0, t - antes))); antes = t; }] : [] }; }
   const g = new THREE.Group(); g.add(o.g); o.g.scale.multiplyScalar(1 / o.r);
   o.g.position.multiplyScalar(1 / o.r);
-  for (const f of o.vivos || []) f(0);
+  for (const f of o.vivos || []) f(o.dibujar ? 2 : 0);
   return { vivos: [], ...o, g, quitar() {
-    g.removeFromParent();
+    g.removeFromParent(); if (o.soltar) o.soltar();
     if (o.ajena) { o.g.clear(); return; } // piezas compartidas con el resto del juego
     g.traverse(m => { if (m.geometry) m.geometry.dispose(); for (const x of [m.material].flat()) if (x) { if (x.map) x.map.dispose(); if (x.emissiveMap) x.emissiveMap.dispose(); x.dispose(); } });
   } };

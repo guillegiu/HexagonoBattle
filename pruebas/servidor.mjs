@@ -2,6 +2,7 @@
 // Uso: node pruebas/servidor.mjs
 
 import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { WebSocket } from 'ws';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -30,7 +31,7 @@ try {
   const A = (await api('alta', { alta: registro.match(/#alta=(\S+)/)[1], clave })).token;
   const crear = async usuario => (await api('alta', { alta: (await api('invitar', { usuario }, A)).alta, clave, nombre: usuario[0].toUpperCase() + usuario.slice(1) })).token;
   const [ana, beto, caro] = [await crear('ana'), await crear('beto'), await crear('caro')];
-  let r;
+  let r, antes;
 
   // Tienda
   r = await api('yo', {}, ana); ok('bienvenida', r.yo.hexans === BIENVENIDA && r.yo.objetos.length === 0, r);
@@ -40,14 +41,26 @@ try {
   const [x, y] = await Promise.all([api('comprar', { objeto: 'ficha:roma' }, ana), api('comprar', { objeto: 'ficha:roma' }, ana)]);
   ok('doble clic compra una vez', [x.s, y.s].sort().join() === '200,409', [x, y]);
   r = await api('yo', {}, ana); ok('cobra una vez', r.yo.hexans === BIENVENIDA - OBJETOS['ficha:roma'].precio, r);
-  r = await api('cofre', {}, ana); ok('cofre sin saldo', r.s === 409, r);
+  // El cofre de cada día
+  const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite'), dbs = new DatabaseSync(path.join(dir, 'cuentas.db')); dbs.exec('PRAGMA busy_timeout = 3000');
+  const atras = (n, u) => dbs.prepare('UPDATE usuarios SET diacofre = diacofre - ? WHERE usuario = ?').run(n, u), deCofre = async t => (await api('avisos', {}, t)).lista.filter(a => a.tipo === 'cofre');
+  r = await api('yo', {}, ana); ok('un cofre gratis el primer día', r.yo.cofres === 1 && r.yo.proximo > Date.now() && r.yo.proximo - Date.now() <= 86400000, r.yo);
+  ok('con su aviso', (await deCofre(ana)).map(a => a.n).join() === '1');
+  antes = r.yo.hexans; const dos = await Promise.all([api('cofre', {}, ana), api('cofre', {}, ana)]);
+  ok('se abre una sola vez y no cuesta polvo', dos.map(x => x.s).sort().join() === '200,409' && dos.some(x => x.s === 200 && x.yo.cofres === 0 && x.yo.hexans === antes && x.salen.length === COFRE.objetos), dos.map(x => x.error));
+  ok('abierto, el aviso se va', !(await deCofre(ana)).length);
+  atras(3, 'ana'); r = await api('avisos', {}, ana); ok('se juntan los de los días sin entrar, en un solo aviso', (await api('yo', {}, ana)).yo.cofres === 3 && (await deCofre(ana)).map(a => a.n).join() === '3', r.lista);
+  atras(500, 'ana'); r = await api('yo', {}, ana); ok('hasta el máximo', r.yo.cofres === COFRE.guardados, r.yo.cofres);
+  dbs.close();
   r = await api('recargar', { paquete: 'boveda' }, A); ok('el polvo no se compra, ni siendo administrador', r.s === 404, r);
-  r = await api('cofre', {}, beto); ok('cofre pagado', r.salen.length === COFRE.objetos && r.yo.hexans === 0 && r.yo.objetos.length === 5 && r.salen.every(o => o.nuevo), r);
+  r = await api('cofre', {}, beto); ok('lo que sale queda en la colección', r.salen.length === COFRE.objetos && r.yo.hexans === BIENVENIDA && r.yo.objetos.length === 5 && r.salen.every(o => o.nuevo), r);
+  ok('lo que sale de un cofre figura como nuevo', r.yo.nuevos.length === COFRE.objetos && r.salen.every(o => r.yo.nuevos.includes(o.id)), r.yo.nuevos);
+  { const [uno, ...resto] = r.yo.nuevos; await api('vistos', { objetos: [uno, 'no:existe', 7] }, beto); const y = (await api('yo', {}, beto)).yo; ok('al mirarlo deja de ser nuevo, y el resto sigue', !y.nuevos.includes(uno) && y.nuevos.length === resto.length && y.objetos.includes(uno), y.nuevos); }
   let repetidos = 0;
   const copias = () => r.yo.repetidos.reduce((s, x) => s + x.n, 0), vale = o => RAREZAS[OBJETOS[o].rareza].repetido;
   for (let i = 0; i < 60; i++) { r = await api('cofre', {}, A); repetidos += r.salen.filter(o => !o.nuevo).length; }
   ok('cofres del administrador, gratis, y los repetidos quedan guardados', r.yo.hexans === BIENVENIDA && repetidos > 50 && copias() === repetidos && new Set(r.yo.objetos).size === r.yo.objetos.length, [r.yo.hexans, copias(), repetidos]);
-  const uno = r.yo.repetidos[0].objeto; let antes = r.yo.hexans;
+  const uno = r.yo.repetidos[0].objeto; antes = r.yo.hexans;
   r = await api('convertir', { objetos: [uno, uno, 'mar:inventado'] }, A); ok('convierte uno en polvo', r.yo.hexans === antes + vale(uno) && copias() === repetidos - 1, r.hechos);
   antes = r.yo.hexans; const resto = r.yo.repetidos.reduce((s, x) => s + x.n * vale(x.objeto), 0);
   const [c1, c2x] = await Promise.all([api('convertir', { todos: true }, A), api('convertir', { todos: true }, A)]);
@@ -73,7 +86,8 @@ try {
   r = await api('vestir', { skins: { ficha: 'roma', mar: 'lava', hex: { bosque: 'cerezos' } } }, ana); ok('viste solo lo suyo', r.yo.skins.ficha === 'roma' && !r.yo.skins.mar && !r.yo.skins.hex.bosque, r.yo);
   r = await api('editar', { civ: 'elfos' }, ana); ok('imperio que no tiene', r.s === 403, r);
   r = await api('ficha', { usuario: 'ana' }, beto); ok('perfil ajeno sin datos privados', r.jugador.nombre === 'Ana' && !('hexans' in r.jugador) && !JSON.stringify(r).includes('"clave"'), r);
-  r = await api('jugadores', { texto: 'an%' }, beto); ok('buscar jugadores', r.jugadores.length === 1 && r.jugadores[0].usuario === 'ana', r);
+  r = await api('jugadores', { texto: 'Ana' }, beto); ok('buscar por usuario', r.jugadores.length === 1 && r.jugadores[0].usuario === 'ana', r);
+  for (const texto of ['', 'an', 'an%', '%%%', '___', 'ana beto']) { r = await api('jugadores', { texto }, beto); ok(`no encuentra con "${texto}"`, r.jugadores.length === 0, r); }
   r = await api('local', {}, null, { Origin: `http://127.0.0.1:${PUERTO}` }); ok('la entrada local no existe en internet', r.s === 404, r);
 
   // Salas
@@ -105,7 +119,7 @@ try {
   const res = { meta: 10, turnos: 50, segundos: 1500, jugadores: [j('roma', 6, false), j('china', 10, true, ['ruta']), j('maya', 7, false), j('india', 3, false)] };
   h3.en({ t: 'resultado', r: res }); await esp(40); ok('solo quien la lleva manda el resultado', !h3.ult('premio'));
   b2.en({ t: 'resultado', r: res }); b2.en({ t: 'resultado', r: res }); await esp(100);
-  r = await api('yo', {}, beto); ok('premio al ganador, una vez', r.yo.hexans === PREMIOS.sala.ganar + PREMIOS.sala.logro && !!b2.ult('premio'), r.yo);
+  r = await api('yo', {}, beto); ok('premio al ganador, una vez', r.yo.hexans === BIENVENIDA + PREMIOS.sala.ganar + PREMIOS.sala.logro && !!b2.ult('premio'), r.yo);
   r = await api('yo', {}, ana); ok('premio por terminar', r.yo.hexans === BIENVENIDA - 500 + PREMIOS.sala.terminar, r.yo);
   for (let i = 0; i < 9; i++) await api('partida', { clave: `partida-${i}00`, r: { ...res, jugadores: [j('roma', 10, true), j('china', 4, false)] } }, ana);
   r = await api('yo', {}, ana); ok('tope diario contra bots', r.yo.hexans === BIENVENIDA - 500 + PREMIOS.sala.terminar + PREMIOS.bots.dia, r.yo);
@@ -115,7 +129,24 @@ try {
   // El anfitrión se va porque quiere, en plena partida.
   const p = await ws(ana), q = await ws(beto); p.en({ t: 'crear', aprobar: false }); await esp(60); q.en({ t: 'unirse', codigo: p.ult('sala').sala.codigo }); await esp(50); p.en({ t: 'iniciar' }); await esp(40); p.en({ t: 'estado', e: { n: 7 } }); await esp(40);
   p.en({ t: 'salir' }); await esp(60); ok('si se va quien la lleva, sigue otro al instante', q.ult('mando')?.e.n === 7 && !q.ult('cerrada'), q.m.slice(-2));
-  q.close(); await esp(4200); const z = await ws(); z.en({ t: 'mirar', codigo: p.ult('sala').sala.codigo }); await esp(60); ok('la sala vacía se cierra', z.ult('mirada').sala === null, z.m); z.close();
+  // Quien se fue conserva el lugar: su cuenta lo sabe y puede volver desde cualquier lado.
+  const saldo = async t => (await api('yo', {}, t)).yo.hexans, cod2 = p.ult('sala').sala.codigo;
+  ok('los demás saben que se fue', q.ult('mando').fueron.length === 1 && !q.ult('mando').presentes.includes(q.ult('mando').fueron[0]), q.ult('mando'));
+  r = await api('avisos', {}, ana); ok('se le avisa que su partida sigue', r.curso && r.curso.codigo === cod2 && r.curso.con.join() === 'Beto', r.curso);
+  ok('la llave la ve solo el dueño', (await api('avisos', {}, beto)).curso === null && (await api('avisos', {}, caro)).curso === null);
+  p.en({ t: 'volver', codigo: r.curso.codigo, llave: r.curso.llave }); await esp(80); ok('vuelve con la misma conexión', p.ult('volviste')?.e.n === 7 && !p.ult('volviste').manda && !!q.ult('volvio'), p.m.slice(-3));
+  ok('adentro ya no se lo ofrece', (await api('avisos', {}, ana)).curso === null);
+  p.en({ t: 'salir' }); await esp(60); ok('un invitado que se va figura como que se fue', q.ult('salio')?.quiso === true, q.m.slice(-2));
+  let antesA = await saldo(ana), antesB = await saldo(beto);
+  q.en({ t: 'resultado', r: res }); await esp(100);
+  ok('quien no volvió pierde polvo; el resto cobra', await saldo(ana) === antesA - PREMIOS.sala.abandono && await saldo(beto) > antesB, [antesA, await saldo(ana), antesB, await saldo(beto)]);
+  r = await api('avisos', {}, ana); ok('y le llega el aviso, sin partida en curso', r.curso === null && r.lista[0].tipo === 'abandono' && r.lista[0].polvo === PREMIOS.sala.abandono && r.lista[0].sala === 'Sala de Ana', r);
+  r = await api('historial', {}, ana); ok('el historial lo cuenta', r.lista[0].polvo === -PREMIOS.sala.abandono && r.lista[0].jugadores.some(x => x.abandono), r.lista[0]);
+  // Se van todos: la sala se cierra sola y pierden los dos, una vez.
+  const p3 = await ws(ana), q3 = await ws(beto); p3.en({ t: 'crear', aprobar: false }); await esp(60); q3.en({ t: 'unirse', codigo: p3.ult('sala').sala.codigo }); await esp(50); p3.en({ t: 'iniciar' }); await esp(40); p3.en({ t: 'estado', e: { n: 9 } }); await esp(40);
+  antesA = await saldo(ana); antesB = await saldo(beto); q3.close(); await esp(40); p3.en({ t: 'salir' }); await esp(60); ok('con todos afuera, la partida todavía se ofrece', (await api('avisos', {}, beto)).curso !== null);
+  q.close(); await esp(4200); ok('nadie volvió: pierden todos', await saldo(ana) === antesA - PREMIOS.sala.abandono && await saldo(beto) === antesB - PREMIOS.sala.abandono && (await api('avisos', {}, beto)).curso === null, [antesA, await saldo(ana), antesB, await saldo(beto)]); p3.close();
+  const z = await ws(); z.en({ t: 'mirar', codigo: p.ult('sala').sala.codigo }); await esp(60); ok('la sala vacía se cierra', z.ult('mirada').sala === null, z.m); z.close();
 } catch (e) { mal++; console.log(e); }
 srv.kill(); await esp(300);
 fs.rmSync(dir, { recursive: true, force: true });

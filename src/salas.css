@@ -26,6 +26,10 @@ ul.gente { display: block; } .gente, .puestos { list-style: none; margin: 0; pad
 .encasa { padding: 14px 16px; background: rgba(0, 0, 0, 0.3); } .encasa p { margin: 0 0 12px; }
 .portada .irtienda { font-size: 17px; min-height: 44px; } .irtienda .monto { margin-right: 6px; }
 
+/* Volver a una partida, antes de irse de una, y quien se fue. */
+.portada .tirita { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: -8px 0 20px; padding: 11px 16px; min-height: 44px; border: 0; border-left: 5px solid var(--oro); border-radius: 0 4px 4px 0; background: rgba(12, 8, 5, 0.72); color: var(--papel); font-weight: 400; text-align: left; } .tirita b { font-size: 18px; } .tirita u { color: var(--oro); font-weight: 700; } .portada .tirita:hover { background: rgba(12, 8, 5, 0.9); }
+:is([data-ventana=dejarpartida], [data-ventana=encurso]) .vrollo p { font-size: 19px; line-height: 1.4; } .ventana .pierdes b { color: #8a2a18; }
+#jugadores .jug.ausente { filter: saturate(0.35) brightness(0.8); } #jugadores .jug.ausente .nom span { opacity: 1; color: #ffb59c; }
 #conexion, #premiohex { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 12px 20px; background: #f5e6bd; color: #2a1d0e; border-radius: 4px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); font: 400 18px/1.25 var(--texto); pointer-events: auto; }
 #conexion { top: calc(14px + env(safe-area-inset-top)); } #conexion .ruedita { width: 22px; height: 22px; margin: 0; flex: none; } #conexion button { min-height: 44px; flex: none; background: none; border: 2px solid #8a2a18; border-radius: 3px; color: #7a2415; font: 700 16px var(--texto); padding: 6px 14px; }
 #premiohex { white-space: nowrap; bottom: calc(26px + env(safe-area-inset-bottom)); animation: premiohex 0.4s ease-out; } #premiohex b { white-space: nowrap; font: 700 26px/1 var(--titulo); }

@@ -418,6 +418,10 @@ export const sonido = {
   // Suena cuando la pieza toca el mapa: la caída dura 0,48 s (Mundo.caer).
   pueblo: con(() => setTimeout(() => archivo('impacto', 0.7), 450)),
   ciudad: con(() => setTimeout(() => archivo('impacto', 1), 450)),
+  // De la portada a la mesa: el aire pasa y se abre un acorde.
+  vuelo: con(() => { golpe(0, 1.1, { vol: 0.2, f: 260, q: 0.8, hasta: 2400 }); [392, 587, 784].forEach((f, i) => tono(f, 0.75 + i * 0.07, 1, { vol: 0.07 })); }),
+  // Llegó un aviso: dos campanitas que suben. Si es una mala noticia, bajan.
+  aviso: con(malo => { (malo ? [[587, 0], [440, 0.17]] : [[880, 0], [1319, 0.13], [1760, 0.26]]).forEach(([f, t]) => { tono(f, t, 0.9, { vol: 0.13 }); tono(f * 2.76, t, 0.3, { vol: 0.03 }); golpe(t, 0.03, { vol: 0.08, f: 3800, q: 2 }); }); }),
   carta: con(() => { golpe(0, 0.16, { vol: 0.22, f: 3200, q: 0.7, filtro: 'highpass', hasta: 6000 }); tono(700, 0.1, 0.12, { vol: 0.08 }); }),
   jugarCarta: con(() => {
     archivo('magia', 0.35);

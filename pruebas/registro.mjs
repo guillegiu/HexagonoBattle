@@ -95,6 +95,9 @@ try {
   await api('micorreo', { correo: 'ana@prueba.test' }, dante); r = await api('alta', { alta: enlace()[2] }); ok('no se puede tomar el mail de otro', r.s === 409, r);
   r = await api('ficha', { usuario: 'dante' }, ana2); ok('quien entra solo con Discord tiene perfil, y el mail no se muestra', r.jugador.nombre === 'Dante' && !JSON.stringify(r).includes('@'), r);
   r = await api('jugadores', { texto: 'dan' }, ana2); ok('y aparece al buscar', r.jugadores.length === 1 && !JSON.stringify(r).includes('@'), r);
+  r = await api('jugadores', { texto: ' Dante@Prueba.test ' }, ana2); ok('se lo encuentra con su mail completo, sin devolverlo', r.jugadores.length === 1 && r.jugadores[0].usuario === 'dante' && !JSON.stringify(r).includes('@'), r);
+  for (const texto of ['dante@', 'dante@prueba', '@prueba.test', '%@prueba.test', 'nadie@prueba.test']) { r = await api('jugadores', { texto }, ana2); ok(`"${texto}" no encuentra a nadie`, r.s === 200 && !r.jugadores.length, r); }
+  for (let i = 0; i < 20; i++) r = await api('jugadores', { texto: `x${i}@prueba.test` }, ana2); ok('buscar muchos mails seguidos se frena', r.s === 429, r);
 } catch (e) { mal++; console.log(e); }
 srv.kill(); afuera.close(); await new Promise(r => setTimeout(r, 300));
 fs.rmSync(dir, { recursive: true, force: true });

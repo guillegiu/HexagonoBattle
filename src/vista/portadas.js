@@ -104,7 +104,7 @@ function crearVista(donde, tapada) {
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
   r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.autoUpdate = false;
   const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 200), calmo = matchMedia('(prefers-reduced-motion: reduce)');
-  let el = null, def = null, escena = null, vivos = [], pide = 0, t = 0, antes = 0, W = 0, H = 0;
+  let el = null, def = null, escena = null, vivos = [], cerca = 0, cercando = false, pide = 0, t = 0, antes = 0, W = 0, H = 0;
   function soltar() {
     if (escena) escena.traverse(m => { if (m.geometry) m.geometry.dispose(); for (const x of [m.material].flat()) if (x) { if (x.map) x.map.dispose(); x.dispose(); } if (m.isLight && m.shadow && m.shadow.map) m.shadow.map.dispose(); });
     escena = null; vivos = [];
@@ -113,7 +113,8 @@ function crearVista(donde, tapada) {
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     if (w !== W || h !== H) { W = w; H = h; r.setSize(w, h, false); }
     t += dt; for (const f of vivos) f(t, dt);
-    const l = donde(w, h), tg = Math.tan(cam.fov * Math.PI / 360), d = def.radio / tg / Math.min(l.h, l.w * w / h), a = 0.5 + (def.giro ? t * def.giro : Math.sin(t * 0.09) * 0.22), alto = def.alto + Math.sin(t * 0.13) * 0.03;
+    cerca = cercando ? Math.min(1, cerca + dt / 1.7) : 0; const z = cerca * cerca * (3 - 2 * cerca) * 1.65, u = Math.min(1, z);
+    const l0 = donde(w, h), l = { ...l0, x: l0.x + (0.5 - l0.x) * u, y: l0.y + (0.5 - l0.y) * u }, tg = Math.tan(cam.fov * Math.PI / 360), d = def.radio / tg / Math.min(l.h, l.w * w / h) * (1 - 0.86 * u), a = 0.5 + (def.giro ? t * def.giro : Math.sin(t * 0.09) * 0.22) + u * 0.5, alto = def.alto + Math.sin(t * 0.13) * 0.03;
     cam.aspect = w / h; cam.position.set(Math.sin(a) * Math.cos(alto) * d, def.mira + Math.sin(alto) * d, Math.cos(a) * Math.cos(alto) * d); cam.lookAt(0, def.mira, 0);
     cam.setViewOffset(w, h, (0.5 - l.x) * w, (0.5 - l.y) * h, w, h); r.render(escena, cam);
   }
@@ -124,7 +125,7 @@ function crearVista(donde, tapada) {
   }
   const seguir = () => { if (!pide && el && escena) { antes = performance.now(); pide = requestAnimationFrame(cuadro); } };
   addEventListener('resize', seguir);
-  return { poner(marco, id) {
+  return { acercar(si) { cercando = si; if (!si) cerca = 0; seguir(); }, poner(marco, id) {
     el = marco; if (lienzo.parentNode !== el) el.prepend(lienzo);
     if (!def || def.id !== id) { soltar(); def = PORTADAS.find(p => p.id === id); escena = new THREE.Scene(); def.armar(escena, vivos); t = 3; r.shadowMap.needsUpdate = true; for (const f of vivos) f(t, 0.02); dibujar(0); el.classList.add('lista'); }
     seguir();
@@ -137,6 +138,8 @@ export function ponerPortada(el) {
   if (!vista) vista = crearVista((w, h) => (w > 840 || h <= 520 ? { x: 0.68, y: 0.52, w: 0.6, h: 0.84 } : document.querySelector('.acceso') ? { x: 0.5, y: 0.18, w: 0.8, h: 0.3 } : { x: 0.5, y: 0.27, w: 0.94, h: 0.46 }), () => !!document.querySelector('.salon'));
   vista.poner(el, portadaElegida());
 }
+// La vista se mete en la isla: lo que pasa al tocar Jugar.
+export const acercar = si => { if (vista) vista.acercar(si); };
 // La página de Assets: se mira cada una y se prueba en la portada de este navegador.
 export function montarPortadas(el, clic) {
   viendo = viendo || portadaElegida();

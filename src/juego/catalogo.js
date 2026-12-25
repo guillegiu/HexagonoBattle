@@ -53,11 +53,13 @@ for (const [grupo, por] of Object.entries(GRUPO)) for (const [rareza, lista] of 
 }
 
 // Cofres: 5 objetos distintos entre sí. El último es raro o mejor. Si pasan TOPE cofres sin un legendario, el siguiente lo trae seguro.
-export const COFRE = { precio: 1500, objetos: 5, tope: 15, chances: { comun: 60, raro: 28, epico: 10, legendario: 2 } };
+// No se pagan con polvo: llega uno gratis por día y se juntan hasta guardados. Comprarlos con dinero todavía no está habilitado.
+export const COFRE = { guardados: 30, objetos: 5, tope: 15, chances: { comun: 60, raro: 28, epico: 10, legendario: 2 } };
 export const BIENVENIDA = 1500;
 // Lo que se gana jugando. Contra bots el resultado lo informa el navegador del jugador, por eso rinde menos y tiene un tope por día.
 export const PREMIOS = {
-  sala: { ganar: 250, terminar: 100, logro: 25, dia: 2000 },
+  // abandono: lo que pierde quien deja una partida con otras personas y no vuelve antes de que termine.
+  sala: { ganar: 250, terminar: 100, logro: 25, dia: 2000, abandono: 100 },
   bots: { ganar: 60, terminar: 25, logro: 5, dia: 300 },
 };
 export const premioDe = (modo, { gano, abandono, logros }) => (abandono ? 0 : (gano ? PREMIOS[modo].ganar : PREMIOS[modo].terminar) + logros * PREMIOS[modo].logro);

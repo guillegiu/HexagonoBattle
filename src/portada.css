@@ -25,9 +25,17 @@
 
 .heroe { grid-column: 1; align-self: end; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; min-width: 0; }
 .presenta { flex: 0 0 auto; }
-.presenta h2 { font-size: clamp(72px, 9.5vw, 148px); font-weight: 700; line-height: 0.82; text-shadow: 0 3px 22px rgba(0, 0, 0, 0.65); }
+/* El nombre de quien juega manda; el imperio va abajo. --l: cuántas letras tiene, para que entre. */
+.presenta h2 { font-size: min(clamp(72px, 9.5vw, 148px), 70vw / var(--l)); white-space: nowrap; font-weight: 700; line-height: 0.82; text-shadow: 0 3px 22px rgba(0, 0, 0, 0.65); }
 .presenta p { font-size: 20px; max-width: 34ch; margin: 14px 0 16px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
-.cambia .presenta h2 { animation: asoma 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.conimperio { display: block; margin-top: 10px; font: 600 clamp(32px, 3.4vw, 52px)/1 var(--titulo); color: var(--oro); text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7); }
+.cambia .presenta .conimperio { animation: asoma 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+/* Al llegar desde la portada: el estandarte baja, el nombre sube y los imperios entran de a uno. --va: cuánto pasó, por si la página se vuelve a dibujar en el medio. */
+.llega .colgante { animation: baja 0.75s cubic-bezier(0.2, 0.9, 0.3, 1) calc(120ms + var(--va)) both; } .llega .presenta { animation: asoma 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) calc(200ms + var(--va)) both; } .llega .obras3 { animation: asoma 0.6s cubic-bezier(0.2, 0.9, 0.3, 1) calc(380ms + var(--va)) both; } .llega > header { animation: baja 0.5s ease-out calc(300ms + var(--va)) both; }
+.llega .rival { animation: asoma 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) calc(280ms + var(--va) + var(--i, 0) * 45ms) both; } .rival:nth-child(2) { --i: 1; } .rival:nth-child(3) { --i: 2; } .rival:nth-child(4) { --i: 3; } .rival:nth-child(5) { --i: 4; } .rival:nth-child(6) { --i: 5; } .rival:nth-child(7) { --i: 6; } .rival:nth-child(8) { --i: 7; }
+@keyframes baja { from { transform: translateY(-46px); opacity: 0; } }
+.alba { position: fixed; inset: 0; z-index: 70; pointer-events: none; overflow: hidden; animation: aclara 0.7s ease-in both; } .alba canvas { width: 100%; height: 100%; display: block; } @keyframes aclara { to { opacity: 0; transform: scale(1.18); } }
+.zarpa .titular, .zarpa > header { transition: transform 0.55s cubic-bezier(0.6, 0, 0.8, 0.3), opacity 0.5s; opacity: 0; } .zarpa .titular { transform: translateX(-60px); } .zarpa > header { transform: translateY(-30px); } .zarpa .escena::after { opacity: 0; } .escena::after { transition: opacity 0.7s; }
 @keyframes asoma { from { transform: translateY(22px); opacity: 0; } }
 /* Pendones: elegir uno tiñe el estandarte y las piezas. */
 .telas > span { display: block; margin-bottom: 6px; }
@@ -36,7 +44,12 @@
 .portada .tela:hover:not(:disabled) { height: 49px; background: linear-gradient(to right, rgba(0, 0, 0, 0.28), transparent 30%, rgba(255, 255, 255, 0.16) 55%, rgba(0, 0, 0, 0.2)), var(--c); }
 .portada .tela.on { height: 56px; box-shadow: inset 0 6px 0 var(--papel); }
 .portada .tela:focus-visible { box-shadow: inset 0 0 0 4px #fff; }
-.portada .tela:disabled { opacity: 0.25; }
+.portada .tela:disabled { opacity: 0.25; } .portada .tela.tomada:disabled { opacity: 0.8; }
+/* El número de cada jugador: en su color, en el imperio que eligió y en su lugar de la mesa. */
+.numj { display: grid; place-items: center; box-sizing: border-box; width: 25px; height: 25px; border-radius: 50%; background: var(--c); border: 2px solid #15100b; color: #1c140b; font: 700 16px/1 var(--texto); font-style: normal; } .numj.claro { color: #fff; }
+.tela .numj { width: 100%; height: 24px; margin-top: 4px; border: 0; background: none; font-size: 20px; } .portada .tela { display: grid; align-content: start; }
+.rival .nums { position: relative; z-index: 1; display: flex; justify-content: center; margin-top: -19px; } .rival .nums .numj + .numj { margin-left: -4px; }
+.lugar > .numj { position: absolute; z-index: 1; top: 0; left: max(0px, 50% - 42px); }
 .portada .obras3 { display: flex; gap: 0; margin: 0; flex: 0 1 auto; min-width: 0; }
 .portada .obras3 figure { background: none; flex: 0 1 clamp(90px, 10vw, 150px); min-width: 0; text-align: center; margin: 0; }
 .portada .obras3 canvas { width: 100%; max-height: none; aspect-ratio: 1; filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.5)); }
@@ -152,7 +165,8 @@ button.lugar:hover:not(:disabled) { background: none; } button.lugar:hover .hexa
 .veredicto { margin-top: 36px; } .veredicto strong { font-size: 30px; font-weight: 700; line-height: 1; color: #8a2a18; } .veredicto p { margin: 4px 0 0; font-size: 18px; }
 .naipes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .reglamento .naipelogro { display: grid; justify-items: center; align-content: start; gap: 5px; padding: 8px 8px 12px; background: #fff7e2; border: 0; border-radius: 6px; box-shadow: 0 5px 12px rgba(80, 45, 10, 0.32); transition: transform 0.2s; }
-.reglamento .naipelogro:hover { background: #fffdf3; transform: translateY(-3px); }
+.reglamento div.naipelogro { font: 700 16px/1.2 var(--texto); }
+.reglamento button.naipelogro:hover { background: #fffdf3; transform: translateY(-3px); }
 .naipelogro .lamina { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 3px; overflow: hidden; } .naipelogro img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .naipelogro em { position: absolute; right: 6px; bottom: 5px; width: 40px; height: 46px; clip-path: var(--hex); background: #8a2a18; color: #fff2d2; display: grid; place-items: center; font: 700 22px/1 var(--titulo); }
 .naipelogro b { font: 600 21px/1 var(--titulo); margin-top: 4px; } .naipelogro small { font-size: 15px; font-weight: 400; line-height: 1.2; } .naipelogro u { text-decoration: none; margin-top: auto; padding-top: 4px; color: #2d6a34; }
@@ -164,7 +178,7 @@ button.lugar:hover:not(:disabled) { background: none; } button.lugar:hover .hexa
 .reglamento .enlace, .reglamento .enlace:hover:not(:disabled) { color: #8a2a18; padding: 0; text-decoration-color: currentColor; }
 
 @media (max-width: 1100px) and (min-width: 841px) { .portada .obras3 { display: none; } }
-@media (max-height: 700px) and (min-width: 841px) { .portada .obras3 figure { flex-basis: 92px; } .presenta h2 { font-size: 76px; } .presenta p { margin: 8px 0 10px; font-size: 18px; } .elenco { padding-top: 14px; } .rival .hexa { max-width: 66px; } .colgante { margin-top: 74px; } }
+@media (max-height: 700px) and (min-width: 841px) { .portada .obras3 figure { flex-basis: 92px; } .presenta h2 { font-size: min(76px, 70vw / var(--l)); } .conimperio { margin-top: 6px; font-size: 30px; } .presenta p { margin: 8px 0 10px; font-size: 18px; } .elenco { padding-top: 14px; } .rival .hexa { max-width: 66px; } .colgante { margin-top: 74px; } }
 
 /* Celular parado y tableta: la ilustración arriba, y se baja hasta el estandarte. El botón de empezar queda siempre a mano. */
 @media (max-width: 840px) and (min-height: 521px) {
@@ -174,7 +188,7 @@ button.lugar:hover:not(:disabled) { background: none; } button.lugar:hover .hexa
   .fondo::after { background: linear-gradient(to top, #15100b 2%, rgba(21, 16, 11, 0.7) 26%, transparent 52%), linear-gradient(to bottom, rgba(18, 13, 8, 0.72), transparent 20%); }
   .portada > header { padding: calc(62px + env(safe-area-inset-top)) 16px 0; justify-content: space-between; } .portada h1 { font-size: 30px; }
   .heroe { padding: 24dvh 16px 0; align-items: flex-end; gap: 6px; }
-  .presenta { flex: 1; } .presenta h2 { font-size: clamp(56px, 19vw, 110px); } .presenta p { font-size: 17px; margin: 8px 0 0; }
+  .presenta { flex: 1; } .presenta h2 { font-size: min(clamp(56px, 19vw, 110px), 170vw / var(--l)); } .conimperio { margin-top: 6px; font-size: 32px; } .presenta p { font-size: 17px; margin: 8px 0 0; }
   .heroe .telas { margin-top: 14px; } .telas > div { gap: 5px; } .portada .tela { flex: 1 1 0; max-width: 44px; height: 44px; } .portada .tela.on { height: 54px; }
   .heroe { flex-direction: column; align-items: stretch; } .portada .obras3 { display: none; }
   .elenco { overflow-x: auto; scrollbar-width: none; padding: 18px 16px 10px; gap: 10px; } .portada .rival { flex: 0 0 70px; } .rival .hexa { max-width: 64px; } .rival b { font-size: 18px; }
@@ -195,12 +209,12 @@ button.lugar:hover:not(:disabled) { background: none; } button.lugar:hover .hexa
   #ui.en-inicio #capa:has(> .portada):not(.libre) { padding: 0; }
   .portada { grid-template-columns: minmax(0, 1fr) minmax(300px, 44vw); padding: 0 calc(16px + env(safe-area-inset-right)) 18px calc(16px + env(safe-area-inset-left)); column-gap: 18px; }
   .portada > header { padding-top: 8px; } .portada h1 { font-size: 26px; }
-  .portada .obras3, .presenta p, .telas > span { display: none; } .presenta h2 { font-size: 52px; margin-bottom: 10px; }
+  .portada .obras3, .presenta p, .telas > span { display: none; } .presenta h2 { font-size: min(46px, 90vw / var(--l)); margin: 0; } .conimperio { font-size: 24px; margin: 3px 0 7px; }
   .telas > div { gap: 3px; } .portada .tela { width: 28px; height: 34px; } .portada .tela.on { height: 42px; }
   .elenco { padding-top: 10px; gap: 3px; overflow-x: auto; scrollbar-width: none; } .portada .rival { flex: 1 0 44px; } .rival .hexa { max-width: 46px; } .rival b { font-size: 14px; }
   .colgante { margin-top: 8px; } .modos, .pano { padding-left: 18px; padding-right: 18px; } .modos { padding-top: 2px; } .portada .modos button { font-size: 19px; padding: 7px 4px; }
   .pie { padding: 6px 18px 26px; } button.avanzar.grande { font-size: 23px; padding: 9px; } .lugar .hexa { max-width: 56px; } .lugar .marca { max-height: 65px; width: 26px; }
   .reglamento { width: calc(100vw - 24px); max-height: calc(100dvh - 12px); padding: 12px 22px; } .hoja { min-height: 0; } .hoja h2 { font-size: 24px; margin: 6px 0 14px; } .reglamento .piedra { flex-basis: 64px; } .piedra b, .piedra:has(.relojito) b { font-size: 24px; } .piedra b small { font-size: 14px; } .relojito { width: 16px; height: 16px; } .piedra .corona { width: 32px; }
-  .veredicto { margin-top: 22px; } .ruta button { grid-auto-flow: column; align-items: center; } .ruta i { width: 24px; height: 28px; font-size: 15px; } .ruta button + button::before { display: none; } .naipelogro .lamina { aspect-ratio: 3 / 1; } .naipelogro small { display: none; } .notapaso { margin-top: 8px; } .reglamento footer { margin-top: 8px; padding-top: 8px; }
+  .veredicto { margin-top: 22px; } .ruta button { grid-auto-flow: column; align-items: center; } .ruta i { width: 24px; height: 28px; font-size: 15px; } .ruta button + button::before { display: none; } .naipes { grid-template-columns: 1fr; gap: 6px; } .reglamento .naipelogro { grid-template-columns: 96px 1fr; justify-items: start; text-align: left; gap: 0 12px; padding: 5px; } .naipelogro .lamina { grid-row: 1 / span 3; width: 96px; } .naipelogro em { width: 28px; height: 32px; font-size: 16px; right: 3px; bottom: 3px; } .notapaso { margin-top: 8px; } .reglamento footer { margin-top: 8px; padding-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .portada *, .reglamento, .velo { animation-duration: 0.01s !important; transition: none !important; } .ruedita { animation: none !important; } }

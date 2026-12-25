@@ -22,7 +22,8 @@ vuelta /= cofres;
 console.log(`${total} objetos. Comprarlos uno por uno cuesta ${suma(Object.values(OBJETOS).map(o => o.precio))} de polvo.`);
 for (const r in cuenta) console.log(`  ${r}: uno cada ${(cofres / cuenta[r]).toFixed(1)} cofres`);
 for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'caritas', 'retrato']) console.log(`  ${g}: uno cada ${(cofres / grupos[g]).toFixed(1)} cofres`);
-revisar(vuelta < COFRE.precio * 0.75, `con todo repetido un cofre devuelve ${Math.round(vuelta)} de ${COFRE.precio}`);
+const porSala = PREMIOS.sala.ganar * 0.3 + PREMIOS.sala.terminar * 0.7 + PREMIOS.sala.logro * 0.8;
+revisar(vuelta < 1125, `con todo repetido un cofre deja ${Math.round(vuelta)} de polvo, como ${(vuelta / porSala).toFixed(1)} partidas con amigos`);
 revisar(peorRacha <= COFRE.tope, `nunca pasan más de ${peorRacha} cofres sin legendario`);
 revisar(Object.values(OBJETOS).every(o => o.precio > RAREZAS[o.rareza].repetido * 3), 'lo que devuelve un repetido queda lejos del precio');
 
@@ -35,20 +36,20 @@ for (const no of [new Set(), new Set(['mar:lava', 'civ:orcos', 'dado:lava', 'ret
 }
 revisar(puedeApagar('mar:lava', new Set()), 'se puede apagar mientras queden de sobra');
 
-// Una persona que abre cofres hasta tener la mitad y hasta tener todo, usando también lo que devuelven los repetidos.
-const mitad = [], todo = [];
+// Una persona que abre su cofre de cada día, sin jugar nunca, y gasta el polvo de los repetidos en lo más barato que le falta.
+const mitad = [], todo = [], precios = Object.values(OBJETOS).sort((a, b) => a.precio - b.precio);
 for (let k = 0; k < N; k++) {
-  const mio = new Set(); let gasto = 0, r = 0, m = 0;
+  const mio = new Set(); let dias = 0, r = 0, m = 0, polvo = 0;
   while (mio.size < total) {
-    gasto += COFRE.precio;
+    dias++;
     const s = sortearCofre(r, Math.random); r = s.some(o => o.rareza === 'legendario') ? 0 : r + 1;
-    for (const o of s) if (mio.has(o.id)) gasto -= RAREZAS[o.rareza].repetido; else mio.add(o.id);
-    if (!m && mio.size >= total / 2) m = gasto;
+    for (const o of s) if (mio.has(o.id)) polvo += RAREZAS[o.rareza].repetido; else mio.add(o.id);
+    for (const o of precios) if (!mio.has(o.id)) { if (polvo < o.precio) break; polvo -= o.precio; mio.add(o.id); }
+    if (!m && mio.size >= total / 2) m = dias;
   }
-  mitad.push(m); todo.push(gasto);
+  mitad.push(m); todo.push(dias);
 }
-const porSala = PREMIOS.sala.ganar * 0.3 + PREMIOS.sala.terminar * 0.7 + PREMIOS.sala.logro * 0.8;
-console.log(`Media colección con cofres: ${mediana(mitad)} de polvo. Toda: ${mediana(todo)}.`);
-console.log(`Una partida con amigos deja unos ${Math.round(porSala)}: un cofre cada ${(COFRE.precio / porSala).toFixed(1)} partidas; un imperio, ${Math.round(18000 / porSala)}.`);
+console.log(`Solo con el cofre diario: media colección en ${mediana(mitad)} días, toda en ${mediana(todo)}.`);
+console.log(`Una partida con amigos deja unos ${Math.round(porSala)}; un imperio, ${Math.round(18000 / porSala)} partidas.`);
 console.log(falla ? 'CON FALLAS' : 'OK');
 process.exit(falla ? 1 : 0);

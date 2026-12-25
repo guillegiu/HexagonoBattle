@@ -43,4 +43,5 @@
   .fichasayuda { grid-template-columns: 1fr; gap: 14px; } .bienvenida footer > * { flex: 1 1 auto; }
 }
 @media (max-height: 520px) { .guiapanel { padding: 6px 18px 10px; width: min(720px, 100%); } .guiapanel h2 { font-size: 24px; margin: 0 0 4px; } .gestosguia { grid-template-columns: repeat(3, 1fr); } .gestosguia li { grid-template-columns: 30px 1fr; padding: 5px 8px; font-size: 14px; } .gestosguia li > svg { width: 28px; height: 28px; } .gestosguia .listo { top: 2px; right: 2px; margin: 0; width: 20px; height: 20px; } .guiapanel footer { margin-top: 6px; } .guiapanel .nota { display: none; } #ayudaboton { right: calc(6px + env(safe-area-inset-right)); top: calc(106px + env(safe-area-inset-top)); } }
+body:has(.velo) #pistacursor { display: none; }
 @media (prefers-reduced-motion: reduce) { .guiapanel { animation: none; } .gestosguia .listo, #pistacursor { transition: none; } }
