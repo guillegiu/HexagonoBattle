@@ -447,7 +447,7 @@ export function crearUI(h) {
     if (TERRENOS[que]) s.hex[que] = id; else s[que] = id;
     return s;
   }
-  const fotoSkin = (que, v) => (que === 'retrato' ? `<img src="${v ? `/retratos/${v.id}` : `/facciones/cara/${miCuenta.yo ? miCuenta.yo.civ : civElegida}`}.webp" alt="" loading="lazy">` : que === 'caritas' ? `<span class="lacara">${v ? caritaDe(v.id, 'risa') : carita('risa')}</span>` : `<img data-skin="${que}:${v ? v.id : 'original'}" alt="">`);
+  const fotoSkin = (que, v) => (que === 'retrato' ? `<img src="${v ? `/retratos/${v.id}` : `/facciones/cara/${miCuenta.yo ? miCuenta.yo.civ : civElegida}`}.webp" alt="" loading="lazy">` : que === 'caritas' ? `<span class="lacara">${['enojo', 'risa', 'triste'].map(x => (v ? caritaDe(v.id, x) : carita(x))).join('')}</span>` : `<img data-skin="${que}:${v ? v.id : 'original'}" alt="">`);
   function htmlSkins() {
     if (menu === 'salas' && lobby.sala && lobby.sala.impone && !soyAnfitrion()) return '<div class="ajustes resumen skinsbar"><span class="dato"><small>Aspecto del mapa y los dados</small><b>El que eligió el anfitrión, igual para todos</b></span></div>';
     if (!conSkins()) return '';

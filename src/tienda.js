@@ -36,7 +36,7 @@ export function describir(id) {
 export const fotoObjeto = id => {
   const { grupo, variante } = cosa(id);
   return grupo === 'civ' ? `<img src="/facciones/cara/${variante}.webp" alt="" loading="lazy">` : grupo === 'retrato' ? `<img src="/retratos/${variante}.webp" alt="" loading="lazy">`
-    : grupo === 'caritas' ? `<span class="trio">${caritaDe(variante, 'risa')}</span>` : `<img data-skin="${id}" alt="">`;
+    : grupo === 'caritas' ? `<span class="trio">${['enojo', 'risa', 'triste'].map(x => caritaDe(variante, x)).join('')}</span>` : `<img data-skin="${id}" alt="">`;
 };
 export const retratoObjeto = id => (hay3d() ? `<canvas data-obj3d="${id}" aria-hidden="true"></canvas>` : fotoObjeto(id));
 
@@ -91,10 +91,12 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes }) {
   const orden = (a, b) => VALE[a.rareza] - VALE[b.rareza] || b.precio - a.precio;
 
   const botonCofre = texto => bt('cofre', ocupado() ? 'Abriendo' : admin() ? `${texto} gratis` : `${texto} por ${polvo(COFRE.precio)}`, 'avanzar', ocupado() || (!admin() && yo().hexans < COFRE.precio) ? 'disabled' : '');
+  // El mismo cofre para todos: no depende del imperio ni del color de cada uno.
+  const REINO = ['reino', '#27406b'];
   // La tienda vende una sola cosa: cofres. Lo demás se crea con polvo, desde la colección.
   function htmlTienda() {
-    const falta = COFRE.precio - yo().hexans, resta = Math.max(1, COFRE.tope + 1 - yo().sinleg), id = `cofre:${yo().civ}|${colorDe(yo())}`;
-    return `<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" tabindex="0" role="img" aria-label="El cofre del reino, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', yo().civ, colorDe(yo()))}</div>
+    const falta = COFRE.precio - yo().hexans, resta = Math.max(1, COFRE.tope + 1 - yo().sinleg), id = `cofre:${REINO.join('|')}`;
+    return `<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" tabindex="0" role="img" aria-label="El cofre del reino, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', ...REINO)}</div>
         <div class="cofredice"><h3>Cofre del reino</h3><p>Trae ${COFRE.objetos} objetos al azar, todos distintos: imperios, mapas, hexágonos, dados, retratos y más. El último es siempre raro o mejor.</p>
         <ul class="suerte">${Object.entries(RAREZAS).map(([k, r]) => `<li class="${k}"><b class="sellorareza ${k}">${r.nombre}</b><span>${COFRE.chances[k]} %</span></li>`).join('')}</ul>
         <p class="acciones">${botonCofre('Abrir')}${bt('hoja:chances', 'Cómo funciona')}</p>
@@ -192,7 +194,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes }) {
     estante(k) { estante = k; }, crear(si) { creando = si; },
     // Muestra lo que salió. Devuelve true si se pide abrir otro.
     revelar: (salen, suena, convertir) => abrirPremios({
-      civ: yo().civ, color: colorDe(yo()), suena, convertir, saldo: () => yo().hexans,
+      civ: REINO[0], color: REINO[1], suena, convertir, saldo: () => yo().hexans,
       otra: () => (admin() ? 'Abrir otro gratis' : yo().hexans >= COFRE.precio ? `Abrir otro por ${polvo(COFRE.precio)}` : ''),
       premios: salen.map(s => ({ ...describir(s.id), ...s })).sort((a, b) => VALE[b.rareza] - VALE[a.rareza])
         .map(d => ({ id: d.id, rareza: d.rareza, clase: RAREZAS[d.rareza].nombre, nombre: d.nombre, tipo: d.tipo, nuevo: d.nuevo, polvo: RAREZAS[d.rareza].repetido, retrato: fotoObjeto(d.id) })),

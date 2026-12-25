@@ -61,10 +61,11 @@ const HACER = {
   },
   async caritas(v) {
     const g = new THREE.Group();
-    for (const [x, px, py, k] of [['enojo', -0.72, -0.28, 0.62], ['triste', 0.72, -0.28, 0.62], ['risa', 0, 0.16, 0.86]]) {
-      const m = medalla(await cuadrada(deSvg(caritaDe(v, x)), 256, '#f6e7c0', 0.8), 28, k, 0.16); m.position.set(px, py, x === 'risa' ? 0.2 : 0); g.add(m);
+    // Las tres del mismo tamaño y sin pisarse: una arriba y dos abajo.
+    for (const [x, px, py] of [['risa', 0, 0.62], ['enojo', -0.68, -0.52], ['triste', 0.68, -0.52]]) {
+      const m = medalla(await cuadrada(deSvg(caritaDe(v, x)), 256, '#f6e7c0', 0.8), 28, 0.64, 0.12); m.position.set(px, py, 0); g.add(m);
     }
-    return { g, r: 1.25, tilt: 0, vaiven: true };
+    return { g, r: 1.34, tilt: 0, vaiven: true };
   },
   // Un mapa entero no entra en la mano: va su vista en un medallón con la forma de un hexágono.
   async mar(v) { return { g: medalla(await cuadrada(await fotoDe(`mar:${v}`), 256, '#000', 1.12), 6, 1, 0.26), r: 1.02, tilt: 0, vaiven: true }; },

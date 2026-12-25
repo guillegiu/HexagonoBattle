@@ -131,6 +131,8 @@ const COFRES = {
   india: { tapa: 'cupula', cuerpo: 0xe9dfcc, tabla: 0xfaf5ea, techo: 0xe05a86, fleje: 0xf2c84b, gema: 0xe0307a, luz: 0xffd8a0 },
   orcos: { tapa: 'tosca', cuerpo: 0x6e4a30, tabla: 0x855c3a, fleje: 0x666a72, gema: 0xff6a1a, luz: 0xff9a40 },
   muertos: { tapa: 'ataud', cuerpo: 0x3f3750, tabla: 0x4d4462, fleje: 0x7f7b8b, gema: 0x35e88e, luz: 0x5cffb0 },
+  // El cofre del reino, el de la tienda: no es de ningún imperio.
+  reino: { tapa: 'arco', cuerpo: 0x7a4526, tabla: 0x94592f, techo: 0x8a5029, fleje: 0xf2c84b, gema: 0xffb52e, luz: 0xffd070 },
   elfos: { tapa: 'hoja', cuerpo: 0x4a9460, tabla: 0x5caa70, techo: 0xf6f5ec, fleje: 0xf2c84b, gema: 0x4fb8ff, luz: 0xa8dcff },
 };
 function cofre(civ, color) {
@@ -153,7 +155,13 @@ function cofre(civ, color) {
   // Adornos de cada imperio.
   const barra = (p, a, b, r1, r2, m, n = 5) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), o = malla(p, new THREE.CylinderGeometry(r2, r1, d.length(), n), m); o.position.copy(A).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return o; };
   const cono = (p, r, h, m, x, y, z, n = 5) => malla(p, new THREE.ConeGeometry(r, h, n), m, x, y + h / 2, z), hoja = (p, x, y, z, a, l, m, w = 0.4) => { const o = malla(p, new THREE.OctahedronGeometry(0.5, 0), m, x, y, z); o.scale.set(l, l * w, 0.05); o.rotation.z = a; return o; };
-  if (civ === 'egipto') {
+  if (civ === 'reino') {
+    // Cinco hexágonos al frente, uno por materia prima, y un sello de hexarium en la tapa.
+    const hex = (p, r, h, m, x, y, z) => { const o = malla(p, new THREE.CylinderGeometry(r, r, h, 6), m, x, y, z); o.rotation.x = Math.PI / 2; return o; };
+    [0x3f9a4c, 0xe3b63a, 0x8fce5a, 0xc8552c, 0x8a93a6].forEach((k, i) => { const x = [-0.575, -0.2, 0, 0.2, 0.575][i], y = i === 2 ? 0.12 : 0.2; hex(cuerpo, 0.105, 0.04, oro, x, y, zf - 0.02); hex(cuerpo, 0.078, 0.05, M(k), x, y, zf); });
+    malla(T, new THREE.CylinderGeometry(0.2, 0.24, 0.1, 6), oro, 0, 0.44, 0); malla(T, new THREE.CylinderGeometry(0.13, 0.15, 0.1, 6), gema(C.gema, 0.9), 0, 0.48, 0);
+    for (const [x, z, h, a] of [[0, 0, 0.3, 0], [0.09, 0.05, 0.2, -0.45], [-0.09, 0.02, 0.18, 0.5]]) { const o = malla(T, new THREE.CylinderGeometry(0.012, 0.055, h, 6), gema(C.gema, 0.9), x, 0.5 + h / 2, z); o.rotation.z = a; }
+  } else if (civ === 'egipto') {
     const tu = M(0x25b8b0); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const o = malla(cerr, caja(0.36 - i * 0.07, 0.06, 0.035), i % 2 ? tu : oro, s * (0.33 - i * 0.035), 0.03 - i * 0.066, -0.01); o.rotation.z = s * 0.16; }
     for (let i = 0; i < 5; i++) malla(T, caja(0.1, 0.03, D * 0.74), i % 2 ? tu : oro, -0.26 + i * 0.13, 0.265, 0);
   } else if (civ === 'roma') {
