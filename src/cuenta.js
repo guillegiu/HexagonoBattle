@@ -327,7 +327,7 @@ export function crearPantallasCuenta({ pintar, hexa, foto, clic, suena, bloquead
       const civ = yo && !afuera ? yo.civ : 'egipto', color = yo && !afuera ? yo.color : 'dorado';
       const solapa = (k, n) => `<button class="${pag === k ? 'on' : ''}" ${pag === k ? 'aria-current="page"' : ''} data-a="cuenta" data-v="${k}">${n}</button>`;
       return `<div class="portada vestibulo${['tienda', 'coleccion'].includes(pag) ? ' amplio' : ''}" style="--c:${COLORES[color].color}" data-civ="${civ}" data-pag="${pag}-${forma}">
-        <header><h1>Imperios del Hexágono</h1>${bt('ir', 'Volver al juego')}</header>
+        <header><h1>Hexarium</h1>${bt('ir', 'Volver al juego')}</header>
         <section class="heroe"><div class="presenta">${afuera ? '' : hexa(civ, 'mio')}<h2 class="${x.titulo.length > 9 ? 'largo' : ''}">${x.titulo}</h2><p>${x.lema}</p>${afuera ? '' : `<p class="saldo" title="Tus hexans">${hexans(yo.hexans)}</p>`}
           ${afuera ? '' : `<nav class="atajos" aria-label="Tu cuenta">${bt('gente', 'Buscar jugadores')}${bt('ajustes', 'Ajustes', 'enlace', pag === 'ajustes' ? 'aria-current="page"' : '')}${yo.rol === 'admin' ? bt('accesos', 'Accesos a la beta', 'enlace', pag === 'accesos' ? 'aria-current="page"' : '') : ''}${bt('salir', 'Cerrar sesión')}</nav>`}</div></section>
         <aside class="colgante">${afuera ? '' : `<nav class="modos cuatro" aria-label="Secciones">${solapa('perfil', 'Perfil')}${solapa('historial', 'Historial')}${solapa('coleccion', 'Colección')}${solapa('tienda', 'Tienda')}</nav>`}

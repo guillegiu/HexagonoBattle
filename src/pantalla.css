@@ -198,17 +198,23 @@
 /* Tirar los dados: en el medio de la pantalla, porque es lo primero de cada turno. El mapa se sigue moviendo alrededor. */
 #centro { position: absolute; inset: 0; display: grid; place-items: center; padding-top: 12vh; pointer-events: none !important; z-index: 20; }
 #ui.en-inicio #centro { display: none; }
+/* Mismo dorado con puntas que "Empezar partida", y los dos dados apoyados encima. */
 #centro button {
-  pointer-events: auto; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 26px 8px 16px; border: 2px solid #f6d98a; border-radius: 16px; cursor: pointer;
-  background: linear-gradient(#a86d22, #7d4e14); color: #fff8e6; box-shadow: 0 0 0 4px rgba(28, 24, 18, 0.55), 0 10px 26px rgba(0, 0, 0, 0.5); animation: centroEntra 0.35s 0.2s both, centroLate 1.8s 0.6s ease-in-out infinite;
+  pointer-events: auto; position: relative; display: block; padding: 46px 0 0; border: 0; border-radius: 12px; background: none; box-shadow: none; cursor: pointer;
+  filter: drop-shadow(0 0 1.5px #2a1a05) drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5)); animation: centroEntra 0.35s 0.2s both;
 }
-#centro button:hover { background: linear-gradient(#bd7d2b, #8f5b1a); }
-#centro button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-#centro i { width: 46px; height: 46px; display: block; }
-#centro i svg { width: 100%; height: 100%; display: block; }
-#centro b { font: 700 22px Georgia, serif; text-shadow: 0 2px 0 #2c241a; white-space: nowrap; }
+#centro b {
+  display: block; min-width: 236px; padding: 17px 38px 18px; text-align: center; white-space: nowrap; font: 700 28px/1 var(--titulo); color: #2a1a05; text-shadow: none;
+  background: linear-gradient(#ffe09a, #e3a836); clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 18px 100%, 0 50%); transition: background 0.18s;
+}
+#centro button:hover { background: none; } #centro button:hover b { background: linear-gradient(#fff0c4, #f3bd4c); }
+#centro button:active b { background: linear-gradient(#e3a836, #cf9226); }
+#centro button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+#centro i { position: absolute; left: 0; right: 0; top: 0; height: 60px; display: flex; justify-content: center; gap: 2px; pointer-events: none; }
+#centro i svg { width: 54px; height: 60px; animation: dadoSalta 2.6s 0.8s ease-in-out infinite; } #centro i .uno { rotate: -9deg; } #centro i .dos { rotate: 8deg; animation-delay: 0.95s; }
+#centro button:hover i svg { animation-duration: 0.7s; }
+@keyframes dadoSalta { 0%, 24%, 100% { transform: none; } 10% { transform: translateY(-13px) rotate(9deg); } 18% { transform: translateY(1px) scale(1.05, 0.95); } }
 @keyframes centroEntra { from { opacity: 0; transform: scale(0.7); } }
-@keyframes centroLate { 50% { box-shadow: 0 0 0 4px rgba(28, 24, 18, 0.55), 0 0 30px 8px rgba(246, 217, 138, 0.75); } }
 
 /* Terminar turno cuando no queda nada más para hacer. */
 #ui #panel [data-a="terminar"].toca { background: #f6d98a; border-color: #fff4d2; color: #2c1d08; text-shadow: none; animation: tocaTerminar 1.3s ease-in-out infinite; }
@@ -224,7 +230,7 @@
 @media (prefers-reduced-motion: reduce) {
   #ui #panel .contip > .naipe.des.jugable { animation: none; box-shadow: 0 0 0 2px #ffe08a, 0 0 16px 5px rgba(255, 214, 100, 0.8); }
   #ui #panel .naipe.des.jugable::after { display: none; }
-  #centro button { animation: none; }
+  #centro button, #centro i svg { animation: none !important; }
   #ui #panel [data-a="terminar"].toca { animation: none; box-shadow: 0 0 0 3px #fff4d2; }
 }
 

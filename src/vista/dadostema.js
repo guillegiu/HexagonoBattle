@@ -51,7 +51,7 @@ export const TEMAS_DADO = [
   { id: 'egipto', nombre: 'Arenisca de Anukar', nota: 'Bloques de arenisca con jeroglíficos que se encienden. En el 1, un escarabajo abre las alas, levanta el sol y cae arena por los costados.', esferas: 0xf2c84b, aro: '#1c3f94', hueco: '#e8c878',
     fx: { forma: 'grano', modo: 'orbita', n: 20, tam: 0.032, onda: 0.22, colores: [0xf2c84b, 0xe8c070, 0xfff0b0] },
     punto: (x, px, py, r) => { disco(x, px, py, r * 1.15, '#8a6420'); disco(x, px, py, r * 0.92, '#2450b8'); } },
-  { id: 'roma', nombre: 'Mármol de Augustia', nota: 'Mármol con vetas de oro. En el 1, el casco del centurión sube entre gladios y laureles, y caen los estandartes.', esferas: 0xe0b040, aro: '#d0a02a', hueco: '#6a1420',
+  { id: 'roma', nombre: 'Mármol de Valtoria', nota: 'Mármol con vetas de oro. En el 1, el casco del centurión sube entre gladios y laureles, y caen los estandartes.', esferas: 0xe0b040, aro: '#d0a02a', hueco: '#6a1420',
     fx: { forma: 'hoja', modo: 'cae', n: 12, tam: 0.075, onda: 0.22, colores: [0xd0a02a, 0xf0d070, 0x8a1c2a] },
     punto: (x, px, py, r) => { disco(x, px, py, r * 1.12, '#d0a02a'); disco(x, px, py, r * 0.84, '#8a1c2a'); } },
   { id: 'china', nombre: 'Jade de Shenru', nota: 'Jade con nubes adentro. En el 1, un dragón se desenrosca y rodea el dado persiguiendo la perla.', aro: '#f2c84b', hueco: '#0e4a36',

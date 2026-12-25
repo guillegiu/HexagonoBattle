@@ -215,7 +215,7 @@ export function vidaMesa(k) {
     const r = x.createLinearGradient(0, 0, 0, h); r.addColorStop(0, '#2b1a4a'); r.addColorStop(0.5, '#c2562f'); r.addColorStop(1, '#f2b84b'); x.fillStyle = r; x.fillRect(0, 0, w, h);
     const hx = (a, b, s, c) => { x.fillStyle = c; x.beginPath(); for (let i = 0; i < 6; i++) x.lineTo(a + Math.cos(i / 6 * TAU + Math.PI / 6) * s, b + Math.sin(i / 6 * TAU + Math.PI / 6) * s * 0.6); x.fill(); };
     ['#5a9a3e', '#d6a52c', '#b8532c', '#7d8590', '#8ac34a', '#2f7a3c', '#d6a52c'].forEach((c, i) => { const a = i ? (i - 1) / 6 * TAU : 0, d = i ? 158 : 0; hx(512 + Math.cos(a) * d, 548 + Math.sin(a) * d * 0.6, 88, '#5a2c18'); hx(512 + Math.cos(a) * d, 538 + Math.sin(a) * d * 0.6, 86, c); });
-    x.textAlign = 'center'; x.fillStyle = '#fff0c4'; x.strokeStyle = '#2a1230'; x.lineWidth = 16; x.lineJoin = 'round'; x.font = 'bold 132px "Grenze Gotisch Variable", Georgia, serif'; x.strokeText('Imperios', 512, 170); x.fillText('Imperios', 512, 170); x.font = 'bold 84px "Grenze Gotisch Variable", Georgia, serif'; x.strokeText('del Hexágono', 512, 270); x.fillText('del Hexágono', 512, 270);
+    x.textAlign = 'center'; x.fillStyle = '#fff0c4'; x.strokeStyle = '#2a1230'; x.lineWidth = 16; x.lineJoin = 'round'; x.font = 'bold 132px "Grenze Gotisch Variable", Georgia, serif'; x.strokeText('Hexarium', 512, 225); x.fillText('Hexarium', 512, 225);
     x.strokeStyle = '#f6d98a'; x.lineWidth = 14; x.strokeRect(18, 18, w - 36, h - 36);
   })), lomo = M(0x5a2347);
   const cajaJ = new THREE.Mesh(new THREE.BoxGeometry(9, 2.1, 6.8), [lomo, lomo, tapaJuego, lomo, lomo, lomo]); cajaJ.position.set(14.6, Y + 1.05, -8.3); cajaJ.rotation.y = -0.16; cajaJ.castShadow = cajaJ.receiveShadow = true; g.add(cajaJ); mancha(14.6, -8.3, 11.6, 9.4, -0.16);

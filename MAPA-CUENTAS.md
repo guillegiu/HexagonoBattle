@@ -17,7 +17,7 @@ Rama `cuentas`. La rama `libre` es el juego de siempre, sin cuentas, para probar
 
 ## Economía
 
-- Siempre libres: Anukar, Augustia, Shenru, Ixara e Indrala. Nada de lo que se compra da ventaja.
+- Siempre libres: Anukar, Valtoria, Shenru, Ixara e Indrala. Nada de lo que se compra da ventaja.
 - Precios, de menor a mayor: caritas 400 a 900, fichas 500 a 1.000, hexágonos 600 a 6.000, dados 1.500 a 7.000, amenazas 1.600 a 7.500, mapas 8.000 a 14.000, imperios 18.000.
 - Cofre: 1.500 hexans, 5 objetos. Común 60 %, raro 28 %, épico 10 %, legendario 2 %. El quinto es raro o mejor. Tras 15 cofres sin legendario, el siguiente lo trae.
 - Repetidos: devuelven 60, 150, 450 o 1.800 según la rareza. Un cofre todo repetido devuelve cerca de dos tercios de lo que costó.

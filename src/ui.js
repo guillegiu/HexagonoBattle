@@ -1439,10 +1439,12 @@ export function crearUI(h) {
   }
 
   // Tirar es lo único que hay que hacer al empezar el turno: el botón va en el medio y no se redibuja mientras espera.
+  // Dado visto desde una esquina: tres caras con sus puntos.
+  const cubo = (clase, arriba, izq, der, punto) => `<svg class="${clase}" viewBox="0 0 60 66" aria-hidden="true"><g stroke="${izq}" stroke-width="5" stroke-linejoin="round"><path d="M30 5 55 18 30 31 5 18z" fill="${arriba}" stroke="${arriba}"/><path d="M5 20 29 33v28L5 48z" fill="${izq}"/><path d="M55 20 31 33v28l24-13z" fill="${der}" stroke="${der}"/></g><g fill="${punto}"><ellipse cx="30" cy="18" rx="5" ry="3"/><ellipse cx="11" cy="30" rx="2.6" ry="3.8" transform="rotate(-14 11 30)"/><ellipse cx="17" cy="41" rx="2.6" ry="3.8" transform="rotate(-14 17 41)"/><ellipse cx="23" cy="52" rx="2.6" ry="3.8" transform="rotate(-14 23 52)"/><ellipse cx="38" cy="50" rx="2.6" ry="3.8" transform="rotate(14 38 50)"/><ellipse cx="48" cy="32" rx="2.6" ry="3.8" transform="rotate(14 48 32)"/></g></svg>`;
   function pintarCentro() {
     const el = $('centro'), si = !demo && ctx.puede.tirar;
     if (!!el.innerHTML === !!si) return;
-    el.innerHTML = si ? `<button class="principal" data-a="tirar"><i>${BOTON.dados}</i><b>Tirar dados</b></button>` : '';
+    el.innerHTML = si ? `<button data-a="tirar"><i>${cubo('uno', '#fffaf0', '#e2d2ae', '#c4ae80', '#3a2712')}${cubo('dos', '#d8583c', '#a93722', '#7f2415', '#fff2d2')}</i><b>Tirar dados</b></button>` : '';
   }
 
   let tesorosDe = null;
@@ -1556,7 +1558,7 @@ export function crearUI(h) {
     const obras = TIPOS.map(([t, n]) => `<figure><canvas data-pieza="${t}"></canvas><figcaption>${n}</figcaption></figure>`).join('');
     const abierto = desbloqueado();
     return `<div class="portada" style="--c:${COLORES[color].color}" data-civ="${civ}" data-color="${COLORES[color].color}">
-      <header><h1>Imperios del Hexágono</h1>
+      <header><h1>Hexarium</h1>
         <button class="enlace" data-a="guia" title="Un minuto en un mapa de práctica">Tutorial</button>
         <button class="enlace" data-a="assets" data-v="si" ${abierto ? 'title="Muestrario de piezas, terrenos, puertos y cartas"' : 'disabled title="Bloqueado"'}>Assets${abierto ? '' : CANDADO}</button>${vestibulo.boton()}</header>
       <section class="heroe">

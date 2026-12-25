@@ -19,7 +19,7 @@
 @keyframes fundir { from { opacity: 0; } }
 
 .portada > header { grid-column: 1; display: flex; align-items: center; gap: 22px; padding-top: 18px; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
-.portada h1 { font-size: 30px; font-weight: 600; line-height: 1; }
+.portada h1 { font-size: 38px; font-weight: 600; line-height: 1; }
 .portada > header .enlace { color: var(--papel); font-size: 15px; display: inline-flex; align-items: center; gap: 5px; }
 .portada .candado { width: 15px; height: 15px; }
 
@@ -172,7 +172,7 @@ button.lugar:hover:not(:disabled) { background: none; } button.lugar:hover .hexa
   .portada { display: block; overflow-y: auto; padding: 0; background: var(--noche); scrollbar-width: none; }
   .fondo { height: min(64dvh, 150vw); bottom: auto; } .fondo img { object-position: 24% 0; }
   .fondo::after { background: linear-gradient(to top, #15100b 2%, rgba(21, 16, 11, 0.7) 26%, transparent 52%), linear-gradient(to bottom, rgba(18, 13, 8, 0.72), transparent 20%); }
-  .portada > header { padding: calc(62px + env(safe-area-inset-top)) 16px 0; justify-content: space-between; } .portada h1 { font-size: 22px; }
+  .portada > header { padding: calc(62px + env(safe-area-inset-top)) 16px 0; justify-content: space-between; } .portada h1 { font-size: 30px; }
   .heroe { padding: 24dvh 16px 0; align-items: flex-end; gap: 6px; }
   .presenta { flex: 1; } .presenta h2 { font-size: clamp(56px, 19vw, 110px); } .presenta p { font-size: 17px; margin: 8px 0 0; }
   .heroe .telas { margin-top: 14px; } .telas > div { gap: 5px; } .portada .tela { flex: 1 1 0; max-width: 44px; height: 44px; } .portada .tela.on { height: 54px; }
@@ -194,7 +194,7 @@ button.lugar:hover:not(:disabled) { background: none; } button.lugar:hover .hexa
 @media (max-height: 520px) {
   #ui.en-inicio #capa:has(> .portada):not(.libre) { padding: 0; }
   .portada { grid-template-columns: minmax(0, 1fr) minmax(300px, 44vw); padding: 0 calc(16px + env(safe-area-inset-right)) 18px calc(16px + env(safe-area-inset-left)); column-gap: 18px; }
-  .portada > header { padding-top: 8px; } .portada h1 { font-size: 20px; }
+  .portada > header { padding-top: 8px; } .portada h1 { font-size: 26px; }
   .portada .obras3, .presenta p, .telas > span { display: none; } .presenta h2 { font-size: 52px; margin-bottom: 10px; }
   .telas > div { gap: 3px; } .portada .tela { width: 28px; height: 34px; } .portada .tela.on { height: 42px; }
   .elenco { padding-top: 10px; gap: 3px; overflow-x: auto; scrollbar-width: none; } .portada .rival { flex: 1 0 44px; } .rival .hexa { max-width: 46px; } .rival b { font-size: 14px; }

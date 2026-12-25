@@ -22,7 +22,7 @@ export const TERRENOS = {
 // nombre es el corto, el que entra en las fichas; titulo, el completo. Son imperios inventados: la clave es solo interna.
 export const CIVS = {
   egipto: { nombre: 'Anukar', titulo: 'Reino Solar de Anukar', color: '#e0b040' },
-  roma: { nombre: 'Augustia', titulo: 'República de Augustia', color: '#c8362e' },
+  roma: { nombre: 'Valtoria', titulo: 'República de Valtoria', color: '#c8362e' },
   china: { nombre: 'Shenru', titulo: 'Trono de Jade de Shenru', color: '#1e9e7a' },
   maya: { nombre: 'Ixara', titulo: 'Reino de Ixara', color: '#2d7dd2' },
   india: { nombre: 'Indrala', titulo: 'Loto de Indrala', color: '#b0409a' },

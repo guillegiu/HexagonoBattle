@@ -74,4 +74,4 @@ const servidor = http.createServer((req, res) => {
 
 abrirCuentas({ publico: true });
 adjuntarSalas(servidor, { publico: true });
-servidor.listen(PUERTO, '0.0.0.0', () => console.log(`Imperios Hex en el puerto ${PUERTO}`));
+servidor.listen(PUERTO, '0.0.0.0', () => console.log(`Hexarium en el puerto ${PUERTO}`));
