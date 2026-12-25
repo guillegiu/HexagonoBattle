@@ -1,7 +1,7 @@
 // Tesoros en las partidas: nombres, figuras para la interfaz y la apertura del cofre a pantalla completa.
 // Lo pesado (los modelos 3D) se trae recién cuando hace falta.
 import './tesoros.css';
-import { HEXAN } from './ventana.js';
+import { polvo } from './ventana.js';
 import { ponerFotos } from './vista/skins.js';
 import { CIVS, CARTAS } from './juego/consts.js';
 
@@ -58,63 +58,89 @@ function tapar(color, clase) {
   document.body.append(el);
   return { el, vuelve };
 }
-// Un cofre de la tienda: se abre y las cartas se dan vuelta de a una, de la más común a la mejor.
-// cartas: [{ rareza, html }]. otra: texto del botón para abrir otro, o vacío. Devuelve true si se pidió otro.
-// Si este equipo no puede dibujar el cofre, se muestran las cartas igual.
+// Un cofre de la tienda: los objetos salen de a uno, en 3D, y al final quedan los cinco juntos. Los repetidos se pueden convertir en polvo ahí mismo.
+// premios: [{ id, rareza, clase, nombre, tipo, nuevo, polvo, retrato }], del más común al mejor. saldo(): el polvo que hay. otra(): texto para abrir otro, o vacío.
+// convertir(ids): lo hace el servidor. Devuelve true si se pidió otro. Si este equipo no puede dibujar en 3D, se ven los retratos.
 const LUCES = { raro: 0x5fb4f0, epico: 0xc78bf2, legendario: 0xffb52e };
-export function abrirPremios({ civ, color, cartas, otra, saldo, suena }) {
+export function abrirPremios({ civ, color, premios, otra, saldo, suena, convertir }) {
   if (abierto) return Promise.resolve(false);
-  const { el, vuelve } = tapar(color, 'premios'), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Las fotos se van sacando mientras el cofre se abre.
-  el.insertAdjacentHTML('beforeend', `<div hidden>${cartas.map(x => x.html).join('')}</div>`);
-  ponerFotos(el, true);
+  const { el, vuelve } = tapar(color, 'premios'), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, dice = el.querySelector('.cdice');
   return new Promise(si => {
-    let a = null, fuera = false, vistas = 0, reloj = 0, contado = false;
+    let a = null, fuera = false, paso = -1, listo = false, ocupado = false, error = '', plano = false;
+    const hecho = new Set(), repetidos = () => premios.flatMap((x, i) => (x.nuevo || hecho.has(i) ? [] : [i]));
     const irse = async otro => {
-      if (fuera) return; fuera = true;
-      clearTimeout(reloj); el.classList.add('sale'); removeEventListener('keydown', tecla, true);
+      if (fuera || ocupado) return; fuera = true;
+      el.classList.add('sale'); removeEventListener('keydown', tecla, true);
       if (a) await a.salir();
       el.remove(); abierto = null; si(otro);
       if (!otro && vuelve && vuelve.isConnected) vuelve.focus({ preventScroll: true });
     };
-    const dar = () => {
-      const x = el.querySelectorAll('.premiocarta')[vistas];
-      if (!x || fuera) return;
-      x.classList.add('vista'); x.removeAttribute('aria-hidden');
-      const r = cartas[vistas++].rareza;
-      suena(r === 'legendario' ? 'monumento' : r === 'epico' ? 'cofre-abre' : 'carta', r === 'comun' ? 0.45 : 0.6);
-      if (vistas < cartas.length) { clearTimeout(reloj); reloj = setTimeout(dar, cartas[vistas].rareza === 'legendario' ? 1300 : 620); return; }
-      reloj = setTimeout(() => {
-        el.querySelector('.premiospie').innerHTML = `${saldo}<button class="avanzar" data-si="no">Guardar todo</button>${otra ? `<button class="borde" data-si="si">${otra}</button>` : ''}`;
-        el.querySelector('.premiospie button').focus({ preventScroll: true });
-      }, calmo ? 0 : 500);
-    };
-    const mostrar = () => {
-      if (contado || fuera) return; contado = true;
-      el.classList.add('contado');
-      el.querySelector('.cdice').innerHTML = `<div class="premioslista">${cartas.map(x => `<div class="premiocarta ${x.rareza}" aria-hidden="true"><div><div class="frente">${x.html}</div><div class="dorsoc">${HEXAN}</div></div></div>`).join('')}</div><div class="premiospie" style="min-height:50px"></div>`;
-      ponerFotos(el, true);
-      if (calmo) while (vistas < cartas.length) dar(); else reloj = setTimeout(dar, 550);
-    };
-    // Tocar en cualquier lado apura: primero el cofre, después cada carta.
-    const tocar = () => { if (!contado) { if (a) a.saltar(); } else if (vistas < cartas.length) dar(); };
+    const hueco = i => `<div class="hueco" data-h="${i}">${plano ? premios[i].retrato : ''}</div>`;
+    const sello = x => `<em class="sellorareza ${x.rareza}">${x.clase}</em>`;
+    const acomodar = () => { if (a) a.sitios(); if (plano) ponerFotos(el, true); };
+    // De a uno, en el centro. Los que ya salieron esperan abajo, chiquitos.
+    function pintarPaso() {
+      const x = premios[paso];
+      el.dataset.rareza = x.rareza;
+      dice.innerHTML = `<div class="unosolo ${x.rareza}"><div class="cartel3d">${sello(x)}<h2>${x.nombre}</h2><p>${x.tipo}${x.nuevo ? '' : '. Ya lo tenías'}</p></div>
+        <div class="bandeja" aria-hidden="true">${premios.map((_, i) => `<i class="${i < paso ? 'fue' : i === paso ? 'on' : ''}">${i < paso ? hueco(i) : ''}</i>`).join('')}</div>${hueco(paso)}<button class="borde" data-si="sigue">${paso < premios.length - 1 ? 'Siguiente' : 'Ver todo'}</button></div>`;
+      acomodar();
+      dice.querySelector('button').focus({ preventScroll: true });
+      suena(x.rareza === 'legendario' ? 'monumento' : x.rareza === 'epico' ? 'cofre-abre' : 'carta', x.rareza === 'comun' ? 0.45 : 0.6);
+    }
+    // Los cinco juntos.
+    function pintarFinal(foco = true) {
+      listo = true; delete el.dataset.rareza;
+      const rep = repetidos(), suma = rep.reduce((s, i) => s + premios[i].polvo, 0), o = otra();
+      dice.innerHTML = `<div class="loscinco">${premios.map((x, i) => `<article class="premio ${x.rareza}${hecho.has(i) ? ' ido' : ''}">${hueco(i)}<b>${x.nombre}</b><small>${x.tipo}</small>${sello(x)}
+          ${hecho.has(i) ? `<span class="estado"><span>+${polvo(x.polvo)}</span></span>` : x.nuevo ? '<span class="estado nuevo">Nuevo</span>' : `<button class="conv" data-conv="${i}" ${ocupado ? 'disabled' : ''} aria-label="Convertir ${x.nombre} en ${x.polvo} de polvo de hexarium"><span>Convertir</span><span>+${polvo(x.polvo)}</span></button>`}</article>`).join('')}</div>
+        <div class="premiospie">${error ? `<p class="avisosala" role="alert">${error}</p>` : rep.length ? '<p>Los repetidos que no conviertas quedan en tu colección.</p>' : ''}
+          <div><span class="tengo" title="Tu polvo de hexarium">${polvo(saldo())}</span>${rep.length > 1 ? `<button class="borde" data-conv="todos" ${ocupado ? 'disabled' : ''}>Convertir los ${rep.length} repetidos, +${polvo(suma)}</button>` : ''}
+          ${o ? `<button class="borde" data-si="si">${o}</button>` : ''}<button class="avanzar" data-si="no">${rep.length ? 'Listo' : 'Guardar todo'}</button></div></div>`;
+      acomodar();
+      if (foco) dice.querySelector('[data-si=no]').focus({ preventScroll: true });
+    }
+    async function pasarAPolvo(cuales) {
+      if (ocupado || !cuales.length) return;
+      ocupado = true; error = ''; pintarFinal(false);
+      try {
+        await convertir(cuales.map(i => premios[i].id));
+        for (const i of cuales) { hecho.add(i); if (a) a.deshacer(i, dice.querySelector('.tengo .hexan')); }
+        suena('magia', 0.45);
+      } catch (e) { error = e.message; }
+      ocupado = false; if (!fuera) pintarFinal();
+    }
+    const seguir = () => { if (paso < premios.length - 1) { paso++; pintarPaso(); } else pintarFinal(); };
+    const empezar = () => { if (paso >= 0 || listo || fuera) return; el.classList.add('contado'); if (calmo) pintarFinal(); else seguir(); };
+    // Tocar en cualquier lado apura: primero el cofre, después cada objeto.
+    const tocar = () => { if (listo) return; if (paso < 0) { if (a) a.saltar(); } else seguir(); };
     const tecla = e => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (contado) irse(false); else tocar(); }
-      else if (['Enter', ' '].includes(e.key) && !e.target.closest('.premiospie button')) { e.preventDefault(); e.stopPropagation(); tocar(); }
-      else if (e.key === 'Tab' && !el.querySelector('.premiospie button')) e.preventDefault();
+      const enBoton = e.target.closest && e.target.closest('#cofreabre button');
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (listo) irse(false); else if (paso < 0) tocar(); else pintarFinal(); }
+      else if (['Enter', ' '].includes(e.key)) { e.stopPropagation(); if (!enBoton) { e.preventDefault(); tocar(); } }
+      else if (e.key === 'Tab') {
+        const bs = [...el.querySelectorAll('button:not(:disabled)')], i = bs.indexOf(document.activeElement);
+        e.preventDefault(); if (bs.length) bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
+      }
     };
-    el.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-si]'); if (b) irse(b.dataset.si === 'si'); else tocar(); });
+    el.addEventListener('click', e => {
+      e.stopPropagation(); const b = e.target.closest('button');
+      if (!b) return tocar();
+      if (b.dataset.conv) pasarAPolvo(b.dataset.conv === 'todos' ? repetidos() : [Number(b.dataset.conv)]);
+      else if (b.dataset.si === 'sigue') seguir(); else irse(b.dataset.si === 'si');
+    });
     addEventListener('keydown', tecla, true);
-    const tope = setTimeout(mostrar, 9000);
-    traer().then(m => m.abrirCofre(el, { tipo: 'nada', civ, color, luz: LUCES[cartas.at(-1).rareza], suena, cuando: { abre: () => el.classList.add('abierto'), muestra: () => { clearTimeout(tope); mostrar(); } } }))
-      .then(x => { a = x; if (fuera && a) a.salir(); else el.classList.add('corre'); }, err => { console.error(err); clearTimeout(tope); mostrar(); });
+    const fallo = err => { console.error(err); plano = true; empezar(); };
+    traer().then(m => m.abrirCofre(el, { tipo: 'nada', civ, color, premios: premios.map(x => x.id), luz: LUCES[premios.at(-1).rareza], suena, cuando: { abre: () => el.classList.add('abierto'), muestra: () => { if (a) empezar(); else setTimeout(empezar, 60); } } }))
+      .then(x => { a = x; if (fuera) { if (a) a.salir(); } else el.classList.add('corre'); }, fallo);
   });
 }
+// fondo: deja ver la partida detrás.
 // solo: milisegundos que queda a la vista antes de cerrarse sin que lo toquen. corta(): si devuelve true, se cierra enseguida.
 // Devuelve true al cerrarse, o false si este equipo no lo pudo mostrar.
-export function abrirTesoro({ tipo, civ, color, suena, solo = 0, corta, espera = 0 }) {
+export function abrirTesoro({ tipo, civ, color, suena, solo = 0, corta, espera = 0, fondo = false }) {
   if (abierto) return Promise.resolve(true);
-  const rel = tipo === 'monumento', { el, vuelve } = tapar(color, rel ? 'relic' : '');
+  const rel = tipo === 'monumento', { el, vuelve } = tapar(color, `${fondo ? 'sobremapa' : ''}${rel ? ' relic' : ''}`);
   return new Promise(si => {
     let a = null, fuera = false, reloj = 0, px = 0;
     const irse = async (bien = true) => {

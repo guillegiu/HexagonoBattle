@@ -6,10 +6,12 @@ Rama `cuentas`. La rama `libre` es el juego de siempre, sin cuentas, para probar
 
 | Parte | Estado | Dónde |
 |---|---|---|
-| Entrar, invitaciones, accesos (beta cerrada, sin registro abierto) | Hecho | `servidor/cuentas.mjs`, `src/cuenta.js` |
-| Perfil, historial, estadísticas, lo que llevás puesto | Hecho | `src/cuenta.js` |
+| Entrar es obligatorio: sin sesión no se juega, ni solo ni en salas. Invitaciones y accesos (beta cerrada) | Hecho | `servidor/cuentas.mjs`, `src/cuenta.js` |
+| Ventana grande con perfil, historial, colección, tienda y ajustes | Hecho | `src/cuenta.js`, `src/cuenta.css` (`.salon`) |
+| Portada sin imperio, con escenas 3D para elegir (Assets, "Portada del juego") | Hecho: la de todos es la isla al amanecer | `src/vista/portadas.js` |
+| Assets: solo lo ve un administrador o quien pasó por `/admin` | Hecho | `puedeAssets` en `src/ui.js` |
 | Perfil de otros jugadores y buscador | Hecho | `src/cuenta.js` |
-| Hexans, tienda, colección, cofres | Hecho | `src/juego/catalogo.js`, `src/tienda.js`, `src/tesoro.js` |
+| Polvo de hexarium (adentro del código, `hexans`), tienda, colección, cofres con objetos 3D | Hecho | `src/juego/catalogo.js`, `src/tienda.js`, `src/tesoro.js`, `src/vista/objetos3d.js` |
 | Compra con dinero real | Simulada, solo para el administrador | `recargar` en `servidor/cuentas.mjs` |
 | Salas: crear y buscar en una ventana, privadas, código | Hecho | `src/ui.js`, `servidor/salas.mjs` |
 | Volver a una partida, y que otro la siga llevando | Hecho | `src/main.js`, `servidor/salas.mjs` |
@@ -19,8 +21,8 @@ Rama `cuentas`. La rama `libre` es el juego de siempre, sin cuentas, para probar
 
 - Siempre libres: Anukar, Valtoria, Shenru, Ixara e Indrala. Nada de lo que se compra da ventaja.
 - Precios, de menor a mayor: caritas 400 a 900, fichas 500 a 1.000, hexágonos 600 a 6.000, dados 1.500 a 7.000, amenazas 1.600 a 7.500, mapas 8.000 a 14.000, imperios 18.000.
-- Cofre: 1.500 hexans, 5 objetos. Común 60 %, raro 28 %, épico 10 %, legendario 2 %. El quinto es raro o mejor. Tras 15 cofres sin legendario, el siguiente lo trae.
-- Repetidos: devuelven 60, 150, 450 o 1.800 según la rareza. Un cofre todo repetido devuelve cerca de dos tercios de lo que costó.
+- Cofre: 1.500 de polvo, 5 objetos. Común 60 %, raro 28 %, épico 10 %, legendario 2 %. El quinto es raro o mejor. Tras 15 cofres sin legendario, el siguiente lo trae.
+- Repetidos: se guardan hasta que el jugador los convierte en polvo, al abrir el cofre o desde la colección. Valen 60, 150, 450 o 1.800 según la rareza. Un cofre todo repetido deja cerca de dos tercios de lo que costó.
 - Se gana jugando: con amigos 250 por ganar y 100 por terminar; contra bots 60 y 25. Hay topes por día.
 - Todo está en `src/juego/catalogo.js`. Después de tocar un número: `node pruebas/economia.mjs`.
 

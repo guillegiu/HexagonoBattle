@@ -1,4 +1,4 @@
-// Catálogo de la tienda y economía de los hexans. Lo usan el navegador y el servidor: acá no hay nada de dibujo.
+// Catálogo de la tienda y economía del polvo de hexarium. Lo usan el navegador y el servidor: acá no hay nada de dibujo.
 // Cada objeto se llama grupo:variante ("mar:lava", "bosque:cerezos", "civ:orcos"). Lo que no figura acá es de todos.
 
 import { CIVS, CIVS_RESERVADAS, TERRENOS } from './consts.js';

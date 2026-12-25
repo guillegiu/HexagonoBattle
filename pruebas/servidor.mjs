@@ -6,7 +6,7 @@ import { WebSocket } from 'ws';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { OBJETOS, COFRE, BIENVENIDA, PREMIOS } from '../src/juego/catalogo.js';
+import { OBJETOS, RAREZAS, COFRE, BIENVENIDA, PREMIOS } from '../src/juego/catalogo.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-prueba-')), PUERTO = 5391;
 const esp = ms => new Promise(r => setTimeout(r, ms));
@@ -29,7 +29,7 @@ try {
   const clave = 'solo-para-la-prueba';
   const A = (await api('alta', { alta: registro.match(/#alta=(\S+)/)[1], clave })).token;
   const crear = async usuario => (await api('alta', { alta: (await api('invitar', { usuario }, A)).alta, clave, nombre: usuario[0].toUpperCase() + usuario.slice(1) })).token;
-  const [ana, beto] = [await crear('ana'), await crear('beto')];
+  const [ana, beto, caro] = [await crear('ana'), await crear('beto'), await crear('caro')];
   let r;
 
   // Tienda
@@ -44,9 +44,16 @@ try {
   r = await api('recargar', { paquete: 'boveda' }, ana); ok('un jugador no simula compras', r.s === 403, r);
   r = await api('recargar', { paquete: 'boveda' }, A); ok('el administrador sí', r.yo.hexans === BIENVENIDA + 12000, r);
   r = await api('cofre', {}, beto); ok('cofre pagado', r.salen.length === COFRE.objetos && r.yo.hexans === 0 && r.yo.objetos.length === 5 && r.salen.every(o => o.nuevo), r);
-  let saldo = 0, repetidos = 0;
-  for (let i = 0; i < 60; i++) { r = await api('cofre', {}, A); saldo += r.salen.reduce((s, o) => s + o.vuelto, 0); repetidos += r.salen.filter(o => !o.nuevo).length; }
-  ok('cofres del administrador, gratis y con vuelto', r.yo.hexans === BIENVENIDA + 12000 + saldo && repetidos > 50 && new Set(r.yo.objetos).size === r.yo.objetos.length, [r.yo.hexans, saldo]);
+  let repetidos = 0;
+  const copias = () => r.yo.repetidos.reduce((s, x) => s + x.n, 0), vale = o => RAREZAS[OBJETOS[o].rareza].repetido;
+  for (let i = 0; i < 60; i++) { r = await api('cofre', {}, A); repetidos += r.salen.filter(o => !o.nuevo).length; }
+  ok('cofres del administrador, gratis, y los repetidos quedan guardados', r.yo.hexans === BIENVENIDA + 12000 && repetidos > 50 && copias() === repetidos && new Set(r.yo.objetos).size === r.yo.objetos.length, [r.yo.hexans, copias(), repetidos]);
+  const uno = r.yo.repetidos[0].objeto; let antes = r.yo.hexans;
+  r = await api('convertir', { objetos: [uno, uno, 'mar:inventado'] }, A); ok('convierte uno en polvo', r.yo.hexans === antes + vale(uno) && copias() === repetidos - 1, r.hechos);
+  antes = r.yo.hexans; const resto = r.yo.repetidos.reduce((s, x) => s + x.n * vale(x.objeto), 0);
+  const [c1, c2x] = await Promise.all([api('convertir', { todos: true }, A), api('convertir', { todos: true }, A)]);
+  r = await api('yo', {}, A); ok('convierte todos, una sola vez', r.yo.hexans === antes + resto && !r.yo.repetidos.length && [c1.s, c2x.s].sort().join() === '200,409', [c1.s, c2x.s]);
+  r = await api('convertir', { objetos: ['ficha:roma'] }, ana); ok('lo que no está repetido no se convierte', r.s === 409, r);
   r = await api('vestir', { skins: { ficha: 'roma', mar: 'lava', hex: { bosque: 'cerezos' } } }, ana); ok('viste solo lo suyo', r.yo.skins.ficha === 'roma' && !r.yo.skins.mar && !r.yo.skins.hex.bosque, r.yo);
   r = await api('editar', { civ: 'elfos' }, ana); ok('imperio que no tiene', r.s === 403, r);
   r = await api('ficha', { usuario: 'ana' }, beto); ok('perfil ajeno sin datos privados', r.jugador.nombre === 'Ana' && !('hexans' in r.jugador) && !JSON.stringify(r).includes('"clave"'), r);
@@ -54,17 +61,19 @@ try {
   r = await api('local', {}, null, { Origin: `http://127.0.0.1:${PUERTO}` }); ok('la entrada local no existe en internet', r.s === 404, r);
 
   // Salas
-  const h = await ws(ana), b = await ws(beto), c = await ws();
+  const h = await ws(ana), b = await ws(beto), c = await ws(caro), nadie = await ws();
+  nadie.en({ t: 'crear' }); await esp(50); ok('sin cuenta no se crea una sala', /cuenta/.test(nadie.ult('error')?.texto) && !nadie.ult('sala'), nadie.m);
   h.en({ t: 'crear', nombre: 'Prueba', civ: 'elfos', privada: true, skins: { mar: 'lava', ficha: 'roma' }, bots: 1 }); await esp(80);
   const sala = () => h.ult('sala').sala, codigo = sala().codigo;
   ok('imperio ajeno no entra a la sala', sala().jugadores[0].civ !== 'elfos' && sala().jugadores[0].nombre === 'Ana', sala());
   c.en({ t: 'listar' }); c.en({ t: 'mirar', codigo }); await esp(60);
   ok('privada: fuera de la lista, visible con el código', !c.ult('salas').salas.length && c.ult('mirada').sala.nombre === 'Prueba', c.m);
-  b.en({ t: 'unirse', codigo }); c.en({ t: 'unirse', codigo, jugador: 'Caro', civ: 'maya' }); await esp(80);
-  ok('tres en la sala', sala().jugadores.length === 3 && sala().jugadores[1].usuario === 'beto' && sala().jugadores[2].usuario === null, sala());
+  nadie.en({ t: 'unirse', codigo }); b.en({ t: 'unirse', codigo }); await esp(40); c.en({ t: 'unirse', codigo, civ: 'maya' }); await esp(80);
+  ok('sin cuenta no se entra', nadie.m.filter(m => m.t === 'error').length === 2 && !nadie.ult('sala'), nadie.m); nadie.close();
+  ok('tres en la sala', sala().jugadores.length === 3 && sala().jugadores[1].usuario === 'beto' && sala().jugadores[2].usuario === 'caro', sala());
   const llave = w => ({ t: 'volver', codigo, llave: w.ult('sala').llave });
   c.close(); await esp(80); ok('corte en la espera', sala().jugadores[2].ausente, sala());
-  const c2 = await ws(); c2.en(llave(c)); await esp(80); ok('vuelve a la espera', sala().jugadores.length === 3 && !sala().jugadores[2].ausente, sala());
+  const c2 = await ws(caro); c2.en(llave(c)); await esp(80); ok('vuelve a la espera', sala().jugadores.length === 3 && !sala().jugadores[2].ausente, sala());
   h.en({ t: 'iniciar' }); await esp(60); h.en({ t: 'estado', e: { n: 1 } }); await esp(60);
   ok('los skins viajan filtrados', JSON.stringify(b.ult('iniciar').humanos[0].skins).includes('roma') && !b.ult('iniciar').humanos[0].skins.mar, b.ult('iniciar').humanos[0]);
   b.close(); await esp(60); ok('el anfitrión se entera del corte', !!h.ult('salio'));
@@ -76,7 +85,7 @@ try {
   h2.en({ t: 'estado', e: { n: 2 } }); await esp(40); h2.close(); await esp(1700);
   ok('si no vuelve, la toma otro', b2.ult('mando')?.e.n === 2 && c2.ult('sigue')?.nombre === 'Beto', b2.m.slice(-3));
   const h3 = await ws(ana); h3.en(llave(h)); await esp(60); ok('y si vuelve después, entra como invitado', h3.ult('volviste') && !h3.ult('volviste').manda, h3.m);
-  const j = (civ, puntos, gano, logros = []) => ({ nombre: 'Bot', civ, color: 'rojo', puntos, gano, logros });
+  const j = (civ, puntos, gano, logros = []) => ({ nombre: 'Bot', civ, color: 'rojo', puntos, gano, logros, obra: { pueblos: 3, ciudades: 2, caminos: 9, reliquias: 1, caballeros: 500 } });
   const res = { meta: 10, turnos: 50, segundos: 1500, jugadores: [j('roma', 6, false), j('china', 10, true, ['ruta']), j('maya', 7, false), j('india', 3, false)] };
   h3.en({ t: 'resultado', r: res }); await esp(40); ok('solo quien la lleva manda el resultado', !h3.ult('premio'));
   b2.en({ t: 'resultado', r: res }); b2.en({ t: 'resultado', r: res }); await esp(100);
@@ -84,6 +93,10 @@ try {
   r = await api('yo', {}, ana); ok('premio por terminar', r.yo.hexans === BIENVENIDA - 500 + PREMIOS.sala.terminar, r.yo);
   for (let i = 0; i < 9; i++) await api('partida', { clave: `partida-${i}00`, r: { ...res, jugadores: [j('roma', 10, true), j('china', 4, false)] } }, ana);
   r = await api('yo', {}, ana); ok('tope diario contra bots', r.yo.hexans === BIENVENIDA - 500 + PREMIOS.sala.terminar + PREMIOS.bots.dia, r.yo);
+  r = await api('historial', {}, ana); ok('el historial dice lo que dejó cada partida', r.lista.at(-1).polvo === PREMIOS.sala.terminar && r.lista[0].polvo === 0 && r.lista.at(-1).jugadores[0].logros[0] === 'ruta' && r.lista.at(-1).jugadores[0].obra.pueblos === 3 && r.lista.at(-1).jugadores[0].obra.caballeros === 0, r.lista.at(-1));
+  r = await api('historial', { cuales: 'sala' }, ana); ok('y se puede filtrar', r.lista.length === 1 && r.lista[0].modo === 'sala', r.lista.length);
+  r = await api('historial', { cuales: 'ganadas' }, beto); ok('solo las ganadas', r.lista.length === 1, r.lista);
+  r = await api('ficha', { usuario: 'ana' }, beto); ok('el polvo ajeno no se cuenta', !('polvo' in r.hist[0]), r.hist[0]);
   for (const w of [b2, c2, h3]) w.close();
   // El anfitrión se va porque quiere, en plena partida.
   const p = await ws(ana), q = await ws(beto); p.en({ t: 'crear' }); await esp(60); q.en({ t: 'unirse', codigo: p.ult('sala').sala.codigo }); await esp(50); p.en({ t: 'iniciar' }); await esp(40); p.en({ t: 'estado', e: { n: 7 } }); await esp(40);

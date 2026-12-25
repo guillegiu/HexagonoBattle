@@ -76,6 +76,8 @@
 
 /* Apertura a pantalla completa */
 #cofreabre { position: fixed; inset: 0; z-index: 90; overflow: hidden; cursor: pointer; touch-action: none; user-select: none; color: #f4ecd8; background: radial-gradient(circle at 50% 60%, #4a3a26 0, #1c150e 62%, #0d0a07); animation: tfondo 0.3s; --x: 33%; --y: 46%; }
+/* En plena partida la mesa se sigue viendo detrás; el texto lleva su propia sombra para leerse igual. */
+#cofreabre.sobremapa { background: radial-gradient(circle at var(--x) var(--y), rgba(62, 44, 22, 0.42) 0, rgba(20, 14, 8, 0.62) 55%, rgba(10, 7, 4, 0.74)); } #cofreabre.sobremapa :is(.cdice, .cespera) { text-shadow: 0 1px 3px #000, 0 2px 14px #000, 0 0 30px #000; } #cofreabre.sobremapa .cdice button { text-shadow: none; }
 #cofreabre canvas { position: absolute; z-index: 1; inset: 0; }
 #cofreabre .cespera { position: absolute; left: 0; right: 0; bottom: 12%; text-align: center; font-size: 16px; } #cofreabre.corre .cespera { display: none; }
 #cofreabre .crayos { position: absolute; left: var(--x); top: var(--y); width: 170vmax; aspect-ratio: 1; translate: -50% -50%; opacity: 0; background: repeating-conic-gradient(rgba(255, 220, 140, 0.16) 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(circle, #000 0, transparent 58%); mask: radial-gradient(circle, #000 0, transparent 58%); animation: tgira 60s linear infinite; transition: opacity 0.4s; }
@@ -157,3 +159,5 @@ svg:has(+ .tesimg.lista) { display: none; }
 #ui #panel .naipe.des.tesoro .veces { left: auto; right: -5px; top: -6px; transform: none; z-index: 2; }
 @media (max-width: 840px), (max-height: 520px) { #ui #panel .naipe.des.tesoro .tesimg.lista { height: 100%; bottom: 7px; } #ui #panel .naipe.des.tesoro .veces { top: -3px; } }
 #victoria .cae:has(.figfin) { aspect-ratio: 1; border: 0; box-shadow: none; background: none; overflow: visible; } #victoria .cae .figfin { width: 100%; height: 100%; filter: drop-shadow(0 0 22px rgba(255, 208, 96, 0.8)); } #victoria .cae .figfin img { position: absolute; inset: 0; object-fit: contain; }
+/* Sobre la partida, el texto lleva su propio fondo para no mezclarse con los controles. */
+#cofreabre.sobremapa .cdice { box-sizing: border-box; padding: 16px 24px 20px; border-radius: 10px; background: rgba(20, 14, 8, 0.82); }

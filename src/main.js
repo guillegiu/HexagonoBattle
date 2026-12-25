@@ -186,7 +186,16 @@ fondo();
 document.body.insertAdjacentHTML('beforeend', `<div id="version" title="Versión">v${__VERSION__}</div>`);
 if (enAdmin()) pantallaAdmin();
 // Al entrar o salir de la cuenta, el servidor de salas también se entera.
-cuenta.empezar(() => { if (red) red.enviar({ t: 'soy', token: cuenta.token }); ui.cuenta(); }, n => ui.premio(n));
+// Sin sesión no hay salas: al cerrarla fuera de una partida, se corta la conexión. Al entrar se retoma el lugar que hubiera quedado.
+let conCuenta = !!cuenta.token;
+cuenta.empezar(() => {
+  if (red) red.enviar({ t: 'soy', token: cuenta.token });
+  const entra = !conCuenta && !!cuenta.token, sale = conCuenta && !cuenta.token;
+  conCuenta = !!cuenta.token;
+  if (sale && rol === 'solo') { if (sala && red) red.enviar({ t: 'salir' }); sala = null; if (red) red.cerrar(); }
+  ui.cuenta();
+  if (entra) retomarLugar();
+}, n => ui.premio(n));
 retomarLugar();
 if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, reloj, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
 
@@ -590,6 +599,7 @@ function nueva() {
 
 function salas(que, dato) {
   if (que === 'abrir') {
+    if (!cuenta.token) return;
     clearTimeout(reintento);
     if (!red) ui.sala({ pausa: false });
     if (!red) red = conectar(recibir, (motivo, codigo) => {
@@ -688,7 +698,7 @@ let esperando = false;
 function retomarLugar() {
   const mio = leerLugar('sessionStorage');
   lugar = mio || leerLugar('localStorage');
-  if (!lugar || enAdmin() || ui.invitacion) return;
+  if (!cuenta.token || !lugar || enAdmin() || ui.invitacion) return;
   if (mio) cortado = true;
   if (mio || lugar.enJuego) ui.irASalas();
 }
@@ -1128,6 +1138,12 @@ function pintar() {
   if (gana) festejar();
 }
 
+// Con qué terminó cada uno, para contarlo en el historial.
+function obraDe(p) {
+  const suyos = e.vertices.filter(v => v.edificio && v.edificio.dueno === p.id);
+  return { pueblos: suyos.filter(v => v.edificio.nivel === 1).length, ciudades: suyos.filter(v => v.edificio.nivel === 2).length, caminos: R.caminosDe(e, p.id),
+    reliquias: p.cartas.filter(x => x.tipo === 'monumento').length, caballeros: p.exploradores || 0 };
+}
 // Resultado final para el historial. En una sala lo manda el anfitrión para todos; contra bots, cada uno el suyo.
 let comienzo = 0;
 function anotarResultado() {
@@ -1135,7 +1151,7 @@ function anotarResultado() {
   const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto };
   const r = {
     meta: R.puntosMeta(e), turnos: e.turno, segundos: Math.round((Date.now() - comienzo) / 1000),
-    jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, puntos: R.puntos(e, p.id), gano: p.id === e.ganador, logros: Object.keys(duenos).filter(k => duenos[k] === p.id) })),
+    jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, puntos: R.puntos(e, p.id), gano: p.id === e.ganador, logros: Object.keys(duenos).filter(k => duenos[k] === p.id), obra: obraDe(p) })),
   };
   if (rol === 'anfitrion') { if (red && !cortado) { red.enviar({ t: 'resultado', r }); anotarLugar(null); } } else cuenta.registrar(r);
 }

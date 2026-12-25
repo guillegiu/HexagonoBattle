@@ -143,6 +143,8 @@ async function seguir() {
   for (const im of pedidas(clave)) im.src = fotos.get(clave);
   setTimeout(seguir, 40);
 }
+// La foto suelta de una variante, para usarla fuera de un <img>.
+export async function fotoDe(clave) { if (!fotos.has(clave)) fotos.set(clave, sacar(clave)); return fotos.get(clave); }
 // Completa los <img data-skin="grupo:variante"> que haya dentro de "raiz". Las que faltan se sacan de a una, sin trabar la pantalla.
 // primero: pasan adelante de las que ya estaban esperando.
 export function ponerFotos(raiz, primero = false) {

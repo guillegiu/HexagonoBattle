@@ -293,11 +293,13 @@ function vuelta(ahora) {
 const sua = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rebota = x => { if (x >= 1) return 1; const c = 1.7; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
 // caja: el elemento donde se dibuja. suena(nombre, volumen). cuando: { abre, muestra }. Devuelve { saltar, salir, fin }.
-// tipo 'nada': el cofre se abre solo, sin figura adentro (los de la tienda). luz: color de lo que sale.
-export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, luz = null, suena = () => {}, cuando = {} }) {
+// tipo 'nada': el cofre se abre sin una figura propia adentro (los de la tienda). luz: color de lo que sale.
+// premios: ids de la tienda. Cada objeto sale del cofre y se queda donde la página le deja lugar: un elemento con data-h y su número. Ver "sitios".
+export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, luz = null, premios = [], suena = () => {}, cuando = {} }) {
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, relic = tipo === 'monumento';
   const [c, o] = await Promise.all([pieza('cofre', civ, color), tipo === 'nada' ? { g: new THREE.Group(), vivos: [], frente: 0 } : pieza(tipo, civ, color)]);
-  motor(); await libre(); if (!marco.isConnected) return null; ocupado = true;
+  const objetos = premios.length ? await import('./objetos3d.js').then(m => Promise.all(premios.map(id => m.objeto3d(id)))) : [];
+  motor(); await libre(); if (!marco.isConnected) { for (const x of objetos) x.quitar(); return null; } ocupado = true;
   const S = new THREE.Group(), figura = grupo(S), cof = grupo(S), lz = new THREE.Color(luz || (relic ? 0xffd45c : c.luz)); sitio.clear(); sitio.rotation.y = 0; sitio.add(S);
   cof.add(c.g); figura.add(o.g); c.g.position.set(0, 0, 0); c.cerr.userData.p = c.cerr.position.clone();
   // Columna de luz, resplandor, polvo y monedas que saltan.
@@ -306,11 +308,16 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
   const res = destello(S, lz, 5.5, 0, 0, 1.2, -0.7), chispa = destello(S, 0xffffff, 3, 0, 0, 0.8, 0.9);
   const N = relic ? 120 : 80, rr = azar(77), M = new THREE.Object3D(), mon = monedas(S, N, () => [0, -9, 0]), vuelo = Array.from({ length: N }, () => { const a = rr() * TAU, q = 0.5 + rr() * 1.3; return { x: Math.cos(a) * q, z: Math.sin(a) * q * 0.7 + 0.35, y: 3.4 + rr() * 2.6, d: rr() * 0.45, g: rr() * 9 }; }); mon.frustumCulled = false; mon.castShadow = false;
   const polvo = Array.from({ length: 14 }, (_, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: brillo(), color: 0xb9a588, transparent: true, opacity: 0, depthWrite: false })); s.userData.a = i / 14 * TAU; S.add(s); return s; });
+  // Los premios van en un plano pegado a la cámara: así cada uno cae justo en el hueco que le toca en la página.
+  const plano = grupo(S), P = objetos.map((x, i) => { const p = grupo(plano), inc = grupo(p), vu = grupo(inc); vu.add(x.g); inc.rotation.x = x.tilt; p.visible = false; return { x, p, vu, h: null, i, k: 0, sale: 0, fue: 0, lugar: null }; });
+  // Polvo de oro de lo que se convierte.
+  const NG = 220, og = new Float32Array(NG * 3).fill(-99), vg = Array.from({ length: NG }, () => null), geoG = new THREE.BufferGeometry(); geoG.setAttribute('position', new THREE.BufferAttribute(og, 3));
+  const granos = new THREE.Points(geoG, new THREE.PointsMaterial({ map: brillo(), color: 0xffd36b, size: 0.16, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); granos.frustumCulled = false; plano.add(granos); let sigG = 0, bajaCofre = 0, tA = 0;
   const abreEn = calmo ? 0 : relic ? 1.75 : 1.4, sube = calmo ? 0 : abreEn + 0.25, listo = calmo ? 0.05 : sube + 0.95;
   for (const f of [...c.vivos, ...o.vivos]) f(0);
   const medir = () => { const w = marco.clientWidth || innerWidth, h = marco.clientHeight || innerHeight, p = Math.min(devicePixelRatio || 1, 1.75, 1900 / Math.max(w, h)); r.setPixelRatio(p); r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   medir(); Object.assign(r.domElement.style, { width: '100%', height: '100%', display: 'block' });
-  c.abrir(1); figura.visible = true; cam.position.set(0, 2, 9); cam.lookAt(0, 1, 0); await r.compileAsync(esc, cam); c.abrir(0);
+  c.abrir(1); figura.visible = true; for (const q of P) q.p.visible = true; cam.position.set(0, 2, 9); cam.lookAt(0, 1, 0); await r.compileAsync(esc, cam); c.abrir(0); for (const q of P) q.p.visible = false;
   marco.prepend(r.domElement); addEventListener('resize', medir);
   let t0 = performance.now(), id = 0, sal = 0, ant = 0, giro = o.frente - 5.6, x0 = null, mano = 0, dada = false, abierta = false, fin; const hechos = new Set(), termino = new Promise(si => { fin = si; });
   const una = (k, t, f) => { if (!hechos.has(k) && ant >= t) { hechos.add(k); f(); } };
@@ -319,13 +326,38 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
   function limpiar() {
     cancelAnimationFrame(id); removeEventListener('resize', medir); marco.removeEventListener('pointerdown', baja); marco.removeEventListener('pointermove', mueve); removeEventListener('pointerup', suelta); lz2.remove();
     c.abrir(0); c.cerr.position.copy(c.cerr.userData.p); c.cerr.rotation.set(0, 0, 0); c.cerr.visible = true; sitio.clear();
+    for (const q of P) q.x.quitar(); geoG.dispose(); granos.material.dispose();
     for (const m of [col, res, chispa, mon, ...polvo]) { if (m.geometry && !m.isSprite) m.geometry.dispose(); m.material.dispose(); } tl.dispose();
     r.setPixelRatio(1); r.setSize(LADO, LADO, false); ocupado = false; fin();
+  }
+  // Cada premio va hacia su hueco; si todavía no tiene, espera adentro del cofre.
+  function moverPremios(t, dt, tg, an) {
+    const D = cam.position.distanceTo(cof.position) - 2.1, mh = D * tg, caja = lz2.getBoundingClientRect(), suave = calmo ? 1 : 1 - Math.exp(-dt * 7);
+    plano.position.copy(cam.position); plano.quaternion.copy(cam.quaternion);
+    for (const q of P) {
+      if (!q.h || q.k === 2) continue;
+      const b = q.h.getBoundingClientRect(), x = ((b.left + b.width / 2 - caja.left) / caja.width * 2 - 1) * mh * an, y = (1 - (b.top + b.height / 2 - caja.top) / caja.height * 2) * mh, e = Math.min(b.width, b.height) / caja.height * mh * 0.94;
+      if (!q.lugar) { q.lugar = { x: 0, y: -mh * 0.45, e: 0.02 }; q.sale = t; q.p.visible = true; }
+      const l = q.lugar; l.x += (x - l.x) * suave; l.y += (y - l.y) * suave; l.e += (e - l.e) * suave;
+      const viejo = t - q.sale, vuelta = calmo ? 0 : Math.max(0, 1 - viejo / 0.9) ** 2 * 9;
+      let e2 = l.e;
+      if (q.k === 1) { const f = Math.min(1, (t - q.fue) / 0.55); e2 *= 1 - f * f; if (f >= 1) { q.k = 2; q.p.visible = false; continue; } }
+      q.p.position.set(l.x, l.y + (calmo ? 0 : Math.sin(t * 1.7 + q.i * 1.3) * l.e * 0.035), -D); q.p.scale.setScalar(Math.max(0.001, e2));
+      q.vu.rotation.y = (q.x.vaiven ? Math.sin(viejo * 0.9) * 0.5 : viejo * 0.55 - 0.5) * (calmo ? 0 : 1) + vuelta + (q.k === 1 ? (t - q.fue) * 14 : 0);
+      for (const f of q.x.vivos) f(t);
+    }
+    for (let i = 0; i < NG; i++) {
+      const v = vg[i]; if (!v) continue;
+      v.t += dt; const f = v.t / v.dura;
+      if (f >= 1) { vg[i] = null; og[i * 3 + 1] = -99; continue; }
+      const u = f * f * (3 - 2 * f); for (let j = 0; j < 3; j++) og[i * 3 + j] = (v.a[j] + v.v[j] * Math.min(f * 2.2, 1)) * (1 - u) + v.b[j] * u;
+    }
+    geoG.attributes.position.needsUpdate = true;
   }
   function cuadroA() {
     if (!marco.isConnected) return limpiar();
     id = requestAnimationFrame(cuadroA);
-    const ahora = performance.now(), t = ant = (ahora - t0) / 1000;
+    const ahora = performance.now(), t = ant = (ahora - t0) / 1000, dt = Math.min(0.05, Math.max(0, (ahora - tA) / 1000)); tA = ahora;
     // Caída y golpe.
     if (!calmo) { una('cae', 0.3, () => suena('impacto', 0.55)); una('tiembla', 0.5, () => suena('cofre-tiembla', 0.5)); }
     una('abre', Math.max(0, abreEn - 0.28), () => suena('cofre-abre', 0.75)); if (relic) una('relic', abreEn, () => suena('monumento', 0.7));
@@ -348,12 +380,23 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
     const w = lz2.width, h = lz2.height, an = w / h, ladeado = an > 1.15 && tipo !== 'nada', alto = 1.95 + 1.85 * le, ancho = 2.1 + 0.4 * le, tg = Math.tan((cam.fov * Math.PI) / 360), uh = ladeado ? 0.93 : 0.6 + 0.2 * (1 - le), uw = ladeado ? 0.6 : 0.94;
     const dist = Math.max(alto / 2 / tg / uh, ancho / 2 / (tg * an) / uw) + 0.6, my = 0.55 + 1.14 * le, tr = calmo ? 0 : Math.max(0, 1 - Math.abs(t - 0.4) / 0.18) * 0.04; cam.position.set(Math.sin(t * 60) * tr, my + dist * (0.26 - le * 0.12), dist); cam.lookAt(0, my + Math.sin(t * 77) * tr, 0);
     cam.setViewOffset(w, h, ladeado ? w * 0.17 * le : 0, ladeado || tipo === 'nada' ? 0 : h * 0.17 * le, w, h);
+    // Con los premios afuera el cofre se aparta y baja la luz, para que se vean ellos.
+    if (P.length) { bajaCofre += ((dada ? 1 : 0) - bajaCofre) * (calmo ? 1 : 1 - Math.exp(-dt * 4)); cof.position.y -= bajaCofre * (P.every(q => q.h) ? 6 : 1.15); cof.position.z -= bajaCofre * 0.8; col.material.opacity *= 1 - bajaCofre * 0.55; res.material.opacity *= 1 - bajaCofre * 0.5; cam.updateMatrixWorld(); moverPremios(t, dt, tg, an); }
     r.render(esc, cam);
     if (sal && ahora - sal > 420) limpiar();
   }
   id = requestAnimationFrame(cuadroA);
   return {
     get dada() { return dada; }, termino,
+    // La página cambió: se busca de nuevo el hueco de cada premio.
+    sitios() { for (const q of P) q.h = marco.querySelector(`[data-h="${q.i}"]`); },
+    // Un premio se deshace en polvo que vuela hasta "hasta" (un elemento de la página).
+    deshacer(i, hasta) {
+      const q = P[i]; if (!q || q.k || !q.lugar) return;
+      q.k = 1; q.fue = ant; const caja = lz2.getBoundingClientRect(), b = hasta.getBoundingClientRect(), tg = Math.tan((cam.fov * Math.PI) / 360), D = -q.p.position.z, mh = D * tg, an = caja.width / caja.height;
+      const fin = [((b.left + b.width / 2 - caja.left) / caja.width * 2 - 1) * mh * an, (1 - (b.top + b.height / 2 - caja.top) / caja.height * 2) * mh, -D + 0.4];
+      if (!calmo) for (let n = 0; n < 44; n++) { const a = Math.random() * TAU, s = Math.random() * q.lugar.e; vg[sigG] = { t: 0, dura: 0.8 + Math.random() * 0.6, a: [q.lugar.x + Math.cos(a) * s * 0.6, q.lugar.y + Math.sin(a) * s * 0.6, -D + 0.3], v: [Math.cos(a) * s * 1.3, Math.sin(a) * s * 1.3 + 0.12, 0.2], b: fin }; sigG = (sigG + 1) % NG; }
+    },
     saltar() { if (!dada) t0 = Math.min(t0, performance.now() - (listo + 0.02) * 1000); },
     salir() { if (!sal) { sal = performance.now(); if (calmo) sal -= 420; } return termino; },
   };

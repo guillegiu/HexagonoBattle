@@ -340,8 +340,9 @@ export class Mundo {
   }
 
   cuadro() {
-    // Con el cofre abierto o la página de Tesoros delante, el mapa espera quieto: casi no se ve y así todo va fluido.
-    if (document.getElementById('cofreabre') || document.getElementById('tesoprop')) return;
+    // Con la portada o la página de Tesoros delante el mapa no se ve: espera quieto. Detrás del cofre de una partida se ve, pero alcanza con la mitad de los cuadros.
+    const cofre = document.getElementById('cofreabre');
+    if (cofre ? !cofre.classList.contains('sobremapa') || (this.salteo = !this.salteo) : document.querySelector('#capa > .portada') || document.getElementById('tesoprop')) return;
     const dt = Math.min(this.reloj.getDelta(), 0.05);
     this.tiempo = (this.tiempo || 0) + dt;
     this.uMar.value = this.tiempo;

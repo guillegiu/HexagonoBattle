@@ -1,4 +1,4 @@
-// Revisa la economía de los hexans: que abrir cofres no dé ganancia, cuánto cuesta completar todo y qué tan seguido sale cada cosa.
+// Revisa la economía del polvo de hexarium: que abrir cofres no dé ganancia, cuánto cuesta completar todo y qué tan seguido sale cada cosa.
 // Uso: node pruebas/economia.mjs
 
 import { OBJETOS, COFRE, RAREZAS, PREMIOS, sortearCofre } from '../src/juego/catalogo.js';
@@ -19,7 +19,7 @@ for (let i = 0; i < 200000; i++) {
 }
 const cofres = 200000;
 vuelta /= cofres;
-console.log(`${total} objetos. Comprarlos uno por uno cuesta ${suma(Object.values(OBJETOS).map(o => o.precio))} hexans.`);
+console.log(`${total} objetos. Comprarlos uno por uno cuesta ${suma(Object.values(OBJETOS).map(o => o.precio))} de polvo.`);
 for (const r in cuenta) console.log(`  ${r}: uno cada ${(cofres / cuenta[r]).toFixed(1)} cofres`);
 for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'caritas']) console.log(`  ${g}: uno cada ${(cofres / grupos[g]).toFixed(1)} cofres`);
 revisar(vuelta < COFRE.precio * 0.75, `con todo repetido un cofre devuelve ${Math.round(vuelta)} de ${COFRE.precio}`);
@@ -39,7 +39,7 @@ for (let k = 0; k < N; k++) {
   mitad.push(m); todo.push(gasto);
 }
 const porSala = PREMIOS.sala.ganar * 0.3 + PREMIOS.sala.terminar * 0.7 + PREMIOS.sala.logro * 0.8;
-console.log(`Media colección con cofres: ${mediana(mitad)} hexans. Toda: ${mediana(todo)}.`);
+console.log(`Media colección con cofres: ${mediana(mitad)} de polvo. Toda: ${mediana(todo)}.`);
 console.log(`Una partida con amigos deja unos ${Math.round(porSala)}: un cofre cada ${(COFRE.precio / porSala).toFixed(1)} partidas; un imperio, ${Math.round(18000 / porSala)}.`);
 console.log(falla ? 'CON FALLAS' : 'OK');
 process.exit(falla ? 1 : 0);

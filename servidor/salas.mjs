@@ -5,8 +5,9 @@
 import { WebSocketServer } from 'ws';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import { opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
+import { opcionesDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
 import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, armarioDe } from './cuentas.mjs';
+import { civLibre } from '../src/juego/catalogo.js';
 
 const CIVS = Object.keys(IMPERIOS);
 const MAX = 4;
@@ -145,10 +146,11 @@ function vencerEsperas() {
   }
 }
 
-// Lo que cada uno puede usar: con cuenta, lo libre y lo que tiene; sin cuenta no hay inventario que mirar.
-const puedeUsar = (ws, civ) => !ws.cuenta || armarioDe(ws.cuenta.id).civ(civ);
-const skinsPara = (ws, s) => (ws.cuenta ? armarioDe(ws.cuenta.id).skins(s) : skinsDe(s));
-const nombreDe = (ws, m) => texto(ws.cuenta ? ws.cuenta.nombre : m.jugador, 16);
+// Lo que cada uno puede usar: lo libre y lo que tiene. Si su sesión se cerró estando en la sala, solo lo libre.
+const SIN_CUENTA = 'Entrá con tu cuenta para jugar.';
+const puedeUsar = (ws, civ) => (ws.cuenta ? armarioDe(ws.cuenta.id).civ(civ) : civLibre(civ));
+const skinsPara = (ws, s) => (ws.cuenta ? armarioDe(ws.cuenta.id).skins(s) : null);
+const nombreDe = ws => texto(ws.cuenta.nombre, 16);
 function vestir(ws, m) {
   ws.skins = skinsPara(ws, m.skins);
   ws.civ = CIVS.includes(m.civ) && puedeUsar(ws, m.civ) ? m.civ : CIVS[0];
@@ -160,7 +162,7 @@ function recibir(ws, m) {
   const s = ws.sala;
   const soyAnfitrion = s && s.anfitrion === ws.asiento;
   switch (m.t) {
-    // Quién es, si entró con su cuenta. Sirve para anotarle los resultados; sin cuenta se juega igual.
+    // Quién es. Sin cuenta no se crea ni se entra a una sala.
     case 'soy': {
       const u = cuentaDe(m.token);
       ws.cuenta = u ? { id: u.id, usuario: u.usuario, nombre: u.nombre } : null;
@@ -180,9 +182,10 @@ function recibir(ws, m) {
     }
     case 'crear': {
       if (s) return;
+      if (!ws.cuenta) return enviar(ws, { t: 'error', texto: SIN_CUENTA });
       let codigo;
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
-      ws.jugador = nombreDe(ws, m) || 'Anfitrión';
+      ws.jugador = nombreDe(ws) || 'Anfitrión';
       vestir(ws, m);
       const sala = { codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: 2, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true };
       if (Number.isInteger(m.bots)) { sala.bots = m.bots; ajustarBots(sala); }
@@ -195,11 +198,12 @@ function recibir(ws, m) {
     }
     case 'unirse': {
       if (s) return;
+      if (!ws.cuenta) return enviar(ws, { t: 'error', texto: SIN_CUENTA });
       const sala = salas.get(String(m.codigo));
       if (!sala) return enviar(ws, { t: 'error', texto: 'Esa sala ya no existe.' });
       if (sala.enJuego) return enviar(ws, { t: 'error', texto: 'Esa partida ya empezó.' });
       if (sala.miembros.length >= MAX) return enviar(ws, { t: 'error', texto: 'La sala está llena.' });
-      ws.jugador = nombreDe(ws, m) || `Jugador ${sala.miembros.length + 1}`;
+      ws.jugador = nombreDe(ws) || `Jugador ${sala.miembros.length + 1}`;
       vestir(ws, m);
       ws.color = colorLibre(sala, ws, m.color);
       sala.miembros.push(ws);

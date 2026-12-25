@@ -48,13 +48,17 @@ const TABLAS = `
   );
   CREATE INDEX IF NOT EXISTS lugares_usuario ON lugares (usuario, partida);
   CREATE TABLE IF NOT EXISTS objetos (usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, objeto TEXT NOT NULL, origen TEXT NOT NULL, cuando INTEGER NOT NULL, PRIMARY KEY (usuario, objeto));
+  CREATE TABLE IF NOT EXISTS repetidos (usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, objeto TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (usuario, objeto));
   CREATE TABLE IF NOT EXISTS movimientos (id INTEGER PRIMARY KEY, usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, hexans INTEGER NOT NULL, saldo INTEGER NOT NULL, motivo TEXT NOT NULL, detalle TEXT NOT NULL DEFAULT '', cuando INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS movimientos_usuario ON movimientos (usuario, id);`;
 // Columnas que se sumaron después: se agregan a las bases que ya existían.
-const COLUMNAS = { hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0' };
+// obra: con qué terminó cada jugador (pueblos, ciudades, caminos, reliquias, caballeros), para contar la partida en el historial.
+const COLUMNAS = { usuarios: { hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" } };
 function ponerAlDia() {
-  const hay = db.prepare('PRAGMA table_info(usuarios)').all().map(c => c.name);
-  for (const [k, tipo] of Object.entries(COLUMNAS)) if (!hay.includes(k)) db.exec(`ALTER TABLE usuarios ADD COLUMN ${k} ${tipo}`);
+  for (const [tabla, columnas] of Object.entries(COLUMNAS)) {
+    const hay = db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
+    for (const [k, tipo] of Object.entries(columnas)) if (!hay.includes(k)) db.exec(`ALTER TABLE ${tabla} ADD COLUMN ${k} ${tipo}`);
+  }
 }
 // Regalo de bienvenida, una sola vez por cuenta.
 function regalar() {
@@ -114,15 +118,17 @@ export function cuentaDe(token) {
 const publica = u => ({ usuario: u.usuario, nombre: u.nombre, rol: u.rol, civ: u.civ, color: u.color, creado: u.creado });
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), hexans: u.hexans, sinleg: u.sinleg, objetos: objetosDe(u.id), skins: skinsDeCuenta(u) });
+const mia = u => ({ ...publica(u), hexans: u.hexans, sinleg: u.sinleg, objetos: objetosDe(u.id), repetidos: repetidosDe(u.id), skins: skinsDeCuenta(u) });
 
-// ---- Hexans y objetos. Todo cambio de saldo pasa por mover, que deja su renglón en movimientos.
+// ---- Polvo de hexarium y objetos. En la base el polvo se llama hexans, su primer nombre. Todo cambio de saldo pasa por mover, que deja su renglón en movimientos.
 
 const objetosDe = id => q('SELECT objeto FROM objetos WHERE usuario = ? ORDER BY cuando, objeto').all(id).map(o => o.objeto);
+// Copias de más que salieron de los cofres: quedan guardadas hasta que su dueño las convierte en polvo.
+const repetidosDe = id => q('SELECT objeto, n FROM repetidos WHERE usuario = ? ORDER BY objeto').all(id).filter(r => Object.hasOwn(OBJETOS, r.objeto)).map(r => ({ objeto: r.objeto, n: r.n }));
 const tieneObjeto = id => { const s = new Set(objetosDe(id)); return x => s.has(x); };
 function mover(id, hexans, motivo, detalle = '') {
   const { hexans: hay } = q('SELECT hexans FROM usuarios WHERE id = ?').get(id), saldo = hay + hexans;
-  if (saldo < 0) falla(409, `Te faltan ${-saldo} hexans.`);
+  if (saldo < 0) falla(409, `Te faltan ${-saldo} de polvo de hexarium.`);
   q('UPDATE usuarios SET hexans = ? WHERE id = ?').run(saldo, id);
   q('INSERT INTO movimientos (usuario, hexans, saldo, motivo, detalle, cuando) VALUES (?, ?, ?, ?, ?, ?)').run(id, hexans, saldo, motivo, detalle, Date.now());
 }
@@ -151,6 +157,7 @@ function anotarFallo(k) {
 
 // ---- Resultados
 
+const OBRA = ['pueblos', 'ciudades', 'caminos', 'reliquias', 'caballeros'];
 // Guarda el resultado final. mesa: por lugar, { usuario, nombre, abandono } de las personas; el resto son bots. Devuelve si quedó guardado.
 export function guardarPartida({ clave, modo, r, mesa }) {
   if (!db || !r || !Array.isArray(r.jugadores) || !mesa.some(m => m.usuario)) return false;
@@ -160,14 +167,15 @@ export function guardarPartida({ clave, modo, r, mesa }) {
   const filas = js.map((j, i) => ({
     puntos: entero(j && j.puntos, 0, 30), civ: j && Object.hasOwn(CIVS, j.civ) ? j.civ : null, color: j && Object.hasOwn(COLORES, j.color) ? j.color : null, gano: !!(j && j.gano),
     logros: LOGROS.filter(k => j && Array.isArray(j.logros) && j.logros.includes(k)).join(','),
+    obra: OBRA.map(k => entero(j && j.obra && j.obra[k], 0, 99) ?? 0),
     nombre: mesa[i] ? mesa[i].nombre : limpio(j && j.nombre, 24) || 'Bot', usuario: (mesa[i] && mesa[i].usuario) || null, bot: !mesa[i], abandono: !!(mesa[i] && mesa[i].abandono),
   }));
   if (filas.some(f => f.puntos === null || !f.civ) || filas.filter(f => f.gano).length !== 1 || filas.find(f => f.gano).puntos < meta) return false;
   return junto(() => {
     const p = q('INSERT OR IGNORE INTO partidas (clave, modo, meta, turnos, segundos, fin) VALUES (?, ?, ?, ?, ?, ?)').run(clave, modo, meta, entero(r.turnos, 0, 9999), entero(r.segundos, 0, DIA / 1000), Date.now());
     if (!p.changes) return true; // ya estaba: el mismo resultado mandado dos veces
-    filas.forEach((f, i) => { q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros);
+    filas.forEach((f, i) => { q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros, obra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros, f.obra.some(Boolean) ? f.obra.join(',') : '');
       if (f.usuario) premiar(f.usuario, modo, { ...f, logros: f.logros ? f.logros.split(',').length : 0 }, clave);
     });
     return true;
@@ -188,11 +196,13 @@ function estadisticas(id) {
   return { jugadas: filas.length, ganadas, racha, mejor, promedio: filas.length ? Math.round(puntos / filas.length * 10) / 10 : 0, modos, civs, logros };
 }
 
-function historial(id, antes, cuantas = PAGINA) {
-  const ps = q('SELECT p.*, l.lugar AS yo FROM lugares l JOIN partidas p ON p.id = l.partida WHERE l.usuario = ? AND p.id < ? ORDER BY p.id DESC LIMIT ?').all(id, antes || Number.MAX_SAFE_INTEGER, cuantas + 1);
+// cuales: 'sala', 'bots', 'ganadas' o todas. polvo: lo que le dejó esa partida; solo se cuenta en el historial propio.
+function historial(id, antes, cuantas = PAGINA, cuales = null, propio = false) {
+  const ps = q(`SELECT p.*, l.lugar AS yo, (SELECT SUM(m.hexans) FROM movimientos m WHERE m.usuario = l.usuario AND m.detalle = p.clave) AS polvo FROM lugares l JOIN partidas p ON p.id = l.partida
+    WHERE l.usuario = ?1 AND p.id < ?2 AND (?4 IS NULL OR p.modo = ?4 OR (?4 = 'ganadas' AND l.gano AND NOT l.abandono)) ORDER BY p.id DESC LIMIT ?3`).all(id, antes || Number.MAX_SAFE_INTEGER, cuantas + 1, cuales);
   const lista = ps.slice(0, cuantas).map(p => ({
-    id: p.id, modo: p.modo, meta: p.meta, turnos: p.turnos, segundos: p.segundos, fin: p.fin,
-    jugadores: q('SELECT l.lugar, l.nombre, l.civ, l.color, l.puntos, l.bot, l.gano, l.abandono, u.usuario FROM lugares l LEFT JOIN usuarios u ON u.id = l.usuario AND u.activo = 1 WHERE l.partida = ? ORDER BY l.gano DESC, l.puntos DESC, l.lugar').all(p.id).map(({ lugar, ...j }) => ({ ...j, yo: lugar === p.yo })),
+    id: p.id, modo: p.modo, meta: p.meta, turnos: p.turnos, segundos: p.segundos, fin: p.fin, ...(propio ? { polvo: p.polvo || 0 } : {}),
+    jugadores: q('SELECT l.lugar, l.nombre, l.civ, l.color, l.puntos, l.bot, l.gano, l.abandono, l.logros, l.obra, u.usuario FROM lugares l LEFT JOIN usuarios u ON u.id = l.usuario AND u.activo = 1 WHERE l.partida = ? ORDER BY l.gano DESC, l.puntos DESC, l.lugar').all(p.id).map(({ lugar, logros, obra, ...j }) => ({ ...j, logros: logros ? logros.split(',') : [], obra: obra ? Object.fromEntries(obra.split(',').map((n, i) => [OBRA[i], +n])) : null, yo: lugar === p.yo })),
   }));
   return { lista, mas: ps.length > cuantas };
 }
@@ -238,7 +248,7 @@ const PROPIOS = {
   yo(d, { u }) { q('UPDATE usuarios SET visto = ? WHERE id = ?').run(Date.now(), u.id); return { yo: mia(u) }; },
   salir(d, { token }) { q('DELETE FROM sesiones WHERE huella = ?').run(huella(token)); return {}; },
   perfil: (d, { u }) => ({ yo: mia(u), est: estadisticas(u.id) }),
-  historial: (d, { u }) => historial(u.id, entero(d.antes, 1, Number.MAX_SAFE_INTEGER)),
+  historial: (d, { u }) => historial(u.id, entero(d.antes, 1, Number.MAX_SAFE_INTEGER), PAGINA, ['sala', 'bots', 'ganadas'].includes(d.cuales) ? d.cuales : null, true),
   editar(d, { u }) {
     const nombre = d.nombre === undefined ? u.nombre : limpio(d.nombre, 16);
     if (!nombre) falla(400, 'Escribí un nombre.');
@@ -279,18 +289,33 @@ const PROPIOS = {
       if (u.rol !== 'admin') mover(u.id, -COFRE.precio, 'cofre');
       const lista = sortearCofre(sinleg, () => crypto.randomInt(2 ** 32) / 2 ** 32).map(o => {
         const nuevo = dar(u.id, o.id, 'cofre');
-        if (!nuevo) mover(u.id, RAREZAS[o.rareza].repetido, 'repetido', o.id);
-        return { id: o.id, nuevo, vuelto: nuevo ? 0 : RAREZAS[o.rareza].repetido };
+        if (!nuevo) q('INSERT INTO repetidos (usuario, objeto, n) VALUES (?, ?, 1) ON CONFLICT (usuario, objeto) DO UPDATE SET n = n + 1').run(u.id, o.id);
+        return { id: o.id, nuevo };
       });
       q('UPDATE usuarios SET sinleg = ? WHERE id = ?').run(lista.some(o => OBJETOS[o.id].rareza === 'legendario') ? 0 : sinleg + 1, u.id);
       return lista;
     });
     return { salen, yo: mia(porId(u.id)) };
   },
+  // Convierte repetidos en polvo: uno de cada objeto pedido, o todos los que tenga.
+  convertir(d, { u }) {
+    const hechos = junto(() => {
+      const hay = new Map(repetidosDe(u.id).map(r => [r.objeto, r.n]));
+      const cuales = d.todos === true ? [...hay] : [...new Set(Array.isArray(d.objetos) ? d.objetos.slice(0, 20) : [])].filter(o => hay.has(o)).map(o => [o, 1]);
+      if (!cuales.length) falla(409, 'Eso ya no lo tenés repetido.');
+      return cuales.map(([o, n]) => {
+        const polvo = RAREZAS[OBJETOS[o].rareza].repetido * n;
+        if (n >= hay.get(o)) q('DELETE FROM repetidos WHERE usuario = ? AND objeto = ?').run(u.id, o); else q('UPDATE repetidos SET n = n - ? WHERE usuario = ? AND objeto = ?').run(n, u.id, o);
+        mover(u.id, polvo, 'repetido', o);
+        return { objeto: o, n, polvo };
+      });
+    });
+    return { hechos, yo: mia(porId(u.id)) };
+  },
   // La compra con dinero todavía no existe: solo un administrador puede simularla.
   recargar(d, { u }) {
     const p = PAQUETES.find(x => x.id === d.paquete) || falla(404, 'Ese paquete no existe.');
-    if (u.rol !== 'admin') falla(403, 'La compra de hexans todavía no está abierta.');
+    if (u.rol !== 'admin') falla(403, 'La compra de polvo de hexarium todavía no está abierta.');
     junto(() => mover(u.id, p.hexans, 'simulada', p.id));
     return { yo: mia(porId(u.id)) };
   },
