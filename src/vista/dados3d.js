@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { crearDado, TEMAS_DADO } from './dadostema.js';
 import { Estela } from './dadofiguras.js';
 import { luzCalma } from './dadoscalmos.js';
-import { crearDadoNoble, luzNoble } from './dadosnobles.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const PUNTOS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -18,12 +17,12 @@ const NORMAL = {
 };
 const ARRIBA = new THREE.Vector3(0, 1, 0);
 const RODAR = 1.15, QUIETO = 1.95, FIN = 2.15;
-// Los temáticos ruedan más y se quedan un rato, para que se luzca el efecto.
+// Los desestimados, que solo se miran en Assets.
 const TIEMPOS = { rodar: 1.7, quieto: 3.5, fin: 3.8 };
 // Los grabados.
 const TIEMPOS_CALMO = { rodar: 1.25, quieto: 2.55, fin: 2.8 };
-// Los legendarios nuevos, por ahora solo en Assets.
-const TIEMPOS_NOBLE = { rodar: 1.35, quieto: 3, fin: 3.3 };
+// Los especiales ruedan más y se quedan un rato, para que se luzca el efecto. Va con duraTirada.
+const TIEMPOS_NOBLE = { rodar: 1.5, quieto: 3.25, fin: 3.55 };
 // Hacia dónde apunta la parte de arriba del dibujo de cada cara. Sirve para que los números queden derechos.
 const ALTO_CARA = n => (n === 1 ? new THREE.Vector3(0, 0, -1) : n === 6 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0));
 function alDerecho(n) {
@@ -94,9 +93,9 @@ export class Dados {
   }
 
   // El par de dados de un tema. Se arma una sola vez y queda guardado.
-  par(tema, noble = false) {
-    return this.pares[noble ? tema + '-noble' : tema] ||= [0, 1].map(() => {
-      const g = noble ? crearDadoNoble(tema) : crearDado(tema);
+  par(tema, viejo = null) {
+    return this.pares[viejo ? tema + '-viejo' : tema] ||= [0, 1].map(() => {
+      const g = (viejo || crearDado)(tema);
       g.userData.rueda = true;
       g.visible = false;
       this.escena.add(g);
@@ -105,22 +104,23 @@ export class Dados {
   }
 
   // Devuelve una promesa que se cumple cuando los dados ya se mostraron y se retiran.
-  // noble: la propuesta nueva de un legendario. tiros: para repetir el recorrido de otra tirada.
-  lanzar(vals, tema = 'clasico', { tiros = null, noble = false } = {}) {
+  // viejo: la función que arma la versión desestimada de un especial (solo Assets).
+  lanzar(vals, tema = 'clasico', { viejo = null } = {}) {
     if (this.listo) this.listo();
     for (const v of this.dados) v.visible = false;
-    this.dados = this.par(tema, noble);
+    this.dados = this.par(tema, viejo);
     // Los de un solo color ruedan como el clásico: sin estela, sin velo y sin figura.
     const def = TEMAS_DADO.find(x => x.id === tema);
-    this.noble = noble ? def : null;
-    this.tema = !noble && def && def.fx ? def : null;
+    this.noble = !viejo && def && def.fx ? def : null;
+    this.tema = viejo ? def : null;
     this.calmo = def && def.grabado ? def : null;
-    this.velo.visible = !!this.tema;
-    this.estela.preparar(this.noble ? { forma: 'grano', tam: 0.024, onda: 0.4, colores: [luzNoble(tema), luzNoble(tema)] } : this.calmo ? { forma: 'grano', tam: 0.03, onda: 0.35, colores: [luzCalma(this.calmo.grabado), luzCalma(this.calmo.grabado)] } : this.tema && this.tema.fx);
+    this.velo.visible = !!this.tema || (!!this.noble && vals.includes(1));
+    this.velo.material.opacity = 0;
+    this.estela.preparar(this.noble ? { ...def.fx, onda: 0.4 } : this.calmo ? { forma: 'grano', tam: 0.03, onda: 0.35, colores: [luzCalma(this.calmo.grabado), luzCalma(this.calmo.grabado)] } : this.tema && this.tema.fx);
     this.t = 0;
     this.despertado = false;
     this.activo = true;
-    this.tiros = tiros ? tiros.map(q => ({ ...q, golpes: 0, freno: false })) : vals.map((n, i) => {
+    this.tiros = vals.map((n, i) => {
       const lado = i ? 1 : -1;
       const giro = new THREE.Quaternion().setFromAxisAngle(ARRIBA, (Math.random() - 0.5) * (def && def.cara ? 0.6 : 1.1));
       return {
@@ -162,6 +162,8 @@ export class Dados {
     if (this.tema) {
       this.velo.material.opacity = 0.62 * Math.min(1, this.t * 4, Math.max(0, (fin - this.t) * 4));
     }
+    // El nuevo apenas baja la luz, y solo si salió un 1.
+    else if (this.noble) this.velo.material.opacity = 0.26 * Math.min(1, Math.max(0, this.t - rodar) * 3, Math.max(0, (fin - this.t) * 4));
     if (this.tema || this.calmo || this.noble) this.estela.mover(dt);
     if (this.t >= fin) {
       this.activo = false;
@@ -174,16 +176,19 @@ export class Dados {
     }
   }
 
-  // El legendario nuevo: al frenar, un aro y los puntos que se prenden de a uno. El 1 se levanta un poco y suelta su emblema de luz.
+  // El especial: estela corta, golpe en cada pique y una chispa por cada punto que se prende. En el 1 sale el emblema.
   lucirNoble(d, tiro, k, sale) {
-    const s = this.t - tiro.demora - TIEMPOS_NOBLE.rodar, uno = tiro.n === 1;
-    if (k > 0 && k < 1 && Math.random() < 0.3) this.estela.soltar(d.position, 1, 0.3);
+    const s = this.t - tiro.demora - TIEMPOS_NOBLE.rodar, uno = tiro.n === 1, m = Math.min(1, this.noble.fx.n / 14); // las figuras grandes, como los murciélagos, van de a menos
+    if (k > 0 && k < 1 && Math.random() < 0.6 * m * m) this.estela.soltar(d.position, 1, 0.4);
+    const golpes = Math.floor(k * 3 + 0.5);
+    if (golpes > tiro.golpes) { tiro.golpes = golpes; this.estela.soltar(d.position, Math.ceil(5 * m * m), 1.2); }
     if (k >= 1 && !tiro.freno) {
-      tiro.freno = true; this.estela.anillo(d.position, false); this.estela.soltar(d.position, uno ? 14 : 6, uno ? 1.3 : 0.9);
+      tiro.freno = true; tiro.faltan = d.userData.puntos(tiro.n); this.estela.anillo(d.position, uno); this.estela.soltar(d.position, Math.ceil((uno ? 26 : 10) * m * m), uno ? 2.2 : 1.5);
       if (uno && !this.despertado) { this.despertado = true; if (this.alDespertar) this.alDespertar(this.noble.id); }
     }
-    if (s > 0) d.scale.setScalar(sale * (1 + 0.06 * Math.exp(-s * 6) * Math.cos(s * 16)));
-    if (uno && s > 0) { const e = Math.min(1, s / 0.6), p = e * e * (3 - 2 * e) * sale; d.position.y += p * 0.22; d.scale.multiplyScalar(1 + p * 0.1); }
+    if (s > 0) d.scale.setScalar(sale * (1 + 0.12 * Math.exp(-s * 5) * Math.cos(s * 16)));
+    if (uno && s > 0) { const e = Math.min(1, s / 0.6), p = e * e * (3 - 2 * e) * sale; d.position.y += p * (0.36 + Math.sin(s * 3) * 0.05); d.scale.multiplyScalar(1 + p * 0.14); }
+    while (tiro.faltan && tiro.faltan.length && s >= tiro.faltan[0].t) { d.updateMatrixWorld(true); this.estela.soltar(tiro.faltan.shift().en(new THREE.Vector3()), m < 1 ? 1 : 3, 0.9, 0.08); }
     d.userData.cae(this.t, Math.max(0, s), tiro.n, sale);
   }
 
@@ -197,7 +202,7 @@ export class Dados {
     d.userData.vida(this.t, prende);
   }
 
-  // Lo que hace un dado temático: estela al rodar, estallido en cada pique y, si salió el 1, la figura despierta.
+  // El desestimado: estela al rodar, estallido en cada pique y, si salió el 1, la figura despierta.
   lucir(d, tiro, k, sale, rebotes) {
     if (k > 0 && k < 1) this.estela.soltar(d.position, 1, 0.5);
     const golpes = Math.floor(k * rebotes + 0.5);

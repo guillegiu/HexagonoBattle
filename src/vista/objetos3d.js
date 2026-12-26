@@ -56,22 +56,23 @@ const HACER = {
   // El dado rueda, cae en 1 y despierta su figura, igual que en una partida.
   async dado(v) {
     const g = new THREE.Group(), d = crearDado(v), vida = d.userData.vida, tema = TEMAS_DADO.find(x => x.id === v), eje = new THREE.Vector3(0.5, 0.2, -1).normalize(), q = new THREE.Quaternion(), RODAR = 1.15;
-    const estela = tema && tema.fx ? new Estela(g) : null; if (estela) estela.preparar(tema.fx);
+    const estela = tema && tema.fx ? new Estela(g) : null, cae = d.userData.cae, m = tema && tema.fx ? Math.min(1, tema.fx.n / 14) ** 2 : 1; if (estela) estela.preparar(tema.fx);
     d.userData.rueda = true; d.position.y = 0.5; g.add(d); g.position.y = -0.55;
+    // En los especiales el emblema sube bastante: se achica para que entre entero.
+    if (cae) { g.scale.setScalar(0.76); g.position.y = -0.82; }
     const G = new THREE.Group(); G.add(g); let golpes = 0, listo = false, antes = 0;
     // seg: segundos desde que salió del cofre. Devuelve true en el momento en que despierta.
     const nace = (seg, t, quieta) => {
       const dt = Math.min(0.05, Math.max(0, seg - antes)); antes = seg; if (quieta) seg = Math.max(seg, 4);
       const k = Math.min(1, seg / RODAR), resto = (1 - k) ** 2, quieto = seg - RODAR; let ya = false, des = 0;
       d.position.set(-2.4 * resto, 0.5 + 2.2 * resto * Math.abs(Math.cos(k * Math.PI * 3)), 0); d.quaternion.setFromAxisAngle(eje, 12 * resto); d.scale.setScalar(1);
-      if (estela && k < 1) { estela.soltar(d.position, 1, 0.5); const n = Math.floor(k * 3 + 0.5); if (n > golpes) { golpes = n; estela.soltar(d.position, 9, 1.6); } }
+      if (estela && k < 1) { if (Math.random() < 0.7 * m) estela.soltar(d.position, 1, 0.5); const n = Math.floor(k * 3 + 0.5); if (n > golpes) { golpes = n; estela.soltar(d.position, Math.ceil(6 * m), 1.4); } }
       if (k >= 1) {
-        if (!listo && !quieta) { listo = ya = true; if (estela) { estela.anillo(d.position, true); estela.soltar(d.position, 45, 3); } }
+        if (!listo && !quieta) { listo = ya = true; if (estela) { estela.anillo(d.position, true); estela.soltar(d.position, Math.ceil(28 * m), 2.4); } }
         des = vida ? Math.min(1, quieto / 0.45) : 0; d.position.y += des * (0.3 + Math.sin(quieto * 4) * 0.06); d.scale.setScalar(1 + 0.16 * Math.exp(-quieto * 5) * Math.cos(quieto * 16) + des * 0.22);
         d.quaternion.premultiply(q.setFromEuler(new THREE.Euler(0.2 * des, Math.sin(quieto * 1.6) * 0.16 * des, 0)));
-        if (estela) { estela.resplandor(d.position, des, quieto); if (!quieta && Math.random() < 0.3) estela.soltar(d.position, 1, 1.2); }
       }
-      if (vida) vida(t, des, Math.max(0, quieto)); if (estela) estela.mover(dt);
+      if (cae) cae(t, Math.max(0, quieto), 1); else if (vida) vida(t, des, Math.max(0, quieto)); if (estela) estela.mover(dt);
       return ya;
     };
     return { g: G, r: 1.32, tilt: 0.92, fijo: true, nace, vivos: [t => nace(0, t, true)] };

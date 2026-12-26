@@ -144,9 +144,9 @@ const PARLANTE = si => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" 
 // Solapas de Assets. Las que juntan varias páginas llevan la lista; 'futuros:x' es una clase de skin.
 const SOLAPAS = [
   ['modelos', 'Modelos', [['piezas', 'Piezas del juego'], ['futuros:hex', 'Hexágonos'], ['futuros:cons', 'Construcciones'], ['futuros:cam', 'Caminos'], ['futuros:via', 'Caminantes'], ['futuros:bloq', 'Amenazas'], ['futuros:pue', 'Puertos'], ['futuros:dados', 'Dados'], ['fichas', 'Monedas']]],
-  ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros'], ['dadoscomp', 'Dados legendarios']]],
+  ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros']]],
   ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Control de mercado'],
-  ['desestimados', 'Desestimados', [['escenas', 'Escenas'], ['marcos', 'Marcos 3D']]],
+  ['desestimados', 'Desestimados', [['escenas', 'Escenas'], ['marcos', 'Marcos 3D'], ['dadosviejos', 'Dados exagerados']]],
 ];
 const DISPOSICIONES = [
   ['flotante', 'Flotante', 'Las herramientas a la izquierda, Comprar y Comerciar en dos hexágonos grandes y Terminar turno abajo a la derecha. Es la que viene puesta.'],
@@ -1961,7 +1961,7 @@ export function crearUI(h) {
         ${!hoy && NACER_PROPUESTOS[`${as.nace}-${as.nacetipo}`] ? `<div class="sonciv otros"><b>Sonido</b>${chips('nacesonido', [['', 'En la partida'], ...NACER_PROPUESTOS[`${as.nace}-${as.nacetipo}`].map(([a, nombre], i) => [a, `${i + 1}. ${nombre}`])], as.nacesonido || '')}</div>` : ''}
         <div class="achips"><button data-a="nacever"><b>Ver otra vez</b></button></div>`);
     }
-    if (as.pag === 'dadoscomp') return barra + panel('Dados legendarios', '<div id="dadosprop"></div>', { clase: 'alto' });
+    if (as.pag === 'dadosviejos') return barra + panel('Dados exagerados', '<div id="dadosprop"></div>', { clase: 'alto' });
     if (as.pag === 'portadas') return barra + panel('Portada del juego', '<div id="portadaprop"></div>', { clase: 'alto' });
     if (as.pag === 'escenas') {
       return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}
@@ -2547,7 +2547,7 @@ export function crearUI(h) {
       const esc = $('capa').querySelector('canvas[data-escena]');
       if (esc) ponerEscena(esc, esc.dataset.escena, esc.offsetWidth);
       const por = $('portadaprop');
-      const dad = $('dadosprop'); if (dad) import('./vista/dadoscompara.js').then(m => m.montarComparacion(dad, { dados: () => sonido.dados(), dadoUno: id => sonido.dadoUno(id) }, () => sonido.clic()));
+      const dad = $('dadosprop'); if (dad) import('./vista/dadosviejos.js').then(m => m.montarDadosViejos(dad, { dados: () => sonido.dados(), dadoUno: id => sonido.dadoUno(id) }, () => sonido.clic()));
       if (por) import('./vista/portadas.js').then(m => m.montarPortadas(por, () => sonido.clic()));
       const tes = $('tesoprop');
       if (tes) import('./tesoros-ui.js').then(m => m.montarTesoros(tes, { sonido, arteRes, mini, foto, ponerFotos, civ: civElegida }));

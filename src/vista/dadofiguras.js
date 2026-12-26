@@ -77,10 +77,11 @@ export class Estela {
     this.ps.forEach((p, i) => { p.m.geometry = geo; p.m.material.color.set(fx.colores[i % fx.colores.length]); });
     this.ondas.forEach((o, i) => o.m.material.color.set(fx.colores[i % 2]));
   }
-  soltar(pos, n, fuerza) {
+  // radio: a qué distancia del punto nacen.
+  soltar(pos, n, fuerza, radio = 0.45) {
     for (let i = 0; i < n; i++) {
       const p = this.ps[this.sig++ % this.ps.length], a = Math.random() * TAU, f = fuerza * (0.4 + Math.random() * 0.8);
-      p.m.position.set(pos.x + Math.cos(a) * 0.45, pos.y + (Math.random() - 0.5) * 0.6, pos.z + Math.sin(a) * 0.45);
+      p.m.position.set(pos.x + Math.cos(a) * radio, pos.y + (Math.random() - 0.5) * radio * 1.33, pos.z + Math.sin(a) * radio);
       p.v.set(Math.cos(a) * f, 0.4 + Math.random() * fuerza, Math.sin(a) * f);
       p.dura = p.vida = 0.7 + Math.random() * 0.7;
       p.m.visible = true;

@@ -1,10 +1,11 @@
-// Propuesta para revisar en Assets: los legendarios de nuevo, con un diseño propio pero más medido.
+// Los dados especiales. TEMAS_DADO (dadostema.js) los arma con esto a todos los que llevan fx.
 // Cada uno es un material trabajado, con una guarda en el borde y los puntos engarzados. Al frenar, los puntos de la cara que salió se encienden
-// uno tras otro y la luz corre por las vetas. En el 1, el emblema se despega de la cara como una lámina de luz.
+// uno tras otro, la luz corre por las vetas y el piso se ilumina. En el 1 sale del dado el emblema en relieve, con un sello de luz en el piso.
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { emblema } from './dadoscalmos.js';
+import { crearAura } from './dadofiguras.js';
 
 const PUNTOS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const CARAS = [2, 5, 1, 6, 3, 4], L = 512, C = L / 2, TAU = Math.PI * 2, BORDE = 62;
@@ -74,7 +75,6 @@ const NOBLE = {
 };
 export const NOBLES = Object.keys(NOBLE);
 export const notaNoble = id => NOBLE[id].nota;
-export const luzNoble = id => NOBLE[id].luz;
 
 // Los dibujos de una cara: el color, y la luz en tres canales. Rojo: puntos. Verde: el turno de cada punto. Azul: vetas.
 function cara(id, n) {
@@ -121,7 +121,27 @@ const HACIA = { 1: [0, 1, 0], 6: [0, -1, 0], 2: [1, 0, 0], 5: [-1, 0, 0], 3: [0,
 const GIRO = { 1: [-Math.PI / 2, 0, 0], 6: [Math.PI / 2, 0, 0], 2: [0, Math.PI / 2, 0], 5: [0, -Math.PI / 2, 0], 3: [0, 0, 0], 4: [0, Math.PI, 0] };
 const tramo = (t, a, b) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
 
-export function crearDadoNoble(id) {
+// El sello del piso: dos aros finos, la forma del punto repetida alrededor y rayos cortos.
+function sello(id) {
+  const k = NOBLE[id], [c, x] = hoja(), p = PUNTO[k.punto](15); x.translate(C, C); x.strokeStyle = x.fillStyle = '#fff'; x.shadowColor = '#fff'; x.shadowBlur = 10;
+  for (const [r, w] of [[238, 5], [180, 3]]) { x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.stroke(); }
+  for (let i = 0; i < 12; i++) { x.save(); x.rotate(i * TAU / 12); x.translate(0, -209); x.fill(p); x.restore(); x.save(); x.rotate((i + 0.5) * TAU / 12); x.globalAlpha = 0.7; x.fillRect(-2, -174, 4, 34); x.restore(); }
+  const [d, y] = hoja(), g = y.createRadialGradient(C, C, 20, C, C, C); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(0.45, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); y.fillStyle = g; y.fillRect(0, 0, L, L);
+  const s = lamina(new THREE.CanvasTexture(c), k.luz, 3.3), h = lamina(new THREE.CanvasTexture(d), k.luz, 3); s.rotation.x = h.rotation.x = -Math.PI / 2; h.position.y = 0.004; s.position.y = 0.012; s.renderOrder = h.renderOrder = 1;
+  const grupo = new THREE.Group(); grupo.add(h, s); return { grupo, s, h };
+}
+// El emblema con cuerpo: muchas láminas recortadas, una detrás de otra. Las de adentro van más oscuras y se ven como el canto.
+function relieve(id, f) {
+  const g = new THREE.Group(), map = new THREE.CanvasTexture(f), luz = new THREE.Color(NOBLE[id].luz), cara = luz.clone().lerp(new THREE.Color(CALIDOS.includes(id) ? 0xffd45a : 0xffffff), 0.45), canto = luz.clone().multiplyScalar(0.45), geo = new THREE.PlaneGeometry(1.35, 1.35), N = 13;
+  const m = color => new THREE.MeshBasicMaterial({ map, color, alphaTest: 0.5, side: THREE.DoubleSide }), mc = m(cara), mb = m(canto);
+  for (let i = 0; i < N; i++) { const p = new THREE.Mesh(geo, i === 0 || i === N - 1 ? mc : mb); p.position.z = (i / (N - 1) - 0.5) * 0.15; g.add(p); }
+  g.visible = false; return g;
+}
+const CALIDOS = ['orcos', 'lava', 'roma', 'halloween'];
+const salto = x => (x <= 0 ? 0 : x >= 1 ? 1 : 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2);
+
+// fx: las partículas propias del tema.
+export function crearDadoNoble(id, fx) {
   const k = NOBLE[id], g = new THREE.Group(), us = {}, velos = {};
   const mats = CARAS.map(n => {
     const [map, luz] = cara(id, n), u = us[n] = { uP: { value: 0 }, uB: { value: 0 }, uV: { value: 0 }, uD: { value: 0 }, uC: { value: new THREE.Color(k.luz) } };
@@ -140,8 +160,10 @@ export function crearDadoNoble(id) {
   const [c, x] = hoja(), [f, z] = hoja(); z.save(); z.translate(C, C); z.scale(1.7, 1.7); z.translate(-C / 2, -C / 2); emblema(z, id, '#fff', '#000'); z.restore();
   // Los huecos se dibujan en negro: se vuelven transparentes.
   const pix = z.getImageData(0, 0, L, L); for (let i = 0; i < pix.data.length; i += 4) { pix.data[i + 3] = pix.data[i]; pix.data[i] = pix.data[i + 1] = pix.data[i + 2] = 255; } z.putImageData(pix, 0, 0);
-  x.shadowColor = 'rgba(255,255,255,0.8)'; x.shadowBlur = 34; x.drawImage(f, 0, 0); x.shadowBlur = 0; x.drawImage(f, 0, 0);
-  const alza = lamina(new THREE.CanvasTexture(c), new THREE.Color(k.luz).lerp(new THREE.Color(['orcos', 'lava', 'roma', 'halloween'].includes(id) ? 0xffc030 : 0xffffff), 0.3), 1.35); alza.material.blending = THREE.NormalBlending; alza.material.toneMapped = false; alza.rotation.x = -Math.PI / 2 + 0.55; g.add(alza);
+  x.shadowColor = 'rgba(255,255,255,0.8)'; x.shadowBlur = 44; x.globalAlpha = 0.75; x.drawImage(f, 0, 0);
+  const brillo = lamina(new THREE.CanvasTexture(c), k.luz, 1.55), figura = relieve(id, f); brillo.visible = true;
+  // Lo que no gira con el dado: el emblema, el piso y las partículas.
+  const quieto = new THREE.Group(), alza = new THREE.Group(), piso = sello(id), aura = crearAura({ ...fx, n: Math.ceil(fx.n * 0.7) }), giro = new THREE.Quaternion(); alza.add(figura, brillo); quieto.add(alza, aura.grupo, piso.grupo); g.add(quieto);
   // cae(t, s, n, sale): s son los segundos desde que frenó; n, la cara que quedó arriba.
   g.userData.cae = (t, s, n, sale = 1) => {
     for (const q of CARAS) {
@@ -152,9 +174,25 @@ export function crearDadoNoble(id) {
       u.uV.value = s > 0 ? tramo(s, 0.25, 0.9) * (0.4 + (arriba ? 0.35 : 0) + golpe * 0.7) * late * sale : 0.05;
       velos[q].visible = arriba; velos[q].material.opacity = arriba ? tramo(s, 0.05, 0.5) * (0.3 * late + golpe * 0.45) * (1 - (k.apaga || 0) * 0.9) * (n === 1 ? 0.4 : 1) * sale : 0;
     }
-    const e = n === 1 && s > 0.3 ? tramo(s, 0.3, 1.1) : 0; alza.visible = e > 0;
-    if (e) { alza.position.y = 0.55 + e * 0.55 + Math.sin(t * 2) * 0.03; alza.scale.setScalar(0.55 + e * 0.45); alza.material.opacity = 0.92 * Math.sin(Math.min(1, e * 1.4) * Math.PI / 2) * sale; }
+    quieto.quaternion.copy(giro.copy(g.quaternion).invert());
+    const uno = n === 1 && s > 0, e = uno ? (s - 0.3) / 0.75 : 0, alto = 1 / g.scale.y, golpe = Math.exp(-Math.max(0, s - 0.35) * 2.4);
+    figura.visible = brillo.visible = alza.visible = e > 0;
+    if (e > 0) {
+      const b = salto(e) * sale; alza.position.set(0, 0.35 + b * 0.85 + Math.sin(t * 2.2) * 0.04, 0.12 * b); alza.scale.setScalar(Math.max(0.001, 0.25 + b * 1) * Math.min(1, sale * 1.4));
+      // Sale dando una vuelta y queda de frente, meciéndose.
+      alza.rotation.set(-0.85, 0, 0); figura.rotation.y = brillo.rotation.y = (1 - tramo(e, 0, 1.25)) * TAU + Math.sin(t * 1.7) * 0.3 * tramo(e, 1, 1.6); brillo.material.opacity = (0.4 + golpe * 0.4) * sale;
+    }
+    // El piso solo existe en una tirada: en las muestras el dado está en el aire.
+    piso.grupo.visible = !!g.userData.rueda && s > 0;
+    if (piso.grupo.visible) {
+      piso.grupo.position.y = (0.014 - g.position.y) * alto; piso.grupo.scale.setScalar(alto); piso.h.visible = true; piso.s.visible = uno;
+      piso.h.scale.setScalar((uno ? 1.15 : 0.75) * (0.4 + 0.6 * tramo(s, 0, 0.35))); piso.h.material.opacity = tramo(s, 0, 0.2) * (uno ? 0.45 + golpe * 0.4 : 0.22 + golpe * 0.45) * sale;
+      if (uno) { const a = tramo(s, 0.1, 0.8); piso.s.scale.setScalar(0.35 + a * 0.65); piso.s.rotation.z = -0.5 * a - t * 0.18; piso.s.material.opacity = a * (0.6 + golpe * 0.4) * sale; }
+    }
+    aura.grupo.visible = uno; if (uno) { aura.mover(t, tramo(s, 0.1, 0.8)); aura.grupo.scale.setScalar(Math.max(0.001, tramo(s, 0.1, 0.7) * sale)); }
   };
+  // Dónde queda en el mundo el punto i de la cara n, y en qué segundo se prende.
+  g.userData.puntos = n => PUNTOS[n].map((i, o, l) => { const [a, b] = lugar(i); return { t: 0.42 * (l.length > 1 ? o / (l.length - 1) : 0) + 0.06, en: v => velos[n].localToWorld(v.set((a - C) / L, (C - b) / L, 0.05)) }; });
   // En las muestras: k va de 0 a 1.
   g.userData.vida = (t, q = 0) => g.userData.cae(t, q > 0 ? 0.3 + q * 1.2 : 0, 1, 1);
   return g;

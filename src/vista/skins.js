@@ -78,7 +78,7 @@ function sacar(clave) {
   if (que === 'dado') {
     const d = crearDado(v ? v.id : 'clasico');
     d.rotation.set(0.35, -0.6, 0);
-    if (d.userData.vida) for (let i = 0; i < 12; i++) d.userData.vida(1 + i * 0.05, 0.6);
+    if (d.userData.vida) for (let i = 0; i < 12; i++) d.userData.vida(1 + i * 0.05, 0.9);
     g.add(d);
     cam.position.set(0, 2.3, 3.1); cam.lookAt(0, 0.12, 0);
   } else if (que === 'ficha') {
