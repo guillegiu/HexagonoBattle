@@ -178,7 +178,7 @@ export function crearJugar(o) {
       lienzo = document.createElement('canvas'); lienzo.className = 'e-mundo'; lienzo.setAttribute('aria-hidden', 'true');
       copia = document.createElement('canvas'); copia.className = 'e-copia'; copia.setAttribute('aria-hidden', 'true');
       const mio = ++turno;
-      import('./vista/mesa3d.js').then(({ crearMesa }) => { if (mio !== turno) return; mesa = crearMesa(lienzo, () => { const v = document.querySelector('#entradas .e-ventana'); return v && v.getBoundingClientRect(); }, copia, o.nace); mundo(); }, err => console.error(err));
+      import('./vista/mesa3d.js').then(({ crearMesa }) => { if (mio !== turno) return; mesa = crearMesa(lienzo, () => { const v = document.querySelector('#entradas .e-ventana'); return v && v.getBoundingClientRect(); }, copia, { nace: o.nace, loseta: o.loseta, llegada: o.llegada() }); mundo(); }, err => console.error(err));
     }
     raiz.querySelector('.e-todo').prepend(telon, lienzo, copia);
     mundo();
@@ -231,6 +231,7 @@ export function crearJugar(o) {
     },
     // Escape: cierra lo de más arriba. Devuelve si había algo para cerrar.
     atras() { if (elige) elige = null; else if (!enSala() && actual()) { abierta = false; mirada = null; } else return false; o.clic(); o.pintar(); return true; },
+    foto: () => (mesa ? mesa.foto() : null),
     // Fuera de esta pantalla no se dibuja nada.
     apagar() { if (!lienzo) return; turno++; if (mesa) mesa.soltar(); lienzo.remove(); telon.remove(); copia.remove(); lienzo = telon = copia = mesa = null; anterior = ''; mostrada = null; abierta = false; mirada = null; elige = null; },
   };

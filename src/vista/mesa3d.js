@@ -18,6 +18,7 @@ import { ficha } from './maqueta.js';
 import { calidad } from './calidad.js';
 import { TERR, lugares } from './portadas.js';
 import { Oceano, crearMar } from './oceano.js';
+import { entre, salta, espiral, voltear, crearDorsos, crearOla, adelante } from './losetas.js';
 
 const ALTO = 0.2, FORMA = lugares(2), AMENAZA = 6, FOV = 42, ISLA = 4.9;
 const NUM = [9, 4, 8, 5, 10, 3, 6, 11, 4, 9, 0, 6, 3, 10, 5, 12, 8, 2, 11];
@@ -37,28 +38,38 @@ const sombra = g => { g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveSh
 const respiro = () => new Promise(f => setTimeout(f, 0));
 
 // marco(): el rectángulo de la pantalla donde tiene que quedar la isla. copia: un lienzo encima, donde queda lo de antes mientras aparece lo nuevo.
-// alNacer(civ, dura): empieza a aparecer el pueblo de ese imperio.
-export function crearMesa(lienzo, marco, copia, alNacer) {
+// nace(civ, dura): empieza a aparecer el pueblo de ese imperio. loseta(): una casilla se planta.
+// llegada: { partir(), lista() } si se viene de la portada. Se arranca viendo lo mismo que allá, y una ola va dando vuelta la tierra y el mar hasta dejar tu isla.
+export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, llegada = null } = {}) {
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true }), cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 220), calmo = matchMedia('(prefers-reduced-motion: reduce)');
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; const dejar = calidad.seguir(r, 1.5);
   let m = null, clave = '', quienes = '', dado = '', pide = 0, espera = 0, t = 3, antes = 0, W = 0, H = 0, vivo = true, encuadre = null, cuadro = 0, foco = 0, cerca = 0, obra = null;
 
+  // Una casilla con todo lo suyo: el piso, lo que lleva encima y su número.
+  function hacer(i, skins) {
+    const [x, z] = FORMA[i], tipo = TERR[i], s = skinDe(skins, tipo), sf = skinDe(skins, 'ficha'), sb = skinDe(skins, 'bandidos'), con = i === AMENAZA;
+    const zonas = ESQUINAS.map(({ p }) => ({ x: p[0] - x, z: p[1] - z, r: radioDe(1) })).filter(w => Math.hypot(w.x, w.z) < 1.1);
+    if (tipo !== 'desierto') zonas.push({ x: 0, z: FICHA_Z, r: 0.31 });
+    const cosa = con ? (sb ? crearBloqueoNuevo(sb, zonas) : crearBloqueo(zonas)) : s ? crearFuturo(s, Math.random, zonas) : crearAdornos(tipo, Math.random, zonas);
+    const c = casilla(tipo, s, cosa); c.position.set(x, 0, z); if (!con) sombra(c);
+    let f = null;
+    if (NUM[i] && !con) { f = sf ? crearFicha(sf.id, NUM[i]) : ficha(NUM[i], x, z + FICHA_Z); if (sf) f.position.set(x, ALTO + 0.03, z + FICHA_Z); }
+    return { x, z, c, f, tipo, cosa };
+  }
+  const elegidas = skins => Object.fromEntries(['mar', 'ficha', 'bandidos', ...Object.keys(TERRENOS)].map(x => [x, (skinDe(skins, x) || {}).id || 0]));
+
   async function armar(skins, sigue) {
-    const mar = skinDe(skins, 'mar'), d = mar && MARES.find(x => x.id === mar.id), sf = skinDe(skins, 'ficha'), sb = skinDe(skins, 'bandidos');
+    const mar = skinDe(skins, 'mar'), d = mar && MARES.find(x => x.id === mar.id), sf = skinDe(skins, 'ficha');
     if (sf) await letraLista(sf.id);
     const e = new THREE.Scene(), v = [], playa = new THREE.Color(0xe6d6a4), cieloC = d ? d.cielo : 0x9fd2ea, niebla = d ? d.niebla : [22, 60];
     e.background = new THREE.Color(cieloC); e.fog = new THREE.Fog(cieloC, ...niebla);
     const sol = new THREE.DirectionalLight(...(d ? d.sol : [0xfff0d2, 2.4])); if (d) sol.position.set(-7, 14, 6); else sol.position.set(7, 13, 5); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.001;
     Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
     const hemi = new THREE.HemisphereLight(...(d ? d.hemi : [0xffffff, 0x3f6b86, 1.25])); e.add(sol, hemi);
-    const pies = [];
-    for (const [i, [x, z]] of FORMA.entries()) {
-      const tipo = TERR[i], s = skinDe(skins, tipo), con = i === AMENAZA, zonas = ESQUINAS.map(({ p }) => ({ x: p[0] - x, z: p[1] - z, r: radioDe(1) })).filter(w => Math.hypot(w.x, w.z) < 1.1);
-      if (tipo !== 'desierto') zonas.push({ x: 0, z: FICHA_Z, r: 0.31 });
-      const cosa = con ? (sb ? crearBloqueoNuevo(sb, zonas) : crearBloqueo(zonas)) : s ? crearFuturo(s, Math.random, zonas) : crearAdornos(tipo, Math.random, zonas);
-      const c = casilla(tipo, s, cosa); c.position.set(x, 0, z); pies.push(c.children[0].material); e.add(c);
-      if (!con) sombra(c); if (c.userData.animar) v.push(c.userData.animar);
-      if (NUM[i] && !con) { const f = sf ? crearFicha(sf.id, NUM[i]) : ficha(NUM[i], x, z + FICHA_Z); if (sf) f.position.set(x, ALTO + 0.03, z + FICHA_Z); e.add(f); }
+    const pies = [], losetas = [];
+    for (const i of FORMA.keys()) {
+      const l = hacer(i, skins); losetas.push(l); pies.push(l.c.children[0].material); e.add(l.c); if (l.f) e.add(l.f);
+      if (l.c.userData.animar) v.push(l.c.userData.animar);
       if (i % 3 === 2) { await respiro(); if (!sigue()) { soltar(e); return null; } }
     }
     let otro = null;
@@ -78,7 +89,86 @@ export function crearMesa(lienzo, marco, copia, alNacer) {
         const s = 1 + Math.sin(x * 0.9) * 0.035; for (const q of espumas) q.scale.set(s, 1, s); blanco.opacity = 0.3 + Math.sin(x * 0.9 + 1.2) * 0.14;
       });
     }
-    return { e, v, niebla, otro, gente: new THREE.Group(), alto: d && d.vista ? Math.max(0.56, Math.min(0.95, Math.atan2(d.vista[1], Math.hypot(d.vista[0], d.vista[2])))) : 0.72, quitar() { if (otro) otro.quitar(); soltar(e); } };
+    return { e, v, losetas, playa, ids: elegidas(skins), giros: null, niebla, otro, gente: new THREE.Group(), alto: d && d.vista ? Math.max(0.56, Math.min(0.95, Math.atan2(d.vista[1], Math.hypot(d.vista[0], d.vista[2])))) : 0.72, quitar() { if (otro) otro.quitar(); soltar(e); } };
+  }
+  // Saca algo de la escena sin tirar los materiales que otras piezas siguen usando.
+  function retirar(g, e) {
+    g.removeFromParent();
+    const usa = new Set(); e.traverse(o => { for (const x of [o.material].flat()) if (x) usa.add(x); });
+    g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); for (const x of [o.material].flat()) if (x && !usa.has(x)) { if (x.map) x.map.dispose(); x.dispose(); } });
+  }
+  // Se cambió un hexágono (o la amenaza): las casillas de ese tipo dan una vuelta entera en su lugar y muestran lo nuevo.
+  async function girar(skins, cuales, sigue) {
+    const n = m, lista = espiral(cuales.map(i => ({ i, vieja: n.losetas[i], ...hacer(i, skins), cayo: false })));
+    for (const l of lista) l.c.children[0].material.color.copy(n.playa);
+    await Promise.race([Promise.all(lista.map(l => r.compileAsync(l.c, cam, n.e))).catch(() => {}), new Promise(f => setTimeout(f, 2000))]);
+    if (!sigue() || m !== n) { for (const l of lista) retirar(l.c, n.e), l.f && retirar(l.f, n.e); return; }
+    n.ids = elegidas(skins);
+    const dorsos = crearDorsos();
+    for (const l of lista) {
+      // El número es el mismo: queda el que estaba.
+      if (l.f) retirar(l.f, n.e);
+      l.f = l.vieja.f; l.fy = l.f && l.f.position.y;
+      l.c.visible = false; n.e.add(l.c); l.dorso = [dorsos.poner(l.c, l.x, l.z), dorsos.poner(l.vieja.c, l.x, l.z)];
+      n.v = n.v.filter(f => f !== l.vieja.c.userData.animar); if (l.c.userData.animar) n.v.push(l.c.userData.animar);
+      n.losetas[l.i] = { x: l.x, z: l.z, c: l.c, f: l.f, tipo: l.tipo, cosa: l.cosa };
+    }
+    let te = 0;
+    n.giros = dt => {
+      te += dt; let faltan = 0;
+      lista.forEach((l, i) => {
+        const de = 0.05 + i * 0.12, u = entre(te, de, 0.95), a = Math.PI * 2 * (u * u * (3 - 2 * u)), nueva = u >= 0.5;
+        l.vieja.c.visible = !nueva; l.c.visible = nueva;
+        voltear(nueva ? l.c : l.vieja.c, l.x, l.z, a, Math.sin(u * Math.PI) * 1.15);
+        l.cosa.scale.set(1, Math.max(0.001, salta(entre(te, de + 0.55, 0.6))), 1);
+        if (l.f) { const cae = entre(te, de + 0.85, 0.3), va = entre(te, de, 0.12); l.f.visible = va < 1 || cae > 0; l.f.scale.setScalar(cae > 0 ? 1 : Math.max(0.001, 1 - va)); l.f.position.y = l.fy + (cae > 0 ? 1.5 * (1 - cae * cae) : 0); }
+        if (u >= 1 && !l.cayo) { l.cayo = true; if (loseta) loseta(); }
+        if (te < de + 1.2) faltan++;
+      });
+      if (faltan) return;
+      n.giros = null; dorsos.quitar();
+      for (const l of lista) { voltear(l.c, l.x, l.z, 0); retirar(l.vieja.c, n.e); }
+    };
+  }
+  // La portada se da vuelta en ola: cada hexágono de mar cae y deja ver el tuyo, y cada casilla da una vuelta entera y vuelve siendo la propia.
+  async function preparar(n) {
+    // Primero queda todo compilado y subido: mientras tanto la portada sigue viva encima.
+    mirar(0, n);
+    await Promise.race([r.compileAsync(n.e, cam).catch(() => {}), new Promise(f => setTimeout(f, 2500))]);
+    if (!vivo) return;
+    calidad.sombras(r); r.render(n.e, cam);
+    const casa = llegada.partir(); if (!casa) return;
+    const ola = crearOla(casa, FORMA), dorsos = crearDorsos();
+    const lista = n.losetas.map((l, i) => {
+      const v = ola.pintar(casa.casillas[i]); ola.g.add(v);
+      return { ...l, v, y: v.position.y, de: 0.1 + ola.demora(l.x, l.z), fy: l.f && l.f.position.y, dorso: [v, l.c].map(o => dorsos.poner(o, l.x - ola.ox, l.z - ola.oz)), cayo: false };
+    });
+    n.e.add(ola.g); adelante(ola.g, true); for (const l of lista) { adelante(l.c, true); if (l.f) adelante(l.f, true); }
+    const ultima = Math.max(...lista.map(l => l.de)) + 0.95, fin = Math.max(ola.dura + 0.1, ultima + 0.9);
+    let te = 0;
+    const paso = () => {
+      ola.poner(te - 0.1);
+      for (const l of lista) {
+        const u = entre(te, l.de, 0.95), a = Math.PI * 2 * (u * u * (3 - 2 * u)), propia = u >= 0.5;
+        l.v.visible = !propia; l.c.visible = propia;
+        voltear(propia ? l.c : l.v, l.x, l.z, a, Math.sin(u * Math.PI) * 1.15 + (propia ? 0 : l.y), ola.ox, ola.oz);
+        l.cosa.scale.set(1, Math.max(0.001, salta(entre(te, l.de + 0.55, 0.6))), 1);
+        if (l.f) { const c = entre(te, l.de + 0.8, 0.3); l.f.visible = c > 0; l.f.position.y = l.fy + 1.5 * (1 - c * c); }
+        if (u >= 1 && !l.cayo) { l.cayo = true; if (loseta) loseta(); }
+      }
+      const g = entre(te, ultima + 0.1, 0.5), k = entre(te, ultima + 0.3, 0.5);
+      adelante(n.gente, true); n.gente.visible = g > 0; n.gente.position.y = 1.6 * (1 - salta(g));
+      if (n.dados) { adelante(n.dados, true); n.dados.visible = k > 0; n.dados.position.y = 1.8 * (1 - salta(k)); }
+    };
+    n.entrada = { pose: casa.pose, cuanto: () => te, cuadro(dt) {
+      te += dt; paso();
+      if (te < fin) return;
+      dorsos.quitar(); n.entrada = null; ola.quitar();
+      for (const l of lista) { voltear(l.c, l.x, l.z, 0); adelante(l.c, false); if (l.f) adelante(l.f, false); l.v.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); }); }
+      adelante(n.gente, false); if (n.dados) adelante(n.dados, false);
+    } };
+    // El primer cuadro es igual a la portada: ahí se hace el cambio.
+    n.entrada.cuadro(0); mirar(0, n); r.render(n.e, cam);
   }
   // Lo que está pasando con el pueblo que aparece: lo mínimo del mundo del juego que pide la aparición.
   function crearObra() {
@@ -89,6 +179,7 @@ export function crearMesa(lienzo, marco, copia, alNacer) {
   // nace: el pueblo propio llega con la aparición de su imperio y la cámara se acerca a verlo.
   function sentar(gente, nace = false) {
     if (!m) return;
+    m.sentados = JSON.stringify(gente);
     if (obra) { if (obra.de === m) { soltar(obra.piezas); obra.piezas.removeFromParent(); } obra = null; } cerca = 0;
     soltar(m.gente); m.gente.removeFromParent(); m.gente = new THREE.Group(); m.e.add(m.gente);
     const yo = Math.max(0, gente.findIndex(g => g.yo));
@@ -110,6 +201,7 @@ export function crearMesa(lienzo, marco, copia, alNacer) {
   // Los dos dados flotan sobre el mar, adelante a la derecha: uno muestra su figura y el otro gira.
   function tirar(id) {
     if (!m) return;
+    m.dado = id;
     if (m.dados) { soltar(m.dados); m.dados.removeFromParent(); }
     const g = m.dados = new THREE.Group(); m.rodar = []; m.e.add(g);
     [[3.35, 3.75, 0.72], [4.5, 2.75, 0.6]].forEach(([x, z, k], i) => {
@@ -121,18 +213,21 @@ export function crearMesa(lienzo, marco, copia, alNacer) {
       });
     });
   }
-  function mirar(dt) {
+  function mirar(dt, m0 = m) {
+    const m = m0;
     const w = lienzo.clientWidth, h = lienzo.clientHeight; if (!w || !h) return false;
     if (w !== W || h !== H) { W = w; H = h; r.setSize(w, h, false); }
-    const b = marco(), q = lienzo.getBoundingClientRect(), tg = Math.tan(FOV * Math.PI / 360), al = m.alto;
+    const b = marco(), q = lienzo.getBoundingClientRect(), tg = Math.tan(FOV * Math.PI / 360), alto = m.alto;
     if (b && b.width > 40 && b.height > 40) {
-      const f = { x: b.left - q.left + b.width / 2, y: b.top - q.top + b.height / 2, d: Math.max(ISLA * h / (b.width * tg), ISLA * (Math.sin(al) + 0.12) * h / (b.height * tg)) + 1.2 };
+      const f = { x: b.left - q.left + b.width / 2, y: b.top - q.top + b.height / 2, d: Math.max(ISLA * h / (b.width * tg), ISLA * (Math.sin(alto) + 0.12) * h / (b.height * tg)) + 1.2 };
       if (!encuadre) encuadre = f; else { const k = 1 - Math.exp(-dt * 6); for (const x in f) encuadre[x] += (f[x] - encuadre[x]) * k; }
     }
-    const { x, y, d } = encuadre || { x: w / 2, y: h / 2, d: 20 }, g = calmo.matches ? 0 : Math.sin(t * 0.16) * 0.22, k = Math.max(1, d / 17);
+    // Al llegar de la portada se mira desde donde miraba ella, y durante la ola la vista se acomoda de una sola vez.
+    const en = encuadre || { x: w / 2, y: h / 2, d: 20 }, q0 = m.entrada ? entre(m.entrada.cuanto(), 0.15, 2.3) : 1, s = q0 * q0 * (3 - 2 * q0), va = (a, b) => a + (b - a) * s, p0 = m.entrada ? m.entrada.pose : { x: 0, y: 0, d: 0, alto: 0, a: 0, mira: 0, fov: FOV };
+    const x = va(p0.x, en.x), y = va(p0.y, en.y), d = va(p0.d, en.d), al = va(p0.alto, m.alto), g = va(p0.a, calmo.matches ? 0 : Math.sin(t * 0.16) * 0.22), k = Math.max(1, d / 17);
     cerca = Math.max(0, cerca - dt); foco += ((cerca ? 1 : 0) - foco) * (1 - Math.exp(-dt * 3.2));
-    const [px, pz] = ESQUINAS[ORDEN[0]].p, l = d * (1 - 0.66 * foco), cx = px * foco, cy = 0.35 * foco, cz = pz * foco;
-    cam.aspect = w / h; cam.position.set(cx + Math.sin(g) * Math.cos(al) * l, cy + Math.sin(al) * l, cz + Math.cos(g) * Math.cos(al) * l); cam.lookAt(cx, cy, cz);
+    const [px, pz] = ESQUINAS[ORDEN[0]].p, l = d * (1 - 0.66 * foco), cx = px * foco, cy = 0.35 * foco + va(p0.mira, 0), cz = pz * foco;
+    cam.fov = va(p0.fov, FOV); cam.aspect = w / h; cam.position.set(cx + Math.sin(g) * Math.cos(al) * l, cy + Math.sin(al) * l, cz + Math.cos(g) * Math.cos(al) * l); cam.lookAt(cx, cy, cz);
     cam.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
     m.e.fog.near = m.niebla[0] * k; m.e.fog.far = m.niebla[1] * k; if (m.otro) m.otro.alcance(m.e.fog.near, m.e.fog.far);
     return true;
@@ -145,25 +240,44 @@ export function crearMesa(lienzo, marco, copia, alNacer) {
   }
   function andar(ms) {
     if (!vivo) return; cuadro = requestAnimationFrame(andar); if (m) calidad.medir(ms);
-    if (!m || document.hidden || ms - antes < 30) return;
+    if (!m || m.quieta || document.hidden || ms - antes < (m.entrada || m.giros ? 0 : 30)) return;
     const dt = Math.min(0.1, (ms - antes) / 1000); antes = ms; if (!calmo.matches) t += dt;
-    if (!mirar(dt)) return;
+    if (m.entrada) m.entrada.cuadro(Math.min(dt, 0.05)); if (m.giros) m.giros(Math.min(dt, 0.05)); if (!mirar(dt)) return;
     if (obra) obra.cuadro(dt);
     for (const f of m.v) f(t, dt); if (m.rodar) for (const f of m.rodar) f(t);
     calidad.sombras(r); r.render(m.e, cam); lienzo.classList.add('listo');
   }
   cuadro = requestAnimationFrame(andar);
   return {
+    // Una foto de la isla como se ve ahora, para despedirla cuando arranca la partida.
+    foto() { if (!m || !W || m.quieta || m.entrada) return null; r.render(m.e, cam); const f = document.createElement('canvas'); f.width = lienzo.width; f.height = lienzo.height; f.getContext('2d').drawImage(lienzo, 0, 0); return f; },
     // gente: [{ civ, tinte, yo }]. estrena: si cambió el imperio de quien está solo en su isla, su pueblo aparece de nuevo.
     poner(skins, gente, estrena) {
-      const k = JSON.stringify(['mar', 'ficha', 'bandidos', ...Object.keys(TERRENOS)].map(x => (skinDe(skins, x) || {}).id || 0)), g = JSON.stringify(gente), nuevo = (skinDe(skins, 'dado') || {}).id || '', cambia = nuevo !== dado; dado = nuevo;
+      const k = JSON.stringify(elegidas(skins)), g = JSON.stringify(gente), nuevo = (skinDe(skins, 'dado') || {}).id || '', cambia = nuevo !== dado; dado = nuevo;
       if (k === clave) { if (cambia) tirar(dado); if (g !== quienes) { const era = quienes ? JSON.parse(quienes) : []; quienes = g; sentar(gente, !!m && estrena && era.length === 1 && gente.length === 1 && era[0].civ !== gente[0].civ); } return; }
       clave = k; quienes = g; const mio = ++pide; clearTimeout(espera);
       espera = setTimeout(async () => {
+        const sigue = () => vivo && mio === pide;
+        // Lo que está girando termina antes de empezar otra cosa.
+        while (m && (m.quieta || m.entrada || m.giros)) { await new Promise(f => setTimeout(f, 60)); if (!sigue()) return; }
+        if (m && !calmo.matches && m.sentados === quienes) {
+          const van = elegidas(skins), otras = Object.keys(van).filter(x => van[x] !== m.ids[x]);
+          if (!otras.some(x => x === 'mar' || x === 'ficha')) {
+            const cuales = TERR.map((_, i) => i).filter(i => otras.includes(TERR[i]) || (i === AMENAZA && otras.includes('bandidos')));
+            if (cuales.length) await girar(skins, cuales, sigue); else m.ids = van;
+            if (sigue() && m.dado !== dado) tirar(dado);
+            return;
+          }
+        }
         const n = await armar(skins, () => vivo && mio === pide); if (!n) return;
         if (!vivo || mio !== pide) return n.quitar();
-        if (m) { fundir(); m.quitar(); } m = n; sentar(JSON.parse(quienes)); tirar(dado);
-      }, m ? 180 : 0);
+        const entra = llegada && !m && !calmo.matches; if (m) { fundir(); m.quitar(); }
+        m = n;
+        n.quieta = entra; sentar(JSON.parse(quienes)); tirar(dado);
+        if (!entra) return;
+        try { await preparar(n); } catch (err) { console.error(err); }
+        n.quieta = false; antes = performance.now(); if (vivo) lienzo.classList.add('listo'); llegada.lista();
+      }, m ? 60 : 0);
     },
     soltar() { vivo = false; pide++; clearTimeout(espera); cancelAnimationFrame(cuadro); dejar(); if (m) m.quitar(); r.dispose(); r.forceContextLoss(); },
   };

@@ -807,11 +807,12 @@ export const FUTUROS = {
 
 export function crearFuturo(v, rnd = Math.random, zonas = [], caidos = null) {
   const g = new THREE.Group();
-  v.crear(g, rnd);
+  v.crear(g, rnd, zonas);
   const entera = FUTUROS.desierto.includes(v);
   if (!entera) despejar(g, zonas, caidos);
   aligerar(g);
-  if (entera) correrEntero(g, zonas);
+  // Las fijas ocupan la casilla entera y ya saben esquivar lo construido: ni se corren ni se achican.
+  if (entera && !v.fijo) correrEntero(g, zonas);
   // Lo muy chico no proyecta sombra: no se nota y alivia bastante el dibujo.
   g.traverse(o => {
     if (!o.isMesh) return;

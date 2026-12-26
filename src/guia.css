@@ -8,7 +8,7 @@
 .guiapuntos { display: flex; gap: 6px; } .guiapuntos i { width: 15px; height: 17px; clip-path: var(--hex); background: rgba(245, 235, 211, 0.28); } .guiapuntos .hecho { background: var(--oro); } .guiapuntos .on { background: var(--papel); transform: scale(1.25); }
 .guiapanel h2 { margin: 6px 0 8px; font: 700 34px/1 var(--titulo); color: var(--oro); letter-spacing: 0; }
 .guiapanel p { margin: 0; max-width: 60ch; } .guiapanel .nota { margin-top: 8px; font-size: 16px; color: #dccfb2; }
-.guiapanel footer { display: flex; justify-content: flex-end; margin-top: 12px; }
+.guiapanel footer { display: flex; justify-content: flex-end; align-items: center; gap: 18px; margin-top: 12px; }
 .guiapanel :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 .gestosguia { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .gestosguia li { position: relative; display: grid; justify-items: start; gap: 6px; padding: 10px 12px; background: rgba(245, 235, 211, 0.09); font-size: 16px; line-height: 1.25; transition: background 0.2s; }
@@ -16,6 +16,18 @@
 .gestosguia .listo { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; color: #9fe0a8; opacity: 0; transform: scale(0.3); transition: 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.5); }
 .gestosguia .hecho { background: rgba(78, 160, 92, 0.3); } .gestosguia .hecho .listo { opacity: 1; transform: none; }
 #ui.en-guia #ayudaboton, #ui.en-inicio #ayudaboton, #ui.cine #ayudaboton, #ui.paseo #ayudaboton { display: none; }
+
+/* Los botones de la partida, uno por uno: todo a oscuras menos el que se explica. Lo de atrás no responde. */
+#guia.gira { inset: 0; z-index: 70; display: block; padding: 0; pointer-events: auto !important; cursor: help; overflow: hidden; }
+#guia .foco { position: absolute; box-sizing: border-box; border: 3px solid var(--oro); border-radius: 12px; box-shadow: 0 0 0 200vmax rgba(9, 6, 3, 0.68), 0 0 22px 4px rgba(246, 205, 110, 0.55); transition: left 0.28s, top 0.28s, width 0.28s, height 0.28s; animation: focolate 1.5s ease-in-out infinite; }
+@keyframes focolate { 50% { border-color: #fff3cf; } }
+.globo { position: absolute; left: 0; top: 0; box-sizing: border-box; width: min(340px, calc(100vw - 20px)); padding: 14px 18px 12px; background: var(--papel); color: #2c1d0d; font: 400 18px/1.35 var(--texto); border-radius: 6px; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55); cursor: default; }
+.globo .pico { position: absolute; width: 18px; height: 18px; background: var(--papel); transform: rotate(45deg); }
+.globo > :not(.pico) { position: relative; } .globo h2 { margin: 0 0 4px; font: 700 27px/1.05 var(--titulo); color: #8a2a18; letter-spacing: 0; } .globo p { margin: 0; } .globo .nota { margin-top: 6px; font-size: 16px; color: #5d472c; }
+.globo footer { display: flex; align-items: center; gap: 10px; margin-top: 10px; } .globo footer span { margin-right: auto; font-size: 16px; color: #5d472c; } .globo button { min-height: 44px; font: 700 17px/1.2 var(--texto); } .globo .enlace { padding: 0 8px; color: #6d2415; }
+.globo :focus-visible { outline: 3px solid #8a2a18; outline-offset: 2px; }
+#ui.en-guia #avisito { display: none; }
+#ui.en-gira :is(#avisito, #turno, #onda, #pistacursor, #memo, #lateral) { display: none !important; }
 
 /* La ayuda va en fila con la tuerca y el sonido. */
 #ayudaboton { position: fixed; right: 116px; top: 10px; z-index: 20; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 1px solid #8a7446; background: rgba(28, 22, 14, 0.88); color: #f6d98a; font: 700 25px/1 var(--titulo); display: grid; place-items: center; }
@@ -42,6 +54,6 @@
   #ayudaboton { right: calc(6px + env(safe-area-inset-right)); top: calc(106px + env(safe-area-inset-top)); }
   .fichasayuda { grid-template-columns: 1fr; gap: 14px; } .bienvenida footer > * { flex: 1 1 auto; }
 }
-@media (max-height: 520px) { .guiapanel { padding: 6px 18px 10px; width: min(720px, 100%); } .guiapanel h2 { font-size: 24px; margin: 0 0 4px; } .gestosguia { grid-template-columns: repeat(3, 1fr); } .gestosguia li { grid-template-columns: 30px 1fr; padding: 5px 8px; font-size: 14px; } .gestosguia li > svg { width: 28px; height: 28px; } .gestosguia .listo { top: 2px; right: 2px; margin: 0; width: 20px; height: 20px; } .guiapanel footer { margin-top: 6px; } .guiapanel .nota { display: none; } #ayudaboton { right: calc(6px + env(safe-area-inset-right)); top: calc(106px + env(safe-area-inset-top)); } }
+@media (max-height: 520px) { .globo { padding: 9px 14px 8px; font-size: 16px; } .globo h2 { font-size: 23px; } .globo footer { margin-top: 5px; } .globo .nota { display: none; } .guiapanel { padding: 6px 18px 10px; width: min(720px, 100%); } .guiapanel h2 { font-size: 24px; margin: 0 0 4px; } .gestosguia { grid-template-columns: repeat(3, 1fr); } .gestosguia li { grid-template-columns: 30px 1fr; padding: 5px 8px; font-size: 14px; } .gestosguia li > svg { width: 28px; height: 28px; } .gestosguia .listo { top: 2px; right: 2px; margin: 0; width: 20px; height: 20px; } .guiapanel footer { margin-top: 6px; } .guiapanel .nota { display: none; } #ayudaboton { right: calc(6px + env(safe-area-inset-right)); top: calc(106px + env(safe-area-inset-top)); } }
 body:has(.velo) #pistacursor { display: none; }
-@media (prefers-reduced-motion: reduce) { .guiapanel { animation: none; } .gestosguia .listo, #pistacursor { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .guiapanel { animation: none; } #guia .foco { animation: none; transition: none; } .gestosguia .listo, #pistacursor { transition: none; } }

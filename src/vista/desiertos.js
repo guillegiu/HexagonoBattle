@@ -28,74 +28,68 @@ function palmera(g, x, z, h, giro) {
   return c;
 }
 
-// Pared del remolino: brazos en espiral que se oscurecen hasta el negro del fondo. v = 0 es el fondo y v = 1 el borde.
-function texturaRemolino() {
-  const L = 512, c = document.createElement('canvas');
-  c.width = c.height = L;
-  const x = c.getContext('2d');
-  const f = x.createLinearGradient(0, L, 0, 0);
-  for (const [k, col] of [[0, '#000000'], [0.3, '#050308'], [0.55, '#150d22'], [0.8, '#3a2844'], [0.93, '#7d6350'], [1, '#c9ad74']]) f.addColorStop(k, col);
-  x.fillStyle = f;
-  x.fillRect(0, 0, L, L);
-  x.lineCap = 'round';
-  for (let b = 0; b < 26; b++) {
-    const claro = b % 3 === 0, u0 = (b / 26) * L;
-    for (let i = 0; i < 40; i++) {
-      const k = i / 40, y = k * L, a = (claro ? 0.75 : 0.6) * (1 - k) ** 1.2;
-      x.strokeStyle = claro ? `rgba(${190 - k * 60}, ${150 - k * 90}, ${150 + k * 90}, ${a})` : `rgba(6, 2, 12, ${a})`;
-      x.lineWidth = (claro ? 4 : 13) * (1 - k * 0.6);
-      const p = q => ((u0 + q * q * L * 0.55 + q * L * 0.25) % L + L) % L, x0 = p(k), x1 = p(k + 1 / 40);
-      if (Math.abs(x1 - x0) < L / 2) { x.beginPath(); x.moveTo(x0, y); x.lineTo(x1, y + L / 40); x.stroke(); }
-    }
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = THREE.RepeatWrapping;
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
+// El hexágono entero es el agujero: la pintura calcula, punto por punto, dónde caería la mirada en un pozo de seis lados que se hunde de verdad.
+// Donde hay un poblado o un camino queda un pedazo de suelo firme. uZonas: x, z y radio de cada uno.
+const LADO = 0.965, APOTEMA = LADO * 0.866, MAX_ZONAS = 14;
+function pozo(zonas) {
+  const u = { uT: { value: 0 }, uZonas: { value: Array.from({ length: MAX_ZONAS }, (_, i) => (zonas[i] ? new THREE.Vector3(zonas[i].x, zonas[i].z, zonas[i].r) : new THREE.Vector3(9, 9, 0.01))) } };
+  const m = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPozo, vMira;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPozo = position; vMira = position - (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vPozo, vMira; uniform float uT; uniform vec3 uZonas[${MAX_ZONAS}];
+      float hp(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float np(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hp(i), hp(i + vec2(1.0, 0.0)), f.x), mix(hp(i + vec2(0.0, 1.0)), hp(i + vec2(1.0, 1.0)), f.x), f.y); }
+      float fp(vec2 p){ return np(p) * 0.55 + np(p * 2.1 + 7.0) * 0.3 + np(p * 4.3 + 19.0) * 0.15; }
+      vec2 giro(vec2 p, float a){ float c = cos(a), s = sin(a); return vec2(p.x * c - p.y * s, p.x * s + p.y * c); }
+      // 1 en el borde del hexágono, 0 en el centro. Cerca del centro los seis lados se vuelven redondos.
+      float borde(vec2 p){ vec2 q = abs(p); float h = max(q.x, q.x * 0.5 + q.y * 0.866) / ${APOTEMA.toFixed(4)}; return mix(length(p) / ${(APOTEMA * 1.06).toFixed(4)}, h, smoothstep(0.3, 0.85, h)); }
+      float firme(vec2 p){ float k = 1.0, w = (np(p * 13.0) - 0.5) * 0.05; for (int i = 0; i < ${MAX_ZONAS}; i++) k = min(k, smoothstep(uZonas[i].z * 0.86, uZonas[i].z * 1.02, distance(p, uZonas[i].xy) + w)); return k; }
+      float hondura(vec2 p){ float b = borde(p); return -(0.13 * (1.0 - smoothstep(0.945, 0.985, b + (np(p * 17.0) - 0.5) * 0.03)) + 1.75 * pow(max(0.0, 1.0 - b), 2.3)) * firme(p); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 mira = normalize(vMira); mira /= max(0.12, -mira.y); vec2 q = vPozo.xz; float a = 0.0, b = 0.0;
+        for (int i = 1; i <= 30; i++) { float k = float(i) / 30.0; b = 1.9 * k * k; if (-b < hondura(vPozo.xz + mira.xz * b)) break; a = b; }
+        for (int i = 0; i < 5; i++) { float c = (a + b) * 0.5; if (-c < hondura(vPozo.xz + mira.xz * c)) b = c; else a = c; }
+        q += mira.xz * b;
+        float r = borde(q), lr = log(length(q) + 0.03), f = fp(giro(q, uT * 0.8 + 2.7 * lr) * 5.0), l = fp(giro(q, uT * 0.8 + 2.7 * lr) * 13.0 + 5.0), t = fp(q * 15.0);
+        // Afuera arena que se desliza, después violeta y brasa, y adentro nada.
+        vec3 c = mix(vec3(0.03, 0.012, 0.06), vec3(0.3, 0.09, 0.42), smoothstep(0.42, 0.78, f)); c = mix(c, vec3(0.8, 0.52, 0.32), smoothstep(0.62, 0.97, r) * smoothstep(0.4, 0.75, f) * 0.7);
+        c = mix(c, vec3(1.0, 0.5, 0.16), smoothstep(0.68, 0.36, r) * smoothstep(0.5, 0.78, f) * 0.85); c += vec3(1.0, 0.8, 0.5) * pow(l, 4.0) * 1.3 * smoothstep(0.75, 0.36, r);
+        c += vec3(1.0, 0.86, 0.6) * (exp(-pow((r - 0.315) * 42.0, 2.0)) * 0.9 + exp(-max(0.0, r - 0.315) * 16.0) * 0.14); c *= smoothstep(0.28, 0.31, r);
+        // La pared del borde y el suelo firme son de arena.
+        float suelo = max(1.0 - firme(q), smoothstep(0.955, 0.985, r + (np(q * 17.0) - 0.5) * 0.03)), pared = smoothstep(0.02, 0.05, b) * (1.0 - smoothstep(0.1, 0.17, b)) * smoothstep(0.88, 0.95, r);
+        c = mix(c, vec3(0.44, 0.31, 0.2) * (0.7 + 0.5 * t), max(pared, suelo * smoothstep(0.0, 0.04, b))); c = mix(c, vec3(0.86, 0.74, 0.5) * (0.86 + 0.24 * t), suelo * smoothstep(0.03, 0.005, b));
+        diffuseColor.rgb = c;`);
+  };
+  m.customProgramCacheKey = () => 'pozo';
+  return { m, u };
 }
-
-// Un tornado oscuro hundido en el piso: el borde de arena se levanta y todo gira hacia el fondo negro.
-function agujeroNegro(g, rnd) {
-  const arena = M(0xd9c08a), roca = M(0x8d7350);
-  const perfil = u => 0.006 + 0.125 * Math.pow(u, 1.7);
-  const R = 0.61;
-  torno(g, [[0.8, 0], [0.74, 0.03], [0.68, 0.095], [0.635, 0.132], [R, 0.131]], arena, 40);
-  const pts = Array.from({ length: 15 }, (_, i) => { const u = 1 - i / 14; return [Math.max(0.0005, R * u), perfil(u)]; });
-  const pared = grupo(g);
-  const geo = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 48);
-  // v sigue el radio: así los brazos se aprietan al llegar al centro.
-  const uv = geo.attributes.uv, po = geo.attributes.position;
-  for (let i = 0; i < uv.count; i++) uv.setY(i, Math.hypot(po.getX(i), po.getZ(i)) / R);
-  const mp = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: texturaRemolino() }));
-  pared.add(mp);
-  const fondo = cil(g, 0.13, 0.13, 0.004, 28, new THREE.MeshBasicMaterial({ color: 0x000000 }), 0, 0.014, 0); fondo.castShadow = false;
-  // Jirones oscuros que corren por encima del embudo, más rápido cuanto más adentro.
-  const jirones = [0.52, 0.4, 0.28].map((r, i) => {
-    const q = grupo(g, 0, perfil(r / R) + 0.022, 0), m = new THREE.MeshBasicMaterial({ color: [0x1a1024, 0x3a2452, 0x0a0610][i], transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide });
-    for (let k = 0; k < 3; k++) { const a = new THREE.Mesh(new THREE.RingGeometry(r * 0.93, r, 22, 1, k * 2.09, 1.25).rotateX(-Math.PI / 2), m); q.add(a); }
-    return { q, v: 1.4 + i * 1.1 };
-  });
-  // Grietas que llegan desde las puntas y pedazos de borde ya sueltos.
-  for (let i = 0; i < 12; i++) { const a = i * 0.5236 + rnd() * 0.25, r = 0.84 + rnd() * 0.05, b = a + (rnd() - 0.5) * 0.12; palo(g, [Math.cos(a) * 0.72, 0.045, Math.sin(a) * 0.72], [Math.cos(b) * r, 0.003, Math.sin(b) * r], 0.013, 0.002, M(0x2a1c30)); }
-  for (let i = 0; i < 11; i++) { const a = rnd() * TAU, p = bola(g, 0.022 + rnd() * 0.024, roca, Math.cos(a) * 0.7, 0.075, Math.sin(a) * 0.7, 0); p.rotation.set(rnd() * 3, rnd() * 3, 0); }
-  // Lo que se traga: rocas, un cactus, un cráneo, un carro roto y polvo.
-  const cosas = [];
-  const cae = (armar, vel, e = 1) => { const q = grupo(g); armar(q); cosas.push({ q, vel, e, u: rnd(), a: rnd() * TAU }); };
+function agujeroNegro(g, rnd, zonas = []) {
+  const arena = M(0xd9c08a), roca = M(0x8d7350), { m, u } = pozo(zonas), aire = (x, z, q = 0) => zonas.every(w => Math.hypot(x - w.x, z - w.z) > w.r + q);
+  const tapa = new THREE.Mesh(new THREE.CircleGeometry(LADO, 6, Math.PI / 6).rotateX(-Math.PI / 2), m); tapa.position.y = 0.006; tapa.receiveShadow = false; g.add(tapa);
+  // Lajas del borde que ya se están soltando.
+  for (let i = 0; i < 30; i++) {
+    const l = Math.floor(i / 5) * TAU / 6, k = ((i % 5) + 0.5 + (rnd() - 0.5) * 0.5) / 5 - 0.5, x = Math.cos(l) * APOTEMA * 0.965 - Math.sin(l) * k * LADO * 0.94, z = Math.sin(l) * APOTEMA * 0.965 + Math.cos(l) * k * LADO * 0.94; if (!aire(x, z, 0.03)) continue;
+    const p = caja(g, 0.035 + rnd() * 0.03, 0.018 + rnd() * 0.016, 0.07 + rnd() * 0.07, i % 3 ? arena : roca, x, 0.004, z); p.rotation.set((rnd() - 0.5) * 0.3, -l + (rnd() - 0.5) * 0.4, (rnd() - 0.5) * 0.35);
+  }
+  // Lo que se traga: rocas, un cactus, un cráneo, un carro roto y polvo. Con poblados cerca, arranca más adentro.
+  const cosas = [], R = zonas.length ? 0.56 : 0.72;
+  const cae = (armar, vel) => { const q = grupo(g); armar(q); cosas.push({ q, vel, u: rnd(), a: rnd() * TAU }); };
   for (let i = 0; i < 9; i++) cae(q => bola(q, 0.02 + rnd() * 0.02, i % 2 ? roca : M(0x5a4668), 0, 0, 0, 0), 0.13 + rnd() * 0.05);
   cae(q => { const v = M(0x4f8a4a); cil(q, 0.018, 0.02, 0.12, 7, v, 0, -0.06, 0); for (const k of [-1, 1]) { palo(q, [0, 0, 0], [k * 0.04, 0.005, 0], 0.01, 0.01, v); palo(q, [k * 0.04, 0.005, 0], [k * 0.042, 0.045, 0], 0.01, 0.007, v); } }, 0.1);
   cae(q => { const h = M(0xefe6cf); bola(q, 0.038, h, 0, 0, 0, 1); caja(q, 0.036, 0.022, 0.032, h, 0, -0.034, 0.012); for (const k of [-0.014, 0.014]) bola(q, 0.01, M(0x140c10), k, 0.002, 0.031, 0); }, 0.095);
-  cae(q => { const m = M(0x7a5434); caja(q, 0.12, 0.01, 0.065, m, 0, 0, 0); for (const k of [-0.035, 0.035]) { caja(q, 0.12, 0.028, 0.007, m, 0, 0.004, k); poner(q, new THREE.TorusGeometry(0.03, 0.006, 5, 12), M(0x4a3020), 0.03, 0, k * 1.25); } }, 0.085);
-  const polvo = Array.from({ length: 26 }, (_, i) => ({ q: bola(g, 0.007 + rnd() * 0.007, i % 3 ? arena : M(0x9a6ad0, { emissive: 0x7a3ad0, emissiveIntensity: 0.7 }), 0, 0, 0, 0), vel: 0.2 + rnd() * 0.14, e: 1, u: rnd(), a: rnd() * TAU, polvo: true }));
+  cae(q => { const h = M(0x7a5434); caja(q, 0.12, 0.01, 0.065, h, 0, 0, 0); for (const k of [-0.035, 0.035]) { caja(q, 0.12, 0.028, 0.007, h, 0, 0.004, k); poner(q, new THREE.TorusGeometry(0.03, 0.006, 5, 12), M(0x4a3020), 0.03, 0, k * 1.25); } }, 0.085);
+  const polvo = Array.from({ length: 26 }, (_, i) => ({ q: bola(g, 0.006 + rnd() * 0.006, i % 3 ? arena : M(0xffb060, { emissive: 0xff8a30, emissiveIntensity: 0.8 }), 0, 0, 0, 0), vel: 0.2 + rnd() * 0.14, u: rnd(), a: rnd() * TAU, polvo: true }));
+  for (const c of [...cosas, ...polvo]) c.q.traverse(o => { o.castShadow = false; });
   g.userData.animar = t => {
-    pared.rotation.y = t * 1.5;
-    for (const { q, v } of jirones) q.rotation.y = t * v;
+    u.uT.value = t;
     for (const c of [...cosas, ...polvo]) {
-      // Gira cada vez más rápido y más cerca, hasta desaparecer en el fondo.
-      const u = (t * c.vel + c.u) % 1, r = 0.66 * Math.pow(1 - u, 0.8), a = c.a - t * 0.5 - u * u * 11;
-      c.q.position.set(Math.cos(a) * r, perfil(Math.min(1, r / R)) + (c.polvo ? 0.03 + 0.07 * (1 - u) : 0.035), Math.sin(a) * r);
-      c.q.rotation.set(t * 1.7 + c.a, -a, t * 1.1);
-      c.q.scale.setScalar(Math.max(0.001, c.e * Math.min(1, u * 10) * Math.min(1, (1 - u) * 1.8)));
+      // Gira cada vez más rápido, más cerca y más chico, hasta perderse en el fondo.
+      const v = (t * c.vel + c.u) % 1, r = R * Math.pow(1 - v, 0.8), a = c.a + t * 0.4 + v * v * 10;
+      c.q.position.set(Math.cos(a) * r, 0.035 + 0.07 * (1 - v), Math.sin(a) * r);
+      c.q.rotation.set(t * 1.7 + c.a, a, t * 1.1);
+      c.q.scale.setScalar(Math.max(0.001, Math.min(1, v * 10) * Math.min(1, (1 - v) * 1.25)));
     }
   };
 }
@@ -252,7 +246,7 @@ function gusanoArena(g, rnd) {
 }
 
 export const DESIERTOS = [
-  { id: 'agujero', nombre: 'Agujero negro', nota: 'Un remolino oscuro hundido en el piso, que succiona rocas, cactus y todo lo que se acerca.', color: 0xd9c08a, crear: agujeroNegro },
+  { id: 'agujero', nombre: 'Agujero negro', nota: 'El hexágono entero es el agujero: un pozo de seis lados que se hunde hasta el negro y succiona rocas, cactus y todo lo que se acerca.', color: 0xd9c08a, fijo: true, crear: agujeroNegro },
   { id: 'movedizas', nombre: 'Arenas movedizas', nota: 'Un remolino de arena que hunde una carreta, un cofre y a alguien que pide ayuda.', color: 0xdcc17e, crear: arenasMovedizas },
   { id: 'oasis', nombre: 'Oasis', nota: 'Una charca entre las dunas, con palmeras, camellos que toman agua y una carpa a rayas.', color: 0xe8d49a, crear: oasis },
   { id: 'ovni', nombre: 'Plato volador', nota: 'Una nave estrellada en su cráter y tres marcianos pidiendo rescate.', color: 0xd8bc80, crear: platoVolador },

@@ -296,7 +296,8 @@ export function crearUI(h) {
   }
   const colaLogros = [];
   // La lámina de un logro perdido arde y se deshace. quien: a manos de quién pasó, o null si quedó vacante.
-  const comoVos = j => (j.id === YO ? 'Vos' : j.nombre);
+  // En la partida, el nombre del jugador, igual que en su tarjeta. Las muestras de Assets no tienen jugadores: ahí va el imperio.
+  const comoVos = (j, est = e) => (j.id === YO ? 'Vos' : e && est === e ? quienEs(j) : j.nombre);
   // La carta de un logro conseguido.
   function tarjetaLogro(est, k, quien, previo) {
     // Si el logro ya era de otro, se muestra el relevo: quién lo pierde y quién se lo queda.
@@ -306,13 +307,13 @@ export function crearUI(h) {
       <i class="rayos"></i>
       <div class="placa">
         <div class="cuadro">${foto(`/bonos/${k}-${quien.civ}.jpeg`, 'lam')}<i class="brillo"></i>
-          <div class="titulo"><small>${cambia ? 'Cambia de manos' : 'Logro conseguido'}</small><h2>${BONOS[k].nombre}</h2><b>${cuanto}</b></div>
+          <div class="titulo"><small>${BONOS[k].masc ? 'Lo' : 'La'} ${quien.id === YO ? 'ganaste vos' : `ganó ${comoVos(quien, est)}`}</small><h2>${BONOS[k].nombre}</h2><b>${cuanto}</b></div>
         </div>
         <div class="sello"><strong>+2</strong><span>puntos</span></div>
       </div>
       <div class="relevo">
-        ${cambia ? `<span class="deja" style="--c:${colorDe(previo)}">${cara(previo, 'cara')}<b>${comoVos(previo)}</b><em>−2</em></span><svg viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h23M18 3l8 8-8 8"/></svg>` : ''}
-        <span class="toma">${cara(quien, 'cara')}<b>${comoVos(quien)}</b></span>
+        ${cambia ? `<span class="deja" style="--c:${colorDe(previo)}">${cara(previo, 'cara')}<b>${comoVos(previo, est)}</b><em>−2</em></span><svg viewBox="0 0 30 22" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11h23M18 3l8 8-8 8"/></svg>` : ''}
+        <span class="toma">${cara(quien, 'cara')}<b>${comoVos(quien, est)}</b></span>
       </div>
       <i class="fogonazo"></i>
     </div>`;
@@ -328,9 +329,9 @@ export function crearUI(h) {
     document.body.append(el);
     setTimeout(() => el.remove(), 2500);
   }
-  function perder(el, k, civ, quien) {
+  function perder(el, k, civ, quien, est = e) {
     const b = BONOS[k];
-    el.innerHTML = `<div class="quema" role="status"><canvas width="640" height="560"></canvas><h2>Perdiste ${b.masc ? 'el' : 'la'} ${b.nombre}</h2><p>${quien ? `${cara(quien, 'cara chica')}Ahora es de ${quien.nombre}` : 'Por ahora no es de nadie'}</p></div>`;
+    el.innerHTML = `<div class="quema" role="status"><canvas width="640" height="560"></canvas><h2>Perdiste ${b.masc ? 'el' : 'la'} ${b.nombre}</h2><p>${quien ? `${cara(quien, 'cara chica')}Ahora es de ${comoVos(quien, est)}` : 'Por ahora no es de nadie'}</p></div>`;
     el.className = 'visible perdido';
     quemar(el.querySelector('canvas'), fuente(`/bonos/${k}-${civ}.jpeg`));
     sonido.quema();
@@ -630,7 +631,7 @@ export function crearUI(h) {
     }
     else if (a === 'cuenta') { vestibulo.tocar(v, b); }
     else if (a === 'empezar') { ({ civ: civElegida, color: colorElegido } = preferido()); empezarSolo(opciones); }
-    else if (a === 'menu' && v === 'jugar') viajar();
+    else if (a === 'menu' && v === 'jugar') viajar(b);
     else if (a === 'menu') {
       menu = v; avisoSala = ''; avisoReglas = ''; sonido.clic();
       if (v !== 'salas') { olvidarInvitacion(); if (lobby.pidiendo) h.salas('retirar'); }
@@ -932,7 +933,7 @@ export function crearUI(h) {
       <div>
         <h3>${b.nombre}</h3>
         <p>${b.texto}</p>
-        <p class="quien">${d ? `${cara(d, 'cara chica')} ${b.masc ? 'Lo' : 'La'} tiene <b>${d.id === YO ? 'vos' : d.nombre}</b> con ${valorBono(clave, d)}.` : `Todavía no ${b.masc ? 'lo' : 'la'} tiene nadie. El que más lleva tiene ${lider}.`}</p>
+        <p class="quien">${d ? `${cara(d, 'cara chica')} ${b.masc ? 'Lo' : 'La'} tiene <b>${d.id === YO ? 'vos' : quienEs(d)}</b> con ${valorBono(clave, d)}.` : `Todavía no ${b.masc ? 'lo' : 'la'} tiene nadie. El que más lleva tiene ${lider}.`}</p>
         <p class="tenue">Vos llevás ${valorBono(clave, yo)}; hace falta un mínimo de ${b.min}.</p>
       </div>
     </div>`;
@@ -1548,11 +1549,11 @@ export function crearUI(h) {
   }
 
   // Muestra de la pantalla de la partida en Assets: una partida armada, dibujada con lo mismo que se usa al jugar.
-  let demo = null;
+  let demo = null, gira = null, costosAntes = false;
   function pintarDemo() {
     const de = [e, ctx, YO, aviso, aLaVista];
     e = demo; aLaVista = null; YO = 0; aviso = '';
-    const m = as.demover, si = m !== 'espera';
+    const m = !gira ? as.demover : gira.fin ? 'fin' : 'turno', si = m !== 'espera';
     ctx = { yo: 0, modo: null, pista: si ? m === 'fin' ? 'No te queda nada por hacer: terminá el turno.' : 'Construí, comprá o usá un tesoro, comerciá o terminá el turno.' : 'Está jugando otro. Mirá tus cartas mientras tanto.', puede: { comercio: si && m !== 'fin', terminar: si, camino: si && m !== 'fin', aldea: si && m !== 'fin', carta: si && m !== 'fin' }, jugables: si && m !== 'fin' ? ['explorador'] : [], reloj: null };
     try { ponerPantalla(as.disp); pintarJugadores(); pintarPanel(); } finally { [e, ctx, YO, aviso, aLaVista] = de; }
   }
@@ -1574,7 +1575,7 @@ export function crearUI(h) {
   // Dado visto desde una esquina: tres caras con sus puntos.
   const cubo = (clase, arriba, izq, der, punto) => `<svg class="${clase}" viewBox="0 0 60 66" aria-hidden="true"><g stroke="${izq}" stroke-width="5" stroke-linejoin="round"><path d="M30 5 55 18 30 31 5 18z" fill="${arriba}" stroke="${arriba}"/><path d="M5 20 29 33v28L5 48z" fill="${izq}"/><path d="M55 20 31 33v28l24-13z" fill="${der}" stroke="${der}"/></g><g fill="${punto}"><ellipse cx="30" cy="18" rx="5" ry="3"/><ellipse cx="11" cy="30" rx="2.6" ry="3.8" transform="rotate(-14 11 30)"/><ellipse cx="17" cy="41" rx="2.6" ry="3.8" transform="rotate(-14 17 41)"/><ellipse cx="23" cy="52" rx="2.6" ry="3.8" transform="rotate(-14 23 52)"/><ellipse cx="38" cy="50" rx="2.6" ry="3.8" transform="rotate(14 38 50)"/><ellipse cx="48" cy="32" rx="2.6" ry="3.8" transform="rotate(14 48 32)"/></g></svg>`;
   function pintarCentro() {
-    const el = $('centro'), si = !demo && ctx.puede.tirar;
+    const el = $('centro'), si = gira ? gira.tirar : !demo && ctx.puede.tirar;
     if (!!el.innerHTML === !!si) return;
     el.innerHTML = si ? `<button data-a="tirar"><i>${cubo('uno', '#fffaf0', '#e2d2ae', '#c4ae80', '#3a2712')}${cubo('dos', '#d8583c', '#a93722', '#7f2415', '#fff2d2')}</i><b>Tirar dados</b></button>` : '';
   }
@@ -1584,7 +1585,7 @@ export function crearUI(h) {
     if (e && !enInicio && tesorosDe !== e.jugadores[YO].civ + colorDe(e.jugadores[YO])) { tesorosDe = e.jugadores[YO].civ + colorDe(e.jugadores[YO]); prepararTesoros(e.jugadores[YO].civ, colorDe(e.jugadores[YO])); }
     pintarCentro();
     if (demo || ctx.modo || e.fase === 'fin') recMenu = null;
-    const nadaMas = demo ? as.demover === 'fin' : sinAcciones();
+    const nadaMas = demo ? (gira ? gira.fin : as.demover === 'fin') : sinAcciones();
     const yo = e.jugadores[YO];
     const mano = manoHtml(yo, true);
     manoPrevia = { ...yo.res };
@@ -1752,7 +1753,7 @@ export function crearUI(h) {
     frena: () => (lobby.sala.propuesta ? 'Falta que contesten el cambio que propusiste.' : sinProponer() ? 'Proponé o descartá los cambios antes de empezar.' : ''),
     cambio: htmlCambio, pedido: p => vestibulo.pedido(p), invitada: () => salaInvitada, curso: () => (vestibulo.curso ? { ...vestibulo.curso, enJuego: true } : lobby.vuelta), castigo: () => vestibulo.castigo(),
     aviso: () => ({ texto: avisoSala, bien: avisoBien }), avisoReglas: () => avisoReglas, boton: () => vestibulo.boton(), enlace: enlaceSala, mirar: codigo => h.salas('mirar', { codigo }),
-    nace: (civ, dura) => sonido.aparicion(civ, 'aldea', dura), carita: (que, id) => (id ? caritaDe(id, que) : carita(que)), cerrado: civCerrada, oculto: k => miCuenta.apagado(`civ:${k}`) && !miCuenta.esSuyo(`civ:${k}`), suyo, conBots: () => desbloqueado() && botsVestibles() > 0,
+    nace: (civ, dura) => sonido.aparicion(civ, 'aldea', dura), loseta: () => sonido.loseta(), llegada: () => llegada, carita: (que, id) => (id ? caritaDe(id, que) : carita(que)), cerrado: civCerrada, oculto: k => miCuenta.apagado(`civ:${k}`) && !miCuenta.esSuyo(`civ:${k}`), suyo, conBots: () => desbloqueado() && botsVestibles() > 0,
     propias: () => { skinDuenio = 'yo'; skinTab = null; }, clic: () => sonido.clic(), pintar: () => pintarCapa(),
   });
 
@@ -1839,7 +1840,7 @@ export function crearUI(h) {
       // Lo que pasa en cada mapa, por partes. En los que todavía no tienen se dice dónde ver las que ya están.
       const fases = !d ? ['El chorro', 'Un tentáculo', 'Hunde un barco', 'El kraken entero'] : d.fases && d.fases.map(f => f[0]);
       const secuencia = fases ? `<h4>${d ? TITULOS[d.id] || 'El fin del planeta' : 'El kraken'}, por fases</h4><div class="achips fases">${fases.map((n, i) => `<button class="${as.fase === i ? 'on' : ''}" data-a="fasever" data-v="${i}">Fase ${i + 1} <small>${n}</small></button>`).join('')}</div>`
-        : '<p class="anota">Este mapa todavía no tiene su secuencia. Ya la tienen El de siempre, Agujero negro y Espacio abierto.</p>';
+        : '<p class="anota">Este mapa todavía no tiene su secuencia. </p>';
       // Qué canción suena en cada mapa. La de este ya suena de fondo; el botón la pone fuerte y desde el principio.
       const mus = sonido.musica.deMapa(as.mar), TEMAS = { fondo: 'Partida 1', partida2: 'Partida 2', espacio: 'Espacio', sueno: 'Sueño de la tortuga' };
       const propias = MARES.filter(x => sonido.musica.deMapa(x.id).propia).map(x => x.nombre);
@@ -2382,22 +2383,42 @@ export function crearUI(h) {
     p.prepend(escena);
     (portadas = portadas || import('./vista/portadas.js')).then(m => m.ponerPortada(escena), err => { portadas = null; console.error(err); });
   }
-  // De la portada a la mesa: la vista se mete en la isla, se funde y las piezas de la pantalla llegan una por una.
-  let viajando = false;
-  async function viajar() {
+  // De la portada a tu isla: un golpe de agua sale del botón mientras se prepara, y atrás una ola da vuelta la tierra y el mar hasta dejar lo tuyo.
+  let viajando = false, llegada = null;
+  const pausa = ms => new Promise(ok => setTimeout(ok, ms));
+  async function viajar(boton) {
     if (viajando) return;
     if ($('avisito')) $('avisito').remove();
     const llegar = () => { menu = 'salas'; avisoSala = ''; h.salas('abrir'); pintarCapa(); };
     const casa = $('capa').querySelector('.casa');
     if (!casa || !portadas || matchMedia('(prefers-reduced-motion: reduce)').matches) { sonido.clic(); llegar(); return; }
     viajando = true; casa.classList.add('zarpa'); casa.inert = true; sonido.vuelo();
-    try { (await portadas).acercar(true); } catch { /* sin 3D, sigue igual */ }
-    setTimeout(() => {
-      viajando = false; if (!enInicio || menu !== 'casa') { portadas.then(m => m.acercar(false)); return; }
-      const foto = escena.querySelector('canvas'), velo = document.createElement('div'); velo.className = 'alba'; $('ui').append(velo);
-      llegar(); if (foto) velo.append(foto);
-      setTimeout(() => { velo.remove(); portadas.then(m => m.acercar(false)); }, 720);
-    }, 950);
+    import('./vista/mesa3d.js').catch(() => {});
+    let p = null; try { p = await portadas; const b = boton && boton.getBoundingClientRect(); p.tocar(b ? b.left + b.width / 2 : innerWidth / 2, b ? b.top + b.height / 2 : innerHeight * 0.8); } catch { /* sin 3D, sigue igual */ }
+    await pausa(380);
+    viajando = false;
+    if (!enInicio || menu !== 'casa') { if (p) p.calmar(); return; }
+    if (!p) { llegar(); return; }
+    // La portada sigue viva encima hasta que la otra escena dibuja su primer cuadro, que es igual.
+    const velo = document.createElement('div'); velo.className = 'alba'; velo.append(escena); $('ui').append(velo);
+    const lista = new Promise(ok => { llegada = { lista: ok, partir: p.partir }; });
+    raiz.classList.add('llegando'); llegar();
+    await Promise.race([lista, pausa(6000)]);
+    llegada = null; if (escena.parentNode === velo) escena.remove(); velo.remove(); p.calmar();
+    // Los paneles esperan a que la ola ya haya pasado por la isla.
+    await pausa(2100);
+    raiz.classList.remove('llegando');
+  }
+  // Al arrancar una partida, tu isla queda encima como una foto y se funde con el mapa que se está dando vuelta.
+  let despedida = null;
+  function dejarIsla() {
+    const f = enInicio || despedida || matchMedia('(prefers-reduced-motion: reduce)').matches ? null : jugar.foto();
+    if (f) { const velo = despedida = document.createElement('div'); velo.className = 'alba'; velo.append(f); $('ui').append(velo); setTimeout(() => soltarIsla(velo), 3000); }
+    jugar.apagar();
+  }
+  function soltarIsla(velo = despedida) {
+    if (!velo || velo !== despedida) return;
+    despedida = null; velo.classList.add('va'); setTimeout(() => velo.remove(), 600);
   }
   let abridor = null; // el botón que abrió una ventana recupera el foco al cerrarla
   function guardarPortada(capa) {
@@ -2441,15 +2462,15 @@ export function crearUI(h) {
 
   function pintarCapa() {
     if (arrastrando) { capaPendiente = true; return; }
-    if (!enInicio || enAssets || enGuia || menu !== 'salas' || vestibulo.afuera) jugar.apagar();
+    if (!enInicio || enAssets || enGuia || menu !== 'salas' || vestibulo.afuera) dejarIsla();
     if (enInicio || !e || e.fase !== 'fin') { paseo = false; if ($('revela').innerHTML) cerrarRevela(); }
     raiz.classList.toggle('paseo', paseo);
     aplicarTema(e && !enInicio ? e.jugadores[YO].civ : civElegida);
     let html = '';
-    raiz.classList.toggle('en-guia', enGuia);
+    raiz.classList.toggle('en-guia', enGuia && !gira);
     if (enGuia) {
       $('capa').innerHTML = ''; $('capa').className = ''; $('capa').dataset.obra = '';
-      raiz.classList.add('en-inicio');
+      raiz.classList.toggle('en-inicio', !gira);
       return;
     }
     if (enInicio && enAssets) {
@@ -2611,7 +2632,7 @@ export function crearUI(h) {
       lobby.sala = null; skinTab = null; ventanaSala = null; lobby.vuelta = null; vestibulo.cerrar();
       sorteoPend = true; sorteoVisto.clear(); turnoSorteo++;
       sonido.muestra(null);
-      jugar.apagar();
+      dejarIsla();
       $('capa').dataset.obra = '';
       $('capa').innerHTML = '<div class="caja"><h2>Repartiendo el mapa...</h2></div>';
       $('capa').className = 'visible';
@@ -2635,7 +2656,7 @@ export function crearUI(h) {
       el.remove(); raiz.classList.remove('contando');
     },
     // El mapa se está formando: la cuenta se corre para dejarlo ver.
-    formando(promesa) { formado = promesa; raiz.classList.toggle('formando', !!promesa); },
+    formando(promesa) { requestAnimationFrame(() => requestAnimationFrame(() => soltarIsla())); formado = promesa; raiz.classList.toggle('formando', !!promesa); },
     // Los skins elegidos para los bots (null sin /admin).
     skinsBots: misSkinsBots,
     avisar: () => vestibulo.avisar(),
@@ -2701,6 +2722,16 @@ export function crearUI(h) {
     enCola: () => momentos.enCola(),
     // Al arrancar otra partida no queda nada de la anterior.
     limpiar() { momentos.limpiar(); colaLogros.length = 0; turnoLogro++; $('logro').className = ''; $('logro').innerHTML = ''; $('avisos').innerHTML = ''; $('centro').innerHTML = ''; recMenu = null; desdeRobo = null; jugAbierta = null; },
+    // La pantalla de una partida para el tutorial, con el estado que le pasen. ve: qué se muestra abierto. Sin estado, se saca. Es solo para mirar.
+    gira(estado, ve = {}) {
+      if (!estado && !gira) return;
+      if (!gira) costosAntes = costos;
+      gira = estado ? ve : null;
+      gestosAbierto = !!(gira && ve.gestos); utiles = !!(gira && ve.utiles); costos = gira ? !!ve.costos : costosAntes;
+      for (const x of raiz.children) if (x.id !== 'guia') x.inert = !!gira;
+      raiz.classList.toggle('en-gira', !!gira); raiz.classList.toggle('en-inicio', !gira); raiz.classList.toggle('en-guia', enGuia && !gira);
+      if (gira) { demo = estado; as.disp = disp; pintarDemo(); } else { $('centro').innerHTML = ''; quitarDemo(); }
+    },
     // Robo: todos ven quién a quién. Qué carta es, solo quien roba y quien la pierde.
     // practica: el estado del tutorial, donde quien mira es siempre el primero.
     robo(r, practica = null) {
@@ -2887,6 +2918,8 @@ export function crearUI(h) {
         setTimeout(() => chip.remove(), 3300);
       });
     },
+    // El nombre de un jugador, como sale en su tarjeta.
+    quien: p => quienEs(p),
     // Logro conseguido: cartel grande en el centro, para todos. Si era de quien mira, antes se ve su lámina quemarse.
     // p en null: nadie lo tiene ahora. demora: lo que tarda en verse la ruta marcada en el mapa. muestra: la partida de ejemplo, cuando se ve desde Assets.
     logro(clave, p, antes = null, demora = 0, muestra = null) {
@@ -2909,7 +2942,7 @@ export function crearUI(h) {
         const [k, quien, previo, quema, desde] = colaLogros[0];
         luego(Math.max(0, desde - performance.now()), () => {
           if (!quema) return cartel(k, quien, previo);
-          perder(el, k, previo.civ, quien);
+          perder(el, k, previo.civ, quien, muestra || e);
           luego(QUEMA, () => (quien ? cartel(k, quien, previo) : siguiente()));
         });
       };

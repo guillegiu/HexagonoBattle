@@ -524,6 +524,8 @@ export const sonido = {
     if (que[0] === '@') { const [n, v, voces] = que.slice(1).split(':'); let clave = n; if (voces) { const L = Array.from({ length: +voces }, (_, i) => `${n}#${i}`); clave = L.find(c => tomaDe(c).paused || tomaDe(c).ended) || L[Math.floor(Math.random() * L.length)]; } deSecuencia.add(clave); bajarMusica(4, 0.35); toma(clave, +v || 0.7, voces ? 0.9 + Math.random() * 0.2 : 1); return; }
     const r = Math.random, tri = 'triangle', sie = 'sawtooth';
     ({
+      // Se lleva hasta la música: queda casi muda mientras el agujero negro se traga todo.
+      calla() { bajarMusica(12, 0.05); },
       temblor() { tono(42, 0, 2.8, { vol: 0.34, hasta: 30 }); golpe(0, 2.8, { vol: 0.3, f: 170, q: 0.6, filtro: 'lowpass', hasta: 50 }); for (let i = 0; i < 9; i++) golpe(i * 0.28 + r() * 0.15, 0.16, { vol: 0.09, f: 180 + r() * 380, q: 2 }); },
       cruje() { for (let i = 0; i < 12; i++) golpe(i * 0.09 + r() * 0.1, 0.09, { vol: 0.12 + r() * 0.14, f: 500 + r() * 1900, q: 3.2 }); golpe(0, 0.6, { vol: 0.2, f: 300, q: 0.8, hasta: 80 }); },
       impacto() { golpe(0, 0.9, { vol: 0.42, f: 480, q: 0.5, filtro: 'lowpass', hasta: 45 }); tono(86, 0, 0.8, { vol: 0.34, hasta: 30 }); },

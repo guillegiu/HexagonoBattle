@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { M, poner, caja, cil, cono } from './modelos.js';
 import { mat, luz, oro, en, talud, bola, torno, barra, suelto, fundir } from './construcciones.js';
 import { naveAbeja, naveJuguete, vidaFlor, vidaMesa } from './mares-nuevos.js';
+import { naveGiroscopio, vidaAgujero } from './agujero.js';
 import { FASES_PLANETA, planetaCondenado } from './planeta.js';
 import { FASES, HISTORIAS, LUGAR } from './secuencias.js';
 
@@ -245,7 +246,7 @@ function naveDeLuz(col) {
 
 // ---------- La vida de cada mar
 
-// Lo que comparten los dos mares del espacio: un planeta con anillo, una luna, un satélite y las estrellas del fondo.
+// El cielo del espacio abierto: un planeta con anillo, una luna, un satélite y las estrellas del fondo.
 function planeta(k, x, y, z, r, color, { anillo = 0, franjas = [0xb06848, 0xf0c890] } = {}) {
   const p = en(k.g, x, z, 0, 1, y); bola(p, r, M(color), 0, 0, 0); for (let i = 0; i < 3; i++) { const b = poner(p, new THREE.TorusGeometry(r * (0.99 - Math.abs(i - 1) * 0.12), r * 0.055, 6, 28), M(franjas[i % 2]), 0, (i - 1) * r * 0.42, 0); b.rotation.x = Math.PI / 2; }
   if (anillo) { const a = poner(p, new THREE.RingGeometry(r * 1.35, r * 2, 48), mat(anillo, { side: THREE.DoubleSide, transparent: true, opacity: 0.75 })); a.rotation.x = -Math.PI / 2 + 0.2; }
@@ -282,16 +283,6 @@ function vidaGalaxia(k) {
       c.position.set(-Math.sin(a) * l, 1.2 + sr(n, 4.1) * 2, Math.cos(a) * l).addScaledVector(hacia, (u - 0.5) * 34); c.quaternion.setFromUnitVectors(arriba, hacia.normalize());
     });
   }
-}
-function vidaEspacio(k) {
-  islaFlotante(k, 0x4a4560, 1.3);
-  // Asteroides que caen en espiral hacia el agujero.
-  enjambre(k, new THREE.DodecahedronGeometry(1, 0), M(0x7a7288), 130, (o, i, t) => {
-    const r = 7.4 + Math.pow(sr(i, 2), 0.8) * 13, a = sr(i) * TAU + t * 1.5 / Math.pow(r, 1.1), s = 0.05 + Math.pow(sr(i, 3), 4) * 0.32;
-    o.position.set(Math.cos(a) * r, -1.15 + sr(i, 4) * 0.7, Math.sin(a) * r); o.rotation.set(t * 0.6 + i, i, t * 0.4); o.scale.set(s, s * 0.75, s * 1.15);
-  }, true);
-  cielo(k);
-  motas(k, 160, 0xffb070, 0.06, { r0: 7.6, r1: 15, y0: -1.5, y1: -0.6, vel: 0.05, giro: 0.12 });
 }
 // Barquito con alas, para un mundo que flota.
 function barcoAlado(col) {
@@ -622,15 +613,20 @@ export const MARES = [
       vec2 m = abs(p) / vec2(33.0, 25.0); float o = max(m.x, m.y); if (o < 1.0) { vec3 t = vec3(0.56, 0.16, 0.14); vec2 r2 = abs(fract(p * 0.22) - 0.5); float ro = r2.x + r2.y; t = mix(t, vec3(0.86, 0.66, 0.34), smoothstep(0.05, 0.02, abs(ro - 0.36))); t = mix(t, vec3(0.13, 0.24, 0.32), smoothstep(0.19, 0.17, ro)); t = mix(t, vec3(0.13, 0.24, 0.32), step(0.84, o)); t = mix(t, vec3(0.9, 0.74, 0.44), step(0.93, o) + step(0.82, o) * step(o, 0.85)); c = t * (0.88 + 0.12 * sin(p.x * 14.0) * sin(p.y * 14.0)); }
       // Penumbra de la mesa y luz de la chimenea.
       c *= 1.0 - 0.5 * smoothstep(1.25, 0.8, max(abs(p.x) / 21.0, abs(p.y) / 14.0)); c += vec3(0.55, 0.24, 0.06) * exp(-length(p - vec2(3.0, -31.0)) * 0.13) * (0.85 + 0.15 * sin(uT * 7.0) * sin(uT * 4.3)); return c;` },
-  { id: 'espacio', fases: FASES_PLANETA, nombre: 'Agujero negro', nota: 'La isla flota sobre un agujero negro gigante, con su disco de fuego girando, asteroides, planetas y un satélite. En los puertos, naves y platillos.',
-    cielo: 0x07050f, niebla: [30, 62], nivel: -1.7, sol: [0xffd8b0, 2.3], hemi: [0xb0a8ff, 0x7a3a5a, 1.35], costa: 0x8a84a0, nave: naveEspacial, estela: null, vida: vidaEspacio,
-    pinta: `vec3 c = vec3(0.027, 0.02, 0.06) + pow(f4(p * 0.09 + 4.0), 2.5) * vec3(0.5, 0.14, 0.62) + pow(f4(p * 0.07 - 9.0), 3.0) * vec3(0.1, 0.3, 0.7);
-      vec2 g = floor(p * 3.2); float e = h(g); c += step(0.982, e) * smoothstep(0.42, 0.0, length(fract(p * 3.2) - 0.5)) * (0.6 + 0.4 * sin(uT * 2.0 + e * 900.0));
-      vec2 q = rota(p, uT * 0.1 + 3.4 * log(r + 0.01)); float d = f4(q * 0.62), l = f4(q * 1.7 + 3.0);
-      float disco = smoothstep(7.5, 8.6, r) * (1.0 - smoothstep(11.0, 21.0, r));
-      vec3 fuego = mix(vec3(1.0, 0.86, 0.58), mix(vec3(1.0, 0.42, 0.1), vec3(0.55, 0.13, 0.62), smoothstep(10.5, 17.0, r)), smoothstep(7.8, 10.5, r));
-      c *= mix(1.0, 0.35, disco); c += fuego * disco * (pow(d, 1.7) * 1.9 + pow(l, 3.0) * 1.1);
-      c *= smoothstep(7.1, 8.0, r); c += vec3(1.0, 0.82, 0.55) * exp(-pow((r - 7.75) * 4.2, 2.0)) * 1.1;
+  { id: 'espacio', nombre: 'Agujero negro', nota: 'Al principio solo hay un remolino de fuego girando en el vacío. Gira cada vez más rápido, de su centro sube un tornado que deja un agujero negro, y alrededor empiezan a orbitar pedazos de otras islas. Al final se traga todo, hasta la luz, y la isla queda sola en la oscuridad. En los puertos, cápsulas con aros que giran.',
+    cielo: 0x0a0706, niebla: [34, 70], nivel: -2.6, sol: [0xffdcb0, 2.4], hemi: [0xffe0c0, 0x7a4a2e, 1.35], costa: 0x5a4a42, nave: naveGiroscopio, estela: null, vida: vidaAgujero,
+    // uEtapa: cuánto remolino queda. uBulto: radio de la onda, hasta dónde queda luz, furia del remolino y cuánto alumbra el agujero.
+    alto: `vec2 q = p - vec2(0.0, -16.0); float d = length(q); return -2.4 * uEtapa * exp(-d * d / 20.0) + uAlza * 0.8 * exp(-pow((d - uBulto.x) * 0.5, 2.0)) * smoothstep(6.0, 9.0, length(p));`,
+    pinta: `vec2 q = p - vec2(0.0, -16.0); float d = length(q); vec3 c = vec3(0.02, 0.014, 0.015);
+      if (uEtapa > 0.0) { vec2 w = rota(q, uViaje * 0.1 + 3.2 * log(d + 0.3)); float f = f4(w * 0.42), l = f4(w * 1.25 + 3.0), cerca = exp(-d * 0.085);
+        vec3 fuego = mix(vec3(0.36, 0.1, 0.03), vec3(1.0, 0.6, 0.22), smoothstep(17.0, 6.0, d)); vec3 z = fuego * (pow(f, 2.3) * (0.3 + 2.5 * cerca) + pow(l, 4.0) * (0.35 + 2.6 * cerca)) * uBulto.z;
+        z = 1.0 - exp(-z * vec3(1.45, 1.05, 0.75)); c += z * uEtapa * smoothstep(0.8, 4.4, d); }
+      // Sin remolino queda el espacio quieto: estrellas, algo de polvo y el resplandor del agujero.
+      if (uEtapa < 1.0) { vec2 g = floor(p * 1.7); float e = h(g); vec3 z = step(0.95, e) * smoothstep(0.17, 0.0, length(p * 1.7 - g - 0.5 - 0.3 * vec2(h(g + 5.0) - 0.5, h(g + 9.0) - 0.5))) * vec3(1.0, 0.9, 0.76) * (0.6 + 0.4 * sin(uT * 1.6 + e * 900.0));
+        z += pow(f4(p * 0.1 + 4.0), 3.0) * vec3(0.3, 0.13, 0.07) + vec3(1.0, 0.45, 0.14) * uBulto.w * (0.42 * exp(-d * d / 34.0) + 0.1 * exp(-d * 0.12)); c += z * (1.0 - uEtapa); }
+      if (uBulto.y > 0.0) c *= 1.0 - smoothstep(uBulto.y - 7.0, uBulto.y, d);
+      // Las ondas y el destello final se ven aunque ya no quede luz.
+      float o = exp(-pow((d - uBulto.x) * 0.8, 2.0)) + 0.4 * exp(-pow((d - uBulto.x + 3.2) * 1.1, 2.0)); c += uAlza * o * vec3(1.0, 0.78, 0.5) * 0.7 + max(0.0, uBulto.w - 1.0) * exp(-d * 0.085) * vec3(1.0, 0.74, 0.44);
       return c;` },
   { id: 'galaxia', fases: FASES_PLANETA, nombre: 'Espacio abierto', nota: 'La isla flota entre nebulosas y estrellas, sin agujero negro: planetas, una luna, asteroides a la deriva y cometas que cruzan. En los puertos, naves y platillos.',
     cielo: 0x070614, niebla: [34, 70], nivel: -5, sol: [0xfff0e0, 2.4], hemi: [0xb8b4ff, 0x4a3a7a, 1.35], costa: 0x8a84a0, nave: naveEspacial, estela: null, vida: vidaGalaxia,

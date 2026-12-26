@@ -1,9 +1,10 @@
-// Recorrido para quien entra por primera vez, sobre una isla de práctica: mover la vista, fundar un pueblo, abrir un camino
-// y mandar la amenaza. También la ayuda corta de la partida y el cartelito que acompaña al cursor al empezar.
+// Recorrido para quien entra por primera vez, sobre una isla de práctica: mover la vista, fundar un pueblo, abrir un camino,
+// mandar la amenaza y conocer los botones de la partida, uno por uno. También la ayuda corta de la partida y el cartelito que acompaña al cursor al empezar.
 
 import { ventana } from './ventana.js';
 import * as R from './juego/reglas.js';
 import { botPreparar } from './juego/bot.js';
+import { LIMITE_MANO, TASA_BANCO, META, RES, RES_INFO } from './juego/consts.js';
 
 const YA = 'imperios-guia';
 const dedo = () => matchMedia('(pointer: coarse)').matches;
@@ -28,12 +29,38 @@ const GESTOS = () => (dedo()
   : [['mover', 'Mover', 'Arrastrá con el botón izquierdo.'], ['girar', 'Girar', 'Arrastrá con el botón derecho.'], ['acercar', 'Acercar', 'Usá la rueda del mouse.']]);
 const TECLADO = 'Con el teclado: W A S D mueven, Q y E giran.';
 
-export function crearGuia(raiz, { mundo, sonido, robo, alAbrir, alCerrar }) {
+// Los botones de la partida, uno por uno. sel: qué se ilumina (si son varios, todo junto). ve: cómo se muestra el panel en ese momento.
+// ya: lo que se abre solo para mostrarlo. Los que en esta pantalla no están se saltean.
+const PARADAS = [
+  { sel: '#jugadores .jug.yo', n: 'Los jugadores', t: 'Cada tarjeta muestra la cara y los puntos de alguien. La que está en juego se enciende. Tocá una para ver cuántas cartas, caballeros y piezas tiene.' },
+  { sel: '#panel .mispv', n: 'Tus puntos', t: 'Cuántos llevás y cuántos hacen falta para ganar. Un pueblo vale 1, una ciudad 2, cada reliquia 1 y cada logro 2.' },
+  { sel: '#panel .mano > .res', n: 'Tus recursos', t: `${RES.map(r => RES_INFO[r].nombre).join(', ').replace(/, ([^,]*)$/, ' y $1')}. El número es cuántos tenés. Tocá uno para ver en qué se gasta o para cambiarlo.` },
+  { sel: '#panel .totalmano', n: 'Cartas en la mano', t: `Cuántos recursos sumás. Con más de ${LIMITE_MANO}, si sale un 7 perdés la mitad: conviene gastar antes.` },
+  { sel: '#panel .naipe.tesoro', n: 'Tus tesoros', t: 'Caballeros y artefactos que salieron de tus cofres. Tocá uno para usarlo: uno por turno, y nunca en el mismo turno en que lo compraste.' },
+  { sel: '#centro button', ve: { tirar: true }, n: 'Tirar dados', t: 'Así empieza cada turno. La suma dice qué hexágonos producen: cosechan todos los que tengan un pueblo o una ciudad al lado.' },
+  { sel: '#panel [data-a=construir]', n: 'Comprar', t: 'Caminos, pueblos, ciudades y tesoros. Elegís qué, y el mapa ilumina dónde puede ir. El borde brilla cuando algo te alcanza.' },
+  { sel: '#panel [data-a=costos], #panel .costos', ve: { costos: true, utiles: true }, n: 'Costos', t: 'Abre esta tabla con lo que lleva cada cosa. Los materiales que ya tenés se ven encendidos, y el tilde avisa que te alcanza.' },
+  { sel: '#panel [data-a=comercio]', n: 'Comerciar', t: `Cambiá ${TASA_BANCO} iguales por 1 en el banco, o por menos si tenés un puerto: 3 en los comunes y 2 en los de un recurso. También podés proponerle un cambio a los rivales.` },
+  { sel: '#panel [data-a=gestos], #panel .gestos', ve: { gestos: true }, n: 'Avisar', t: 'Contale a la mesa qué recurso buscás o cuál ofrecés, o mandá una carita. Aparece al lado de tu tarjeta.' },
+  { sel: '#panel [data-a=centrar]', n: 'Centrar', t: 'Si te perdiste moviendo el mapa, lo devuelve a su lugar.' },
+  { sel: '#panel [data-a=memo]', ve: { utiles: true }, n: 'Puntos', t: 'Tu ayudamemoria: qué cosechás con cada número y de qué formas podés sumar puntos.' },
+  { sel: '#panel [data-a=ubicar]', ve: { utiles: true }, n: 'Lo mío', t: 'Ilumina tus pueblos, ciudades y caminos, y lleva la vista ahí.' },
+  { sel: '#panel [data-a=plano]', ve: { utiles: true }, n: 'Plano', t: 'Mantenelo apretado para esconder árboles y cerros, y ver de un vistazo qué hay en cada esquina.' },
+  { sel: '#panel [data-a=terminar]', ve: { fin: true }, n: 'Terminar turno', t: 'Le pasa los dados al siguiente. Late cuando ya no te queda nada por hacer.' },
+  { sel: '#cinematica', n: 'Cámara de cine', t: 'Esconde los botones y pasea la vista por el mapa.' },
+  { sel: '#completa', n: 'Pantalla completa', t: 'Agranda el juego a toda la pantalla. Con el mismo botón volvés.' },
+  { sel: '#ayudaboton', n: 'Ayuda', t: 'Las reglas en corto, por si te olvidás de algo en plena partida.' },
+  { sel: '#audio .abreaudio', n: 'Música y efectos', t: 'Silenciá o cambiá el volumen de cada uno por separado.' },
+  { sel: '#tuerca', n: 'Más de la partida', t: 'El registro de lo que pasó, los logros, las cartas, las reglas, los ajustes y la salida de la partida.' },
+];
+
+// pantalla(estado, ve): pone los botones de la partida con ese estado, o los saca si no hay estado.
+export function crearGuia(raiz, { mundo, sonido, robo, pantalla, alAbrir, alCerrar }) {
   const el = document.createElement('div');
   el.id = 'guia';
   raiz.appendChild(el);
-  let turno = 0, demo = null, paso = -1, hechos = new Set(), donde = null;
-  const PASOS = ['Movete por el mapa', 'Fundá tu primer pueblo', 'Abrí tu primer camino', 'Mandá la amenaza', 'Ya podés jugar'];
+  let turno = 0, demo = null, paso = -1, hechos = new Set(), donde = null, parada = -1;
+  const PASOS = ['Movete por el mapa', 'Fundá tu primer pueblo', 'Abrí tu primer camino', 'Mandá la amenaza', 'Conocé los botones', 'Ya podés jugar'];
 
   function pintar(cuerpo, pie = '') {
     el.innerHTML = `<section class="guiapanel" aria-live="polite">
@@ -45,17 +72,17 @@ export function crearGuia(raiz, { mundo, sonido, robo, alAbrir, alCerrar }) {
   function pasoVista() {
     paso = 0;
     pintar(`<ul class="gestosguia">${GESTOS().map(([id, n, t]) => `<li class="${hechos.has(id) ? 'hecho' : ''}" data-id="${id}">${DIBUJO[id]()}<span><b>${n}</b>${t}</span><i class="listo" aria-hidden="true">${svg('<path d="M8 21l8 8 16-18" stroke-width="5"/>')}</i></li>`).join('')}</ul>${dedo() ? '' : `<p class="nota">${TECLADO}</p>`}`,
-      '<button class="avanzar" data-g="seguir">Seguir</button>');
+      '<button class="enlace" data-g="botones">Ir directo a los botones</button><button class="avanzar" data-g="seguir">Seguir</button>');
   }
   function pasoPueblo() {
     paso = 1;
-    pintar('<p>Las luces marcan las esquinas libres. Un pueblo cosecha de los tres hexágonos que toca cuando sale su número en los dados: elegí una esquina con números altos en puntitos.</p>');
+    pintar('<p>Las luces marcan las esquinas libres. Un pueblo cosecha de los tres hexágonos que toca cuando sale su número en los dados: elegí una esquina con números que tengan muchos puntitos, que son los que salen más seguido.</p><p class="nota">Entre dos pueblos tiene que quedar al menos una esquina libre.</p>');
     mundo.marcar(demo, { vertices: R.sitiosAldea(demo, 0, true) }, async (_, id) => {
       const mio = turno;
       demo.vertices[id].edificio = { dueno: 0, nivel: 1 };
       donde = id;
       poner();
-      pintar('<p>Ahí está tu pueblo. Vale un punto, y dos cuando lo conviertas en ciudad.</p>');
+      pintar('<p>Ahí está tu pueblo. Vale 1 punto. Cuando lo conviertas en ciudad vale 2 y cosecha el doble.</p>');
       await nacido(mio, 1500);
       if (mio === turno) pasoCamino();
     });
@@ -85,14 +112,70 @@ export function crearGuia(raiz, { mundo, sonido, robo, alAbrir, alCerrar }) {
       if (mio !== turno) return;
       robo({ n: 1, ladron: 0, victima, recurso: 'madera' }, demo);
       await espera(3300);
-      if (mio === turno) pasoFinal();
+      if (mio === turno) pasoBotones();
     });
   }
-  function pasoFinal() {
+
+  // ---- Los botones: se ve la pantalla de una partida, uno iluminado por vez y al lado qué hace.
+  // La unión de lo que está a la vista, o nada si esta pantalla no lo tiene.
+  function lugar(sel) {
+    const l = [...raiz.querySelectorAll(sel)].map(x => x.getBoundingClientRect()).filter(q => q.width > 4 && q.height > 4 && q.right > 0 && q.bottom > 0 && q.left < innerWidth && q.top < innerHeight);
+    if (!l.length) return null;
+    const x = Math.min(...l.map(q => q.left)), y = Math.min(...l.map(q => q.top));
+    return { x, y, w: Math.max(...l.map(q => q.right)) - x, h: Math.max(...l.map(q => q.bottom)) - y };
+  }
+  const mostrar = i => { pantalla(demo, PARADAS[i].ve); return lugar(PARADAS[i].sel); };
+  let quedan = [];
+  function pasoBotones() {
     paso = 4;
+    mundo.marcar(demo, {}, null);
+    demo.dados = [3, 5]; demo.turno = 9; demo.cartaJugada = false;
+    Object.assign(demo.jugadores[0].res, { madera: 2, arcilla: 1, grano: 2, carne: 1, piedra: 0 });
+    demo.jugadores[0].cartas = [{ tipo: 'explorador', turno: 0 }];
+    quedan = PARADAS.map((_, i) => i).filter(mostrar);
+    el.className = 'visible gira';
+    ir(0);
+  }
+  function ir(n, foco = true) {
+    if (n < 0) return;
+    if (n >= quedan.length) { pasoFinal(); return; }
+    parada = n;
+    const q = PARADAS[quedan[n]];
+    mostrar(quedan[n]);
+    el.innerHTML = `<i class="foco" aria-hidden="true"></i><section class="globo" role="dialog" aria-label="${q.n}"><i class="pico" aria-hidden="true"></i>
+      <h2>${q.n}</h2><p>${q.t}</p>${n ? '' : `<p class="nota">${dedo() ? 'Tocá' : 'También podés hacer clic en'} cualquier botón para saber qué hace.</p>`}
+      <footer><span>${n + 1} de ${quedan.length}</span>${n ? '<button class="enlace" data-g="antes">Atrás</button>' : '<button class="enlace" data-g="final">Saltar</button>'}<button class="avanzar" data-g="otro">${n + 1 < quedan.length ? 'Siguiente' : 'Listo'}</button></footer></section>`;
+    ubicar();
+    if (foco) el.querySelector('[data-g=otro]').focus({ preventScroll: true });
+  }
+  // El globo va del lado donde entra, con el pico apuntando al botón.
+  function ubicar() {
+    if (parada < 0) return;
+    const r = lugar(PARADAS[quedan[parada]].sel), globo = el.querySelector('.globo'), pico = el.querySelector('.pico'), foco = el.querySelector('.foco');
+    if (!r || !globo) return;
+    const W = innerWidth, H = innerHeight, w = globo.offsetWidth, h = globo.offsetHeight, m = 10, aire = 18, cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    const lados = { arriba: r.y - aire - h - m, abajo: H - m - (r.y + r.h + aire + h), izquierda: r.x - aire - w - m, derecha: W - m - (r.x + r.w + aire + w) };
+    const lado = ['arriba', 'abajo', 'derecha', 'izquierda'].find(l => lados[l] >= 0) || Object.keys(lados).sort((a, b) => lados[b] - lados[a])[0];
+    const entra = (v, tope) => Math.max(m, Math.min(tope - m, v)), alto = ['arriba', 'abajo'].includes(lado);
+    const x = alto ? entra(cx - w / 2, W - w) : entra(lado === 'derecha' ? r.x + r.w + aire : r.x - aire - w, W - w), y = alto ? entra(lado === 'abajo' ? r.y + r.h + aire : r.y - aire - h, H - h) : entra(cy - h / 2, H - h);
+    globo.style.transform = `translate(${x}px, ${y}px)`;
+    Object.assign(foco.style, { left: `${r.x - 6}px`, top: `${r.y - 6}px`, width: `${r.w + 12}px`, height: `${r.h + 12}px` });
+    pico.style.left = `${alto ? Math.max(14, Math.min(w - 32, cx - x - 9)) : lado === 'derecha' ? -9 : w - 9}px`;
+    pico.style.top = `${alto ? (lado === 'abajo' ? -9 : h - 9) : Math.max(14, Math.min(h - 32, cy - y - 9))}px`;
+  }
+  // Tocar un botón de la pantalla lleva a su explicación: gana el más chico de los que están ahí.
+  function tocado(x, y) {
+    const l = quedan.map((i, n) => ({ n, r: lugar(PARADAS[i].sel) })).filter(({ r }) => r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h).sort((a, b) => a.r.w * a.r.h - b.r.w * b.r.h);
+    return l.length ? l[0].n : -1;
+  }
+  addEventListener('resize', () => ubicar());
+
+  function pasoFinal() {
+    paso = 5; parada = -1;
+    pantalla(null);
     anotarVista();
     sonido.logro();
-    pintar('<p>Tirá los dados, cosechá, construí y cambiá con los demás. Gana quien llega primero a 10 puntos.</p><p class="nota">En la partida, el botón con el signo de pregunta te recuerda todo esto.</p>', '<button class="avanzar" data-g="salir">Elegir mi imperio</button>');
+    pintar('<p>Tirá los dados, cosechá, construí y cambiá con los demás. Gana quien llega primero a ' + META + ' puntos.</p><p class="nota">En la partida, el botón con el signo de pregunta te recuerda todo esto.</p>', '<button class="avanzar" data-g="salir">Elegir mi imperio</button>');
   }
   const poner = () => { mundo.marcar(demo, {}, null); mundo.sincronizar(demo, true); };
   // Se espera a que la pieza termine de aparecer, sin quedarse colgado si la pestaña está oculta.
@@ -100,11 +183,17 @@ export function crearGuia(raiz, { mundo, sonido, robo, alAbrir, alCerrar }) {
 
   el.addEventListener('click', ev => {
     const b = ev.target.closest('[data-g]');
-    if (!b) return;
+    if (!b) {
+      if (parada < 0 || ev.target.closest('.globo')) return;
+      const n = tocado(ev.clientX, ev.clientY);
+      if (n >= 0 && n !== parada) { sonido.clic(); ir(n); }
+      return;
+    }
     sonido.clic();
-    if (b.dataset.g === 'seguir') pasoPueblo(); else api.cerrar();
+    const g = b.dataset.g;
+    if (g === 'seguir') pasoPueblo(); else if (g === 'botones') pasoBotones(); else if (g === 'otro') ir(parada + 1); else if (g === 'antes') ir(parada - 1); else if (g === 'final') pasoFinal(); else api.cerrar();
   });
-  addEventListener('keydown', ev => { if (ev.key === 'Escape' && api.activa) api.cerrar(); });
+  addEventListener('keydown', ev => { if (!api.activa) return; if (ev.key === 'Escape') api.cerrar(); else if (parada >= 0 && ev.key === 'ArrowRight') ir(parada + 1); else if (parada >= 0 && ev.key === 'ArrowLeft') ir(parada - 1); });
 
   const api = {
     get activa() { return paso >= 0; },
@@ -119,13 +208,14 @@ export function crearGuia(raiz, { mundo, sonido, robo, alAbrir, alCerrar }) {
       for (const v of demo.vertices) if (v.edificio && v.edificio.dueno === 0) v.edificio = null;
       for (const a of demo.aristas) if (a.dueno === 0) a.dueno = null;
       Object.assign(demo, { fase: 'principal', actual: 0 });
-      demo.jugadores[0].nombre = 'Vos';
+      Object.assign(demo.jugadores[0], { nombre: 'Vos', esBot: false });
       alAbrir(demo);
       pasoVista();
     },
     cerrar() {
       if (paso < 0) return;
-      turno++; paso = -1; demo = null;
+      turno++; paso = parada = -1; demo = null;
+      pantalla(null);
       anotarVista();
       el.className = ''; el.innerHTML = '';
       alCerrar();
@@ -148,7 +238,7 @@ export function crearGuia(raiz, { mundo, sonido, robo, alAbrir, alCerrar }) {
 // La invitación de la primera vez, sobre la portada.
 export const htmlBienvenida = () => `<div class="velo"><div class="reglamento bienvenida" role="dialog" aria-modal="true" aria-label="Primera vez en la isla">
   <h2>¿Primera vez en la isla?</h2>
-  <p>En un minuto, sobre un mapa de práctica, aprendés a mover la vista, fundar un pueblo, abrir un camino y mandar la amenaza.</p>
+  <p>En un par de minutos, sobre un mapa de práctica, aprendés a mover la vista, fundar un pueblo, abrir un camino, mandar la amenaza y qué hace cada botón.</p>
   <footer><button data-a="guiano">Ya sé jugar</button><button class="avanzar" data-a="guia">Empezar el recorrido</button></footer></div></div>`;
 export const guiaDescartada = anotarVista;
 

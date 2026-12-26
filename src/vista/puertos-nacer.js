@@ -257,7 +257,7 @@ function orcos(x) {
     if (i < 0) { const w = lim((k - G[NG - 1] - 0.03) / 0.17); px = centro(NG - 1); y = cima * 1.5 * suave(w); esc *= 1 - tramo(w, 0.55, 1); }
     else { const desde = i ? G[i - 1] : 0, w = lim((k - desde) / (G[i] - desde)), cae = lim((w - 0.74) / 0.26); px = i ? centro(i - 1) + tramoL * tramo(w, 0.2, 0.7) : centro(0); y = cima * (i ? tramo(w, 0.14, 0.6) : 1) * (1 - cae * cae * cae); if (!i) esc *= rebote(w / 0.4); }
     const alza = lim(y / cima);
-    m.position.set(px, PISO + 0.1 * S + y, 0); m.rotation.set(-alza * 0.75, -PI / 2, 0, 'YXZ'); m.scale.setScalar(esc + 0.0001);
+    m.position.set(px, PISO, 0); m.rotation.y = -PI / 2; m.userData.alzar(alza); m.scale.setScalar(esc + 0.0001);
     // Los pilotes esperan asomados y se hunden con el golpe; los troncos vuelan desde la costa.
     const espera = n => { const g = Math.floor(n / 4), nace = (k - (g ? G[g - 1] : 0) - 0.01 - (n % 4) * 0.012) / 0.07; return [g, nace]; };
     const pilote = alto => (o, n) => { const [g, nace] = espera(n); if (nace <= 0 || k > G[g] + 0.03) return; const h = rebote(nace) * 0.36 - 0.24 - 0.2 * lim((k - G[g]) / 0.02); o.position.set(centro(g) + (n % 2 ? 1 : -1) * tramoL * 0.27, h + alto, (n % 4 < 2 ? 1 : -1) * 0.1); o.rotation.z = Math.sin(t * 9 + n) * 0.03; o.scale.setScalar(1); };

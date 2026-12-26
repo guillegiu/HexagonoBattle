@@ -17,8 +17,10 @@ export function lugares(anillos) {
   for (let q = -anillos; q <= anillos; q++) for (let s = Math.max(-anillos, -q - anillos); s <= Math.min(anillos, -q + anillos); s++) l.push([Math.sqrt(3) * (q + s / 2), 1.5 * s, Math.max(Math.abs(q), Math.abs(s), Math.abs(q + s))]);
   return l.sort((a, b) => a[2] - b[2]);
 }
+// El golpe de agua que sale de donde se tocó Jugar, mientras se prepara tu isla. r: hasta dónde llegó.
+const golpe = { x: 0, z: 0, r: -1 }, sube = (x, z) => 0.32 * Math.exp(-(((Math.hypot(x - golpe.x, z - golpe.z) - golpe.r) / 1.5) ** 2));
 export function isla(padre, vivos, anillos, y = 0) {
-  lugares(anillos).forEach(([x, z], i) => { const c = casilla(TERR[i % TERR.length]); c.position.set(x, y, z); c.traverse(m => { if (m.isMesh) m.castShadow = true; }); padre.add(c); if (c.userData.animar) vivos.push(c.userData.animar); });
+  lugares(anillos).forEach(([x, z], i) => { const c = casilla(TERR[i % TERR.length]); c.position.set(x, y, z); c.userData.celda = true; c.traverse(m => { if (m.isMesh) m.castShadow = true; }); padre.add(c); if (c.userData.animar) vivos.push(c.userData.animar); });
 }
 export function cielo(escena, arriba, abajo, medio = 0.5) {
   const m = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(arriba) }, b: { value: new THREE.Color(abajo) }, k: { value: medio } },
@@ -34,14 +36,14 @@ export function luces(escena, { sol, fuerza, de, hemi, lado = 7 }) {
 export function agua(padre, vivos, color, lado, n, y, alto = 0.09) {
   const geo = new THREE.PlaneGeometry(lado, lado, n, n).rotateX(-Math.PI / 2), m = new THREE.Mesh(geo, mate(color, { roughness: 0.75 })), p = geo.attributes.position;
   m.position.y = y; m.receiveShadow = true; padre.add(m);
-  vivos.push(t => { for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, (Math.sin(x * 0.9 + t * 0.9) + Math.sin(z * 1.1 - t * 0.7) + Math.sin((x + z) * 0.6 + t * 0.5)) * alto); } p.needsUpdate = true; });
+  vivos.push(t => { for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, (Math.sin(x * 0.9 + t * 0.9) + Math.sin(z * 1.1 - t * 0.7) + Math.sin((x + z) * 0.6 + t * 0.5)) * alto + (golpe.r < 0 ? 0 : sube(x, z))); } p.needsUpdate = true; });
 }
 export function nubes(padre, vivos, n, { radio, alto, talla, color = 0xffffff, semilla = 7 }) {
   const r = azar(semilla), mat = mate(color, { roughness: 1 }), geo = new THREE.IcosahedronGeometry(1, 1);
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group(), a = i / n * Math.PI * 2 + r() * 0.8, d = radio[0] + r() * (radio[1] - radio[0]), y = alto[0] + r() * (alto[1] - alto[0]), s = talla * (0.6 + r() * 0.8);
     for (const [x, z, k] of [[0, 0, 1], [0.95, 0.1, 0.72], [-0.9, 0.15, 0.66], [0.3, 0.5, 0.6], [1.6, 0, 0.4]]) { const m = new THREE.Mesh(geo, mat); m.position.set(x, k * 0.3, z); m.scale.set(k, k * 0.6, k); g.add(m); }
-    g.scale.setScalar(s); padre.add(g);
+    g.scale.setScalar(s); g.userData.nube = s; padre.add(g);
     const v = 0.012 + r() * 0.014; vivos.push(t => { const b = a + t * v; g.position.set(Math.cos(b) * d, y + Math.sin(t * 0.4 + i) * 0.08, Math.sin(b) * d); g.rotation.y = -b; });
   }
 }
@@ -95,7 +97,7 @@ export const PORTADAS = [
     motas(e, v, 50, 7, 5, 0xffcf8a, 0.09);
   } },
 ];
-const CLAVE = 'imperios-portada';
+const CLAVE = 'imperios-portada', FOV = 30;
 export const portadaElegida = () => { let x = null; try { x = localStorage.getItem(CLAVE); } catch { /* sin almacenamiento */ } return PORTADAS.some(p => p.id === x) ? x : 'isla'; };
 
 // donde(ancho, alto): el lugar libre de la página, en fracciones { x, y, w, h }. tapada(): si conviene dejar de dibujar.
@@ -103,8 +105,8 @@ function crearVista(donde, tapada) {
   const lienzo = document.createElement('canvas'); lienzo.setAttribute('aria-hidden', 'true');
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
   r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.autoUpdate = false;
-  const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 200), calmo = matchMedia('(prefers-reduced-motion: reduce)');
-  let el = null, def = null, escena = null, vivos = [], cerca = 0, cercando = false, pide = 0, t = 0, antes = 0, W = 0, H = 0;
+  const cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 200), calmo = matchMedia('(prefers-reduced-motion: reduce)');
+  let el = null, def = null, escena = null, vivos = [], pose = null, pide = 0, t = 0, antes = 0, W = 0, H = 0;
   function soltar() {
     if (escena) escena.traverse(m => { if (m.geometry) m.geometry.dispose(); for (const x of [m.material].flat()) if (x) { if (x.map) x.map.dispose(); x.dispose(); } if (m.isLight && m.shadow && m.shadow.map) m.shadow.map.dispose(); });
     escena = null; vivos = [];
@@ -112,14 +114,15 @@ function crearVista(donde, tapada) {
   function dibujar(dt) {
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     if (w !== W || h !== H) { W = w; H = h; r.setSize(w, h, false); }
-    t += dt; for (const f of vivos) f(t, dt);
-    cerca = cercando ? Math.min(1, cerca + dt / 1.3) : 0; const u = cerca * cerca * (3 - 2 * cerca);
-    const l0 = donde(w, h), l = { ...l0, x: l0.x + (0.5 - l0.x) * u, y: l0.y + (0.5 - l0.y) * u }, tg = Math.tan(cam.fov * Math.PI / 360), d = def.radio / tg / Math.min(l.h, l.w * w / h), a = 0.5 + (def.giro ? t * def.giro : Math.sin(t * 0.09) * 0.22), alto = def.alto + Math.sin(t * 0.13) * 0.03;
-    cam.aspect = w / h; cam.position.set(Math.sin(a) * Math.cos(alto) * d, def.mira + Math.sin(alto) * d, Math.cos(a) * Math.cos(alto) * d);
-    // Al tocar Jugar la vista levanta vuelo: pasa por arriba de la isla y se va hacia el horizonte. La mira sube de la isla al cielo.
-    const sx = Math.sin(a), sz = Math.cos(a), vuela = (n, m) => n + (m - n) * u, techo = def.mira + 4.4;
-    if (u) cam.position.set(vuela(cam.position.x, -sx * 5), vuela(cam.position.y, techo), vuela(cam.position.z, -sz * 5));
-    cam.lookAt(-sx * 26 * u, vuela(def.mira, techo - 1.2), -sz * 26 * u);
+    t += dt; if (golpe.r >= 0) golpe.r += dt * 15; for (const f of vivos) f(t, dt);
+    // Al tocar Jugar las nubes se van, y la isla se mece cuando le llega el golpe.
+    if (def.id === 'isla') for (const o of escena.children) {
+      if (o.userData.celda) o.position.y = golpe.r < 0 ? 0 : sube(o.position.x, o.position.z);
+      else if (o.userData.nube) { const k = golpe.r < 0 ? 1 : Math.max(0, 1 - golpe.r / 6); o.scale.setScalar(o.userData.nube * k * k); o.visible = k > 0; }
+    }
+    const l = donde(w, h), a = 0.5 + (def.giro ? t * def.giro : Math.sin(t * 0.09) * 0.22), d = def.radio / Math.tan(FOV * Math.PI / 360) / Math.min(l.h, l.w * w / h), alto = def.alto + Math.sin(t * 0.13) * 0.03, mira = def.mira;
+    pose = { a, d, alto, mira, fov: FOV, x: l.x * w, y: l.y * h };
+    cam.aspect = w / h; cam.position.set(Math.sin(a) * Math.cos(alto) * d, mira + Math.sin(alto) * d, Math.cos(a) * Math.cos(alto) * d); cam.lookAt(0, mira, 0);
     cam.setViewOffset(w, h, (0.5 - l.x) * w, (0.5 - l.y) * h, w, h); r.render(escena, cam);
   }
   function cuadro(ahora) {
@@ -129,7 +132,20 @@ function crearVista(donde, tapada) {
   }
   const seguir = () => { if (!pide && el && escena) { antes = performance.now(); pide = requestAnimationFrame(cuadro); } };
   addEventListener('resize', seguir);
-  return { acercar(si) { cercando = si; if (!si) cerca = 0; seguir(); }, poner(marco, id) {
+  return {
+    // Se tocó Jugar en (px, py): de ahí sale el golpe de agua.
+    tocar(px, py) {
+      if (!escena || !W) return;
+      const p = new THREE.Vector3(px / W * 2 - 1, 1 - py / H * 2, 0.5).unproject(cam).sub(cam.position), k = -(cam.position.y + 0.1) / p.y;
+      golpe.x = k > 0 ? cam.position.x + p.x * k : 0; golpe.z = k > 0 ? cam.position.z + p.z * k : 8; golpe.r = 0; seguir();
+    },
+    calmar() { golpe.r = -1; },
+    // Lo que se ve justo ahora, para que la escena que sigue arranque idéntica: la foto, desde dónde se miraba y las casillas.
+    partir() {
+      if (!escena || !W || def.id !== 'isla' || golpe.r < 0) return null;
+      dibujar(0); escena.updateMatrixWorld(); const f = document.createElement('canvas'); f.width = lienzo.width; f.height = lienzo.height; f.getContext('2d').drawImage(lienzo, 0, 0);
+      return { foto: f, pose, vp: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), toque: { x: golpe.x, z: golpe.z }, casillas: escena.children.filter(o => o.userData.celda).map(o => o.clone()) };
+    }, poner(marco, id) {
     el = marco; if (lienzo.parentNode !== el) el.prepend(lienzo);
     if (!def || def.id !== id) { soltar(); def = PORTADAS.find(p => p.id === id); escena = new THREE.Scene(); def.armar(escena, vivos); t = 3; r.shadowMap.needsUpdate = true; for (const f of vivos) f(t, 0.02); dibujar(0); el.classList.add('lista'); }
     seguir();
@@ -142,8 +158,10 @@ export function ponerPortada(el) {
   if (!vista) vista = crearVista((w, h) => (w > 840 || h <= 520 ? { x: 0.68, y: 0.52, w: 0.6, h: 0.84 } : document.querySelector('.acceso') ? { x: 0.5, y: 0.18, w: 0.8, h: 0.3 } : { x: 0.5, y: 0.27, w: 0.94, h: 0.46 }), () => !!document.querySelector('.salon'));
   vista.poner(el, portadaElegida());
 }
-// La vista vuela sobre la isla: lo que pasa al tocar Jugar.
-export const acercar = si => { if (vista) vista.acercar(si); };
+// El paso de la portada a tu isla: ver viajar() en ui.js y la ola en losetas.js.
+export const tocar = (x, y) => { if (vista) vista.tocar(x, y); };
+export const calmar = () => { if (vista) vista.calmar(); };
+export const partir = () => (vista ? vista.partir() : null);
 // La página de Assets: se mira cada una y se prueba en la portada de este navegador.
 export function montarPortadas(el, clic) {
   viendo = viendo || portadaElegida();

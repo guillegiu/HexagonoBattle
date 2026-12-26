@@ -299,32 +299,41 @@ function elefanteCamino(x) {
 
 // ---------- Orcos: el martillo de guerra
 
+// El origen es el punto del suelo que se golpea: ahí apoya la cara de abajo de la cabeza. El mango sale hacia +z y todo gira
+// alrededor del puño, como lo levantaría alguien. userData.alzar(k): 0 clavado en el suelo, 1 bien arriba.
+function empunar(x, alto, largo, grueso, palo) {
+  const g = new THREE.Group(), brazo = new THREE.Group(), cuerpo = new THREE.Group(), y = alto * 0.55, sube = largo * 0.24;
+  brazo.position.set(0, y + sube, largo); cuerpo.position.set(0, -y - sube, -largo);
+  brazo.add(cuerpo); g.add(brazo);
+  const m = cil(cuerpo, grueso * 1.25, grueso, Math.hypot(largo, sube) * 1.06, 7, palo); m.position.set(0, y + sube / 2, largo / 2); m.rotation.x = Math.atan2(largo, sube);
+  g.userData.alzar = k => { brazo.rotation.x = k * 1.7; };
+  x.prestado.add(g);
+  return { g, cuerpo, mango: (u, o) => { o.position.set(0, y + sube * u, largo * u); o.rotation.x = m.rotation.x; } };
+}
 // Maza de madera con dos zunchos, para los pueblos.
 function maza(x) {
-  const g = new THREE.Group(), madera = M(0x7a5230), hierro = M(0x4a4a50, { metalness: 0.45, roughness: 0.5 });
-  const c = cil(g, 0.085, 0.085, 0.26, 9, madera, 0, 0, 0); c.rotation.z = PI / 2; c.position.set(0, 0, 0);
-  for (const s of [-1, 1]) { const z = cil(g, 0.092, 0.092, 0.035, 9, hierro, 0, 0, 0); z.rotation.z = PI / 2; z.position.set(s * 0.09, 0, 0); }
-  const m = cil(g, 0.018, 0.022, 0.55, 6, M(0x5a3c22), 0, 0, 0); m.position.set(0, 0.2, 0.25); m.rotation.x = 0.92;
-  x.prestado.add(g);
+  const { g, cuerpo } = empunar(x, 0.27, 0.5, 0.02, M(0x5a3c22)), hierro = M(0x4a4a50, { metalness: 0.45, roughness: 0.5 });
+  cil(cuerpo, 0.088, 0.088, 0.27, 9, M(0x7a5230));
+  for (const y of [0.012, 0.222]) cil(cuerpo, 0.097, 0.097, 0.036, 9, hierro, 0, y, 0);
   return g;
 }
 export function martillo(x) {
-  const g = new THREE.Group(), hierro = M(0x4a4a50, { metalness: 0.45, roughness: 0.5 }), palo = M(0x5a3c22), hueso = M(0xece3ca), tela = M(x.color, { roughness: 0.7 });
-  // La cabeza queda en el origen y el mango sale hacia +z, para arriba.
-  caja(g, 0.34, 0.2, 0.2, hierro, 0, 0, 0);
-  for (const s of [-1, 1]) { caja(g, 0.05, 0.24, 0.24, M(0x2e2e34), s * 0.15, -0.02, 0); cono(g, 0.04, 0.13, 5, hueso, s * 0.12, 0.2, 0); const p = cono(g, 0.05, 0.12, 5, hueso, s * 0.17, 0.1, 0); p.position.x = s * 0.22; p.rotation.z = -s * PI / 2; }
-  const m = cil(g, 0.026, 0.034, 0.85, 7, palo, 0, 0, 0); m.position.set(0, 0.32, 0.38); m.rotation.x = 0.92;
-  const v = cil(g, 0.04, 0.04, 0.16, 7, tela, 0, 0, 0); v.position.set(0, 0.5, 0.62); v.rotation.x = 0.92;
-  x.prestado.add(g);
+  const { g, cuerpo, mango } = empunar(x, 0.36, 0.85, 0.03, M(0x5a3c22)), hierro = M(0x4a4a50, { metalness: 0.45, roughness: 0.5 }), hueso = M(0xece3ca);
+  // La cabeza va parada: golpea con una de sus dos caras planas. Arriba, la corona de colmillos.
+  caja(cuerpo, 0.2, 0.34, 0.2, hierro, 0, 0.01, 0);
+  for (const y of [0, 0.29]) caja(cuerpo, 0.26, 0.07, 0.26, M(0x2e2e34), 0, y, 0);
+  for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) cono(cuerpo, 0.036, 0.13, 5, hueso, a * 0.08, 0.36, b * 0.08);
+  for (const s of [-1, 1]) { const p = cono(cuerpo, 0.05, 0.13, 5, hueso); p.position.set(s * 0.16, 0.18, 0); p.rotation.z = -s * PI / 2; }
+  mango(0.62, cil(cuerpo, 0.043, 0.043, 0.16, 7, M(x.color, { roughness: 0.7 })));
   return g;
 }
 function golpesOrcos(x) {
-  const ciudad = x.nivel === 2, r = x.r, H = x.h, G = ciudad ? [0.2, 0.39, 0.58] : [0.26, 0.56], NG = G.length, ANG = ciudad ? [0.75, 2.75, -0.9] : [0.75, -0.9], PASO = ciudad ? 0.19 : 0.25, S = ciudad ? 1.25 : 1, m = ciudad ? martillo(x) : maza(x);
+  const ciudad = x.nivel === 2, r = x.r, H = x.h, G = ciudad ? [0.2, 0.39, 0.58] : [0.26, 0.56], NG = G.length, ANG = ciudad ? [0.75, 2.75, -0.9] : [0.75, -0.9], PASO = ciudad ? 0.19 : 0.25, S = ciudad ? 1.15 : 1, D = r + (ciudad ? 0.17 : 0.13), m = ciudad ? martillo(x) : maza(x);
   const raja = grietas(x, ciudad ? 12 : 0, r * 1.15, 1, 1, 0xff6a1a), tierra = terrones(x, ciudad ? 78 : 24, 0x4a3a2a);
   const roca = lote(x, new THREE.ConeGeometry(0.3, 1, 5).translate(0, 0.5, 0), mate(0x54483e), ciudad ? 21 : 0); conSombra(x);
   const colmillo = lote(x, new THREE.ConeGeometry(0.2, 1, 6).translate(0, 0.5, 0), mate(0xece3ca), ciudad ? 12 : 0); conSombra(x);
   const fuego = [[0xe8380c, 1], [0xff9a1a, 0.72], [0xffe06a, 0.42]].map(([c, e]) => ({ e, p: lote(x, new THREE.ConeGeometry(0.4, 1, 6).translate(0, 0.5, 0), plano(c), ciudad ? 18 : 0) }));
-  const onda = lote(x, new THREE.RingGeometry(0.82, 1, 40).rotateX(-PI / 2), plano(0xffc27a, 0.75), NG), polvo = polvos(x, ciudad ? 30 : 14, [0xb09a7c], 0.6), brasa = lote(x, esfera(0), plano(0xffb52a), ciudad ? 50 : 0);
+  const huella = lote(x, new THREE.CircleGeometry(1, 9).rotateX(-PI / 2), plano(0x2c2118, 0.85), NG), onda = lote(x, new THREE.RingGeometry(0.82, 1, 40).rotateX(-PI / 2), plano(0xffc27a, 0.75), NG), polvo = polvos(x, ciudad ? 36 : 22, [0xb09a7c], 0.6), brasa = lote(x, esfera(0), plano(0xffb52a), ciudad ? 50 : 0);
   return (k, t) => {
     // La pieza salta una parte con cada martillazo.
     const sube = G.reduce((s, g) => s + rebote((k - g) / 0.1), 0) / NG, tiembla = G.reduce((s, g) => s + (k > g && k < g + 0.07 ? 1 - (k - g) / 0.07 : 0), 0);
@@ -332,27 +341,26 @@ function golpesOrcos(x) {
     x.obj.position.y = ALTO - (H + 0.05) * (1 - (k > 0.7 ? 1 : sube));
     x.obj.rotation.set(Math.sin(t * 70) * 0.03 * tiembla, 0, Math.cos(t * 63) * 0.03 * tiembla);
     if (x.previo) x.previo.position.y = ALTO - (H + 0.1) * rebote((k - G[0]) / 0.09);
-    // Martillo: queda clavado un instante, se levanta girando hacia el próximo lado y cae de golpe.
-    let n = G.findIndex(g => k < g), ang, y;
-    const cima = H * 0.5 + (ciudad ? 0.75 : 0.5);
-    if (n < 0) { const w = lim((k - G[NG - 1] - 0.03) / 0.2); ang = ANG[NG - 1]; y = cima * suave(w) * 1.3; m.scale.setScalar(S * (1 - tramo(w, 0.6, 1)) + 0.0001); }
+    // Martillo: queda clavado un instante, se levanta por el puño girando hacia el próximo lado y cae de golpe con la cara plana.
+    let n = G.findIndex(g => k < g), ang, alza;
+    if (n < 0) { const w = lim((k - G[NG - 1] - 0.04) / 0.2); ang = ANG[NG - 1]; alza = suave(w); m.scale.setScalar(S * (1 - tramo(w, 0.6, 1)) + 0.0001); }
     else {
       const w = lim((k - G[n] + PASO) / PASO), cae = lim((w - 0.7) / 0.3);
-      ang = n ? ANG[n - 1] + (ANG[n] - ANG[n - 1]) * tramo(w, 0.15, 0.68) : ANG[0];
-      y = cima * (n ? tramo(w, 0.12, 0.6) : 1) * (1 - cae * cae * cae);
+      ang = n ? ANG[n - 1] + (ANG[n] - ANG[n - 1]) * tramo(w, 0.2, 0.68) : ANG[0];
+      alza = (n ? tramo(w, 0.05, 0.5) : 1) * (1 - cae * cae * cae);
       m.scale.setScalar(S * (n ? 1 : rebote(w / 0.35)) + 0.0001);
     }
-    const alza = lim(y / cima);
-    m.position.set(Math.sin(ang) * (r + 0.13), (ciudad ? 0.1 : 0.085) * S + y, Math.cos(ang) * (r + 0.13));
-    m.rotation.set(-alza * 0.75, ang, 0, 'YXZ');
+    m.position.set(Math.sin(ang) * D, -0.012, Math.cos(ang) * D);
+    m.rotation.y = ang; m.userData.alzar(alza);
+    huella((o, i) => { const s = rebote((k - G[i]) / 0.03) * (1 - tramo(k, 0.84, 0.95)); if (s <= 0.01) return; o.position.set(Math.sin(ANG[i]) * D, 0.03, Math.cos(ANG[i]) * D); o.rotation.y = i; o.scale.setScalar(0.17 * S * s); });
     raja(meseta(k, G[0], G[0] + 0.2, 0.8, 0.95));
-    tierra(i => { const g = i % NG, a = ANG[g] + (azar(i) - 0.5) * 2.4; return { x: Math.sin(a) * r * 1.12, z: Math.cos(a) * r * 1.12, k: (k - G[g]) / 0.17 }; });
+    tierra(i => { const g = i % NG, a = azar(i) * TAU; return { x: Math.sin(ANG[g]) * D + Math.sin(a) * 0.11 * S, z: Math.cos(ANG[g]) * D + Math.cos(a) * 0.11 * S, k: (k - G[g]) / 0.17 }; });
     const brota = (i, total) => { const g = i % 3; return rebote((k - G[g] - azar(i) * 0.02) / 0.07) * (1 - tramo(k, 0.8 + azar(i) * 0.05, 0.94)); };
     roca((o, i) => { const a = (i / 21) * TAU + azar(i) * 0.2, d = r * 1.13 + azar(i + 4) * 0.08, s = brota(i); o.position.set(Math.sin(a) * d, -0.01, Math.cos(a) * d); o.rotation.y = a; o.rotateX(0.35 + azar(i + 2) * 0.25); o.scale.set(0.2 * S, (0.2 + azar(i + 7) * 0.2) * S * s + 0.0001, 0.2 * S).multiplyScalar(s > 0.01 ? 1 : 0.0001); });
     colmillo((o, i) => { const a = ((i + 0.5) / 12) * TAU, s = brota(i); o.position.set(Math.sin(a) * r * 1.24, -0.01, Math.cos(a) * r * 1.24); o.rotation.y = a; o.rotateX(0.55); o.scale.set(0.16 * S, 0.24 * S * s + 0.0001, 0.16 * S).multiplyScalar(s > 0.01 ? 1 : 0.0001); });
     fuego.forEach(({ p, e }, j) => p((o, i) => { const a = (i / 18) * TAU + 0.1, h = meseta(k, G[i % 3], G[i % 3] + 0.06, 0.74, 0.9) * (0.1 + azar(i) * 0.09); if (h <= 0.001) return; o.position.set(Math.sin(a) * r * 1.03, 0, Math.cos(a) * r * 1.03 + j * h * 0.1); o.rotation.set(Math.sin(t * 5 + i) * 0.12, i, Math.sin(t * 6 + i) * 0.15); o.scale.set(h * 0.8 * e, h * e * (1 + Math.sin(t * 13 + i + j) * 0.25), h * 0.8 * e); }));
-    onda((o, i) => { const u = (k - G[i]) / 0.13; if (u <= 0 || u >= 1) return; o.position.set(Math.sin(ANG[i]) * r * 1.05 * (1 - u), 0.03, Math.cos(ANG[i]) * r * 1.05 * (1 - u)); o.scale.setScalar(r * (0.3 + u * 1.5) * (1 - Math.max(0, u - 0.85) * 5)); });
-    polvo(i => { const g = i % NG, a = i * 2.4, u = (k - G[g]) / 0.2; return { x: Math.sin(a) * r * (1.05 + lim(u) * 0.4), y: 0.05 + lim(u) * 0.1, z: Math.cos(a) * r * (1.05 + lim(u) * 0.4), k: u, talla: 0.1 }; });
+    onda((o, i) => { const u = (k - G[i]) / 0.13; if (u <= 0 || u >= 1) return; o.position.set(Math.sin(ANG[i]) * D, 0.03, Math.cos(ANG[i]) * D); o.scale.setScalar(r * (0.3 + u * 1.3) * (1 - Math.max(0, u - 0.85) * 5)); });
+    polvo(i => { const g = i % NG, a = i * 2.4, u = (k - G[g]) / 0.2; const q = (0.1 + lim(u) * 0.24) * S; return { x: Math.sin(ANG[g]) * D + Math.sin(a) * q, y: 0.05 + lim(u) * 0.1, z: Math.cos(ANG[g]) * D + Math.cos(a) * q, k: u, talla: 0.08 }; });
     brasa((o, i) => { const u = (k - G[0] - azar(i) * 0.55) / 0.2; if (u <= 0 || u >= 1) return; const a = i * 2.4 + u, q = r * (0.8 + azar(i + 5) * 0.4); o.position.set(Math.cos(a) * q, 0.05 + u * (H + 0.4), Math.sin(a) * q); o.scale.setScalar(0.013 * Math.sin(u * PI)); });
   };
 }

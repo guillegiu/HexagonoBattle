@@ -75,7 +75,7 @@ mundo.oceano.alSonar = que => { onda.suena(); const v = mundo.oceano.visita; if 
 // La ruta más larga recorriéndose en el mapa. Si trae el logro, el nombre y la cantidad salen en la carta.
 mundo.alRuta = (p, n, entrega) => {
   sonido.rutaArranca(p.civ, n);
-  if (e && !entrega) ui.cartel(`<span class="pj" style="--c:${colorDe(p)}">${p.id === YO ? 'Tu ruta' : p.nombre}</span> <b class="oro">${n} caminos seguidos</b>`, 3600);
+  if (e && !entrega) ui.cartel(`<span class="pj" style="--c:${colorDe(p)}">${p.id === YO ? 'Tu ruta' : `Ruta de ${ui.quien(p)}`}</span> <b class="oro">${n} caminos seguidos</b>`, 3600);
 };
 mundo.alVueloRuta = p => sonido.rutaVuela(p.civ);
 mundo.alPasoRuta = (i, de) => sonido.pasoRuta(i, de);
@@ -186,7 +186,7 @@ mundo.alCuadro = () => onda.cuadro();
 const cinematica = crearCinematica(document.getElementById('ui'), mundo, () => sonido.clic());
 const raizUI = document.getElementById('ui'), pistaCursor = crearPista(raizUI, mundo.r.domElement);
 const guia = crearGuia(raizUI, {
-  mundo, sonido, robo: (r, d) => ui.robo(r, d),
+  mundo, sonido, robo: (r, d) => ui.robo(r, d), pantalla: (d, ve) => ui.gira(d, ve),
   alAbrir: d => { mundo.construir(d); mundo.tematico = !calmo.matches; mundo.camaraInicial(); mundo.marcar(d, {}, null); },
   alCerrar: () => { ui.limpiar(); fondo(); },
 });
