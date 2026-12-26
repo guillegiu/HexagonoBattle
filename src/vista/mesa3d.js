@@ -32,8 +32,8 @@ const soltar = g => g.traverse(m => { if (m.geometry) m.geometry.dispose(); if (
 const sombra = g => { g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); return g; };
 const respiro = () => new Promise(f => setTimeout(f, 0));
 
-// marco(): el rectángulo de la pantalla donde tiene que quedar la isla.
-export function crearMesa(lienzo, marco) {
+// marco(): el rectángulo de la pantalla donde tiene que quedar la isla. copia: un lienzo encima, donde queda lo de antes mientras aparece lo nuevo.
+export function crearMesa(lienzo, marco, copia) {
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true }), cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 220), calmo = matchMedia('(prefers-reduced-motion: reduce)');
   r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
   let m = null, clave = '', quienes = '', pide = 0, espera = 0, t = 3, antes = 0, W = 0, H = 0, vivo = true, encuadre = null, cuadro = 0;
@@ -90,6 +90,12 @@ export function crearMesa(lienzo, marco) {
     m.e.fog.near = m.niebla[0] * k; m.e.fog.far = m.niebla[1] * k; if (m.otro) m.otro.alcance(m.e.fog.near, m.e.fog.far);
     return true;
   }
+  // La isla que se va queda pintada encima y se desvanece.
+  function fundir() {
+    if (!copia || !W || !lienzo.classList.contains('listo') || calmo.matches) return;
+    r.render(m.e, cam); copia.width = lienzo.width; copia.height = lienzo.height; copia.getContext('2d').drawImage(lienzo, 0, 0);
+    copia.getAnimations().forEach(a => a.cancel()); copia.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 750, easing: 'ease-in-out' });
+  }
   function andar(ms) {
     if (!vivo) return; cuadro = requestAnimationFrame(andar);
     if (!m || document.hidden || ms - antes < 30) return;
@@ -104,11 +110,11 @@ export function crearMesa(lienzo, marco) {
     poner(skins, gente) {
       const k = JSON.stringify(['mar', 'ficha', 'bandidos', ...Object.keys(TERRENOS)].map(x => (skinDe(skins, x) || {}).id || 0)), g = JSON.stringify(gente);
       if (k === clave) { if (g !== quienes) { quienes = g; sentar(gente); } return; }
-      clave = k; quienes = g; const mio = ++pide; lienzo.classList.remove('listo'); clearTimeout(espera);
+      clave = k; quienes = g; const mio = ++pide; clearTimeout(espera);
       espera = setTimeout(async () => {
         const n = await armar(skins, () => vivo && mio === pide); if (!n) return;
         if (!vivo || mio !== pide) return n.quitar();
-        if (m) m.quitar(); m = n; sentar(JSON.parse(quienes));
+        if (m) { fundir(); m.quitar(); } m = n; sentar(JSON.parse(quienes));
       }, m ? 180 : 0);
     },
     soltar() { vivo = false; pide++; clearTimeout(espera); cancelAnimationFrame(cuadro); if (m) m.quitar(); r.dispose(); r.forceContextLoss(); },

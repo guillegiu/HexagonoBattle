@@ -229,6 +229,9 @@ export function crearUI(h) {
   const susCartas = p => (aLaVista !== null && p.id === YO && e.fase !== 'fin' ? p.cartas.slice(0, aLaVista) : p.cartas);
   const susPuntos = (id, ocultos = true) => { const p = e.jugadores[id]; return puntos(e, id, ocultos) - (ocultos ? p.cartas.filter(c => c.tipo === 'monumento').length - susCartas(p).filter(c => c.tipo === 'monumento').length : 0); };
   let enInicio = true, civElegida = 'egipto';
+  // El imperio con el que se juega se recuerda en este navegador, como el color.
+  try { const g = localStorage.getItem('imperios-civ'); if (Object.hasOwn(CIVS, g)) civElegida = g; } catch { /* sin almacenamiento */ }
+  const elegirCiv = v => { civElegida = v; try { localStorage.setItem('imperios-civ', v); } catch { /* sin almacenamiento */ } };
   const rivales = 3; // contra bots la mesa es siempre de 4
   // elegirRecurso: carta que espera que se elijan materiales ({ tipo: 'invento' | 'monopolio', sel: [] }).
   let comercio = null, ayuda = false, elegirRecurso = null, aviso = '';
@@ -654,7 +657,7 @@ export function crearUI(h) {
     else if (a === 'dejarsala') { sonido.clic(); h.dejar(); }
     else if (a === 'cortarespera') { sonido.clic(); if (!e) h.nueva(); else { salirConf = true; pintarCapa(); } }
     else if (a === 'salirsala') { ventanaSala = null; h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
-    else if (a === 'civsala') { civElegida = v; sonido.muestra(v); h.salas('civ', { civ: v }); }
+    else if (a === 'civsala') { elegirCiv(v); sonido.muestra(v); if (lobby.sala) h.salas('civ', { civ: v }); else pintarCapa(); }
     else if (a === 'quitarde') { sonido.clic(); ventanaSala = null; h.salas('quitar', { asiento: Number(v) }); pintarCapa(); }
     // Las condiciones ya están elegidas: la sala pasa a estar abierta.
     else if (a === 'publicarsala') { sonido.clic(); avisoReglas = ''; h.salas('publicar', {}); }
@@ -1677,7 +1680,7 @@ export function crearUI(h) {
     puesto: g => { const v = skinDe(skins, g); return v ? v.id : null; },
     poner: (g, id) => { skinDuenio = 'yo'; guardarSkins(elegirSkin(g, id)); },
     sinSala: () => !lobby.sala && !lobby.pidiendo,
-    jugarCon: civ => { civElegida = civ; sonido.muestra(civ); if (menu === 'salas' && lobby.sala) h.salas('civ', { civ }); pintarCapa(); } });
+    jugarCon: civ => { elegirCiv(civ); sonido.muestra(civ); if (menu === 'salas' && lobby.sala) h.salas('civ', { civ }); pintarCapa(); } });
 
   // La cara de un bot: un autómata de bronce, del mundo del juego.
   const BOT = '<svg class="marca robot" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5v8" stroke="#e9c877" stroke-width="3.500" stroke-linecap="round"/><circle cx="32" cy="5.500" r="4" fill="#59d0c4"/><path d="M8 29h6v13H8zM50 29h6v13h-6z" fill="#8d6330"/><path d="M19 13h26l7 8v24l-8 9H20l-8-9V21z" fill="#c08a45"/><path d="M19 13h26l7 8H12z" fill="#e3b468"/><path d="M12 45l8 9h24l8-9z" fill="#94672f"/><rect x="17" y="24" width="30" height="13" rx="6.500" fill="#2a1c10"/><circle cx="25" cy="30.500" r="4.300" fill="#59d0c4"/><circle cx="39" cy="30.500" r="4.300" fill="#59d0c4"/><circle cx="26.500" cy="29" r="1.400" fill="#fff"/><circle cx="40.500" cy="29" r="1.400" fill="#fff"/><path d="M22 43h20v5H22z" fill="#2a1c10"/><path d="M27 43v5M32 43v5M37 43v5" stroke="#c08a45" stroke-width="2"/><g fill="#ffe2a0"><circle cx="17.500" cy="20" r="1.500"/><circle cx="46.500" cy="20" r="1.500"/></g></svg>';
@@ -1739,7 +1742,7 @@ export function crearUI(h) {
   // La pantalla de "Jugar": las salas y la mesa.
   const jugar = crearJugar({
     lobby: () => lobby, anfitrion: soyAnfitrion, quiere, skins: misSkins, bot: BOT, candado: CANDADO, duracion: DURACION, ritmo: RITMO, reloj,
-    yo: () => { const j = lobby.sala && lobby.sala.jugadores.find(x => x.asiento === lobby.tu); return { nombre: leerNombre(), civ: j ? j.civ : civElegida, color: j ? j.color : miColor() }; },
+    yo: () => { const j = lobby.sala && lobby.sala.jugadores.find(x => x.asiento === lobby.tu); return { nombre: leerNombre(), civ: j ? j.civ : civElegida, color: j ? j.color : miColor(), retrato: (misSkins() || {}).retrato || null }; },
     frena: () => (lobby.sala.propuesta ? 'Falta que contesten el cambio que propusiste.' : sinProponer() ? 'Proponé o descartá los cambios antes de empezar.' : ''),
     cambio: htmlCambio, pedido: p => vestibulo.pedido(p), invitada: () => salaInvitada, curso: () => (vestibulo.curso ? { ...vestibulo.curso, enJuego: true } : lobby.vuelta), castigo: () => vestibulo.castigo(),
     aviso: () => ({ texto: avisoSala, bien: avisoBien }), avisoReglas: () => avisoReglas, boton: () => vestibulo.boton(), enlace: enlaceSala, mirar: codigo => h.salas('mirar', { codigo }),
