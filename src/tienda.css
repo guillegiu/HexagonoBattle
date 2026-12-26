@@ -13,7 +13,7 @@
 .salon .tilde { background: none; border: 0; padding: 4px 0; min-height: 44px; color: inherit; } .salon .tenue { font-size: 15px; opacity: 0.88; margin: 8px 0 0; }
 
 .cofrera { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); min-height: 430px; background: rgba(0, 0, 0, 0.32); border-radius: 5px; overflow: hidden; }
-.cofrera h3 { font-size: 44px; margin-bottom: 8px; } .cofrera p { margin: 0; font-size: 18px; } .cofredice { align-self: center; padding: 22px 28px; } .cofrera .tengocofres { margin-top: 14px; } .tengocofres b { display: block; font-size: 21px; color: var(--oro); } .cofrera .compra { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; } .compra small { font-size: 16px; } .cofrefoto { position: relative; display: grid; place-items: center; min-height: 0; } .cofrefoto > img { width: 80%; aspect-ratio: 1; object-fit: contain; }
+.cofrera h3 { font-size: 44px; margin-bottom: 8px; } .cofrera p { margin: 0; font-size: 18px; } .cofredice { align-self: center; padding: 22px 28px; } .cofrera .compra { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; } .cofrera .compra { margin-top: 18px; } .compra small { font-size: 16px; } .cofrefoto { position: relative; display: grid; place-items: center; min-height: 0; } .cofrefoto > img { width: 80%; aspect-ratio: 1; object-fit: contain; }
 .salon .suerte { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 8px 20px; margin-top: 16px; } .suerte li { display: grid; gap: 4px; justify-items: start; font: 700 24px/1 var(--titulo); } .suerte .sellorareza { margin: 0; font-size: 15px; }
 .salon p.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 14px; } .acciones .enlace { min-height: 44px; } .acciones .avanzar { min-height: 50px; }
 .faltan > .tenue { margin-bottom: 14px; } .salon .faltan { padding-top: 22px; border-top: 2px solid rgba(245, 235, 211, 0.2); } .faltan > h3 .tengo { color: var(--oro); font: 700 22px/1 var(--titulo); }
@@ -25,6 +25,17 @@
 .polvera.va .antes { animation: deshace 0.75s ease-in forwards; } .polvera.va .monton { animation: monta 0.6s 0.65s cubic-bezier(0.2, 1.4, 0.4, 1) both; } .polvera.va .monton:first-child { animation-delay: 0s; } .polvera.sale { opacity: 0; transition: opacity 0.35s; }
 @keyframes deshace { 40% { transform: scale(1.12); } to { transform: scale(0.05) rotate(200deg); opacity: 0; } } @keyframes monta { from { transform: scale(0.05); opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .polvera .antes { display: none; } .polvera .monton { opacity: 1; animation: none !important; } }
+
+/* Tus cofres: todos juntos, y cada uno se abre tocándolo. */
+.miscofres h3 { font-size: 40px; margin-bottom: 6px; } .miscofres > p { font-size: 18px; }
+.monton-cofres { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; margin-top: 18px; } .monton-cofres.pocos { grid-template-columns: repeat(auto-fill, minmax(min(240px, 44%), 260px)); }
+:is(.portada, .salon) .monton-cofres button { position: relative; display: grid; justify-items: center; gap: 2px; min-width: 0; padding: 8px 8px 10px; background: radial-gradient(closest-side at 50% 62%, rgba(255, 211, 107, 0.2), transparent) rgba(0, 0, 0, 0.3); border: 0; border-radius: 5px; color: var(--papel); }
+.monton-cofres img { position: static; aspect-ratio: 1; transition: transform 0.2s ease-out; } .monton-cofres span { font: 700 18px/1 var(--texto); color: var(--oro); }
+:is(.portada, .salon) .monton-cofres button:hover:not(:disabled) { background: radial-gradient(closest-side at 50% 58%, rgba(255, 211, 107, 0.5), transparent) rgba(0, 0, 0, 0.42); } .monton-cofres button:hover:not(:disabled) img { transform: translateY(-5px) scale(1.06); } .monton-cofres button:disabled { opacity: 0.55; }
+.sincofres { width: min(240px, 60%); margin: 18px 0 4px; opacity: 0.4; filter: grayscale(0.7); } .sincofres img { position: static; aspect-ratio: 1; }
+@media (max-width: 840px) and (min-height: 521px) { .miscofres h3 { font-size: 32px; } .monton-cofres { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .monton-cofres.pocos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-height: 520px) { .sincofres { width: 110px; margin-top: 8px; } .miscofres h3 { font-size: 28px; } .miscofres > p { font-size: 16px; } .monton-cofres { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); margin-top: 10px; } .monton-cofres.pocos { grid-template-columns: repeat(3, 150px); } }
+@media (prefers-reduced-motion: reduce) { .monton-cofres img { transition: none; } }
 
 .ganar .monto { color: var(--oro); }
 

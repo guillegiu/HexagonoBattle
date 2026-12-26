@@ -102,22 +102,31 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
   const enCuanto = () => { const m = Math.max(1, Math.round(((yo().proximo || 0) - Date.now()) / 60000)); return m > 90 ? `${Math.round(m / 60)} horas` : m === 1 ? '1 minuto' : `${m} minutos`; };
   // El mismo cofre para todos: no depende del imperio ni del color de cada uno.
   const REINO = ['reino', '#27406b'];
-  // Acá se abren los cofres que cada uno tiene. Comprarlos todavía no está habilitado, y el gratis de cada día depende del servidor. Lo demás se crea con polvo, desde la colección.
+  // Acá se compran los cofres, cuando esté habilitado. Los que ya se tienen se juntan y se abren en htmlCofres. Lo demás se crea con polvo, desde la colección.
   function htmlTienda() {
     sinMuestras(yo().apagados || []);
-    const n = quedan(), resta = Math.max(1, COFRE.tope + 1 - yo().sinleg), id = `cofre:${REINO.join('|')}`;
+    const n = quedan(), id = `cofre:${REINO.join('|')}`;
     return `<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" tabindex="0" role="img" aria-label="El cofre del reino, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', ...REINO)}</div>
         <div class="cofredice"><h3>Cofre del reino</h3><p>Trae ${COFRE.objetos} objetos al azar, todos distintos: imperios, mapas, hexágonos, dados, retratos y más. El último es siempre raro o mejor.</p>
         <ul class="suerte">${Object.entries(RAREZAS).map(([k, r]) => `<li class="${k}"><b class="sellorareza ${k}">${r.nombre}</b><span>${COFRE.chances[k].toLocaleString('es-AR')} %</span></li>`).join('')}</ul>
-        <p class="tengocofres"><b>${n ? `Tenés ${n === 1 ? '1 cofre' : `${n} cofres`} para abrir` : cerrado() ? 'No tenés cofres para abrir' : 'Ya abriste todos tus cofres'}</b> ${cerrado() ? 'Por ahora no se consiguen cofres nuevos.' : n >= COFRE.guardados ? `Es el máximo que se puede guardar: abrí alguno para seguir sumando.` : `El próximo cofre gratis llega en ${enCuanto()}.`}</p>
-        <p class="acciones">${bt('cofre', ocupado() ? 'Abriendo' : n || !admin() || cerrado() ? 'Abrir un cofre' : 'Abrir uno de prueba', 'avanzar', ocupado() || (!n && (!admin() || cerrado())) ? 'disabled' : '')}${bt('hoja:chances', 'Cómo funciona')}</p>
-        <p class="tenue">${cerrado() ? '' : `Cada día llega uno gratis y se juntan hasta ${COFRE.guardados}. `}${resta === 1 ? 'El próximo trae un legendario seguro.' : `Legendario asegurado, como mucho, en ${resta} cofres.`}</p>
-        <p class="compra"><button class="borde" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p></div></section>
+        <p class="compra"><button class="avanzar" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>
+        <p class="acciones">${bt('cofres', n ? `Ir a tus cofres, ${n === 1 ? 'tenés 1' : `tenés ${n}`}` : 'Ir a tus cofres')}${bt('hoja:chances', 'Cómo funciona')}</p></div></section>
       <section class="ganar"><h3>Cómo se consigue el polvo de hexarium</h3><ul class="renglones">
         <li><span>Ganar con amigos</span><b>${polvo(PREMIOS.sala.ganar)}</b></li><li><span>Terminar con amigos</span><b>${polvo(PREMIOS.sala.terminar)}</b></li>
         <li><span>Ganar contra bots</span><b>${polvo(PREMIOS.bots.ganar)}</b></li><li><span>Terminar contra bots</span><b>${polvo(PREMIOS.bots.terminar)}</b></li></ul>
         <p class="tenue">Cada logro que tengas al final suma un poco más. Contra bots se ganan hasta ${PREMIOS.bots.dia} por día, y con amigos hasta ${PREMIOS.sala.dia.toLocaleString('es-AR')}. Los objetos repetidos también se convierten en polvo. Con el polvo creás lo que quieras desde tu colección.</p>
         <p class="acciones">${bt('hoja:movidas', 'Tus movimientos')}${bt('leer', 'Términos y condiciones')}</p></section>`;
+  }
+  // Los cofres guardados, juntos en el piso. Cada uno se abre tocándolo.
+  const MONTON = 40;
+  function htmlCofres() {
+    const n = quedan(), resta = Math.max(1, COFRE.tope + 1 - yo().sinleg), prueba = !n && admin() && !cerrado(), no = ocupado() ? 'disabled' : '';
+    const llegan = cerrado() ? 'Por ahora no se consiguen cofres nuevos.' : n >= COFRE.guardados ? 'Es el máximo que juntan los gratis de cada día: abrí alguno para seguir sumando.' : `El próximo cofre gratis llega en ${enCuanto()}.`;
+    return `<section class="miscofres"><h3>${n ? `${n} ${n === 1 ? 'cofre' : 'cofres'} para abrir` : 'No tenés cofres para abrir'}</h3>
+      <p>${n ? `Tocá ${n === 1 ? 'el cofre para abrirlo' : 'cualquiera para abrirlo'}. Trae ${COFRE.objetos} objetos al azar. ` : ''}${resta === 1 ? 'El próximo trae un legendario seguro.' : `Legendario asegurado, como mucho, en ${resta} cofres.`}</p>
+      ${n ? `<div class="monton-cofres${n < 4 ? ' pocos' : ''}">${Array.from({ length: Math.min(n, MONTON) }, (_, i) => `<button data-a="cuenta" data-v="cofre" ${no} aria-label="Abrir el cofre ${i + 1} de ${n}">${figura('cofre', ...REINO)}<span>Abrir</span></button>`).join('')}</div>${n > MONTON ? `<p class="tenue">Y ${n - MONTON} más, que aparecen a medida que abrís.</p>` : ''}` : `<div class="sincofres">${figura('cofre', ...REINO)}</div>`}
+      <p class="tenue">${llegan}</p>
+      <p class="acciones">${prueba ? bt('cofre', 'Abrir uno de prueba', 'borde', no) : ''}${bt('hoja:chances', 'Cómo funciona')}${bt('tienda', 'Ir a la tienda')}</p></section>`;
   }
   // Copias de más: quedan guardadas hasta convertirlas en polvo.
   function htmlRepetidos() {
@@ -195,7 +204,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
       return `<li><span>${texto}<small>${fecha.format(m.cuando)}</small></span><b class="${m.hexans < 0 ? 'menos' : 'mas'}">${m.hexans > 0 ? '+' : '−'}${Math.abs(m.hexans).toLocaleString('es-AR')}</b></li>`; }).join('')}</ul>` }),
   };
   return {
-    htmlTienda, htmlColeccion,
+    htmlTienda, htmlCofres, htmlColeccion,
     encima() {
       if (!yo()) return '';
       if (mirando) return hojaObjeto();

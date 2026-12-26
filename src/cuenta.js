@@ -123,7 +123,7 @@ const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1
 // puesto(grupo): variante que se lleva puesta. poner(grupo, variante): se la pone. jugarCon(civ): la elige para jugar.
 // enMenu(): si se está en el menú, donde se pueden mostrar avisos. sala(): la sala propia, si se la lleva, para invitar gente: { codigo, bots, dentro, invitados } o null.
 export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon, sinSala }) {
-  // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'coleccion', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
+  // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'coleccion', 'cofres', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
   // detalle: la partida del historial que está abierta.
   let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, regala = null, enlace = null, invitado = null;
   // Otro jugador: null, { usuario, d } con su perfil, o { busca } con el buscador.
@@ -187,7 +187,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     tienda.dejar(); if (a === 'coleccion' && cuenta.yo) tienda.entrar(solapa);
     limpiar(); forma++; enlace = null; otro = null; terminos = false; ajuste = 'cara'; cambia = null; modo = 'entrar'; mandado = null; tienda.soltar();
     pag = cuenta.yo ? a || null : null;
-    if (cartelito && ['amigos', 'avisos'].includes(pag)) cartelito.remove();
+    if (cartelito && ['amigos', 'avisos', 'cofres'].includes(pag)) cartelito.remove();
     pintar(); traer();
   }
   async function visitar(usuario) {
@@ -252,7 +252,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   function botonesAviso(a, dice = true) {
     if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
     if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
-    if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres ? bt('cofre', 'Abrir', 'borde', nada()) : '';
+    if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '';
     if (a.tipo === 'retiro' && dice) return bt('leer', 'Por qué');
     return a.tipo === 'amigo' && dice ? bt(`ver:${a.de.usuario}`, 'Ver perfil') : '';
   }
@@ -583,8 +583,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
         ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}</span>${regala === u.id && u.activo ? regalo(u) : ''}</li>`).join('')}</ul></section>`;
   }
 
-  const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', tienda: 'Tienda', coleccion: 'Tu colección', amigos: 'Amigos', avisos: 'Avisos', ajustes: 'Ajustes', accesos: 'Accesos' };
-  const CUERPOS = { perfil: htmlPerfil, historial: htmlHistorial, tienda: tienda.htmlTienda, coleccion: tienda.htmlColeccion, amigos: htmlAmigos, avisos: htmlAvisos, ajustes: htmlAjustes, accesos: htmlAccesos };
+  const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', tienda: 'Tienda', cofres: 'Tus cofres', coleccion: 'Tu colección', amigos: 'Amigos', avisos: 'Avisos', ajustes: 'Ajustes', accesos: 'Accesos' };
+  const CUERPOS = { perfil: htmlPerfil, historial: htmlHistorial, tienda: tienda.htmlTienda, cofres: tienda.htmlCofres, coleccion: tienda.htmlColeccion, amigos: htmlAmigos, avisos: htmlAvisos, ajustes: htmlAjustes, accesos: htmlAccesos };
 
   return {
     // Con la pantalla ya puesta: el botón de Google, y los enlaces que se abren en esta misma página.
@@ -633,7 +633,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       return `<div class="velo" data-a="cuenta" data-v="ir"><div class="salon ventana" data-ventana="cuenta-${pag}-${forma}" role="dialog" aria-modal="true" aria-label="${TITULOS[pag]}" data-a="nada" style="--c:${COLORES[yo.color].color}">
         <aside><div class="quiensoy">${botonFoto(yo, true)}<div><b>${esc(yo.nombre)}</b><small>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</small></div></div>
           <p class="saldo" title="Tu polvo de hexarium">${polvo(yo.hexans)}</p>
-          <nav aria-label="Secciones">${solapa('perfil', 'Perfil')}${solapa('historial', 'Historial')}${solapa('coleccion', 'Colección', tienda.nuevos ? `<em title="${veces(tienda.nuevos, 'objeto nuevo', 'objetos nuevos')}">${tienda.nuevos}</em>` : n ? `<em title="${veces(n, 'repetido', 'repetidos')} para convertir">${n}</em>` : '')}${solapa('tienda', 'Tienda', yo.cofres && !yo.sincofres ? `<em title="${veces(yo.cofres, 'cofre', 'cofres')} para abrir">${yo.cofres}</em>` : '')}
+          <nav aria-label="Secciones">${solapa('perfil', 'Perfil')}${solapa('historial', 'Historial')}${solapa('coleccion', 'Colección', tienda.nuevos ? `<em title="${veces(tienda.nuevos, 'objeto nuevo', 'objetos nuevos')}">${tienda.nuevos}</em>` : n ? `<em title="${veces(n, 'repetido', 'repetidos')} para convertir">${n}</em>` : '')}${solapa('cofres', 'Cofres', yo.cofres ? `<em title="${veces(yo.cofres, 'cofre', 'cofres')} para abrir">${yo.cofres}</em>` : '')}${solapa('tienda', 'Tienda')}
             <i></i>${solapa('amigos', 'Amigos', amigos && amigos.recibidas.length ? `<em title="${veces(amigos.recibidas.length, 'solicitud', 'solicitudes')} sin responder">${amigos.recibidas.length}</em>` : '')}${solapa('avisos', 'Avisos', sinver ? `<em title="${sinver} sin leer">${sinver}</em>` : '')}${solapa('ajustes', 'Ajustes')}${yo.rol === 'admin' ? solapa('accesos', 'Accesos') : ''}<button data-a="cuenta" data-v="salir">${icono('salir')}<span>Cerrar sesión</span></button></nav></aside>
         <header><h2>${TITULOS[pag]}</h2><button class="cerrarx" data-a="cuenta" data-v="ir" aria-label="Cerrar">×</button></header>
         <div class="vrollo ${pag}" tabindex="-1">${this.encima() ? '' : mensajes()}${CUERPOS[pag]()}</div></div></div>${this.encima()}`;

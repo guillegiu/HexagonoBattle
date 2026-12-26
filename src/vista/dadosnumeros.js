@@ -31,8 +31,12 @@ export const NUMEROS = [
   { id: 'pincel', nombre: 'Pincel', nota: 'Los números en caracteres chinos, a tinta sobre papel.', roughness: 0.85, cara: (x, n) => { fondo(x, '#f8f0dc', '#e2d2ae'); trazo(x, CHINO[n], n === 1 ? '#b3261e' : '#1d1814', 15); marco(x, '#b3261e', 3); } },
   { id: 'barras', nombre: 'Puntos y barras', nota: 'A la manera maya: cada punto vale uno y la barra, cinco.', roughness: 0.6, cara: (x, n) => {
     fondo(x, '#3e8f86', '#22605a'); marco(x, '#e8c872', 5, 14); const t = n % 5, y = n === 6 ? 96 : C; x.fillStyle = '#f6e6b8'; for (let i = 0; i < t; i++) { x.beginPath(); x.arc(C + (i - (t - 1) / 2) * 42, y, 17, 0, TAU); x.fill(); } if (n >= 5) { x.beginPath(); x.roundRect(54, n === 6 ? 134 : 112, 148, 32, 10); x.fill(); } } },
-  { id: 'figuras', nombre: 'Figuras', nota: 'Cada cara, una figura con tantos lados como el número. El 1 es un círculo y el 2, una lente.', roughness: 0.35, cara: (x, n) => {
+  { id: 'figuras', nombre: 'Figuras', nota: 'Cada cara, una figura con tantas puntas como el número. El 1 es una forma redonda con una sola punta, que entra desde arriba; el 2, una lente, y del 3 en adelante, estrellas de lados curvos.', roughness: 0.35, cara: (x, n) => {
     fondo(x, '#4a3f7a', '#2c2450'); const col = ['', '#ff6a5a', '#ffb14a', '#ffe05a', '#7be07a', '#5ac8fa', '#e08aff'][n]; let d;
-    if (n === 1) d = 'M58 128a70 70 0 1 0 140 0a70 70 0 1 0 -140 0z'; else if (n === 2) d = 'M52 128Q128 44 204 128Q128 212 52 128z'; else d = 'M' + Array.from({ length: n }, (_, i) => { const a = i * TAU / n + (n === 4 ? TAU / 8 : 0); return `${(C + Math.sin(a) * 78).toFixed(1)} ${((n === 3 ? 140 : C) - Math.cos(a) * 78).toFixed(1)}`; }).join('L') + 'z';
+    if (n === 1) d = 'M128 134C134 100 150 62 180 62C212 62 220 100 214 130C206 170 166 198 128 198C90 198 50 170 42 130C36 100 44 62 76 62C106 62 122 100 128 134z'; else if (n === 2) d = 'M52 128Q128 44 204 128Q128 212 52 128z'; else {
+      // Del 3 al 6: n puntas unidas por curvas que entran hacia el centro.
+      const R = 92, m = [0, 0, 0, 4, 6, 22, 34][n], cy = n === 3 ? 144 : n === 5 ? 134 : C, p = (i, r) => { const a = i * TAU / n + (n === 4 ? TAU / 8 : 0); return `${(C + Math.sin(a) * r).toFixed(1)} ${(cy - Math.cos(a) * r).toFixed(1)}`; };
+      d = `M${p(0, R)}`; for (let i = 0; i < n; i++) d += `Q${p(i + 0.5, m)} ${p(i + 1, R)}`; d += 'z';
+    }
     x.globalAlpha = 0.28; x.fillStyle = col; x.fill(new Path2D(d)); x.globalAlpha = 1; trazo(x, d, col, 10); } },
 ];

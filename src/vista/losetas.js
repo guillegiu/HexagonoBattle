@@ -16,25 +16,18 @@ export function voltear(o, x, z, a, salto = 0, ox = 0, oz = 0) {
   o.position.y = salto + ALTO * (1 - Math.cos(a)) / 2;
 }
 
-// El dorso de las losetas: bordó con marco dorado y la H del título. Es un solo dibujo: a la izquierda el fondo y a la derecha la H suelta.
+// El dorso de las losetas: bordó liso, un filete dorado y la H del título. Es un solo dibujo: a la izquierda el fondo y a la derecha la H suelta.
 // La H va aparte porque cada loseta cae girada para un lado distinto, y así en todas se lee derecha.
-const LETRA = '700 330px "Grenze Gotisch Variable"', RADIO = 1.1, LADO = 2.2;
+const LETRA = '700 330px "Grenze Gotisch Variable"', RADIO = 1.1, LADO = 1.5;
+const ORO = '#d2a45a';
 let dibujo = null; const copiasDibujo = [];
 function dibujar() {
   const x = dibujo.getContext('2d'), hex = (r, cx = 256) => { x.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; x[i ? 'lineTo' : 'moveTo'](cx + Math.sin(a) * r, 256 + Math.cos(a) * r); } x.closePath(); };
-  const oro = (y0, y1) => { const g = x.createLinearGradient(0, y0, 0, y1); for (const [p, q] of [[0, '#fff0b8'], [0.28, '#efbd52'], [0.52, '#b97a24'], [0.7, '#f3cb68'], [1, '#a4661c']]) g.addColorStop(p, q); return g; };
-  x.clearRect(0, 0, 1024, 512);
-  const f = x.createRadialGradient(256, 256, 20, 256, 256, 256); f.addColorStop(0, '#8d2434'); f.addColorStop(0.55, '#5f1524'); f.addColorStop(1, '#350b14'); x.fillStyle = f; x.fillRect(0, 0, 512, 512);
-  // Trama de hexagonitos apenas más clara, y un halo de rayos detrás de la letra.
-  x.strokeStyle = 'rgba(240, 176, 96, 0.17)'; x.lineWidth = 2.5;
-  for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) { const cx = 256 + 44 * (i + (j & 1) / 2), cy = 256 + 38 * j; x.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; x[k ? 'lineTo' : 'moveTo'](cx + Math.sin(a) * 25.4, cy + Math.cos(a) * 25.4); } x.closePath(); x.stroke(); }
-  const h = x.createRadialGradient(256, 256, 30, 256, 256, 150); h.addColorStop(0, 'rgba(196, 66, 58, 0.75)'); h.addColorStop(1, 'rgba(196, 66, 58, 0)'); x.fillStyle = h; x.fillRect(0, 0, 512, 512);
-  // Marco: canto dorado ancho, un filete fino adentro y un rombo en cada punta.
-  x.lineJoin = 'miter'; hex(241); x.strokeStyle = '#2a0810'; x.lineWidth = 36; x.stroke(); hex(239); x.strokeStyle = oro(10, 502); x.lineWidth = 22; x.stroke(); hex(204); x.lineWidth = 5; x.stroke();
-  x.fillStyle = oro(40, 472); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; x.save(); x.translate(256 + Math.sin(a) * 178, 256 + Math.cos(a) * 178); x.rotate(-a); x.beginPath(); x.moveTo(0, -17); x.lineTo(10, 0); x.lineTo(0, 17); x.lineTo(-10, 0); x.closePath(); x.fill(); x.restore(); }
+  x.clearRect(0, 0, 1024, 512); x.fillStyle = '#5a1826'; x.fillRect(0, 0, 512, 512);
+  x.lineJoin = 'miter'; hex(222); x.strokeStyle = ORO; x.lineWidth = 6; x.stroke();
   // La H.
   x.font = LETRA; x.textAlign = 'center'; const m = x.measureText('H'), y = 256 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2, cx = 768 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2;
-  x.lineJoin = 'round'; x.strokeStyle = '#2a0810'; x.lineWidth = 26; x.strokeText('H', cx, y + 5); x.fillStyle = '#7c4712'; x.fillText('H', cx, y + 8); x.fillStyle = oro(y - m.actualBoundingBoxAscent, y); x.fillText('H', cx, y);
+  x.fillStyle = ORO; x.fillText('H', cx, y);
   for (const t of copiasDibujo) t.needsUpdate = true;
 }
 // El dibujo se hace una vez y queda; si la letra del título todavía no llegó, se rehace cuando llega.
@@ -52,7 +45,7 @@ function dorso(espacio) {
 export function crearDorsos() {
   const tapa = new THREE.CircleGeometry(RADIO, 6, Math.PI / 6).rotateX(Math.PI / 2), letra = new THREE.PlaneGeometry(LADO, LADO).rotateX(Math.PI / 2), canto = new THREE.CylinderGeometry(RADIO, RADIO, 0.014, 6, 1, true), hechos = [];
   for (const [g, de] of [[tapa, 0], [letra, 0.5]]) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setX(i, u.getX(i) / 2 + de); }
-  const map = dorso(THREE.SRGBColorSpace), mt = new THREE.MeshStandardMaterial({ map, roughness: 0.75 }), ml = new THREE.MeshStandardMaterial({ map, roughness: 0.6, transparent: true, depthWrite: false }), mc = new THREE.MeshStandardMaterial({ color: 0xb97a24, roughness: 0.5 });
+  const map = dorso(THREE.SRGBColorSpace), mt = new THREE.MeshStandardMaterial({ map, roughness: 0.75 }), ml = new THREE.MeshStandardMaterial({ map, roughness: 0.6, transparent: true, depthWrite: false }), mc = new THREE.MeshStandardMaterial({ color: 0x431019, roughness: 0.75 });
   return {
     // (dx, dz): hacia dónde se da vuelta la loseta, lo mismo que usa voltear().
     poner(padre, dx = 0, dz = 0) {
