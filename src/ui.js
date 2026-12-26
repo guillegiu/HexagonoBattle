@@ -1656,7 +1656,7 @@ export function crearUI(h) {
     const yo = miCuenta.yo, quien = yo ? esc(yo.nombre) : c.nombre;
     const obras = TIPOS.map(([t, n]) => `<figure><canvas data-pieza="${t}"></canvas><figcaption>${n}</figcaption></figure>`).join('');
     return `<div class="portada" style="--c:${COLORES[color].color}" data-civ="${civ}" data-color="${COLORES[color].color}">
-      <header>${lobby.sala && menu === 'salas' ? '' : '<button class="volverinicio" data-a="menu" data-v="casa"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5L8 12l6.500 7"/></svg>Inicio</button>'}<span class="marcajuego">Hexarium</span>${vestibulo.boton()}</header>
+      <header>${lobby.sala && menu === 'salas' ? '' : '<button class="volverinicio" data-a="menu" data-v="casa" aria-label="Volver al inicio"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.500 5L8 12l6.500 7"/></svg>Inicio</button>'}<span class="marcajuego">Hexarium</span>${vestibulo.boton()}</header>
       <section class="heroe">
         <div class="presenta"><h2 style="--l:${Math.max(8, yo ? yo.nombre.length : c.nombre.length)}">${quien}</h2>${yo ? `<strong class="conimperio">${c.nombre}</strong>` : ''}<p>${LEMAS[civ]}</p>
           <div class="telas" role="group" aria-label="Tu color"><span>Tu color: <b>${COLORES[color].nombre}</b></span><div>${telas}</div>${nota ? `<small>${nota}</small>` : ''}</div></div>
@@ -2451,6 +2451,7 @@ export function crearUI(h) {
     }, 950);
   }
   let abridor = null; // el botón que abrió una ventana recupera el foco al cerrarla
+  let salaVista = null; // la última sala que ya se mostró: en celular, al entrar a una nueva se la lleva a la vista
   function guardarPortada(capa) {
     const act = document.activeElement, dentro = act && capa.contains(act) ? act : null;
     const pista = dentro && (dentro.id ? `#${dentro.id}` : dentro.dataset.a ? `[data-a="${dentro.dataset.a}"][data-v="${dentro.dataset.v}"]` : null);
@@ -2484,6 +2485,11 @@ export function crearUI(h) {
         const x = viejas.get(k); if (!x) continue;
         v.querySelector('.vrollo').scrollTop = x.bajo; v.querySelectorAll('.tanda').forEach((t, i) => { t.scrollLeft = x.tiras[i] || 0; });
         for (const [id, valor] of x.campos) if ($(id)) $(id).value = valor;
+      }
+      const sala = lobby.sala ? lobby.sala.codigo : null, estandarte = p.querySelector('.colgante');
+      if (sala !== salaVista && (!sala || estandarte)) {
+        salaVista = sala;
+        if (sala && p.scrollHeight > p.clientHeight) p.scrollTop += estandarte.getBoundingClientRect().top - p.getBoundingClientRect().top - 76;
       }
       const todos = velos(), velo = todos.at(-1), igual = !!velo && arriba(todos) === teniaVelo;
       p.inert = !!velo;

@@ -18,6 +18,7 @@ import './pantalla.css';
 import './costos.css';
 import './flotante.css';
 import './salas.css';
+import './celular.css';
 import { crearOnda } from './onda.js';
 import { crearCinematica } from './cinematica.js';
 import { Mundo } from './vista/mundo.js';

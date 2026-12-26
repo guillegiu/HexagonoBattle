@@ -51,6 +51,8 @@ try {
   ok('abierto, el aviso se va', !(await deCofre(ana)).length);
   atras(3, 'ana'); r = await api('avisos', {}, ana); ok('se juntan los de los días sin entrar, en un solo aviso', (await api('yo', {}, ana)).yo.cofres === 3 && (await deCofre(ana)).map(a => a.n).join() === '3', r.lista);
   atras(500, 'ana'); r = await api('yo', {}, ana); ok('hasta el máximo', r.yo.cofres === COFRE.guardados, r.yo.cofres);
+  // Lo que le tocó por azar se va: lo que sigue cuenta con que solo tenga la ficha que compró.
+  for (const t of ['objetos', 'repetidos']) dbs.prepare(`DELETE FROM ${t} WHERE usuario = (SELECT id FROM usuarios WHERE usuario = 'ana') AND ${t === 'objetos' ? "objeto <> 'ficha:roma'" : '1'}`).run();
   dbs.close();
   r = await api('recargar', { paquete: 'boveda' }, A); ok('el polvo no se compra, ni siendo administrador', r.s === 404, r);
   r = await api('cofre', {}, beto); ok('lo que sale queda en la colección', r.salen.length === COFRE.objetos && r.yo.hexans === BIENVENIDA && r.yo.objetos.length === 5 && r.salen.every(o => o.nuevo), r);
