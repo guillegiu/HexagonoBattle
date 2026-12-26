@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { crearDado, TEMAS_DADO } from './dadostema.js';
 import { Estela } from './dadofiguras.js';
+import { luzCalma } from './dadoscalmos.js';
+import { crearDadoNoble, luzNoble } from './dadosnobles.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const PUNTOS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
@@ -18,6 +20,16 @@ const ARRIBA = new THREE.Vector3(0, 1, 0);
 const RODAR = 1.15, QUIETO = 1.95, FIN = 2.15;
 // Los temáticos ruedan más y se quedan un rato, para que se luzca el efecto.
 const TIEMPOS = { rodar: 1.7, quieto: 3.5, fin: 3.8 };
+// Los grabados.
+const TIEMPOS_CALMO = { rodar: 1.25, quieto: 2.55, fin: 2.8 };
+// Los legendarios nuevos, por ahora solo en Assets.
+const TIEMPOS_NOBLE = { rodar: 1.35, quieto: 3, fin: 3.3 };
+// Hacia dónde apunta la parte de arriba del dibujo de cada cara. Sirve para que los números queden derechos.
+const ALTO_CARA = n => (n === 1 ? new THREE.Vector3(0, 0, -1) : n === 6 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0));
+function alDerecho(n) {
+  const q = new THREE.Quaternion().setFromUnitVectors(NORMAL[n], ARRIBA), v = ALTO_CARA(n).applyQuaternion(q);
+  return new THREE.Quaternion().setFromAxisAngle(ARRIBA, Math.atan2(v.x, -v.z)).multiply(q);
+}
 
 function texturaCara(n) {
   const c = document.createElement('canvas');
@@ -82,9 +94,9 @@ export class Dados {
   }
 
   // El par de dados de un tema. Se arma una sola vez y queda guardado.
-  par(tema) {
-    return this.pares[tema] ||= [0, 1].map(() => {
-      const g = crearDado(tema);
+  par(tema, noble = false) {
+    return this.pares[noble ? tema + '-noble' : tema] ||= [0, 1].map(() => {
+      const g = noble ? crearDadoNoble(tema) : crearDado(tema);
       g.userData.rueda = true;
       g.visible = false;
       this.escena.add(g);
@@ -93,24 +105,29 @@ export class Dados {
   }
 
   // Devuelve una promesa que se cumple cuando los dados ya se mostraron y se retiran.
-  lanzar(vals, tema = 'clasico') {
+  // noble: la propuesta nueva de un legendario. tiros: para repetir el recorrido de otra tirada.
+  lanzar(vals, tema = 'clasico', { tiros = null, noble = false } = {}) {
     if (this.listo) this.listo();
     for (const v of this.dados) v.visible = false;
-    this.dados = this.par(tema);
-    this.tema = tema === 'clasico' ? null : TEMAS_DADO.find(x => x.id === tema);
+    this.dados = this.par(tema, noble);
+    // Los de un solo color ruedan como el clásico: sin estela, sin velo y sin figura.
+    const def = TEMAS_DADO.find(x => x.id === tema);
+    this.noble = noble ? def : null;
+    this.tema = !noble && def && def.fx ? def : null;
+    this.calmo = def && def.grabado ? def : null;
     this.velo.visible = !!this.tema;
-    this.estela.preparar(this.tema && this.tema.fx);
+    this.estela.preparar(this.noble ? { forma: 'grano', tam: 0.024, onda: 0.4, colores: [luzNoble(tema), luzNoble(tema)] } : this.calmo ? { forma: 'grano', tam: 0.03, onda: 0.35, colores: [luzCalma(this.calmo.grabado), luzCalma(this.calmo.grabado)] } : this.tema && this.tema.fx);
     this.t = 0;
     this.despertado = false;
     this.activo = true;
-    this.tiros = vals.map((n, i) => {
+    this.tiros = tiros ? tiros.map(q => ({ ...q, golpes: 0, freno: false })) : vals.map((n, i) => {
       const lado = i ? 1 : -1;
-      const giro = new THREE.Quaternion().setFromAxisAngle(ARRIBA, (Math.random() - 0.5) * 1.1);
+      const giro = new THREE.Quaternion().setFromAxisAngle(ARRIBA, (Math.random() - 0.5) * (def && def.cara ? 0.6 : 1.1));
       return {
         n, golpes: 0,
         desde: new THREE.Vector3(lado * (4.6 + Math.random()), 0, -2.2 + Math.random() * 1.6),
         hasta: new THREE.Vector3(lado * (0.72 + Math.random() * 0.12), 0, 0.3 + (Math.random() - 0.5) * 0.5),
-        final: giro.multiply(new THREE.Quaternion().setFromUnitVectors(NORMAL[n], ARRIBA)),
+        final: giro.multiply(alDerecho(n)),
         eje: new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.6, -lado * (0.6 + Math.random())).normalize(),
         vueltas: 11 + Math.random() * 5,
         demora: i * 0.05,
@@ -124,7 +141,7 @@ export class Dados {
   cuadro(dt) {
     if (!this.activo) return;
     this.t += dt;
-    const { rodar, quieto, fin } = this.tema ? TIEMPOS : { rodar: RODAR, quieto: QUIETO, fin: FIN };
+    const { rodar, quieto, fin } = this.tema ? TIEMPOS : this.noble ? TIEMPOS_NOBLE : this.calmo ? TIEMPOS_CALMO : { rodar: RODAR, quieto: QUIETO, fin: FIN };
     const rebotes = this.tema ? 4 : 3;
     const q = new THREE.Quaternion();
     this.tiros.forEach((tiro, i) => {
@@ -139,11 +156,13 @@ export class Dados {
       const sale = this.t > quieto ? Math.max(0.001, 1 - (this.t - quieto) / (fin - quieto)) : 1;
       d.scale.setScalar(sale);
       if (this.tema) this.lucir(d, tiro, k, sale, rebotes);
+      else if (this.noble) this.lucirNoble(d, tiro, k, sale);
+      else if (this.calmo) this.lucirCalmo(d, tiro, k, sale);
     });
     if (this.tema) {
       this.velo.material.opacity = 0.62 * Math.min(1, this.t * 4, Math.max(0, (fin - this.t) * 4));
-      this.estela.mover(dt);
     }
+    if (this.tema || this.calmo || this.noble) this.estela.mover(dt);
     if (this.t >= fin) {
       this.activo = false;
       for (const d of this.dados) d.visible = false;
@@ -153,6 +172,29 @@ export class Dados {
       this.listo = null;
       if (ok) ok();
     }
+  }
+
+  // El legendario nuevo: al frenar, un aro y los puntos que se prenden de a uno. El 1 se levanta un poco y suelta su emblema de luz.
+  lucirNoble(d, tiro, k, sale) {
+    const s = this.t - tiro.demora - TIEMPOS_NOBLE.rodar, uno = tiro.n === 1;
+    if (k > 0 && k < 1 && Math.random() < 0.3) this.estela.soltar(d.position, 1, 0.3);
+    if (k >= 1 && !tiro.freno) {
+      tiro.freno = true; this.estela.anillo(d.position, false); this.estela.soltar(d.position, uno ? 14 : 6, uno ? 1.3 : 0.9);
+      if (uno && !this.despertado) { this.despertado = true; if (this.alDespertar) this.alDespertar(this.noble.id); }
+    }
+    if (s > 0) d.scale.setScalar(sale * (1 + 0.06 * Math.exp(-s * 6) * Math.cos(s * 16)));
+    if (uno && s > 0) { const e = Math.min(1, s / 0.6), p = e * e * (3 - 2 * e) * sale; d.position.y += p * 0.22; d.scale.multiplyScalar(1 + p * 0.1); }
+    d.userData.cae(this.t, Math.max(0, s), tiro.n, sale);
+  }
+
+  // El tranquilo: frena con un aro fino y, si salió el 1, se despega apenas del piso y el emblema se enciende.
+  lucirCalmo(d, tiro, k, sale) {
+    const quieto = this.t - tiro.demora - TIEMPOS_CALMO.rodar, uno = tiro.n === 1;
+    if (k >= 1 && !tiro.freno) { tiro.freno = true; if (uno) { this.estela.anillo(d.position, false); this.estela.soltar(d.position, 8, 0.8); if (this.alDespertar && !this.despertado) this.alDespertar(this.calmo.id); this.despertado = true; } }
+    const p = uno ? Math.min(1, Math.max(0, quieto) / 0.5) : 0, prende = p * p * (3 - 2 * p) * sale;
+    d.position.y += prende * 0.16;
+    d.scale.multiplyScalar(1 + prende * 0.08);
+    d.userData.vida(this.t, prende);
   }
 
   // Lo que hace un dado temático: estela al rodar, estallido en cada pique y, si salió el 1, la figura despierta.

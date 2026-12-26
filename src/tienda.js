@@ -7,7 +7,7 @@ import { ventana, polvo } from './ventana.js';
 import { caritaDe } from './caritas.js';
 import { MARES } from './vista/mares.js';
 import { hay3d, ponerEstante } from './vista/estante.js';
-import { sinMuestras } from './vista/escenarios.js';
+import { sinMuestras, temaDado } from './vista/escenarios.js';
 import { sonido, SONIDOS_SKIN } from './sonido.js';
 import { figura, abrirPremios } from './tesoro.js';
 
@@ -30,7 +30,7 @@ export function describir(id) {
   const o = cosa(id), { grupo, variante } = o;
   if (grupo === 'civ') return { ...o, nombre: CIVS[variante].nombre, tipo: 'Imperio', nota: LEMAS[variante] };
   const g = DE_GRUPO[grupo], v = g.lista.find(x => x.id === variante);
-  const tipo = { dado: 'Dados', bandidos: 'Amenaza', mar: 'Mapa', ficha: 'Fichas de números', enojo: 'Carita', risa: 'Carita', triste: 'Carita', retrato: 'Retrato' }[grupo] || `Hexágono de ${g.nombre.toLowerCase()}`;
+  const tipo = { dado: 'Dados', bandidos: 'Amenaza', mar: 'Mapa', ficha: 'Fichas de números', retrato: 'Retrato' }[grupo] || (CARITAS[grupo] && 'Carita') || `Hexágono de ${g.nombre.toLowerCase()}`;
   return { ...o, nombre: v.nombre, tipo, nota: v.nota };
 }
 // La figura quieta, para cuando no se puede dibujar en 3D.
@@ -152,7 +152,8 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
   function trae({ grupo, variante }) {
     if (grupo === 'civ') return ['Pueblos, ciudades y caminos propios', 'Una animación distinta para cada construcción', 'Su gente, sus animales y sus barcos', 'Su gran obra y su música', 'Solo cambia cómo se ve: no da ventajas'];
     if (grupo === 'mar') { const m = MARES.find(x => x.id === variante), propia = sonido.musica.deMapa(variante).propia; return ['El mar, el cielo y la luz cambian enteros', m.fases ? `Una historia en ${m.fases.length} momentos durante la partida` : '', propia ? 'Música propia' : ''].filter(Boolean); }
-    if (grupo === 'dado') return ['Se tiran con su propia estela', 'La figura despierta cuando sale un 1', 'Los ven todos los de la mesa'];
+    if (grupo === 'dado' && temaDado(variante).cara) return ['Números en vez de puntos', 'Ruedan como los de siempre', 'Los ven todos los de la mesa'];
+    if (grupo === 'dado') return OBJETOS[`dado:${variante}`].rareza === 'comun' ? ['Los dados de siempre, en otro color', 'Los ven todos los de la mesa'] : variante.endsWith('grabado') ? ['Material liso y puntos simples', 'El emblema se enciende cuando sale un 1', 'Los ven todos los de la mesa'] : ['Se tiran con su propia estela', 'La figura despierta cuando sale un 1', 'Los ven todos los de la mesa'];
     if (grupo === 'bandidos') return ['Reemplaza a los bandidos en tu tablero', 'Se muda de casilla a su manera, con sonido'];
     if (grupo === 'ficha') return ['Los diez números de tu tablero', 'El 6 y el 8 siguen resaltados'];
     if (CARITAS[grupo]) return ['La mandás en la partida desde Avisar', 'La ven todos los de la mesa', 'Podés mezclar caritas de distintos imperios'];

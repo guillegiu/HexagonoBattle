@@ -111,6 +111,7 @@ export class Mundo {
       this.cam.position.x += dx; this.cam.position.z += dz;
     });
     this.ctl.addEventListener('start', () => {
+      this.toma = null;
       this.tomarVista();
       this.vistaTocada();
       if (this.seguida) this.seguida.agarre = this.cam.position.clone();
@@ -830,6 +831,7 @@ export class Mundo {
     this.seguida = { casa: q.casa, de: { t: this.ctl.target.clone(), c: this.cam.position.clone() }, a: q.casa, k: 0, dur: CALMO.matches ? 0.01 : 1.2, queda: 0, vuelve: true, agarre: null, fija: true, deLejos: true };
   }
   camaraInicial() {
+    this.toma = null;
     this.seguida = this.porSeguir = null;
     this.porCentrar = false;
     const { t, c } = this.vistaCentrada();
@@ -995,7 +997,7 @@ export class Mundo {
 
   galeriaDados() {
     const { poner, cartel } = this.mesaMuestra();
-    const col = 5, filas = Math.ceil(TEMAS_DADO.length / col);
+    const col = 7, filas = Math.ceil(TEMAS_DADO.length / col);
     const tabla = new THREE.Mesh(new THREE.BoxGeometry(col * 2.3 + 0.5, ALTO, filas * 3.5 + 0.4), new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: 0.9 }));
     tabla.position.y = ALTO / 2;
     tabla.receiveShadow = true;
@@ -1198,6 +1200,47 @@ export class Mundo {
     if (this.otroMar && !this.muestra) this.ctl.maxDistance = this.topeLejos();
     this.ponerNiebla();
     if (this.alCambiarMar) this.alCambiarMar(this.otroMar ? id : null);
+  }
+  // Arranque de una partida: las casillas salen del mar en espiral, les crece lo suyo, caen los números y al final llegan los puertos y la amenaza.
+  // Mientras, la vista baja girando hasta su lugar de siempre; si alguien la mueve, la suelta. suena(): cada casilla que se planta. Devuelve una promesa que se cumple al terminar.
+  formar(e, suena) {
+    const lejos = c => Math.round(Math.hypot(c.x, c.z) / 1.7), orden = [...e.casillas].sort((a, b) => lejos(a) - lejos(b) || Math.atan2(a.z, a.x) - Math.atan2(b.z, b.x));
+    const T = 3, tramo = (t, de, dura) => Math.min(1, Math.max(0, (t - de) / dura)), rebote = k => (k >= 1 ? 1 : 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2);
+    const plantada = new Set(), numeros = new Map(e.casillas.map(c => [c.id, this.terrenos.get(c.id).numero.map(o => o.position.y)])), espuma = new Map(e.casillas.map((c, i) => [c.id, this.espumas[i]]));
+    const fin = { c: this.cam.position.clone(), t: this.ctl.target.clone() }, ini = fin.c.clone().sub(fin.t).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.7).multiplyScalar(0.78), alto = ini.y;
+    const toma = this.toma = {}, lado = new THREE.Vector3(), eje = new THREE.Vector3(0, 1, 0), amenaza = this.barbaros;
+    const paso = t => {
+      orden.forEach((c, i) => {
+        const q = this.terrenos.get(c.id), de = 0.1 + i * 0.075, sube = rebote(tramo(t, de, 0.6)), crece = Math.max(0.001, rebote(tramo(t, de + 0.4, 0.55)));
+        q.g.visible = t > de; q.g.position.y = -1.1 * (1 - sube);
+        espuma.get(c.id).visible = t > de + 0.3;
+        if (q.adornos) q.adornos.scale.set(1, crece, 1);
+        const cae = tramo(t, de + 0.75, 0.32);
+        q.numero.forEach((o, n) => { o.visible = cae > 0; o.position.y = (numeros.get(c.id)[n] ?? o.position.y) + 1.6 * (1 - cae * cae); });
+        if (t > de + 0.32 && !plantada.has(c.id)) { plantada.add(c.id); this.polvo(c.x, c.z, 0.9); if (suena) suena(); }
+      });
+      this.puertos.forEach((g, i) => { const k = rebote(tramo(t, 2.05 + i * 0.05, 0.5)); g.visible = k > 0.01 && t > 2.05 + i * 0.05; g.position.y = -0.9 * (1 - k); });
+      for (const q of this.muelles) for (const o of q.tablas) o.visible = t > 2.3;
+      if (amenaza && amenaza === this.barbaros) { const k = rebote(tramo(t, 2.35, 0.5)); amenaza.visible = t > 2.35; amenaza.scale.setScalar(Math.max(0.001, k)); }
+      if (this.toma === toma) {
+        const k = tramo(t, 0, T), u = k * k * (3 - 2 * k);
+        lado.copy(ini).applyAxisAngle(eje, 0.7 * u); lado.y = alto * (0.72 + 0.28 * u); lado.setLength(ini.length() * (1 + (1 / 0.78 - 1) * u));
+        this.ctl.target.copy(fin.t); this.cam.position.copy(fin.t).add(lado);
+        if (k >= 1) { this.cam.position.copy(fin.c); this.toma = null; }
+      }
+    };
+    paso(0);
+    // Lleva su propio reloj: el primer cuadro puede tardar, y ahí no tiene que saltearse nada ni ir en cámara lenta.
+    return new Promise(ok => {
+      let t = 0, ult = 0, listo = false;
+      const a = { t: 0, dur: Infinity, fn: () => {
+        if (listo) return;
+        const ya = performance.now(); if (ult) t = Math.min(T, t + Math.min(0.12, (ya - ult) / 1000)); ult = ya;
+        paso(t);
+        if (t >= T) { listo = true; a.dur = 0; ok(); }
+      } };
+      this.animaciones.push(a);
+    });
   }
   sacarMar() {
     if (this.otroMar && this.otroMar.vista) this.ctl.maxDistance = 22 * (1 + this.lejania() * 0.55);

@@ -78,3 +78,5 @@
   .mercado .celda .naipito em { left: 28%; top: 34%; min-width: 28px; height: 28px; padding: 0 4px; font-size: 21px; box-shadow: 0 0 0 2px #fff2d2; }
 }
 @media (max-height: 520px) { #capa .salon .suerte { grid-template-columns: repeat(2, auto); gap: 6px 16px; } #capa .salon .suerte li { display: flex; align-items: center; gap: 6px; font-size: 18px; white-space: nowrap; } }
+/* Con el menú de Avisar abierto en vertical, el botón de tirar los dados espera a un costado: si no, le queda encima. */
+@media (max-width: 840px) and (min-height: 521px) { #ui:has(#panel .gestos) #centro { visibility: hidden; } }

@@ -34,7 +34,7 @@ El historial es una lista corrida, sin filtros: un renglón por partida, y al to
 ## Economía
 
 - Siempre libres: Anukar, Valtoria, Shenru, Ixara e Indrala. Nada de lo que se compra da ventaja.
-- Precios, de menor a mayor: caritas 200 a 500 (cada una es un objeto aparte: enojo, risa o tristeza de un imperio), retratos comunes 400 a 900, retratos especiales hasta 6.000, fichas 500 a 1.000, hexágonos 600 a 6.000, dados 1.500 a 7.000, amenazas 1.600 a 7.500, mapas 8.000 a 14.000, imperios 18.000.
+- Precios, de menor a mayor: caritas 200 a 500 (cada una es un objeto aparte: enojo, risa, tristeza, confusión o cansancio de un imperio), retratos comunes 400 a 900, retratos especiales hasta 6.000, fichas 500 a 1.000, hexágonos 600 a 6.000, dados comunes 500, grabados y con números 900 y especiales 1.500 a 7.000, amenazas 1.600 a 7.500, mapas 8.000 a 14.000, imperios 18.000.
 - Son 117 objetos: crearlos todos cuesta 370.700 de polvo.
 - Cofre: 5 objetos. Llega uno gratis por día, a la medianoche de Argentina, aunque no se entre; se juntan hasta 30 y cada uno avisa. Comprarlos (con dinero, no con polvo) todavía no está habilitado. Común 60 %, raro 28 %, épico 10 %, legendario 2 %. El quinto es raro o mejor. Tras 15 cofres sin legendario, el siguiente lo trae.
 - Repetidos: se guardan hasta que el jugador los convierte en polvo, al abrir el cofre o desde la colección. Valen 60, 150, 450 o 1.800 según la rareza. Un cofre todo repetido deja unos 1.000 de polvo.

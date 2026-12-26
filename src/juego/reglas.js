@@ -133,6 +133,13 @@ export function dentroDeLimite(e, pid, tipo) {
   return cuenta(e, pid, NIVEL_DE[tipo]) < LIMITES[tipo];
 }
 
+// Lo que impide poner una pieza aunque alcancen los recursos: 'limite' (ya no quedan piezas), 'lugar' (no hay dónde), 'mazo' (no quedan tesoros) o null.
+export function traba(e, pid, tipo) {
+  if (tipo === 'carta') return e.mazo.length ? null : 'mazo';
+  if (!dentroDeLimite(e, pid, tipo)) return 'limite';
+  return sitios(e, pid, tipo).length ? null : 'lugar';
+}
+
 const esGratis = (e, pid, tipo) => tipo === 'camino' && e.caminosGratis > 0 && e.actual === pid;
 
 export function puedeConstruir(e, pid, tipo) {

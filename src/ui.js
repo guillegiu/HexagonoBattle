@@ -1,7 +1,7 @@
 // Interfaz en HTML sobre la escena: inicio, jugadores, mano en cartas, acciones, dados, comercio y final.
 
 import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, META_MIN, META_MAX, SEGUNDOS, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, colorDe, CARITAS } from './juego/consts.js';
-import { puntosPuerto, puntos, totalRes, rutaMasLarga, tasa, puertosDe, cuenta, caminosDe, valeBanco, limpiarLote, puedePagar } from './juego/reglas.js';
+import { puntosPuerto, puntos, totalRes, rutaMasLarga, tasa, puertosDe, cuenta, caminosDe, valeBanco, limpiarLote, puedePagar, traba } from './juego/reglas.js';
 import { REPARTO, SECUENCIA } from './juego/tablero.js';
 import { sonido, SONIDOS_SKIN, SONIDOS_PROPUESTOS, NACER_PROPUESTOS } from './sonido.js';
 import { fuente, sinImagen } from './laminas.js';
@@ -144,7 +144,7 @@ const PARLANTE = si => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" 
 // Solapas de Assets. Las que juntan varias páginas llevan la lista; 'futuros:x' es una clase de skin.
 const SOLAPAS = [
   ['modelos', 'Modelos', [['piezas', 'Piezas del juego'], ['futuros:hex', 'Hexágonos'], ['futuros:cons', 'Construcciones'], ['futuros:cam', 'Caminos'], ['futuros:via', 'Caminantes'], ['futuros:bloq', 'Amenazas'], ['futuros:pue', 'Puertos'], ['futuros:dados', 'Dados'], ['fichas', 'Monedas']]],
-  ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros']]],
+  ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros'], ['dadoscomp', 'Dados legendarios']]],
   ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Control de mercado'],
   ['desestimados', 'Desestimados', [['escenas', 'Escenas'], ['marcos', 'Marcos 3D']]],
 ];
@@ -266,7 +266,7 @@ export function crearUI(h) {
   }
   let victimaSel = null, saqueo = null, desdeRobo = null, enAssets = false, assetsVar = 'a', repisaMin = true;
   let firmaRepisa = '', repisaVista = '', ofertaMin = false, cancionDe = null;
-  let confirmar = null, turnoLogro = 0;
+  let confirmar = null, turnoLogro = 0, formado = null;
   // Modales del juego: información (tuerca), construir y la ficha de un logro. El panel de abajo se puede minimizar.
   let info = null, salirConf = false, construir = false, bonoModal = null, panelMin = false;
   let fotoDet = { clave: '', src: null }, turnoAviso = 0, sorteoPend = false, turnoSorteo = 0;
@@ -352,7 +352,20 @@ export function crearUI(h) {
   const puedeComerciar = () => ctx.puede.comercio && (RES.some(r => e.jugadores[YO].res[r] >= tasa(e, YO, r)) || (totalRes(e.jugadores[YO]) > 0 && e.jugadores.some(p => p.id !== YO && totalRes(p) > 0)));
   // No queda absolutamente nada para hacer: ni construir, ni cartas para comprar o jugar, ni cambios con el banco o con los rivales.
   const sinAcciones = () => ctx.puede.terminar && !ctx.modo && !pendientesDeTurno().length && !puedeComerciar();
-  const guiaTurno = () => sinAcciones() ? 'No te queda nada por hacer: terminá el turno.'
+  // Alcanzan los recursos pero no se puede poner: hay que decir por qué, para que no parezca una falla.
+  const frenada = t => ctx.puede.terminar && !ctx.puede[t] && puedePagar(e.jugadores[YO], costoDe(e.jugadores[YO].civ, t)) ? traba(e, YO, t) : null;
+  const PORQUE = {
+    aldea: { corto: 'Sin lugar', lugar: ['Te alcanza para un pueblo, pero no tenés dónde ponerlo.', 'Tiene que tocar un camino tuyo y quedar al menos a dos caminos de cualquier otro pueblo o ciudad. Hacé más caminos para llegar a un cruce libre.'], limite: ['Ya pusiste todos tus pueblos.', 'Convertí uno en ciudad y vas a poder fundar otro.'] },
+    ciudad: { corto: 'Sin pueblo', lugar: ['Te alcanza para una ciudad, pero no tenés un pueblo para mejorar.', 'Las ciudades se construyen sobre un pueblo tuyo: primero fundá otro.'], limite: ['Ya construiste todas tus ciudades.', 'No te quedan más piezas de ciudad.'] },
+    camino: { corto: 'Sin lugar', lugar: ['Te alcanza para un camino, pero no tenés dónde ponerlo.', 'Tiene que salir de un pueblo, una ciudad o un camino tuyo, y no quedan bordes libres al lado.'], limite: ['Ya pusiste todos tus caminos.', 'No te quedan más piezas de camino.'] },
+    carta: { corto: 'Agotados', mazo: ['No quedan tesoros.', 'Ya se abrieron todos los cofres de esta partida.'] },
+  };
+  const cortoDe = (t, m) => m === 'limite' ? 'Sin piezas' : PORQUE[t].corto;
+  // Qué pieza frenada se explica en la ventana de comprar.
+  let porque = null;
+  // En el panel se avisa solo lo del pueblo sin lugar: es lo que más desconcierta.
+  const avisoLugar = () => !ctx.modo && frenada('aldea') === 'lugar' ? 'Te alcanza para un pueblo, pero no tenés lugar: hacé más caminos.' : '';
+  const guiaTurno = () => avisoLugar() ? avisoLugar() : sinAcciones() ? 'No te queda nada por hacer: terminá el turno.'
     : ctx.puede.terminar && !ctx.modo && !pendientesDeTurno().length ? 'Todavía podés comerciar, o terminar el turno.' : ctx.pista;
   // YO es el lugar de quien mira este navegador entre los jugadores de la partida.
   let YO = 0;
@@ -719,8 +732,9 @@ export function crearUI(h) {
     else if (a === 'salirpartida') { salirConf = v === 'si'; pintarCapa(); }
     else if (a === 'construir') {
       // Con una pieza ya elegida, el mismo botón cancela la colocación.
-      if (ctx.modo) h.modo(ctx.modo); else { construir = true; pintarCapa(); }
+      if (ctx.modo) h.modo(ctx.modo); else { construir = true; porque = null; pintarCapa(); }
     }
+    else if (a === 'porque') { construir = true; porque = v; sonido.clic(); pintarCapa(); }
     else if (a === 'minimizar') { panelMin = !panelMin; utiles = false; if (demo) pintarDemo(); else pintarPanel(); }
     else if (a === 'ubicar') h.ubicar();
     else if (a === 'verjug' || a === 'fichajug') h.inspeccionar(detalle && detalle.clase === 'jugador' && detalle.id === Number(v) ? null : { clase: 'jugador', id: Number(v) });
@@ -960,6 +974,8 @@ export function crearUI(h) {
     enojo: ['#e8452c', '<path d="M13 21l13 6M51 21l-13 6" class="trazo"/><circle cx="22" cy="31" r="4"/><circle cx="42" cy="31" r="4"/><path d="M20 49c5-9 19-9 24 0" class="trazo"/>'],
     risa: ['#ffcf3a', '<path d="M13 27c3-7 10-7 13 0M38 27c3-7 10-7 13 0" class="trazo"/><path d="M15 34h34c0 12-8 19-17 19s-17-7-17-19z"/><path d="M22 48c5-6 15-6 20 0-3 3-6 5-10 5s-7-2-10-5z" fill="#f0563f"/><path d="M17 34h30v4H17z" fill="#fff"/><path class="gota" d="M11 29c-5 5-8 9-6 13s8 2 8-3z" fill="#4fb4f0"/><path class="gota" d="M53 29c5 5 8 9 6 13s-8 2-8-3z" fill="#4fb4f0"/>'],
     triste: ['#ffcf3a', '<path d="M14 24l11-5M50 24l-11-5" class="trazo"/><circle cx="22" cy="31" r="4.5"/><circle cx="42" cy="31" r="4.5"/><path d="M22 50c4-7 16-7 20 0" class="trazo"/><path class="gota" d="M44 37c-4 6-5 8-5 11a5 5 0 0 0 10 0c0-3-1-5-5-11z" fill="#4fb4f0"/>'],
+    confundido: ['#ffcf3a', '<path d="M13 19c3-4 9-5 13-2M39 23l12 1" class="trazo"/><circle cx="21" cy="31" r="5.500"/><circle cx="44" cy="32" r="3.400"/><path d="M20 47c4-5 8-5 12-1s9 3 13-2" class="trazo"/><g class="duda"><path d="M49 6c1-7 13-7 13 1 0 5-6 5-6 10" fill="none" stroke="#3a2209" stroke-width="7" stroke-linecap="round"/><circle cx="56" cy="25" r="4"/><path d="M49 6c1-7 13-7 13 1 0 5-6 5-6 10" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/><circle cx="56" cy="25" r="2.300" fill="#fff"/></g>'],
+    cansado: ['#f0c25a', '<path d="M13 24l12-2M51 24l-12-2M14 32h14M36 32h14" class="trazo"/><path d="M16 33a5 5 0 0 0 10 0zM38 33a5 5 0 0 0 10 0z"/><path d="M15 42c3 2 8 2 11 0M38 42c3 2 8 2 11 0" class="trazo" style="stroke-width:2;opacity:.55"/><ellipse cx="32" cy="50" rx="6" ry="4.500"/><path class="gota" d="M54 10c-4 6-5 8-5 11a5 5 0 0 0 10 0c0-3-1-5-5-11z" fill="#4fb4f0"/>'],
   };
   const carita = k => `<span class="carita ${k}"><svg viewBox="0 0 64 64" role="img" aria-label="${CARITAS[k]}"><circle cx="32" cy="32" r="29" fill="${RASGOS[k][0]}" stroke="#4a2c0c" stroke-width="3"/>${RASGOS[k][1]}</svg></span>`;
   // Mensajes rápidos ("quiero" / "doy" un recurso, o una carita): un globo al lado de la tarjeta de quien lo manda, por unos segundos.
@@ -1417,11 +1433,14 @@ export function crearUI(h) {
       ciudad: 'Mejora un pueblo: 2 puntos y cosecha doble.',
       carta: 'Un caballero, una reliquia o un artefacto, al azar.',
     };
+    const frenadas = [...TIPOS.map(([t]) => t), 'carta'].filter(frenada), cual = frenadas.includes(porque) ? porque : frenadas[0], dice = cual && PORQUE[cual][frenada(cual)];
     const tarjeta = (t, nombre) => {
       const esCarta = t === 'carta';
       const gratis = t === 'camino' && e.caminosGratis > 0 && e.actual === YO;
       const queda = esCarta ? `Quedan ${e.mazo.length} cofres` : `Te quedan ${LIMITES[t] - usadas[t]} de ${LIMITES[t]}`;
-      return `<button class="obra" data-a="${esCarta ? 'carta' : 'modo'}" data-v="${t}" ${p[t] ? '' : 'disabled'}>
+      const no = frenada(t);
+      return `<button class="obra${no ? ' frenada' : ''}${no && t === cual ? ' vista' : ''}" data-a="${no ? 'porque' : esCarta ? 'carta' : 'modo'}" data-v="${t}" ${p[t] || no ? '' : 'disabled'}>
+        ${no ? `<em class="traba">${cortoDe(t, no)}</em>` : !p[t] && p.terminar ? '<em class="traba falta">No te alcanza</em>' : ''}
         ${esCarta ? figuraViva('cofre', yo) : `<canvas data-pieza="${t}"></canvas>`}
         <b>${nombre}</b>
         <span class="costo">${gratis ? 'gratis' : costoHtml(yo.civ, t)}</span>
@@ -1432,7 +1451,8 @@ export function crearUI(h) {
     return `<div class="caja construir" style="--c:${colorDe(yo)}">
       <button class="cerrarx" data-a="cerrar" title="Cerrar"><b>Cerrar</b> ×</button>
       <h2>Comprar</h2>
-      <p class="sub">${ctx.puede.terminar ? 'Elegí qué comprar. Lo que no alcanza a pagarse queda apagado.' : 'Podés comprar en tu turno, después de tirar los dados.'}</p>
+      <p class="sub">${ctx.puede.terminar ? 'Elegí qué comprar.' : 'Podés comprar en tu turno, después de tirar los dados.'}</p>
+      ${dice ? `<div class="porque" role="status"><b>${dice[0]}</b><span>${dice[1]}</span></div>` : ''}
       <div class="obras">${[...TIPOS, ['carta', 'Tesoro']].map(([t, n]) => tarjeta(t, n)).join('')}</div>
     </div>`;
   }
@@ -1458,7 +1478,7 @@ export function crearUI(h) {
     ? `<div class="recbanco">${RES.filter(q => q !== r).map(q => `<button data-a="recbanco" data-v="${r}:${q}" title="Cambiar ${t} de ${min} por 1 de ${RES_INFO[q].nombre.toLowerCase()}" aria-label="Cambiar ${t} de ${min} por 1 de ${RES_INFO[q].nombre.toLowerCase()}">${icono(q)}<small>${RES_INFO[q].nombre}</small></button>`).join('')}</div>`
     : `<p>Te ${t - n === 1 ? 'falta 1' : `faltan ${t - n}`} de ${min} para cambiar.</p>`}</section>
       <section><h5>Rivales</h5><div class="recfila">${n ? `<button data-a="recrival" data-v="da:${r}"><b>Ofrecer</b></button>` : ''}<button data-a="recrival" data-v="rec:${r}"><b>Pedir</b></button></div></section>
-      ${usos.length ? `<section><h5>Sirve para comprar</h5><div class="recfila">${usos.map(([q, nom]) => `<button data-a="${q === 'carta' ? 'carta' : 'modo'}" data-v="${q}" class="${p[q] ? 'listo' : ''}" ${p[q] ? '' : 'disabled'} title="${p[q] ? `Comprar: ${nom}` : 'Todavía no te alcanza o no tenés dónde ponerlo'}"><b>${nom}</b></button>`).join('')}</div></section>` : ''}</div>`;
+      ${usos.length ? `<section><h5>Sirve para comprar</h5><div class="recfila">${usos.map(([q, nom]) => { const no = frenada(q); return `<button data-a="${no ? 'porque' : q === 'carta' ? 'carta' : 'modo'}" data-v="${q}" class="${p[q] ? 'listo' : ''}" ${p[q] || no ? '' : 'disabled'} title="${p[q] ? `Comprar: ${nom}` : no ? `${PORQUE[q][no].join(' ')}` : 'Todavía no te alcanza'}"><b>${nom}</b>${no ? `<small>${cortoDe(q, no)}</small>` : ''}</button>`; }).join('')}</div></section>` : ''}</div>`;
   }
   // El menú se apoya justo arriba de su naipe, sin salirse de la pantalla.
   function ubicarMenu() {
@@ -1564,7 +1584,7 @@ export function crearUI(h) {
     const conteo = contadorHtml(yo);
     const tablaCostos = `<section class="costos" aria-label="Lo que cuesta cada cosa"><table>${[...TIPOS, ['carta', 'Tesoro']].map(([t, n]) => {
       const si = puedePagar(yo, costoDe(yo.civ, t));
-      return `<tr class="${si ? 'alcanza' : ''}"><th scope="row">${GL[t]}${n}</th><td>${costoTengo(yo, t)}</td><td class="paga">${si ? `<span title="Te alcanza">${glifo('<path d="M4 10.5l4 4 8-9"/>')}</span>` : ''}</td></tr>`;
+      return `<tr class="${si ? 'alcanza' : ''}"><th scope="row">${GL[t]}${n}</th><td>${costoTengo(yo, t)}</td><td class="paga">${frenada(t) ? `<small title="${PORQUE[t][frenada(t)].join(' ')}">${cortoDe(t, frenada(t))}</small>` : si ? `<span title="Te alcanza">${glifo('<path d="M4 10.5l4 4 8-9"/>')}</span>` : ''}</td></tr>`;
     }).join('')}</table><button class="x" data-a="costos" aria-label="Cerrar los costos" title="Cerrar. Se vuelve a abrir con el botón Costos.">×</button></section>`;
     const flota = raiz.dataset.disp === 'flotante';
     const herramienta = (a, dibujo, nombre, nota, clase = '', extra = '') => `<button data-a="${a}" class="${clase}" title="${nota}" ${extra}>${dibujo}<span>${nombre}</span></button>`;
@@ -1579,7 +1599,7 @@ export function crearUI(h) {
         ${herramienta('utiles', UTIL.mas, utiles ? 'Menos' : 'Más', utiles ? 'Mostrar menos herramientas' : 'Mostrar todas las herramientas', 'abremas', `aria-expanded="${utiles}"`)}
       </nav>`;
     const mandos = () => `<div class="mandos">
-        <button data-a="construir" class="hexboton ${ctx.modo ? 'on' : algo ? 'listo' : ''}" ${algo || ctx.modo ? '' : 'disabled'} title="${ctx.modo ? `Colocando: ${nombreModo}. Tocá para cancelar.` : 'Camino, pueblo, ciudad o tesoro'}"><i>${ctx.modo ? UTIL_X : BOTON.obra}</i><b>${ctx.modo ? 'Cancelar' : 'Comprar'}</b></button>
+        <button data-a="construir" class="hexboton ${ctx.modo ? 'on' : algo ? 'listo' : ''}" ${p.terminar || ctx.modo ? '' : 'disabled'} title="${ctx.modo ? `Colocando: ${nombreModo}. Tocá para cancelar.` : 'Camino, pueblo, ciudad o tesoro'}"><i>${ctx.modo ? UTIL_X : BOTON.obra}</i><b>${ctx.modo ? 'Cancelar' : 'Comprar'}</b></button>
         <button data-a="comercio" class="hexboton" ${p.comercio ? '' : 'disabled'} title="Con el banco o con los rivales"><i>${BOTON.balanza}</i><b>Comerciar</b></button>
         <button class="finturno${nadaMas ? ' toca' : ''}" data-a="terminar" ${p.terminar ? '' : 'disabled'}><b>Terminar turno</b></button>
       </div>`;
@@ -1622,7 +1642,7 @@ export function crearUI(h) {
         </table>
       </div>
       ${flota ? mandos() : `<div class="fila">
-        <button data-a="construir" class="conico ${ctx.modo ? 'on' : algo ? 'listo' : ''}" ${algo || ctx.modo ? '' : 'disabled'}>
+        <button data-a="construir" class="conico ${ctx.modo ? 'on' : algo ? 'listo' : ''}" ${p.terminar || ctx.modo ? '' : 'disabled'}>
           <i class="icb">${BOTON.comprar}</i><b>${ctx.modo ? `Colocando: ${nombreModo}` : 'Comprar'}</b><span class="costo">${ctx.modo ? 'tocá para cancelar' : 'camino, pueblo, ciudad o tesoro'}</span></button>
         <button class="conico" data-a="comercio" ${p.comercio ? '' : 'disabled'}><i class="icb">${BOTON.comerciar}</i><b>Comerciar</b><span class="costo">banco o rivales</span></button>
         <button class="principal${nadaMas ? ' toca' : ''}" data-a="terminar" ${p.terminar ? '' : 'disabled'}><b>Terminar turno</b></button>
@@ -1841,7 +1861,7 @@ export function crearUI(h) {
       // El editor es una herramienta local: en internet no está.
       const editar = n => (import.meta.env.DEV ? `<button data-a="soneditar" data-v="${n}" title="Abre ${n} en el editor de pistas">Editar</button>` : '');
       let hechos = 0, propuestos = 0, total = 0;
-      const cuerpo = grupos.map(g => `<section class="songrupo"><h4>${g.nombre}</h4><div class="sonlista">${g.lista.map(v => {
+      const cuerpo = grupos.map(g => `<section class="songrupo"><h4>${g.nombre}</h4><div class="sonlista">${g.lista.filter(v => g.id !== 'dado' || v.fx).map(v => {
         const listo = (SONIDOS_SKIN[g.id] || {})[v.id], n = listo, nuevos = (SONIDOS_PROPUESTOS[g.id] || {})[v.id] || [];
         total++; if (listo) hechos++;
         propuestos += nuevos.length;
@@ -1870,7 +1890,7 @@ export function crearUI(h) {
       const caras = Object.keys(CARITAS), fila = (nombre, cual, color) => `<section class="ficaritas" style="--c:${color}"><h4>${nombre}</h4>
           <div class="grandes">${caras.map(k => `<figure>${cual(k)}<figcaption>${CARITAS[k]}</figcaption></figure>`).join('')}</div>
           <div class="chicas" title="Así de grandes se ven en la partida">${caras.map(cual).join('')}</div></section>`;
-      return barra + panel('Caritas de cada imperio', `<p class="anota">Las tres de "Avisar", con la cara de cada imperio. Abajo de cada una, el tamaño del menú de la partida. En el juego siguen las actuales hasta que las apruebes.</p>
+      return barra + panel('Caritas de cada imperio', `<p class="anota">Las de "Avisar", con la cara de cada imperio. Abajo de cada una, el tamaño del menú de la partida. Las básicas son de todos; las de cada imperio se consiguen.</p>
         <div class="muestracaritas">${fila('Actuales, iguales para todos', carita, '#c9a85a')}${IMPERIOS_CARITAS.map(c => fila(CIVS[c].nombre, k => caritaDe(c, k), CIVS[c].color)).join('')}</div>`, { clase: 'alto' });
     }
     if (as.pag === 'pantalla') {
@@ -1941,6 +1961,7 @@ export function crearUI(h) {
         ${!hoy && NACER_PROPUESTOS[`${as.nace}-${as.nacetipo}`] ? `<div class="sonciv otros"><b>Sonido</b>${chips('nacesonido', [['', 'En la partida'], ...NACER_PROPUESTOS[`${as.nace}-${as.nacetipo}`].map(([a, nombre], i) => [a, `${i + 1}. ${nombre}`])], as.nacesonido || '')}</div>` : ''}
         <div class="achips"><button data-a="nacever"><b>Ver otra vez</b></button></div>`);
     }
+    if (as.pag === 'dadoscomp') return barra + panel('Dados legendarios', '<div id="dadosprop"></div>', { clase: 'alto' });
     if (as.pag === 'portadas') return barra + panel('Portada del juego', '<div id="portadaprop"></div>', { clase: 'alto' });
     if (as.pag === 'escenas') {
       return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}
@@ -2041,7 +2062,7 @@ export function crearUI(h) {
       const filtro = esHex ? chips('futmat', [...Object.keys(FUTUROS).map(t => [t, `${TERRENOS[t].nombre}${TERRENOS[t].res ? ` <small>${RES_INFO[TERRENOS[t].res].nombre}</small>` : ''}`]), ['todos', 'Todos']], as.mat) : '';
       const cuerpo = `${filtro}
         ${esHex && as.mat === 'todos' ? '' : chips('futver', lista.map(x => [x.id, x.nombre]), as.sel)}
-        <p class="anota">${sel ? `<b>${sel.nombre}.</b> ${sel.nota}` : esHex ? 'Tocá una casilla para acercarte y otra vez para volver. A la izquierda está la que usa hoy el juego.' : 'Tocá un dado para tirarlo. En esta muestra siempre sale un 1, para ver despertar la figura.'}</p>`;
+        <p class="anota">${sel ? `<b>${sel.nombre}.</b> ${sel.nota}` : esHex ? 'Tocá una casilla para acercarte y otra vez para volver. A la izquierda está la que usa hoy el juego.' : 'Tocá un dado para tirarlo. En esta muestra siempre sale un 1, para ver despertar la figura de los especiales. Los de colores y los de números ruedan como los clásicos.'}</p>`;
       return barra + panel(nombre, cuerpo);
     }
     return barra + panel('Piezas del juego', `${chips('assetszona', [['todo', 'Ver todo'], ['terrenos', 'Terrenos'], ['imperios', 'Imperios'], ['puertos', 'Puertos']], as.zona)}
@@ -2526,6 +2547,7 @@ export function crearUI(h) {
       const esc = $('capa').querySelector('canvas[data-escena]');
       if (esc) ponerEscena(esc, esc.dataset.escena, esc.offsetWidth);
       const por = $('portadaprop');
+      const dad = $('dadosprop'); if (dad) import('./vista/dadoscompara.js').then(m => m.montarComparacion(dad, { dados: () => sonido.dados(), dadoUno: id => sonido.dadoUno(id) }, () => sonido.clic()));
       if (por) import('./vista/portadas.js').then(m => m.montarPortadas(por, () => sonido.clic()));
       const tes = $('tesoprop');
       if (tes) import('./tesoros-ui.js').then(m => m.montarTesoros(tes, { sonido, arteRes, mini, foto, ponerFotos, civ: civElegida }));
@@ -2666,7 +2688,7 @@ export function crearUI(h) {
       $('capa').className = 'visible';
       raiz.classList.remove('en-inicio');
     },
-    // Cuenta 3, 2, 1 sobre el mapa recién armado. Mientras, el sorteo espera tapado.
+    // Cuenta 3, 2, 1 sobre el mapa recién armado. Mientras, el sorteo espera tapado; si el mapa todavía se está formando, espera a que termine.
     async contar() {
       const mia = ++cuentaInicio;
       let el = $('cuentainicio'); if (el) el.remove();
@@ -2678,8 +2700,13 @@ export function crearUI(h) {
         await new Promise(ok => setTimeout(ok, 1000));
         if (mia !== cuentaInicio || enInicio) { if (mia === cuentaInicio) { el.remove(); raiz.classList.remove('contando'); } return; }
       }
+      el.style.visibility = 'hidden';
+      if (formado) await Promise.race([formado, new Promise(ok => setTimeout(ok, 4000))]);
+      if (mia !== cuentaInicio) return;
       el.remove(); raiz.classList.remove('contando');
     },
+    // El mapa se está formando: la cuenta se corre para dejarlo ver.
+    formando(promesa) { formado = promesa; raiz.classList.toggle('formando', !!promesa); },
     // Los skins elegidos para los bots (null sin /admin).
     skinsBots: misSkinsBots,
     // Las skins del anfitrión para todos, o null si cada uno ve las suyas. Se pide al empezar, cuando ya se salió del menú de la sala.

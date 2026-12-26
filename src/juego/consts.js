@@ -45,8 +45,8 @@ export const CARTAS = {
 };
 export const CAMINOS_CARRETERAS = 2;
 export const RECURSOS_INVENTO = 2;
-// Caritas que se pueden mandar a la mesa desde "Avisar". El dibujo está en ui.js.
-export const CARITAS = { enojo: 'Enojado', risa: 'Muerto de risa', triste: 'Triste' };
+// Caritas que se pueden mandar a la mesa desde "Avisar". Las básicas son de todos; las de cada imperio, objetos del catálogo. El dibujo está en ui.js.
+export const CARITAS = { enojo: 'Enojado', risa: 'Muerto de risa', triste: 'Triste', confundido: 'Confundido', cansado: 'Cansado' };
 
 // Colores de jugador: se eligen aparte del imperio. Los cinco primeros son los de siempre de cada imperio.
 export const COLORES = {
@@ -87,7 +87,7 @@ export function opcionesDe(op) {
     logros: logros.length >= LOGROS_MIN ? logros : [...LOGROS],
   };
 }
-// Skins personales: { hex: { terreno: variante }, dado, bandidos, mar, ficha, enojo, risa, triste, retrato }. Acá solo se controla la forma; el catálogo
+// Skins personales: { hex: { terreno: variante }, dado, bandidos, mar, ficha, una por carita, retrato }. Acá solo se controla la forma; el catálogo
 // está en vista/skins.js. Devuelve null si está todo original.
 export const SUELTOS = ['dado', 'bandidos', 'mar', 'ficha', ...Object.keys(CARITAS), 'retrato'];
 export function skinsDe(s) {
@@ -95,7 +95,7 @@ export function skinsDe(s) {
   const o = s && typeof s === 'object' ? s : {}, h = o.hex && typeof o.hex === 'object' ? o.hex : {}, hex = {};
   for (const t of Object.keys(TERRENOS)) if (id(h[t])) hex[t] = h[t];
   // Antes las tres caritas de un imperio eran un solo objeto: lo que quedó guardado así vale para las tres.
-  const suelto = Object.fromEntries(SUELTOS.map(k => [k, id(CARITAS[k] && !(k in o) ? o.caritas : o[k])]));
+  const suelto = Object.fromEntries(SUELTOS.map(k => [k, id(['enojo', 'risa', 'triste'].includes(k) && !(k in o) ? o.caritas : o[k])]));
   return Object.keys(hex).length || Object.values(suelto).some(Boolean) ? { hex, ...suelto } : null;
 }
 // Con un 7, quien tenga más recursos que esto descarta la mitad.

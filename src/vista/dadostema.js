@@ -3,6 +3,8 @@
 // El cuerpo, la figura del 1 y el piso de cada uno se arman en dadosvivos.js; acá van los puntos y las partículas.
 
 import * as THREE from 'three';
+import { crearDadoCalmo } from './dadoscalmos.js';
+import { NUMEROS } from './dadosnumeros.js';
 import { crearAura } from './dadofiguras.js';
 import { FIGURAS, cuerpoVivo, sueloVivo } from './dadosvivos.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -39,6 +41,13 @@ export const TEMAS_DADO = [
   { id: 'clasico', nombre: 'Clásico', nota: 'El que usa hoy el juego.', roughness: 0.35,
     fondo: x => degrade(x, '#fffaf0', '#eadfc4'),
     punto: (x, px, py, r, n) => { disco(x, px, py + 2, r, n === 1 ? '#7d1410' : '#0e0b08'); disco(x, px, py, r - 2.5, n === 1 ? '#c9281f' : '#2c241a'); } },
+  // De un solo color: ruedan como el clásico, sin figura ni partículas. [claro, oscuro, punto, borde del punto, punto del 1]
+  ...Object.entries({
+    rojo: ['Rojo', '#d8392e', '#a8201a', '#fff6e6', '#7a1410', '#ffd95a'], azul: ['Azul', '#2f6fd0', '#1c4798', '#fff6e6', '#12306a', '#ffd95a'], verde: ['Verde', '#2f9a5a', '#1c6c3c', '#fff6e6', '#104a28', '#ffd95a'],
+    negro: ['Negro', '#3a3a40', '#1c1c21', '#fff6e6', '#08080a', '#ff5a4a'], violeta: ['Violeta', '#8a4fc4', '#5f2f94', '#fff6e6', '#3c1a62', '#ffd95a'], naranja: ['Naranja', '#f08a2a', '#cc6412', '#2c1a0c', '#a84c08', '#fff6e6'],
+    celeste: ['Celeste', '#8fd4f0', '#5fb0d8', '#173a52', '#4a94ba', '#c9281f'], rosa: ['Rosa', '#f7a8c4', '#e67fa4', '#5a1a34', '#cc6488', '#c9281f'],
+  }).map(([id, [nombre, claro, oscuro, tinta, hundido, uno]]) => ({ id, nombre, nota: 'El dado de siempre, en otro color.', roughness: 0.35, fondo: x => degrade(x, claro, oscuro),
+    punto: (x, px, py, r, n) => { disco(x, px, py + 2, r, hundido); disco(x, px, py, r - 2.5, n === 1 ? uno : tinta); } })),
   { id: 'muertos', nombre: 'Hueso de Nekraal', nota: 'Hueso rajado con energía oscura corriendo por adentro. En el 1 se abre un portal: sube una calavera con cuernos entre llamas y manos de hueso.', aro: '#5a1ca8', hueco: '#12061f',
     fx: { forma: 'alma', modo: 'espiral', n: 16, tam: 0.075, onda: 0.22, colores: [0xa24dff, 0x5a14b0, 0x2a0a4a, 0x5affa8] },
     punto: (x, px, py, r) => { disco(x, px, py, r * 1.12, '#241d14'); disco(x, px, py, r * 0.75, '#5affa8'); } },
@@ -74,16 +83,24 @@ export const TEMAS_DADO = [
     fx: { forma: 'chispa', modo: 'sube', n: 14, tam: 0.034, onda: 0.22, colores: [0xff6a1a, 0xffb03a, 0xff3a0a] } },
   { id: 'hielo', nombre: 'Hielo', nota: 'Hielo macizo, con fracturas y burbujas adentro. En el 1, la escarcha lo cubre, brotan cristales y se levanta un copo.',
     fx: { forma: 'copo', modo: 'cae', n: 16, tam: 0.042, onda: 0.22, colores: [0xffffff, 0xc8ecff] } },
+  ...NUMEROS,
+  // Los grabados: la versión tranquila de cada especial. Se dibujan en dadoscalmos.js; grabado dice de cuál salen.
+  ...Object.entries({ muertos: ['Hueso grabado', 'una calavera'], orcos: ['Hierro grabado', 'un hacha'], elfos: ['Esmeralda grabada', 'una hoja'], egipto: ['Arenisca grabada', 'la cruz de la vida'], roma: ['Mármol grabado', 'una corona de laureles'], china: ['Jade grabado', 'una moneda antigua'],
+    maya: ['Obsidiana grabada', 'una pirámide'], india: ['Loto grabado', 'un loto'], halloween: ['Calabaza grabada', 'una calabaza'], cerezo: ['Cerezo grabado', 'una flor'], lava: ['Lava grabada', 'una llama'], hielo: ['Hielo grabado', 'un copo'],
+  }).map(([base, [nombre, que]]) => ({ id: base + 'grabado', grabado: base, nombre, nota: `Un material liso, con puntos simples. En el 1 se enciende ${que}.` })),
 ];
+// Cuánto tarda una tirada en mostrarse, en milisegundos: los especiales se lucen más.
+export const duraTirada = d => (d && d.fx ? 3800 : d && d.grabado ? 2800 : 2150);
 
 function lienzo(tema, n) {
   const c = document.createElement('canvas');
   c.width = c.height = L;
   const x = c.getContext('2d');
+  if (tema.cara) tema.cara(x, n);
   if (tema.fondo) tema.fondo(x);
   // El hueco donde se apoya la figura del 1.
   if (n === 1 && tema.aro) { disco(x, L / 2, L / 2, 97, tema.aro); disco(x, L / 2, L / 2, 88, tema.hueco); }
-  else for (const i of PUNTOS[n]) tema.punto(x, 67 + (i % 3) * 61, 67 + Math.floor(i / 3) * 61, n === 1 ? 25 : 21, n);
+  else if (!tema.cara) for (const i of PUNTOS[n]) tema.punto(x, 67 + (i % 3) * 61, 67 + Math.floor(i / 3) * 61, n === 1 ? 25 : 21, n);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -93,6 +110,7 @@ function lienzo(tema, n) {
 // Un dado de lado 1, centrado, con las caras en el mismo orden que el clásico. Se puede tirar o exhibir.
 export function crearDado(id) {
   const tema = TEMAS_DADO.find(t => t.id === id) || TEMAS_DADO[0];
+  if (tema.grabado) return crearDadoCalmo(tema.grabado);
   const g = new THREE.Group();
   const vivo = FIGURAS[tema.id] ? { uT: { value: 0 }, uK: { value: 0 }, uS: { value: 0 } } : null;
   const mats = vivo ? cuerpoVivo(tema.id, CARAS, PUNTOS, vivo, n => lienzo(tema, n)) : CARAS.map(n => new THREE.MeshStandardMaterial({ map: lienzo(tema, n), roughness: tema.roughness }));

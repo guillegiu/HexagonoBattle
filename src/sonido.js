@@ -688,7 +688,9 @@ export const sonido = {
   loseta: con(() => golpe(0, 0.13, { vol: 0.2, f: 240 + Math.random() * 160, q: 0.8, filtro: 'lowpass', hasta: 90 })),
   fuego: con(() => { golpe(0, 0.35, { vol: 0.13, f: 500 + Math.random() * 500, q: 0.8, hasta: 160 }); for (let i = 0; i < 4; i++) golpe(0.12 + Math.random() * 0.4, 0.04, { vol: 0.05, f: 3500, q: 2 }); }),
   // Cuando despierta la figura de un dado especial.
-  dadoUno(id) { archivo(SONIDOS_SKIN.dado[id] || 'dado-' + id, id === 'muertos' ? 0.85 : 0.6); },
+  // Los especiales tienen su sonido; los demás, una campanita.
+  dadoUno(id) { if (SONIDOS_SKIN.dado[id]) archivo(SONIDOS_SKIN.dado[id], id === 'muertos' ? 0.85 : 0.6); else this.campanita(); },
+  campanita: con(() => { tono(784, 0, 0.5, { tipo: 'triangle', vol: 0.1 }); tono(1175, 0.09, 0.7, { tipo: 'triangle', vol: 0.08 }); }),
   // Un logro que arde: la llamarada al empezar y el crepitar hasta que se deshace.
   quema: con(() => {
     golpe(0.55, 1.1, { vol: 0.26, f: 300, q: 0.6, hasta: 1500 }); golpe(1.2, 2, { vol: 0.17, f: 900, q: 0.5, hasta: 180 });

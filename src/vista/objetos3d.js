@@ -67,7 +67,7 @@ const HACER = {
       if (estela && k < 1) { estela.soltar(d.position, 1, 0.5); const n = Math.floor(k * 3 + 0.5); if (n > golpes) { golpes = n; estela.soltar(d.position, 9, 1.6); } }
       if (k >= 1) {
         if (!listo && !quieta) { listo = ya = true; if (estela) { estela.anillo(d.position, true); estela.soltar(d.position, 45, 3); } }
-        des = Math.min(1, quieto / 0.45); d.position.y += des * (0.3 + Math.sin(quieto * 4) * 0.06); d.scale.setScalar(1 + 0.16 * Math.exp(-quieto * 5) * Math.cos(quieto * 16) + des * 0.22);
+        des = vida ? Math.min(1, quieto / 0.45) : 0; d.position.y += des * (0.3 + Math.sin(quieto * 4) * 0.06); d.scale.setScalar(1 + 0.16 * Math.exp(-quieto * 5) * Math.cos(quieto * 16) + des * 0.22);
         d.quaternion.premultiply(q.setFromEuler(new THREE.Euler(0.2 * des, Math.sin(quieto * 1.6) * 0.16 * des, 0)));
         if (estela) { estela.resplandor(d.position, des, quieto); if (!quieta && Math.random() < 0.3) estela.soltar(d.position, 1, 1.2); }
       }

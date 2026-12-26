@@ -113,9 +113,13 @@ function crearVista(donde, tapada) {
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     if (w !== W || h !== H) { W = w; H = h; r.setSize(w, h, false); }
     t += dt; for (const f of vivos) f(t, dt);
-    cerca = cercando ? Math.min(1, cerca + dt / 1.7) : 0; const z = cerca * cerca * (3 - 2 * cerca) * 1.65, u = Math.min(1, z);
-    const l0 = donde(w, h), l = { ...l0, x: l0.x + (0.5 - l0.x) * u, y: l0.y + (0.5 - l0.y) * u }, tg = Math.tan(cam.fov * Math.PI / 360), d = def.radio / tg / Math.min(l.h, l.w * w / h) * (1 - 0.86 * u), a = 0.5 + (def.giro ? t * def.giro : Math.sin(t * 0.09) * 0.22) + u * 0.5, alto = def.alto + Math.sin(t * 0.13) * 0.03;
-    cam.aspect = w / h; cam.position.set(Math.sin(a) * Math.cos(alto) * d, def.mira + Math.sin(alto) * d, Math.cos(a) * Math.cos(alto) * d); cam.lookAt(0, def.mira, 0);
+    cerca = cercando ? Math.min(1, cerca + dt / 1.3) : 0; const u = cerca * cerca * (3 - 2 * cerca);
+    const l0 = donde(w, h), l = { ...l0, x: l0.x + (0.5 - l0.x) * u, y: l0.y + (0.5 - l0.y) * u }, tg = Math.tan(cam.fov * Math.PI / 360), d = def.radio / tg / Math.min(l.h, l.w * w / h), a = 0.5 + (def.giro ? t * def.giro : Math.sin(t * 0.09) * 0.22), alto = def.alto + Math.sin(t * 0.13) * 0.03;
+    cam.aspect = w / h; cam.position.set(Math.sin(a) * Math.cos(alto) * d, def.mira + Math.sin(alto) * d, Math.cos(a) * Math.cos(alto) * d);
+    // Al tocar Jugar la vista levanta vuelo: pasa por arriba de la isla y se va hacia el horizonte. La mira sube de la isla al cielo.
+    const sx = Math.sin(a), sz = Math.cos(a), vuela = (n, m) => n + (m - n) * u, techo = def.mira + 4.4;
+    if (u) cam.position.set(vuela(cam.position.x, -sx * 5), vuela(cam.position.y, techo), vuela(cam.position.z, -sz * 5));
+    cam.lookAt(-sx * 26 * u, vuela(def.mira, techo - 1.2), -sz * 26 * u);
     cam.setViewOffset(w, h, (0.5 - l.x) * w, (0.5 - l.y) * h, w, h); r.render(escena, cam);
   }
   function cuadro(ahora) {
@@ -138,7 +142,7 @@ export function ponerPortada(el) {
   if (!vista) vista = crearVista((w, h) => (w > 840 || h <= 520 ? { x: 0.68, y: 0.52, w: 0.6, h: 0.84 } : document.querySelector('.acceso') ? { x: 0.5, y: 0.18, w: 0.8, h: 0.3 } : { x: 0.5, y: 0.27, w: 0.94, h: 0.46 }), () => !!document.querySelector('.salon'));
   vista.poner(el, portadaElegida());
 }
-// La vista se mete en la isla: lo que pasa al tocar Jugar.
+// La vista vuela sobre la isla: lo que pasa al tocar Jugar.
 export const acercar = si => { if (vista) vista.acercar(si); };
 // La página de Assets: se mira cada una y se prueba en la portada de este navegador.
 export function montarPortadas(el, clic) {

@@ -16,13 +16,18 @@ const PRECIOS = {
   carita: { comun: 200, raro: 500 },
   ficha: { comun: 500, raro: 1000 },
   hex: { comun: 600, raro: 1200, epico: 2500, legendario: 6000 },
-  dado: { raro: 1500, epico: 3000, legendario: 7000 },
+  dado: { comun: 500, raro: 1500, epico: 3000, legendario: 7000 },
   bandidos: { raro: 1600, epico: 3200, legendario: 7500 },
   mar: { epico: 8000, legendario: 14000 },
   civ: { legendario: 18000 },
 };
 // Dentro de una misma rareza, cuánto más o menos sale cada grupo.
 const PESO = { retrato: 0.6, carita: 0.5, ficha: 1.5, mar: 0.5, civ: 0.4 };
+
+// Los dados grabados (la versión tranquila de los especiales) y los que llevan números no tienen figura ni partículas: por eso salen menos.
+const GRABADOS = 'egipto roma china maya india orcos muertos elfos halloween cerezo lava hielo'.split(' ').map(x => x + 'grabado');
+const NUMERADOS = 'romano romanooro romanoazul pizarra pincel barras figuras'.split(' ');
+const SENCILLOS = new Set([...GRABADOS, ...NUMERADOS]), PRECIO_SENCILLO = 900;
 
 const GRUPO = {
   bosque: { comun: 'otono nevado', raro: 'cerezos halloween' },
@@ -38,9 +43,9 @@ const GRUPO = {
     legendario: 'dragon kraken trol ent anubis parca',
   },
   ficha: { comun: 'roma china maya india elfos', raro: 'egipto orcos muertos' },
-  // Cada carita es un objeto aparte: enojo, risa y tristeza de cada imperio.
+  // Cada carita es un objeto aparte: una por expresión y por imperio.
   ...Object.fromEntries(Object.keys(CARITAS).map(x => [x, { comun: 'egipto roma china maya india', raro: 'orcos muertos elfos' }])),
-  dado: { raro: 'egipto roma china maya india orcos muertos elfos', epico: 'halloween cerezo', legendario: 'lava hielo' },
+  dado: { comun: 'rojo azul verde negro violeta naranja celeste rosa numero numerorojo palitos', raro: `${NUMERADOS.join(' ')} egipto roma china maya india orcos muertos elfos ${GRABADOS.join(' ')}`, epico: 'halloween cerezo', legendario: 'lava hielo' },
   bandidos: { raro: 'goblins incendio aranas lobos', epico: 'toxica tormenta tornado selva helada', legendario: 'dragon' },
   mar: { epico: 'dunas nubes hielo pantano flor neon', legendario: 'mesa espacio galaxia tortuga lava abismo' },
   civ: { legendario: CIVS_RESERVADAS.join(' ') },
@@ -50,7 +55,7 @@ const GRUPO = {
 export const OBJETOS = {};
 for (const [grupo, por] of Object.entries(GRUPO)) for (const [rareza, lista] of Object.entries(por)) for (const variante of lista.split(' ')) {
   const id = `${grupo}:${variante}`, clase = TERRENOS[grupo] ? 'hex' : CARITAS[grupo] ? 'carita' : grupo;
-  OBJETOS[id] = { id, grupo, variante, rareza, precio: PRECIOS[clase][rareza], peso: PESO[clase] || 1 };
+  OBJETOS[id] = { id, grupo, variante, rareza, precio: grupo === 'dado' && SENCILLOS.has(variante) ? PRECIO_SENCILLO : PRECIOS[clase][rareza], peso: PESO[clase] || 1 };
 }
 
 // Cofres: 5 objetos distintos entre sí. El último es raro o mejor. Si pasan TOPE cofres sin un legendario, el siguiente lo trae seguro.

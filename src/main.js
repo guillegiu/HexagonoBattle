@@ -33,6 +33,7 @@ import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
+import { duraTirada } from './vista/dadostema.js';
 import { CIVS, COLORES, CARTAS, TERRENOS, colorDe, skinsDe } from './juego/consts.js';
 
 const TIPOS = ['camino', 'aldea', 'ciudad'];
@@ -541,7 +542,12 @@ function cambiarFondo(id, paraTodos) {
   refrescar();
 }
 // La cámara viene paseando por el fondo del menú: al empezar se centra, como con el botón Centrar.
-function armarMapa() { comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); setTimeout(() => { if (e) ui.entibiar(e); }, 1200); mundo.camaraInicial(); }
+function armarMapa() { comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.camaraInicial();
+  // Solo al arrancar: quien vuelve a una partida empezada encuentra el mapa armado. Lo pesado espera a que termine de formarse.
+  const forma = e.fase === 'sorteo' && !e.sorteo.tiros.some(Boolean) && !calmo.matches && !document.hidden, id = partida;
+  ui.formando(forma ? mundo.formar(e, () => sonido.loseta()) : null);
+  setTimeout(() => { if (!e || id !== partida) return; mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); ui.entibiar(e); }, forma ? 3200 : 1200);
+}
 
 function nueva() {
   reiniciar();
@@ -791,7 +797,7 @@ function recibirEvento(m) {
     pintar();
     sonido.dados();
     const dado = skinDe(p.skins, 'dado');
-    ui.dados(m.vals, m.pid === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p), dado ? 3800 : 2150);
+    ui.dados(m.vals, m.pid === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p), duraTirada(dado));
     mundo.tirarDados(m.vals, dado ? dado.id : undefined);
   }
 }
@@ -1307,8 +1313,8 @@ async function lanzar() {
   // Los dados propios de quien tira los ven todos; ruedan un poco más que los clásicos.
   const dado = skinDe(p.skins, 'dado');
   await Promise.all([
-    ui.dados(e.dados, p.id === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p), dado ? 3800 : 2150),
-    Promise.race([mundo.tirarDados(e.dados, dado ? dado.id : undefined), espera(dado ? 4300 : 2600)]),
+    ui.dados(e.dados, p.id === YO ? 'Tu tirada' : `Tira ${p.nombre}`, colorDe(p), duraTirada(dado)),
+    Promise.race([mundo.tirarDados(e.dados, dado ? dado.id : undefined), espera(duraTirada(dado) + 500)]),
   ]);
   if (id !== partida || !e) return false;
   ocupado = false;

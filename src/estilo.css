@@ -846,6 +846,16 @@ button.peligro:hover:not(:disabled) { background: #8a352b; border-color: #ff9c8f
 .obra small { font-size: 12px; line-height: 1.25; }
 .obra:hover:not(:disabled) { transform: translateY(-4px); box-shadow: 0 0 0 2px #f6d98a, 0 10px 24px rgba(0, 0, 0, 0.5); }
 .obra:disabled { opacity: 0.5; filter: grayscale(0.7); }
+/* Alcanza para pagarla pero no se puede poner: se toca para ver el motivo. */
+.obra { position: relative; }
+.obra.frenada > :not(.traba) { opacity: 0.6; }
+.obra.vista { box-shadow: 0 0 0 2px #ff9d6b; }
+.obra .traba { position: absolute; top: 8px; right: 8px; z-index: 2; padding: 4px 9px; border-radius: 99px; background: #ff9d6b; color: #2a1206; font: 700 13px/1.1 var(--texto); }
+.obra .traba.falta { background: #0009; color: #f3e6c8; }
+.porque { display: grid; gap: 3px; margin: 0 0 14px; padding: 11px 14px; border-radius: 10px; border: 1px solid #ff9d6b; background: #ff9d6b26; text-align: left; font-size: 15px; line-height: 1.4; }
+.porque b { color: #ffc4a3; font-size: 16px; }
+.costos .paga small, .recfila button small { color: #ffb48c; font-size: 12px; white-space: nowrap; }
+.recfila button small { margin-left: 6px; }
 @media (max-width: 720px) { .obras { grid-template-columns: repeat(2, 1fr); } }
 
 @media (max-width: 900px) {
@@ -1449,13 +1459,18 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .globo .carita.enojo svg { animation: caraEnojo 0.32s linear infinite; }
 .globo .carita.risa svg { animation: caraRisa 0.42s ease-in-out infinite alternate; }
 .globo .carita.triste svg { animation: caraTriste 1.8s ease-in-out infinite alternate; }
+.globo .carita.confundido svg, .grandes .carita.confundido svg { animation: caraDuda 1.6s ease-in-out infinite alternate; } .globo .carita .duda, .grandes .carita .duda { transform-box: fill-box; transform-origin: 50% 100%; animation: caraPregunta 0.8s ease-in-out infinite alternate; }
+.globo .carita.cansado svg, .grandes .carita.cansado svg { animation: caraCansa 2.4s ease-in-out infinite; } .globo .carita.cansado .gota, .grandes .carita.cansado .gota { animation: caraGota 2s ease-in infinite; }
+@keyframes caraDuda { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+@keyframes caraPregunta { from { transform: translateY(1px) scale(0.92); } to { transform: translateY(-3px) scale(1.08); } }
+@keyframes caraCansa { 0%, 100% { transform: none; } 55% { transform: translateY(4px) rotate(7deg); } 70% { transform: translateY(-1px) rotate(-2deg); } }
 .globo .carita.triste .gota { animation: caraGota 1.4s ease-in infinite; }
 @keyframes caraEnojo { 25% { transform: translateX(-2px) rotate(-3deg); } 75% { transform: translateX(2px) rotate(3deg); } }
 @keyframes caraRisa { from { transform: rotate(-11deg) translateY(1px); } to { transform: rotate(11deg) translateY(-3px); } }
 @keyframes caraTriste { from { transform: rotate(-4deg); } to { transform: rotate(4deg) translateY(2px); } }
 @keyframes caraGota { from { transform: translateY(-4px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(12px); opacity: 0; } }
 @media (max-width: 840px), (max-height: 520px) { .globoancla .globo .carita { width: 42px; height: 42px; } }
-@media (prefers-reduced-motion: reduce) { .globo .carita svg, .globo .carita .gota { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .globo .carita svg, .globo .carita :is(.gota, .duda) { animation: none !important; } }
 
 
 /* Ayudamemoria: a la derecha, donde sale la ficha de lo que se toca. */
@@ -1517,7 +1532,7 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .grandes .carita.triste .gota { animation: caraGota 1.4s ease-in infinite; }
 .grandes .carita .mandibula { animation: caraMandibula 0.21s ease-in-out infinite alternate; }
 @keyframes caraMandibula { to { transform: translateY(-5px); } }
-@media (prefers-reduced-motion: reduce) { .grandes .carita svg, .grandes .carita .gota, .grandes .carita .mandibula { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .grandes .carita svg, .grandes .carita :is(.gota, .duda), .grandes .carita .mandibula { animation: none !important; } }
 .propuestas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
 .propuestas article { padding: 9px 11px; border-radius: 9px; background: rgba(255, 255, 255, 0.06); }
 .propuestas header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: #f6d98a; }
