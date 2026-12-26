@@ -18,6 +18,7 @@ const PRECIOS = {
   hex: { comun: 600, raro: 1200, epico: 2500, legendario: 6000 },
   dado: { comun: 500, raro: 1500, epico: 3000, legendario: 7000 },
   bandidos: { comun: 800, raro: 1600, epico: 3200, legendario: 7500 },
+  puerto: { comun: 700, raro: 1400, epico: 2800, legendario: 6500 },
   mar: { comun: 2000, raro: 4500, epico: 8000, legendario: 14000 },
   civ: { comun: 3000, raro: 6000, epico: 11000, legendario: 18000 },
 };
@@ -39,7 +40,7 @@ const GRUPO = {
   montana: { raro: 'mina glaciar', epico: 'cristales', legendario: 'volcan' },
   desierto: { comun: 'movedizas', raro: 'oasis', epico: 'ovni gusano', legendario: 'agujero' },
   retrato: {
-    comun: 'oveja gallina chancho llama zorro pinguino camello abeja vaquita calabaza guardiaroma guardiaegipto guardiachina guardiamaya guardiaindia goblin lobo gato panda delfin arana zombi',
+    comun: 'oveja gallina chancho llama zorro pinguino camello abeja vaquita calabaza molino invento monopolio puebloroma puebloegipto pueblochina pueblomaya puebloindia puebloorcos pueblomuertos puebloelfos obraroma obraegipto obrachina obramaya obraindia obraorcos obramuertos obraelfos guardiaroma guardiaegipto guardiachina guardiamaya guardiaindia goblin lobo gato panda delfin arana zombi',
     raro: 'orco esqueleto elfo gladiador leon tigre jaguar unicornio ballena dragon trol ent anubis parca',
   },
   ficha: { raro: 'roma china maya india elfos orcos muertos oro plata' },
@@ -48,6 +49,8 @@ const GRUPO = {
   // Dados: de color o con números, comunes; con un efecto en el 1, raros; con figura, sello y luz, épicos.
   dado: { comun: `rojo azul verde negro violeta naranja celeste rosa numero numerorojo palitos ${NUMERADOS.join(' ')}`, raro: GRABADOS.join(' '), epico: 'egipto roma china maya india orcos muertos elfos halloween cerezo lava hielo' },
   bandidos: { epico: 'goblins incendio aranas lobos toxica tormenta tornado selva helada dragon' },
+  // El puerto de cada imperio de siempre: se usa solo con ese imperio, que tienen todos. Los de los imperios reservados vienen con ellos.
+  puerto: { epico: 'egipto roma china maya india' },
   mar: { legendario: 'dunas nubes hielo pantano flor neon mesa espacio galaxia tortuga lava abismo' },
   civ: { legendario: CIVS_RESERVADAS.join(' ') },
 };
@@ -64,7 +67,7 @@ for (const [grupo, por] of Object.entries(GRUPO)) for (const [rareza, lista] of 
 
 // Cofres: 5 objetos distintos entre sí. El último es raro o mejor. Si pasan TOPE cofres sin un legendario, el siguiente lo trae seguro.
 // No se pagan con polvo: llega uno gratis por día y se juntan hasta guardados. Comprarlos con dinero todavía no está habilitado.
-export const COFRE = { guardados: 30, objetos: 5, tope: 15, chances: { comun: 68, raro: 22, epico: 8.5, legendario: 1.5 } };
+export const COFRE = { guardados: 30, objetos: 5, tope: 15, chances: { comun: 72, raro: 18.5, epico: 8, legendario: 1.5 } };
 export const BIENVENIDA = 1500;
 // Lo que se gana jugando. Contra bots el resultado lo informa el navegador del jugador, por eso rinde menos y tiene un tope por día.
 export const PREMIOS = {
@@ -129,6 +132,8 @@ export function probabilidades(apagados = NADA, m = VIVO) {
 // ---- Qué puede usar cada cuenta. tiene(id) dice si el objeto es suyo.
 export const civLibre = civ => !CIVS_RESERVADAS.includes(civ);
 export const puedeCiv = (civ, tiene) => Object.hasOwn(CIVS, civ) && (civLibre(civ) || tiene(`civ:${civ}`));
+// Si sus pueblos y ciudades levantan el puerto propio del imperio con el que juega, o les queda el de madera.
+export const tienePuerto = (civ, tiene) => !civLibre(civ) || tiene(`puerto:${civ}`);
 // Deja en los skins solo lo que es suyo.
 export function skinsPropios(s, tiene) {
   if (!s) return null;

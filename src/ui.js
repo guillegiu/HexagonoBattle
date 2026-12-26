@@ -28,6 +28,7 @@ import { APARICIONES } from './vista/apariciones.js';
 import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { notaConquista } from './vista/conquista.js';
+import { PUERTOS_EPICOS } from './vista/puertos.js';
 import { caritaDe, IMPERIOS_CARITAS } from './caritas.js';
 import { CORREDORES } from './vista/rutas.js';
 import { HAZANAS } from './vista/hazanas.js';
@@ -146,7 +147,7 @@ const PARLANTE = si => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" 
 // Solapas de Assets. Las que juntan varias páginas llevan la lista; 'futuros:x' es una clase de skin.
 const SOLAPAS = [
   ['modelos', 'Modelos', [['piezas', 'Piezas del juego'], ['futuros:hex', 'Hexágonos'], ['futuros:cons', 'Construcciones'], ['futuros:cam', 'Caminos'], ['futuros:via', 'Caminantes'], ['futuros:bloq', 'Amenazas'], ['futuros:pue', 'Puertos'], ['futuros:dados', 'Dados'], ['fichas', 'Monedas']]],
-  ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros']]],
+  ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['puertos', 'Puertos'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros']]],
   ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Mercado', [['mercado', 'Control de mercado'], ['testeo', 'Testear mercado']]],
   ['desestimados', 'Desestimados', [['escenas', 'Escenas'], ['marcos', 'Marcos 3D'], ['dadosviejos', 'Dados exagerados']]],
 ];
@@ -245,9 +246,10 @@ export function crearUI(h) {
   let manoPrevia = {};
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Modelos.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'tortuga', mano: 'caballeros', ficha: 'todas', fichafoco: 'isla', ruta: 'china', nace: 'muertos', nacetipo: 'ciudad', nacemodo: 'nueva', sub: {}, prop: 'todas' };
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'tortuga', mano: 'caballeros', ficha: 'todas', fichafoco: 'isla', ruta: 'china', pue: 'nuevos', pueciv: 'egipto', puemar: 'actual', nace: 'muertos', nacetipo: 'ciudad', nacemodo: 'nueva', sub: {}, prop: 'todas' };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
-  const verFuturos = () => { as.sel = null; h.muestra(as.tipo, porImperio() ? as.civ : as.mat); };
+  const verPuerto = (desde = 1) => { if (innerWidth < innerHeight || innerHeight < 500) { as.min = true; pintarCapa(); } h.muestra('puertoisla', { civ: as.pueciv, mar: as.puemar, desde }); };
+  const verFuturos = () => { as.sel = null; h.muestra(as.tipo, as.tipo === 'pue' ? as.pue : porImperio() ? as.civ : as.mat); };
   const verNacer = () => h.muestra('aparicion', { civ: as.nace, tipo: as.nacetipo, modo: as.nacemodo, sonido: as.nacesonido });
   const verFichas = (nueva, mirar = nueva) => (as.ficha === 'todas' ? h.muestra('fichas') : h.muestra('fichaisla', { civ: as.ficha === 'actual' ? null : as.ficha, foco: as.fichafoco, nueva, mirar }));
   function elegirFicha(v) { const deTodas = as.ficha === 'todas'; as.ficha = v; sonido.clic(); verFichas(deTodas); pintarCapa(); }
@@ -458,7 +460,7 @@ export function crearUI(h) {
   // Cuántos bots puede vestir quien mira: en una sala, solo el anfitrión.
   const botsVestibles = () => (menu !== 'salas' ? rivales : soyAnfitrion() && !lobby.sala.impone ? lobby.sala.bots : 0);
   // El fondo es de quien mira: a un bot no le corresponde. El retrato es de la cuenta y se cambia solo desde el perfil.
-  const gruposDe = quien => GRUPOS.filter(g => !(quien === 'yo' ? ['retrato'] : ['mar', 'ficha', ...Object.keys(CARITAS), 'retrato']).includes(g.id));
+  const gruposDe = quien => GRUPOS.filter(g => !(quien === 'yo' ? ['retrato', 'puerto'] : ['mar', 'ficha', ...Object.keys(CARITAS), 'retrato', 'puerto']).includes(g.id));
   // Lo que se ve como un botón en Personalizar: todas las caritas comparten el mismo.
   const CARAS = { id: 'caritas', nombre: 'Caritas' };
   const pestaniasDe = quien => { const l = gruposDe(quien), i = l.findIndex(g => CARITAS[g.id]), resto = l.filter(g => !CARITAS[g.id]); if (i >= 0) resto.splice(i, 0, CARAS); return resto; };
@@ -697,12 +699,13 @@ export function crearUI(h) {
         else if (v === 'logros') h.muestra('ruta', as.ruta);
         else if (v === 'mudanza') h.muestra('mudanza', as.mud);
         else if (v === 'nacer') verNacer();
+        else if (v === 'puertos') verPuerto();
         else if (v === 'pantalla') verDemo();
         else if (v === 'fichas') verFichas(true);
         else if (v === 'mercado') ferial.abrir();
         else if (v === 'testeo') probeta.abrir();
         else if (v === 'mares') h.muestra('mar', { id: as.mar, nueva: true });
-        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'mares', 'pantalla', 'fichas'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'puertos', 'mares', 'pantalla', 'fichas'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
@@ -715,6 +718,9 @@ export function crearUI(h) {
     else if (a === 'futmat') { as.mat = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futciv') { as.civ = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futver') elegirMuestra(v);
+    else if (a === 'puevista') { as.pue = v; sonido.clic(); pintarCapa(); verFuturos(); }
+    else if (a === 'pueciv' || a === 'puemar') { as[a] = v; sonido.clic(); pintarCapa(); verPuerto(); }
+    else if (a === 'puever') { sonido.clic(); verPuerto(+v); }
     else if (a === 'marcociv') { as.marco = v; sonido.clic(); pintarCapa(); }
     else if (a === 'conqciv') { as.conq = v; pintarCapa(); h.muestra('conquistar', v); }
     else if (a === 'conqver') { sonido.clic(); h.muestra(v === 'si' ? 'conquistar' : 'conquista', as.conq); }
@@ -1989,6 +1995,10 @@ export function crearUI(h) {
         ${!hoy && NACER_PROPUESTOS[`${as.nace}-${as.nacetipo}`] ? `<div class="sonciv otros"><b>Sonido</b>${chips('nacesonido', [['', 'En la partida'], ...NACER_PROPUESTOS[`${as.nace}-${as.nacetipo}`].map(([a, nombre], i) => [a, `${i + 1}. ${nombre}`])], as.nacesonido || '')}</div>` : ''}
         <div class="achips"><button data-a="nacever"><b>Ver otra vez</b></button></div>`);
     }
+    if (as.pag === 'puertos') return barra + panel('Cómo cambia el puerto', `${chips('pueciv', Object.keys(PUERTOS_EPICOS).map(k => [k, CIVS[k].nombre]), as.pueciv)}
+      ${chips('puemar', [['actual', 'Mapa de siempre'], ...['hielo', 'nubes', 'lava', 'abismo'].map(id => [id, MARES.find(x => x.id === id).nombre])], as.puemar)}
+      <p class="anota"><b>${PUERTOS_EPICOS[as.pueciv].nombre}.</b> ${PUERTOS_EPICOS[as.pueciv].nace} Después el poblado sube a ciudad y el puerto crece.</p>
+      <div class="achips"><button data-a="puever" data-v="1"><b>Ver otra vez</b></button><button data-a="puever" data-v="2">Solo la ciudad</button></div>`);
     if (as.pag === 'dadosviejos') return barra + panel('Dados exagerados', '<div id="dadosprop"></div>', { clase: 'alto' });
     if (as.pag === 'portadas') return barra + panel('Portada del juego', '<div id="portadaprop"></div>', { clase: 'alto' });
     if (as.pag === 'escenas') {
@@ -2081,8 +2091,12 @@ export function crearUI(h) {
           <p class="anota">${b ? `<b>${b.nombre}.</b> ${b.nota}` : 'Tocá una casilla para acercarte y otra vez para volver. La primera es la que usa hoy el juego.'}</p>`);
       }
       if (as.tipo === 'pue') {
-        return barra + panel(nombre, `${chips('futver', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.sel)}
-          <p class="anota">Pendientes: puertos con el estilo de cada imperio. En la partida todos usan el puerto de madera, aunque tengan dueño. Tocá uno para acercarte y otra vez para volver.</p>`);
+        const vistas = chips('puevista', [['nuevos', 'Comparar'], ['antes', 'Los ocho anteriores']], as.pue);
+        if (as.pue === 'antes') return barra + panel(nombre, `${vistas}${chips('futver', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.sel)}
+          <p class="anota">La primera propuesta de puertos por imperio. Tocá uno para acercarte y otra vez para volver.</p>`);
+        const [civ, cual] = (as.sel || '').split('-'), q = PUERTOS_EPICOS[civ];
+        return barra + panel(nombre, `${vistas}${chips('futver', Object.keys(PUERTOS_EPICOS).flatMap(k => [[`${k}-1`, `${CIVS[k].nombre}: pueblo`], [`${k}-2`, `${CIVS[k].nombre}: ciudad`]]), as.sel)}
+          <p class="anota">${q ? `<b>${CIVS[civ].nombre}. ${q.nombre}.</b> ${q.nota[cual] || (cual === 'hoy' ? 'El de madera que usa hoy el juego. Queda para los puertos sin dueño.' : 'La primera propuesta.')}` : 'Aparecen en la partida cuando su dueño construye en un puerto. El cartel del 2:1 o 3:1 lleva un filo del color del jugador y una medalla chica del imperio. Tocá uno para acercarte y otra vez para volver.'}</p>`);
       }
       const esHex = as.tipo === 'hex';
       const lista = !esHex ? TEMAS_DADO : as.mat === 'todos' ? Object.values(FUTUROS).flat() : FUTUROS[as.mat];

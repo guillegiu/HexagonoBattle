@@ -30,7 +30,7 @@ export function describir(id) {
   const o = cosa(id), { grupo, variante } = o;
   if (grupo === 'civ') return { ...o, nombre: CIVS[variante].nombre, tipo: 'Imperio', nota: LEMAS[variante] };
   const g = DE_GRUPO[grupo], v = g.lista.find(x => x.id === variante);
-  const tipo = { dado: 'Dados', bandidos: 'Amenaza', mar: 'Mapa', ficha: 'Fichas de números', retrato: 'Retrato' }[grupo] || (CARITAS[grupo] && 'Carita') || `Hexágono de ${g.nombre.toLowerCase()}`;
+  const tipo = { dado: 'Dados', bandidos: 'Amenaza', mar: 'Mapa', ficha: 'Fichas de números', retrato: 'Retrato', puerto: `Puerto de ${CIVS[variante] ? CIVS[variante].nombre : ''}` }[grupo] || (CARITAS[grupo] && 'Carita') || `Hexágono de ${g.nombre.toLowerCase()}`;
   return { ...o, nombre: v.nombre, tipo, nota: v.nota };
 }
 // La figura quieta, para cuando no se puede dibujar en 3D.
@@ -44,9 +44,9 @@ export const retratoObjeto = id => (hay3d() ? `<canvas data-obj3d="${id}" aria-h
 const HEX = ['bosque', 'barrial', 'campos', 'pradera', 'montana', 'desierto'];
 export const ESTANTES = [
   ['civ', 'Imperios', o => o.grupo === 'civ'], ['mar', 'Mapas', o => o.grupo === 'mar'], ['hex', 'Hexágonos', o => HEX.includes(o.grupo)],
-  ['dado', 'Dados', o => o.grupo === 'dado'], ['bandidos', 'Amenazas', o => o.grupo === 'bandidos'], ['ficha', 'Fichas', o => o.grupo === 'ficha'], ['caritas', 'Caritas', o => !!CARITAS[o.grupo]], ['retrato', 'Retratos', o => o.grupo === 'retrato'],
+  ['dado', 'Dados', o => o.grupo === 'dado'], ['bandidos', 'Amenazas', o => o.grupo === 'bandidos'], ['ficha', 'Fichas', o => o.grupo === 'ficha'], ['puerto', 'Puertos', o => o.grupo === 'puerto'], ['caritas', 'Caritas', o => !!CARITAS[o.grupo]], ['retrato', 'Retratos', o => o.grupo === 'retrato'],
 ];
-const ORDEN = ['civ', 'mar', ...HEX, 'dado', 'bandidos', 'ficha', 'retrato', ...Object.keys(CARITAS)];
+const ORDEN = ['civ', 'mar', ...HEX, 'dado', 'bandidos', 'ficha', 'puerto', 'retrato', ...Object.keys(CARITAS)];
 const VALE = { legendario: 0, epico: 1, raro: 2, comun: 3 };
 const fecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
@@ -136,27 +136,29 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
     const nombre = ESTANTES.find(x => x[0] === estante)[1].toLowerCase(), todos = deEstante(estante), mios = todos.filter(o => tiene(o.id)), faltan = todos.filter(o => !tiene(o.id));
     const ordenar = l => grilla(l.sort((a, b) => esNuevo(b.id) - esNuevo(a.id) || ORDEN.indexOf(a.grupo) - ORDEN.indexOf(b.grupo) || !!b.libre - !!a.libre || lleva(b) - lleva(a) || orden(a, b)));
     return `<section>${estantes()}
-      <h3>Tuyos</h3>${mios.length ? ordenar(mios) : `<p class="tenue">Todavía no tenés ${nombre}. Pueden salir en un cofre, o los creás con polvo desde acá abajo.</p>`}${estante === 'retrato' ? `<p class="tenue">Las caras de tus imperios también son tuyas. ${bt('ajustes', 'Elegir retrato')}</p>` : ''}</section>
+      <h3>Tuyos</h3>${mios.length ? ordenar(mios) : `<p class="tenue">Todavía no tenés ${nombre}. Pueden salir en un cofre, o los creás con polvo desde acá abajo.</p>`}${estante === 'retrato' ? `<p class="tenue">Las caras de tus imperios también son tuyas. ${bt('ajustes', 'Elegir retrato')}</p>` : ''}${estante === 'puerto' ? `<p class="tenue">Cada puerto se usa con su imperio. Los de ${CIVS_RESERVADAS.map(k => CIVS[k].nombre).join(', ').replace(/, ([^,]*)$/, ' y $1')} vienen incluidos con el suyo.</p>` : ''}</section>
       ${faltan.length ? `<section class="faltan"><h3>Bloqueados<span>Tenés <b class="tengo">${polvo(yo().hexans)}</b></span></h3><p class="tenue">Tocá uno para ver qué trae y crearlo con polvo.</p>${ordenar(faltan)}</section>` : ''}`;
   }
   // Lo que se puede mirar de cada cosa. La primera parte es la que se abre.
   function partes({ grupo, variante }) {
-    if (grupo === 'civ') return [['', 'El reino'], ['aldea', 'Nace un pueblo'], ['ciudad', 'Nace una ciudad'], ['camino', 'Caminos'], ['guerrero', 'Su gente'], ['reliquia', 'Su gran obra'], ['barco', 'Su barco']];
+    if (grupo === 'civ') return [['', 'El reino'], ['aldea', 'Nace un pueblo'], ['ciudad', 'Nace una ciudad'], ['camino', 'Caminos'], ['guerrero', 'Su gente'], ['reliquia', 'Su gran obra'], ['barco', 'Su barco'], ...(CIVS_RESERVADAS.includes(variante) ? [['puerto', 'Su puerto']] : [])];
+    if (grupo === 'puerto') return [['', 'Con pueblo'], ['ciudad', 'Con ciudad'], ['nace', 'Cómo aparece']];
     if (grupo === 'dado') return [['', 'De cerca'], ['tirar', 'Tirarlos']];
     if (grupo === 'bandidos') return [['', 'De cerca'], ['mover', 'Cambia de casilla']];
     if (grupo === 'ficha') return [['', 'De cerca'], ['todas', 'Todos los números'], ['puestas', 'En el tablero']];
     return HEX.includes(grupo) ? [['', 'De cerca'], ['isla', 'En la isla']] : [];
   }
-  const SE_REPITE = ['aldea', 'ciudad', 'camino', 'tirar', 'mover'];
+  const SE_REPITE = ['aldea', 'ciudad', 'camino', 'tirar', 'mover', 'puerto', 'nace'];
   // Qué trae, en pocas palabras y sin prometer nada que no esté.
   function trae({ grupo, variante }) {
-    if (grupo === 'civ') return ['Pueblos, ciudades y caminos propios', 'Una animación distinta para cada construcción', 'Su gente, sus animales y sus barcos', 'Su gran obra y su música', 'Solo cambia cómo se ve: no da ventajas'];
+    if (grupo === 'civ') return ['Pueblos, ciudades y caminos propios', 'Una animación distinta para cada construcción', 'Su gente, sus animales y sus barcos', 'Su gran obra y su música', ...(CIVS_RESERVADAS.includes(variante) ? ['Su puerto propio, ya incluido'] : []), 'Solo cambia cómo se ve: no da ventajas'];
     if (grupo === 'mar') { const m = MARES.find(x => x.id === variante), propia = sonido.musica.deMapa(variante).propia; return ['El mar, el cielo y la luz cambian enteros', m.fases ? `Una historia en ${m.fases.length} momentos durante la partida` : '', propia ? 'Música propia' : ''].filter(Boolean); }
     if (grupo === 'dado' && temaDado(variante).cara) return ['Números en vez de puntos', 'Ruedan como los de siempre', 'Los ven todos los de la mesa'];
     if (grupo === 'dado') return OBJETOS[`dado:${variante}`].rareza === 'comun' ? ['Los dados de siempre, en otro color', 'Los ven todos los de la mesa'] : variante.endsWith('grabado') ? ['Material liso y puntos simples', 'El emblema se enciende cuando sale un 1', 'Los ven todos los de la mesa'] : ['Se tiran con su propia estela', 'La figura despierta cuando sale un 1', 'Los ven todos los de la mesa'];
     if (grupo === 'bandidos') return ['Reemplaza a los bandidos en tu tablero', 'Se muda de casilla a su manera, con sonido'];
     if (grupo === 'ficha') return ['Los diez números de tu tablero', 'El 6 y el 8 siguen resaltados'];
     if (CARITAS[grupo]) return ['La mandás en la partida desde Avisar', 'La ven todos los de la mesa', 'Podés mezclar caritas de distintos imperios'];
+    if (grupo === 'puerto') return [`Aparece cuando construís en un puerto jugando con ${CIVS[variante].nombre}`, 'Crece cuando el pueblo pasa a ciudad', 'Lo ven todos los de la mesa', 'No cambia lo que pagás al comerciar'];
     if (grupo === 'retrato') return ['Tu cara en el perfil, las salas y la partida', 'Lo ven todos los que juegan con vos'];
     return [`Todas las casillas de ${TERRENOS[grupo].nombre.toLowerCase()} de tu tablero`, 'Se mueve durante toda la partida', (SONIDOS_SKIN[grupo] || {})[variante] ? 'Suena distinto cuando produce' : ''].filter(Boolean);
   }
@@ -173,6 +175,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
     const o = cosa(mirando), d = describir(mirando), mio = tiene(mirando), falta = o.precio - yo().hexans, retrato = o.grupo === 'retrato', P = partes(o), oye = suenaAlgo(o);
     const pie = pausado(mirando) ? '<p><b>Temporalmente bloqueado.</b> Sigue siendo tuyo: cuando vuelva, lo podés usar otra vez.</p>' : !mio ? `<p>${falta > 0 ? `Te faltan ${polvo(falta)}.` : `Te quedarían ${polvo(-falta)}.`}</p><div>${bt(`comprar:${mirando}`, ocupado() ? 'Creando' : `Crear por ${polvo(o.precio)}`, 'avanzar', falta > 0 || ocupado() ? 'disabled' : '')}</div>`
       : o.grupo === 'civ' ? `<p>${o.libre ? 'Viene con el juego.' : 'Ya es tuyo.'}</p><div>${bt(`jugarcon:${o.variante}`, 'Jugar con este imperio', 'avanzar')}</div>`
+        : o.grupo === 'puerto' ? `<p>Ya es tuyo. Se pone solo cuando jugás con ${CIVS[o.variante].nombre}.</p><div>${bt(`jugarcon:${o.variante}`, `Jugar con ${CIVS[o.variante].nombre}`, 'avanzar')}</div>`
         : `<p>${o.libre ? 'Viene con el juego.' : 'Ya es tuyo.'}</p><div>${lleva(o) ? bt(`poner:${o.grupo}:`, retrato ? 'Volver al de tu imperio' : 'Volver al original', '') : bt(`poner:${mirando}`, retrato ? 'Usar este retrato' : 'Ponérmelo', 'avanzar')}</div>`;
     const escena = hay3d() ? `<div class="lienzo3d" data-objeto="${mirando}" data-parte="${parte}" tabindex="0" role="img" aria-label="${d.nombre} en 3D. Con las flechas se da vuelta."><i class="ruedita" aria-hidden="true"></i></div>` : `<div class="lienzoplano">${fotoObjeto(mirando)}</div>`;
     return ventana({ id: `objeto-${mirando}`, titulo: d.nombre, clase: `escaparate ${o.rareza}`, cerrar: ['cuenta', 'soltar'], pie,

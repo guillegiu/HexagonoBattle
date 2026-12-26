@@ -15,7 +15,7 @@ const ALTO = 0.2, PI = Math.PI, TAU = PI * 2;
 const hueso = () => new THREE.LatheGeometry([[0, 0], [1, 0.02], [1.05, 0.1], [0.62, 0.24], [0.55, 0.5], [0.62, 0.76], [1.05, 0.9], [1, 0.98], [0, 1]].map(([r, h]) => new THREE.Vector2(r, h)), 6);
 // n manos con todos los dedos articulados, en una sola llamada de dibujo. El codo queda en el origen, los dedos hacia
 // arriba y la palma mira a +z. pose(i) devuelve { x, y, z, giro, inclina, dobla, cierra, abre, talla } o null.
-function manos(x, n, material) {
+export function manos(x, n, material) {
   const raiz = new THREE.Object3D(), piezas = [], dedos = [];
   const nudo = (padre, px, py, pz) => { const o = new THREE.Object3D(); o.position.set(px, py, pz); padre.add(o); return o; };
   const palo = (padre, largo, r) => { const o = new THREE.Object3D(); o.scale.set(r, largo, r); padre.add(o); piezas.push(o); return o; };
@@ -60,9 +60,9 @@ function manos(x, n, material) {
 
 // ---------- No-muertos
 
-const HUESO = () => mate(0xe9e1c8, { emissive: 0x2c3a26, emissiveIntensity: 0.5 });
+export const HUESO = () => mate(0xe9e1c8, { emissive: 0x2c3a26, emissiveIntensity: 0.5 });
 // Ánimas que suben en espiral y se apagan.
-function animas(x, n, r, desde = 0.1, hasta = 0.75, rz = r) {
+export function animas(x, n, r, desde = 0.1, hasta = 0.75, rz = r) {
   const poner = lote(x, esfera(1), plano(0x9dffbe, 0.75), n);
   return k => poner((o, i) => {
     const u = (k - desde - azar(i) * (hasta - desde)) / 0.24;
@@ -137,7 +137,7 @@ function manosCamino(x) {
 // ---------- Roma
 
 const MADERA = 0x9a6d3c;
-function legionarios(x, n) {
+export function legionarios(x, n) {
   const capa = M(x.color, { roughness: 0.6 });
   return Array.from({ length: n }, () => {
     const c = crearCaminante({ crear: col => crearPersona('roma', col) }, capa);
@@ -243,7 +243,7 @@ function marchaRomana(x) {
 
 const ARENA = 0xe6c583;
 // Médano de radio 1 y alto 1, con ondas. El borde llega a cero para fundirse con el suelo.
-function medano() {
+export function medano() {
   const g = new THREE.CircleGeometry(1, 48).rotateX(-PI / 2), anillos = 12, pos = [], idx = [];
   g.dispose();
   for (let a = 0; a <= anillos; a++) for (let s = 0; s < 48; s++) {
@@ -299,7 +299,7 @@ function arenaEgipcia(x) {
 }
 
 // Escarabajo sagrado. Mira hacia +x; las alas se abren al final.
-function escarabajo(x) {
+export function escarabajo(x) {
   const g = new THREE.Group(), azul = M(0x1f7f8c, { metalness: 0.45, roughness: 0.3 }), osc = M(0x14323c), oro = M(0xf2c84b, { metalness: 0.55, roughness: 0.35 });
   const bola = (padre, mat, px, py, pz, sx, sy, sz) => { const m = new THREE.Mesh(esfera(2), mat); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); m.castShadow = true; padre.add(m); return m; };
   bola(g, osc, -0.01, 0.03, 0, 0.055, 0.02, 0.04);

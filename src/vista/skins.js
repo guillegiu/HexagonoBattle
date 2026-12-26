@@ -12,6 +12,7 @@ import { MARES, maquetaMar } from './mares.js';
 import { FICHAS, crearFicha, letraLista } from './fichas.js';
 import { IMPERIOS_CARITAS } from '../caritas.js';
 import { RETRATOS } from './retratos.js';
+import { PUERTOS_EPICOS, maquetaPuerto } from './puertos.js';
 
 // Grupos que se pueden personalizar, en el orden en que se muestran. id null = el original.
 export const GRUPOS = [
@@ -24,6 +25,8 @@ export const GRUPOS = [
   ...Object.entries({ enojo: 'Enojo', risa: 'Risa', triste: 'Tristeza', confundido: 'Confusión', cansado: 'Cansancio' }).map(([x, n]) => ({ id: x, nombre: `Carita: ${n.toLowerCase()}`, lista: IMPERIOS_CARITAS.map(id => ({ id, nombre: `${n} de ${CIVS[id].nombre}`, nota: `${CARITAS[x]}, con la cara de ${CIVS[id].nombre}. La ven todos cuando la mandás.` })) })),
   // Tampoco: su imagen ya está hecha, en public/retratos.
   { id: 'retrato', nombre: 'Retrato', lista: RETRATOS },
+  // No se eligen: cada uno va solo con su imperio.
+  { id: 'puerto', nombre: 'Puerto', lista: Object.entries(PUERTOS_EPICOS).map(([id, p]) => ({ id, nombre: p.nombre, nota: p.nota[1] })) },
 ];
 const lista = que => (GRUPOS.find(g => g.id === que) || { lista: [] }).lista;
 const idDe = (skins, que) => (!skins ? null : TERRENOS[que] ? skins.hex && skins.hex[que] : skins[que]) || null;
@@ -96,6 +99,9 @@ function sacar(clave) {
       f.position.x = x; f.rotation.x = 0.25; g.add(f);
     });
     cam.position.set(0, 1.75, 1.05); cam.lookAt(0, 0, 0.02);
+  } else if (que === 'puerto') {
+    const m = maquetaPuerto(id, CIVS[id].color); m.userData.animar(1); g.add(m);
+    cam.position.set(0, 1.7, 2.6); cam.lookAt(0, 0.08, 0);
   } else if (!mar) {
     const terreno = que === 'bandidos' ? 'pradera' : que;
     const pie = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.2, ALTO / 2, 6), new THREE.MeshStandardMaterial({ color: 0xe6d6a4, roughness: 1 }));

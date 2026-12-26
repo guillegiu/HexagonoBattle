@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CARITAS, CIVS, COLORES, LOGROS, META_MIN, META_MAX, skinsDe } from '../src/juego/consts.js';
-import { OBJETOS, COFRE, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeApagar, MINIMO, puedeCiv, skinsPropios } from '../src/juego/catalogo.js';
+import { OBJETOS, COFRE, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeApagar, MINIMO, puedeCiv, tienePuerto, skinsPropios } from '../src/juego/catalogo.js';
 import { TERMINOS } from '../src/juego/terminos.js';
 import { crearSocial, TABLAS_SOCIAL } from './social.mjs';
 import { hayCorreo, hayDiscord, correoDe, sitioDe, SITIO, TOPE_CORREOS, mandarCorreo, nuevoSello, quienGoogle, quienDiscord } from './registro.mjs';
@@ -236,7 +236,7 @@ function castigar(id, clave, sala) {
 export function castigarMesa({ clave, mesa, sala }) { if (db) junto(() => { for (const m of mesa) if (m.usuario && m.abandono) castigar(m.usuario, clave, sala); }); }
 function skinsDeCuenta(u) { try { return skinsDe(skinsPropios(skinsDe(JSON.parse(u.skins || 'null')), tieneObjeto(u.id))); } catch { return null; } }
 // Para las salas: qué puede usar esa cuenta.
-export const armarioDe = id => { const tiene = tieneObjeto(id); return { civ: c => puedeCiv(c, tiene), skins: s => skinsDe(skinsPropios(skinsDe(s), tiene)) }; };
+export const armarioDe = id => { const tiene = tieneObjeto(id); return { civ: c => puedeCiv(c, tiene), puerto: c => tienePuerto(c, tiene), skins: s => skinsDe(skinsPropios(skinsDe(s), tiene)) }; };
 
 // Intentos fallidos: por dirección y por usuario, para frenar a quien prueba claves.
 const fallos = new Map();

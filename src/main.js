@@ -34,6 +34,7 @@ import { skinDe } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
 import { duraTirada } from './vista/dadostema.js';
+import { tienePuerto } from './juego/catalogo.js';
 import { CIVS, COLORES, CARTAS, TERRENOS, colorDe, skinsDe } from './juego/consts.js';
 
 const TIPOS = ['camino', 'aldea', 'ciudad'];
@@ -241,7 +242,8 @@ function muestra(que, v) {
   else if (que === 'bloq') mundo.galeriaBloqueos();
   else if (que === 'mudanza') mundo.galeriaMudanza(v);
   else if (que === 'mudar') mundo.mudarA(v);
-  else if (que === 'pue') mundo.galeriaPuertos();
+  else if (que === 'pue') { if (v === 'antes') mundo.galeriaPuertos(); else mundo.galeriaPuertosEpicos(); }
+  else if (que === 'puertoisla') probarPuerto(v);
   else if (que === 'cam') mundo.galeriaCaminos(v);
   else if (que === 'via') mundo.galeriaCaminantes(v);
   else if (que === 'cons') mundo.galeriaConstrucciones(v);
@@ -278,6 +280,29 @@ function muestra(que, v) {
   else if (que === 'hazana') probarHazana(v);
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);
+}
+
+// Muestra de los puertos épicos: un puerto de frente al que le llega un pueblo y, un rato después, la ciudad.
+let pruebaPuerto = 0;
+async function probarPuerto({ civ, mar, desde = 1 }) {
+  const yo = ++pruebaPuerto, d = R.crearPartida({ civ, bots: 3, todosBots: true });
+  const sigue = () => yo === pruebaPuerto && mundo.estado === d;
+  const p = [...d.puertos].sort((a, b) => (b.nz + Math.abs(b.nx) * 0.35) - (a.nz + Math.abs(a.nx) * 0.35))[0], v = d.vertices[p.a];
+  Object.assign(d, { fase: 'principal', actual: 1 });
+  if (desde === 2) v.edificio = { dueno: 0, nivel: 1 };
+  mundo.girarSolo(false);
+  d.jugadores[0].puerto = true;
+  mundo.construir(d, null, { grande: true, semilla: 7 });
+  mundo.tematico = true;
+  mundo.cambiarMar(mar === 'actual' ? null : mar);
+  mundo.mirarPunto({ x: p.x + p.nx * 0.75, z: p.z + p.nz * 0.75 + (innerWidth < innerHeight ? -0.3 : 0.12) }, innerWidth < innerHeight ? 5 : 4, { x: p.nx * 0.5 + 0.35, z: 0.9 });
+  for (const nivel of desde === 2 ? [2] : [1, 2]) {
+    await espera(nivel === desde ? 900 : 6500);
+    if (!sigue()) return;
+    v.edificio = { dueno: 0, nivel };
+    mundo.sincronizar(d, true);
+    while (sigue() && mundo.naciendo) await espera(60);
+  }
 }
 
 // Muestra de las apariciones: una esquina libre en el medio de la isla donde se construye lo elegido.
@@ -526,7 +551,7 @@ function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBo
   reiniciar();
   rol = 'solo';
   YO = 0;
-  e = R.crearPartida({ humanos: [{ civ, nombre: 'Vos', color, skins }], bots, opciones, skinsBots });
+  e = R.crearPartida({ humanos: [{ civ, nombre: 'Vos', color, skins, puerto: tienePuerto(civ, cuenta.tiene) }], bots, opciones, skinsBots });
   mundo.girarSolo(false);
   armarMapa();
   arrancar();

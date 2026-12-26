@@ -40,7 +40,7 @@ export function terrones(x, n, color) {
 const conSombra = x => { x.capa.children[x.capa.children.length - 1].castShadow = true; };
 // Gira o para que su +z apunte en esa dirección.
 const giro = new THREE.Matrix4(), CERO = new THREE.Vector3(), ARRIBA = new THREE.Vector3(0, 1, 0), hacia = new THREE.Vector3();
-const mirar = (o, d) => o.quaternion.setFromRotationMatrix(giro.lookAt(hacia.copy(d), CERO, ARRIBA));
+export const mirar = (o, d) => o.quaternion.setFromRotationMatrix(giro.lookAt(hacia.copy(d), CERO, ARRIBA));
 // Lo que vuela y cae despacio: pétalos, hojas, plumas. Cada copia tiene su momento entre desde y hasta.
 function caen(x, geo, material, n, { desde, hasta, dura = 0.2, r, alto, talla }) {
   const poner = lote(x, geo, material, n);
@@ -56,7 +56,7 @@ function caen(x, geo, material, n, { desde, hasta, dura = 0.2, r, alto, talla })
 const petalo = () => new THREE.CircleGeometry(1, 6).scale(0.6, 1, 1);
 const doble = color => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
 // Nubes de polvo de colores que se inflan y se deshacen. donde(i) = { x, y, z, k, talla }.
-function polvos(x, n, colores, opacidad = 0.7) {
+export function polvos(x, n, colores, opacidad = 0.7) {
   const pintas = colores.map(c => lote(x, esfera(1), plano(c, opacidad), n));
   return donde => pintas.forEach((poner, c) => poner((o, i) => {
     const d = donde(i * colores.length + c);
@@ -68,7 +68,7 @@ function polvos(x, n, colores, opacidad = 0.7) {
 
 // ---------- Shenru: el dragón de fiesta
 
-function cabezaDragon(x) {
+export function cabezaDragon(x) {
   const g = new THREE.Group(), rojo = M(0xc8261e), oro = M(0xf2c84b, { metalness: 0.5, roughness: 0.35 }), crin = M(0x1e9e7a), blanco = M(0xfff6e0), negro = M(0x1a1210);
   const b = (m, r, px, py, pz, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(esfera(1), m); o.position.set(px, py, pz); o.scale.set(r * sx, r * sy, r * sz); o.castShadow = true; g.add(o); };
   b(rojo, 0.085, 0, 0.01, 0, 1.05, 0.85, 1.1); b(rojo, 0.055, 0, -0.005, 0.1, 1, 0.65, 1.2); b(oro, 0.045, 0, -0.045, 0.085, 1, 0.4, 1.3);
@@ -235,7 +235,7 @@ function jaguarCamino(x) {
 // ---------- Indrala: el loto
 
 // Pétalo de alto 1 apoyado en el origen: se abomba hacia +z y la punta vuelve al centro, para que cerrados formen un pimpollo.
-function petaloLoto() {
+export function petaloLoto() {
   const F = 10, C = 6, pos = [], idx = [], tono = [];
   for (let i = 0; i <= F; i++) for (let j = 0; j <= C; j++) {
     const u = i / F, w = (j / C) * 2 - 1, ancho = 0.52 * Math.pow(Math.sin(PI * Math.min(0.995, 0.14 + u * 0.86)), 0.75);
@@ -308,7 +308,7 @@ function maza(x) {
   x.prestado.add(g);
   return g;
 }
-function martillo(x) {
+export function martillo(x) {
   const g = new THREE.Group(), hierro = M(0x4a4a50, { metalness: 0.45, roughness: 0.5 }), palo = M(0x5a3c22), hueso = M(0xece3ca), tela = M(x.color, { roughness: 0.7 });
   // La cabeza queda en el origen y el mango sale hacia +z, para arriba.
   caja(g, 0.34, 0.2, 0.2, hierro, 0, 0, 0);

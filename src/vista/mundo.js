@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TERRENOS, CIVS, colorDe } from '../juego/consts.js';
+import { PUERTOS_EPICOS, crearPasarela } from './puertos.js';
+import { nacerPuerto } from './puertos-nacer.js';
 import { crearEdificio, crearCamino, crearUnion, crearBloqueo, crearPuerto, crearAdornos, caminantes, crearCaminante, FICHA_Z } from './piezas.js';
 import { Dados } from './dados3d.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
@@ -637,6 +639,21 @@ export class Mundo {
       if (q.clave === clave) return;
       q.clave = clave;
       hacer(() => this.ponerMuelle(e, p, q, vecina, animado));
+      // Quien tiene el puerto propio de su imperio lo levanta al construir ahí, y lo ven todos.
+      const dueno = vecina && e.jugadores[vecina.edificio.dueno];
+      if (dueno && dueno.puerto && PUERTOS_EPICOS[dueno.civ]) {
+        const viste = { civ: dueno.civ, color: colorDe(dueno), nivel: vecina.edificio.nivel };
+        // Al subir a ciudad ya tenía su pasarela: se reacomoda en el momento, sin volver a los tablones.
+        const tenia = q.vestido === viste.civ;
+        q.vestido = viste.civ;
+        if (animado && tenia) hacer(() => this.ponerPasarela(p, q, vecina, viste, 0));
+        if (animado) this.esperaPuerto(dueno.civ, viste.nivel, () => {
+          const dura = nacerPuerto(this, viste, q.g);
+          if (!tenia) this.ponerPasarela(p, q, vecina, viste, dura * 0.2);
+          if (this.alNacer) this.alNacer(viste.civ, 'camino', dura);
+        });
+        else hacer(() => { q.g.userData.vestir(viste); this.ponerPasarela(p, q, vecina, viste, 0); });
+      }
     });
     // Donde una construcción se asoma al mar, un malecón la sostiene hasta el agua.
     if (this.grande) for (const v of e.vertices) {
@@ -659,6 +676,24 @@ export class Mundo {
     }
   }
 
+  // El puerto se transforma apenas termina de llegar la construcción que lo gana.
+  esperaPuerto(civ, nivel, f) {
+    const dura = this.tematico && APARICIONES[civ] ? APARICIONES[civ].dura[nivel === 2 ? 'ciudad' : 'aldea'] : 0.5;
+    this.animar(Math.max(0.3, dura - 0.35), k => { if (k >= 1) f(); });
+  }
+
+  // La pasarela propia del imperio, del borde de la construcción al muelle. La otra esquina ya no se puede ocupar: queda sin tablón.
+  ponerPasarela(p, q, v, viste, dura) {
+    for (const m of q.tablas) { this.tablero.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    const bx = q.lugar.x + p.nx * 0.13, bz = q.lugar.z + p.nz * 0.13, dx = bx - v.x, dz = bz - v.z, d = Math.hypot(dx, dz);
+    const r = radioDe(viste.nivel) - 0.03, largo = d - r + 0.03, baja = ALTO + 0.035 - 0.142, m = crearPasarela(viste.civ, viste.color, Math.hypot(largo, baja));
+    m.position.set(v.x + dx / d * r, ALTO + 0.035, v.z + dz / d * r);
+    m.rotation.set(0, -Math.atan2(dz, dx), -Math.atan2(baja, largo), 'YXZ');
+    this.tablero.add(m);
+    q.tablas = [m];
+    if (dura) { m.scale.x = 0.001; this.animar(dura, k => { m.scale.x = Math.max(0.001, k); }); }
+  }
+
   // Los adornos que quedaron debajo de una construcción nueva se hunden en el suelo.
   hundir(g, lista) {
     if (!lista.length) return;
@@ -679,10 +714,11 @@ export class Mundo {
     const lado = vecina ? Math.sign((p.x - vecina.x) * -p.nz + (p.z - vecina.z) * p.nx) : 0, corre = vecina ? (vecina.edificio.nivel === 2 ? 0.22 : 0.1) : 0, sale = vecina ? 0.1 : 0;
     const px = p.x - p.nz * lado * corre + p.nx * sale, pz = p.z + p.nx * lado * corre + p.nz * sale;
     const x0 = g.position.x, z0 = g.position.z;
+    q.lugar = { x: px, z: pz };
     if (animado) this.animar(0.4, k => { const s = k * k * (3 - 2 * k); g.position.set(x0 + (px - x0) * s, 0, z0 + (pz - z0) * s); }); else g.position.set(px, 0, pz);
     g.rotation.y = -Math.atan2(p.nz, p.nx);
     g.scale.z = lado < 0 ? -1 : 1;
-    for (const m of q.tablas) { this.tablero.remove(m); m.geometry.dispose(); }
+    for (const m of q.tablas) { this.tablero.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
     q.tablas = [];
     const bx = px + p.nx * 0.24, bz = pz + p.nz * 0.24;
     for (const vid of [p.a, p.b]) {
@@ -1348,7 +1384,24 @@ export class Mundo {
     mudar(this, d.b, d.id, d.casillas[d.en], d.casillas[a], { suena: this.alMudar, alTerminar: () => { d.en = a; d.ocupada = false; } });
   }
 
-  // Puertos por imperio, pendientes: en la partida todos los puertos son el de madera, tengan o no dueño.
+  // Puertos épicos: una fila por imperio, con el de hoy, la propuesta anterior y el nuevo con pueblo y con ciudad.
+  galeriaPuertosEpicos() {
+    const { poner, cartel } = this.mesaMuestra(), civs = Object.keys(PUERTOS_EPICOS), parado = this.cam.aspect < 0.9, juntos = parado ? 1 : 2;
+    // Dos imperios por fila; en una pantalla vertical, uno.
+    const cols = [['1', 'Con pueblo'], ['2', 'Con ciudad']], tipos = ['madera', null, 'piedra', 'grano'];
+    const ancho = cols.length * juntos, filas = Math.ceil(civs.length / juntos), dx = 2.3, dz = 2.45;
+    civs.forEach((civ, i) => cols.forEach(([id, txt], j) => {
+      const x = (j + (i % juntos) * cols.length - (ancho - 1) / 2) * dx, z = (Math.floor(i / juntos) - (filas - 1) / 2) * dz, tema = { civ, color: colorDe({ civ }) };
+      const p = crearPuerto(tipos[i % tipos.length], 0.35);
+      p.userData.vestir({ ...tema, nivel: Number(id) });
+      poner(p, x - 0.6, z, 0);
+      cartel(`${CIVS[civ].nombre}: ${txt.toLowerCase()}`, x, z + 1.05, 0.12, 1.75);
+      this.muestra.push({ id: `${civ}-${id}`, x, z, r: 1 });
+    }));
+    this.encuadrar(-ancho * dx / 2, ancho * dx / 2, -filas * dz / 2 - 0.5, filas * dz / 2, true);
+  }
+
+  // Puertos por imperio, propuesta anterior: en la partida todos los puertos son el de madera, tengan o no dueño.
   galeriaPuertos() {
     const { poner, cartel } = this.mesaMuestra();
     const lista = [null, ...Object.keys(CIVS)], col = 3, filas = Math.ceil(lista.length / col);

@@ -9,6 +9,7 @@ import { EDIFICIOS_FANTASIA, VIAS_FANTASIA, SUELOS, PIELES_FANTASIA, GENTE, MONT
 import { fundir, aligerar } from './construcciones.js';
 import { VIAJEROS } from './viajeros.js';
 import { despejar } from './despejar.js';
+import { crearObra, dibujarMarco, dibujarMedalla, MARCO, PUERTOS_EPICOS } from './puertos.js';
 
 const EDIFICIOS = { ...EDIFICIOS_BASE, ...EDIFICIOS_FANTASIA };
 
@@ -484,10 +485,13 @@ export function crearUnion(civ, color, angulos) {
 }
 
 // Cartel de puerto con la tasa de cambio.
-function texturaPuerto(tipo) {
+// Con dueño ({ civ, color }) el cartel lleva alrededor el marco de su imperio.
+function texturaPuerto(tipo, dueno = null) {
   const c = document.createElement('canvas');
   c.width = c.height = 160;
+  if (dueno) { c.width = MARCO.ancho; c.height = MARCO.alto; }
   const x = c.getContext('2d');
+  if (dueno) { x.translate(MARCO.x, MARCO.y); dibujarMarco(x, dueno.civ, dueno.color); }
   x.fillStyle = '#2c241a';
   x.beginPath(); x.roundRect(6, 6, 148, 148, 26); x.fill();
   x.fillStyle = tipo ? RES_INFO[tipo].color : '#6fa3d8';
@@ -500,6 +504,7 @@ function texturaPuerto(tipo) {
   x.fillText(tipo ? RES_INFO[tipo].nombre : 'Cualquiera', 80, 37, 124);
   x.font = 'bold 62px Georgia, serif';
   x.fillText(tipo ? '2:1' : '3:1', 80, 106);
+  if (dueno) dibujarMedalla(x, dueno.civ);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   // Con el icono del material (public/iconos): icono arriba y la tasa abajo. Si falta, queda el nombre.
@@ -516,6 +521,7 @@ function texturaPuerto(tipo) {
       x.fillStyle = '#1c160e';
       x.font = 'bold 44px Georgia, serif';
       x.fillText('2:1', 80, 126);
+      if (dueno) dibujarMedalla(x, dueno.civ);
       t.needsUpdate = true;
     };
     img.src = `/iconos/${tipo}.png`;
@@ -731,6 +737,21 @@ export function crearBarco(civ, color) {
   return casco;
 }
 
+// Casco y velas del barco de un puerto. Devuelve la vela, que se hincha al navegar.
+function armarCasco(casco, tema, est, color) {
+  const cascoMat = M(est ? est.casco : 0x4f3a26);
+  // El barco de un imperio es algo más grande que el de madera, para que se reconozca de lejos.
+  casco.scale.setScalar(est ? 1.3 : 1);
+  caja(casco, 0.24, 0.05, 0.1, cascoMat, 0, 0, 0);
+  const proa = cono(casco, 0.05, 0.1, 4, cascoMat, 0.165, 0, 0);
+  proa.rotation.z = -Math.PI / 2;
+  proa.position.y = 0.025;
+  caja(casco, 0.2, 0.012, 0.08, M(est ? est.cubierta : 0xb08a5a), 0, 0.045, 0);
+  if (est) return aparejo(casco, tema, est);
+  cil(casco, 0.008, 0.008, 0.26, 5, M(0x7a5a3a), 0, 0.05, 0);
+  return caja(casco, 0.012, 0.15, 0.13, M(color, { roughness: 0.8 }), 0.012, 0.13, 0);
+}
+
 // Puerto: muelle, barco y cartel. El eje +x apunta mar adentro.
 // El barco zarpa, se aleja hasta "alcance" y vuelve a amarrar.
 // tema: { civ, color } del jugador que lo ocupa; sin dueño queda el puerto de madera de siempre.
@@ -739,27 +760,20 @@ export function crearPuerto(tipo, alcance = 2.4, tema = null) {
   const est = (tema && PUERTOS_CIV[tema.civ]) || null;
   const madera = M(est ? est.muelle : 0x7a5a3a), oscura = M(est ? est.pilote : 0x4f3a26);
   const color = tipo ? RES_INFO[tipo].color : '#f1ece0';
-  caja(g, 0.64, 0.025, 0.17, madera, 0.46, 0.11, 0);
-  for (const x of [0.2, 0.47, 0.75]) for (const z of [-0.075, 0.075]) cil(g, 0.016, 0.016, 0.15, 6, oscura, x, 0, z);
-  caja(g, 0.075, 0.075, 0.075, M(color, { roughness: 0.7 }), 0.68, 0.135, 0.035);
-  caja(g, 0.06, 0.06, 0.06, madera, 0.6, 0.135, -0.04);
-  cil(g, 0.03, 0.03, 0.075, 10, oscura, 0.36, 0.135, 0.04);
-  if (est) muelleDe(g, tema, est);
+  const raiz = g, comun = new THREE.Group();
+  g.add(comun);
+  caja(comun, 0.64, 0.025, 0.17, madera, 0.46, 0.11, 0);
+  for (const x of [0.2, 0.47, 0.75]) for (const z of [-0.075, 0.075]) cil(comun, 0.016, 0.016, 0.15, 6, oscura, x, 0, z);
+  caja(comun, 0.075, 0.075, 0.075, M(color, { roughness: 0.7 }), 0.68, 0.135, 0.035);
+  caja(comun, 0.06, 0.06, 0.06, madera, 0.6, 0.135, -0.04);
+  cil(comun, 0.03, 0.03, 0.075, 10, oscura, 0.36, 0.135, 0.04);
+  if (est) muelleDe(comun, tema, est);
 
   // "barco" lleva el rumbo y la posición; "casco" se hamaca con las olas.
   const barco = new THREE.Group();
   const casco = new THREE.Group();
   barco.add(casco);
-  const cascoMat = est ? M(est.casco) : oscura;
-  // El barco de un imperio es algo más grande que el de madera, para que se reconozca de lejos.
-  if (est) casco.scale.setScalar(1.3);
-  caja(casco, 0.24, 0.05, 0.1, cascoMat, 0, 0, 0);
-  const proa = cono(casco, 0.05, 0.1, 4, cascoMat, 0.165, 0, 0);
-  proa.rotation.z = -Math.PI / 2;
-  proa.position.y = 0.025;
-  caja(casco, 0.2, 0.012, 0.08, M(est ? est.cubierta : 0xb08a5a), 0, 0.045, 0);
-  if (!est) cil(casco, 0.008, 0.008, 0.26, 5, madera, 0, 0.05, 0);
-  const vela = est ? aparejo(casco, tema, est) : caja(casco, 0.012, 0.15, 0.13, M(color, { roughness: 0.8 }), 0.012, 0.13, 0);
+  let vela = armarCasco(casco, tema, est, color);
   // Estela: una cuña de espuma que se abre detrás del barco y se desvanece, pegada al agua.
   // Bajo el casco, un rizo de espuma que late con las olas.
   const espuma = new THREE.MeshBasicMaterial({ map: texturaEstela(), transparent: true, opacity: 0, depthWrite: false });
@@ -776,7 +790,7 @@ export function crearPuerto(tipo, alcance = 2.4, tema = null) {
   barco.rotation.y = -Math.PI / 2;
   g.add(barco);
 
-  cil(g, 0.01, 0.01, 0.5, 5, oscura, 0.84, 0.1, 0);
+  const poste = cil(g, 0.01, 0.01, 0.5, 5, oscura, 0.84, 0.1, 0);
   const cartel = new THREE.Sprite(new THREE.SpriteMaterial({ map: texturaPuerto(tipo) }));
   cartel.scale.set(0.5, 0.5, 1);
   cartel.position.set(0.84, 0.82, 0);
@@ -785,9 +799,45 @@ export function crearPuerto(tipo, alcance = 2.4, tema = null) {
   // Lo que hace falta para cambiar el barco por otra nave (mares.js).
   const barca = g.userData.barca = { barco, casco, rizo, estela, color: new THREE.Color(color).getHex(), vel: 0 };
 
+  // Viste el puerto con la obra épica de su dueño, { civ, color, nivel }. nace(raiz, obra, vieja, alCartel, alTerminar) lo hace aparecer; sin eso, queda puesto.
+  // El barco cambia solo en el mar de siempre: en los demás mapas navega la nave del mapa, que tapa a este.
+  let obra = null, boya = null;
+  g.userData.vestir = (d, nace = null) => {
+    const nueva = crearObra(d.civ, d.nivel, d.color), vieja = obra || comun;
+    obra = nueva;
+    raiz.add(nueva);
+    for (const o of [...casco.children]) { casco.remove(o); o.traverse(q => { if (q.geometry) q.geometry.dispose(); }); }
+    vela = armarCasco(casco, d, PUERTOS_CIV[d.civ], color);
+    const marca = () => {
+      cartel.material.map.dispose();
+      cartel.material.map = texturaPuerto(tipo, d);
+      cartel.material.needsUpdate = true;
+      poste.material = M(PUERTOS_EPICOS[d.civ].piso);
+      // Va sobre una boya, mar adentro y del lado contrario al barco, para no tapar el muelle.
+      poste.position.set(1.6, 0.06, -0.5); poste.scale.y = 0.35;
+      if (!boya) { boya = new THREE.Group(); boya.position.set(1.6, 0, -0.5); raiz.add(boya); }
+      for (const o of [...boya.children]) { boya.remove(o); o.geometry.dispose(); }
+      cil(boya, 0.05, 0.075, 0.05, 10, M(PUERTOS_EPICOS[d.civ].piso)); cil(boya, 0.066, 0.07, 0.02, 10, M(d.color), 0, 0.012, 0);
+      cartel.position.set(1.6, 0.42, -0.5);
+      cartel.scale.set(0.5 * MARCO.ancho / 160, 0.5 * MARCO.alto / 160, 1);
+    };
+    const limpiar = () => { raiz.remove(vieja); vieja.traverse(q => { if (q.geometry) q.geometry.dispose(); }); };
+    if (!nace) { marca(); limpiar(); return; }
+    // alCartel(u): con u negativo el cartel de antes se achica hasta 0; después se cambia y crece hasta 1.
+    let puesta = false;
+    const ancho = cartel.scale.x, alto = cartel.scale.y;
+    nace(raiz, nueva, vieja, u => {
+      if (u <= 0) { cartel.scale.set(ancho * Math.max(0.001, -u), alto * Math.max(0.001, -u), 1); poste.visible = u < -0.05; if (boya) boya.visible = poste.visible; return; }
+      if (!puesta) { puesta = true; marca(); poste.visible = boya.visible = true; }
+      const s = u >= 1 ? 1 : 1 + 2.9 * Math.pow(u - 1, 3) + 1.9 * Math.pow(u - 1, 2), e = 0.5 / 160 * Math.max(0.01, s);
+      cartel.scale.set(e * MARCO.ancho, e * MARCO.alto, 1);
+    }, limpiar);
+  };
+
   const f = Math.random() * 6;
   const periodo = 20 + Math.random() * 14, desfase = Math.random(), AMARRADO = 0.16;
-  g.userData.animar = t => {
+  g.userData.animar = (t, dt) => {
+    if (obra) obra.userData.animar(t, dt);
     // Recorre un óvalo: sale por un lado, llega lejos y vuelve por el otro. Un rato queda amarrado.
     const u = (t / periodo + desfase) % 1;
     let ang = 0, vel = 0;
@@ -797,8 +847,10 @@ export function crearPuerto(tipo, alcance = 2.4, tema = null) {
       vel = 6 * k * (1 - k);
     }
     barca.vel = vel;
-    barco.position.set(X0 + ((1 - Math.cos(ang)) / 2) * alcance, 0.045 + Math.sin(t * 1.8 + f) * 0.014, Z0 + Math.sin(ang) * ANCHO);
-    if (vel > 0.01) barco.rotation.y = -Math.atan2(Math.cos(ang) * ANCHO, (Math.sin(ang) / 2) * alcance);
+    // Con el muelle largo el barco sale y vuelve en diagonal, siempre de su lado.
+    const z = obra ? 0.06 + ANCHO * (0.6 * (1 - Math.cos(ang)) + 0.35 * Math.sin(ang)) : Math.sin(ang) * ANCHO, dz = obra ? 0.6 * Math.sin(ang) + 0.35 * Math.cos(ang) : Math.cos(ang);
+    barco.position.set(X0 + ((1 - Math.cos(ang)) / 2) * alcance, 0.045 + Math.sin(t * 1.8 + f) * 0.014, Z0 + z);
+    if (vel > 0.01) barco.rotation.y = -Math.atan2(dz * ANCHO, (Math.sin(ang) / 2) * alcance);
     casco.rotation.z = Math.sin(t * 1.3 + f) * 0.07;
     casco.rotation.x = Math.sin(t * 1.7 + f) * (0.05 + vel * 0.03);
     vela.scale.z = 1 + vel * 0.12 + Math.sin(t * 5 + f) * 0.03 * vel;
@@ -1113,10 +1165,9 @@ function barrial(g, rnd) {
   };
 }
 
-function campos(g, rnd) {
-  const molino = [-0.08, -0.46, 0.2];
+// El molino de los trigales: { g, aspas }.
+export function crearMolino() {
   const m = new THREE.Group();
-  m.position.set(molino[0], 0, molino[1]);
   cil(m, 0.05, 0.09, 0.32, 8, M(0xefe6d0), 0, 0, 0);
   cono(m, 0.075, 0.09, 8, M(0x8a4a2e), 0, 0.32, 0);
   caja(m, 0.035, 0.06, 0.01, M(0x4f3a26), 0, 0, 0.088);
@@ -1131,6 +1182,12 @@ function campos(g, rnd) {
   }
   cil(aspas, 0.016, 0.016, 0.03, 8, M(0x5a4634), 0, -0.015, 0).rotation.x = Math.PI / 2;
   m.add(aspas);
+  return { g: m, aspas };
+}
+
+function campos(g, rnd) {
+  const molino = [-0.08, -0.46, 0.2], { g: m, aspas } = crearMolino();
+  m.position.set(molino[0], 0, molino[1]);
   g.add(m);
 
   const parcelas = [];

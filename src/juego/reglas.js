@@ -30,6 +30,8 @@ export function crearPartida({ civ, bots = 3, rng = Math.random, todosBots = fal
   });
   const jugadores = [...usadas, ...otras].map((c, i) => ({
     id: i, civ: c, color: colores[i], skins: skinsDe(i < gente.length ? gente[i].skins : (skinsBots || [])[i - gente.length]),
+    // Puerto propio del imperio: los reservados siempre lo traen; los demás, si la persona lo consiguió.
+    puerto: CIVS_RESERVADAS.includes(c) || !!(gente[i] && gente[i].puerto),
     nombre: i < gente.length && !todosBots ? gente[i].nombre : CIVS[c].nombre,
     esBot: todosBots || i >= gente.length,
     res: ceroRes(),

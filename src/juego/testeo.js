@@ -4,13 +4,14 @@ import { CARITAS, TERRENOS } from './consts.js';
 import { COFRE, MINIMO, OBJETOS, PREMIOS, RAREZAS, mercadoDe, probabilidades, sortearCofre } from './catalogo.js';
 
 export const ORDEN = Object.keys(RAREZAS);
-export const CLASES = { civ: 'Imperios', mar: 'Mapas', hex: 'Hexágonos', bandidos: 'Amenazas', dado: 'Dados', ficha: 'Fichas', retrato: 'Retratos', carita: 'Caritas' };
+export const CLASES = { civ: 'Imperios', mar: 'Mapas', hex: 'Hexágonos', bandidos: 'Amenazas', dado: 'Dados', ficha: 'Fichas', puerto: 'Puertos', retrato: 'Retratos', carita: 'Caritas' };
 export const claseDe = o => (TERRENOS[o.grupo] ? 'hex' : CARITAS[o.grupo] ? 'carita' : o.grupo);
 
 // Por qué cada categoría tiene las rarezas que tiene.
 export const REGLAS = {
   civ: 'Un imperio cambia todas tus piezas.', mar: 'Cambia toda la pantalla, con música e historia propias.', hex: 'Según cuánto se mueve y cuánto llama la atención.',
   bandidos: 'Todas tienen animación propia.', dado: 'De color o con números, común. Con un efecto en el 1, raro. Con figura y luz, épico.', ficha: 'Cambian los números de todo el mapa.',
+  puerto: 'Tienen animación propia y los ven todos, pero solo se usan con su imperio.',
   retrato: 'Son un dibujo quieto: hasta raro.', carita: 'Se mandan seguido y son chiquitas.',
 };
 export const HOY = { rarezas: {}, chances: { ...COFRE.chances } };

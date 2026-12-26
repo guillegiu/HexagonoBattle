@@ -2,7 +2,10 @@
 // Los de los imperios son de todos; estos se consiguen. La imagen plana de cada uno está en public/retratos y sale de fotoRetrato.
 import * as THREE from 'three';
 import { M } from './modelos.js';
-import { oveja, crearAnimal, crearCaminante } from './piezas.js';
+import { oveja, crearAnimal, crearCaminante, crearMolino } from './piezas.js';
+import { crearConstruccion } from './construcciones.js';
+import { OBRAS } from './reliquias.js';
+import { invento, monopolio } from './tesoros.js';
 import { gallina, cerdo, llama, pinguino, zorro, ovejaZombi, calabaza } from './futuros.js';
 import { BLOQUEOS, crearBloqueoNuevo, arana, goblin } from './bloqueos.js';
 import { cuerpoAbeja, batir, vaquita, gato } from './mares-nuevos.js';
@@ -24,6 +27,11 @@ const deAmenaza = (id, parte, giro) => () => {
   g.add(b);
   return { g, solo: q, vivos: [t => { b.userData.animar(t); q.position.set(0, 0, 0); q.rotation.set(0, giro + Math.sin(t * 0.6) * 0.15, 0); }] };
 };
+// Lo que se construye: el pueblo de cada imperio, visto un poco desde arriba, y su gran obra.
+const girado = (o, giro) => { const g = new THREE.Group(); o.rotation.y = giro; g.add(o); return g; };
+const pueblo = (civ, giro = 0.5) => () => { const c = crearConstruccion(civ, 1, CIVS[civ].color); return { g: girado(c, giro), vivos: [t => c.userData.animar(t)] }; };
+const obra = (civ, giro = 0.45) => () => { const o = new THREE.Group(), vivos = []; OBRAS[civ](o, M(CIVS[civ].color), vivos); return { g: girado(o, giro), vivos }; };
+const PUEBLO = { alto: 0.55, k: 1.7, y: 0.42 }, OBRA = { alto: 0.3, k: 1.02 };
 
 const LISTA = [
   // Comunes: la granja y el campo
@@ -37,7 +45,27 @@ const LISTA = [
   ['abeja', 'Abeja', 'De la gran flor.', 0x6ab8e8, () => { const q = new THREE.Group(), alas = cuerpoAbeja(q); return alFrente(q, [t => { batir(alas, t); q.position.y = Math.sin(t * 2) * 0.03; }], 0.7); }],
   ['vaquita', 'Vaquita de San Antonio', 'Dicen que trae suerte.', 0x6fbf5a, () => alFrente(vaquita(new THREE.Group()), [], 0.8), { alto: 0.5 }],
   ['calabaza', 'Calabaza', 'Sonríe toda la noche.', 0x4a3a6a, () => { const g = new THREE.Group(); calabaza(g, 0.2, 0, 0, 0.15); return { g, vivos: [] }; }],
-  // Raros: guardias y criaturas
+  // Comunes: lo que se construye en la isla
+  ['molino', 'Molino', 'Muele todo el trigo de la isla.', 0xe0b23a, () => { const { g, aspas } = crearMolino(); return { g: girado(g, 0.45), vivos: [t => { aspas.rotation.z = -t * 1.2; }] }; }],
+  ['invento', 'Invento', 'Nadie sabe bien qué hace, pero anda.', 0x3a7a9a, () => invento(0x2f6fb0)],
+  ['monopolio', 'Monopolio', 'Una corona sobre las monedas de todos.', 0x8a2f4a, () => monopolio(0x8a2ac8), { alto: 0.3 }],
+  ['pueblo-roma', 'Pueblo de Valtoria', 'Techos de teja, fuente y cipreses.', 0xd89a6a, pueblo('roma'), PUEBLO],
+  ['pueblo-egipto', 'Pueblo de Anukar', 'Casas de adobe a la sombra de las palmeras.', 0x4a9ac0, pueblo('egipto'), PUEBLO],
+  ['pueblo-china', 'Pueblo de Shenru', 'Techos curvos, bambú y faroles.', 0xd86a5a, pueblo('china'), PUEBLO],
+  ['pueblo-maya', 'Pueblo de Ixara', 'Chozas de paja alrededor del fogón.', 0x4a8a5a, pueblo('maya'), PUEBLO],
+  ['pueblo-india', 'Pueblo de Indrala', 'Casas de colores con cúpulas.', 0xb86aa8, pueblo('india'), PUEBLO],
+  ['pueblo-orcos', 'Pueblo de Brugash', 'Carpas de cuero y una hoguera que no se apaga.', 0xc0703a, pueblo('orcos'), PUEBLO],
+  ['pueblo-muertos', 'Pueblo de Nekraal', 'Criptas, tumbas y un caldero de almas.', 0x5a4a8a, pueblo('muertos'), PUEBLO],
+  ['pueblo-elfos', 'Pueblo de Thalendir', 'Casas en los árboles, unidas por un puente.', 0x5ab8b0, pueblo('elfos'), PUEBLO],
+  ['obra-roma', 'El Gran Coliseo', 'La reliquia de Valtoria.', 0xb0553a, obra('roma'), OBRA],
+  ['obra-egipto', 'La Esfinge dorada', 'La reliquia de Anukar.', 0x2f7fb0, obra('egipto'), OBRA],
+  ['obra-china', 'La Pagoda de jade', 'La reliquia de Shenru.', 0x3f8a72, obra('china'), OBRA],
+  ['obra-maya', 'El Templo escalonado', 'La reliquia de Ixara.', 0x3a7a8a, obra('maya'), OBRA],
+  ['obra-india', 'El Palacio blanco', 'La reliquia de Indrala.', 0x7a4a9a, obra('india'), OBRA],
+  ['obra-orcos', 'La Torre de colmillos', 'La reliquia de Brugash.', 0x9a4a2a, obra('orcos'), OBRA],
+  ['obra-muertos', 'La Ciudadela maldita', 'La reliquia de Nekraal.', 0x3a6a6a, obra('muertos'), OBRA],
+  ['obra-elfos', 'El Árbol eterno', 'La reliquia de Thalendir.', 0x4a8a5a, obra('elfos'), OBRA],
+  // Comunes: guardias y criaturas
   ['guardia-roma', 'Legionario', 'La infantería de Valtoria.', 0x8a2a22, guerrero('roma'), { y: 0.52, k: 2.1 }],
   ['guardia-egipto', 'Lancero del sol', 'La guardia de Anukar.', 0x2f6fb0, guerrero('egipto'), { y: 0.52, k: 2.1 }],
   ['guardia-china', 'Guardia de jade', 'Vigila las puertas de Shenru.', 0x1f8a6a, guerrero('china'), { y: 0.52, k: 2.1 }],
@@ -50,7 +78,7 @@ const LISTA = [
   ['delfin', 'Delfín', 'Acompaña a los barcos.', 0x2f9ac8, () => { const d = crearDelfin(), g = new THREE.Group(); d.rotation.set(-0.35, 0.95, 0, 'YXZ'); g.add(d); return { g, vivos: [t => { d.rotation.x = -0.35 + Math.sin(t * 1.6) * 0.12; }] }; }, { k: 1.25 }],
   ['arana', 'Araña', 'Teje en silencio.', 0x7a5a9a, () => { const g = new THREE.Group(); arana(g, 0x3a2342, 0xff4ab0); g.rotation.y = 0.4; const G = new THREE.Group(); G.add(g); return { g: G, vivos: [t => { g.position.y = Math.sin(t * 1.6) * 0.008; g.rotation.z = Math.sin(t * 2.3) * 0.05; }] }; }, { k: 1.3 }],
   ['zombi', 'Oveja zombi', 'Era una oveja como cualquiera.', 0x4a5a6a, bicho(() => ovejaZombi(() => 0.1)), { k: 1.15 }],
-  // Épicos
+  // Raros
   ['orco', 'Guerrero orco', 'De los primeros en entrar a la batalla de Brugash.', 0x7a4a2a, guerrero('orcos'), { y: 0.66, k: 1.45 }],
   ['esqueleto', 'Esqueleto', 'Nekraal lo volvió a llamar.', 0x2a5a5a, guerrero('muertos'), { y: 0.7, k: 1.75 }],
   ['elfo', 'Arquero elfo', 'Desde Thalendir no falla ninguna.', 0x3f8a6a, guerrero('elfos'), { y: 0.53, k: 2.1 }],
@@ -60,7 +88,6 @@ const LISTA = [
   ['jaguar', 'Jaguar', 'Sagrado para Ixara.', 0x2a7a6a, viajero('maya', 'jaguar'), { k: 1.3 }],
   ['unicornio', 'Unicornio', 'Solo se deja ver en Thalendir.', 0x9a7ae0, viajero('elfos', 'unicornio')],
   ['ballena', 'Ballena', 'Asoma lejos de la costa.', 0x3fa0d0, () => { const b = crearBallena(), g = new THREE.Group(), { cola } = b.userData.partes; b.rotation.set(-0.15, 0.85, 0, 'YXZ'); g.add(b); return { g, vivos: [t => { cola.rotation.x = Math.sin(t * 1.4) * 0.35; b.rotation.x = -0.15 + Math.sin(t * 0.8) * 0.06; }] }; }, { k: 1.4 }],
-  // Legendarios
   ['dragon', 'Dragón', 'El que sobrevuela la isla y deja un reguero de fuego.', 0xd8702a, deAmenaza('dragon', 'dragon', 0.6), { k: 1.4 }],
   ['trol', 'Trol', 'Un garrote y pocas palabras.', 0x5a6a3a, viajero('orcos', 'trol', -0.75), { y: 0.62, k: 1.35 }],
   ['ent', 'Ent', 'Un árbol muy viejo que decidió caminar.', 0x4a9a6a, viajero('elfos', 'ent'), { y: 0.62, k: 1.3 }],

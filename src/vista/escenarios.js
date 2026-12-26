@@ -4,12 +4,14 @@
 import * as THREE from 'three';
 import { CARITAS, CIVS, TERRENOS } from '../juego/consts.js';
 import { OBJETOS } from '../juego/catalogo.js';
-import { crearAdornos, crearBarco, crearCaminante, FICHA_Z } from './piezas.js';
+import { crearAdornos, crearBarco, crearCaminante, crearPuerto, FICHA_Z } from './piezas.js';
 import { crearConstruccion } from './construcciones.js';
 import { crearCaminoNuevo } from './caminos.js';
 import { ESCALA, PUNTA_GRANDE, radioDe } from './despejar.js';
 import { nacer } from './apariciones.js';
 import { mudar } from './mudanzas.js';
+import { crearPasarela } from './puertos.js';
+import { nacerPuerto } from './puertos-nacer.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { MARES, ponerMar } from './mares.js';
@@ -60,11 +62,11 @@ function salon(id, { suelo = -1.25, ancho = 1.15 } = {}) {
   return { ...b, suelo };
 }
 // ---- Paisaje: la isla o un pedazo, con mar, cielo y nubes.
-function paisaje({ arriba = 0x3f86c4, abajo = 0xffd9a8, mar = 0x2a86a6, lado = 4.4, sol = 0xffdcae, nubesR = [5, 8] } = {}) {
+function paisaje({ arriba = 0x3f86c4, abajo = 0xffd9a8, mar = 0x2a86a6, lado = 4.4, sol = 0xffdcae, nubesR = [5, 8], nivel = -0.12 } = {}) {
   const b = base(), e = b.escena;
   cielo(e, arriba, abajo, 0.45); e.fog = new THREE.Fog(abajo, 16, 48);
   luces(e, { sol, fuerza: 3.4, de: [-5, 8, 5], hemi: [0xd4e8ff, 0x8a6a4a, 1.5], lado });
-  agua(e, b.v, mar, 90, 70, -0.12, 0.05);
+  agua(e, b.v, mar, 90, 70, nivel, 0.05);
   nubes(e, b.v, 6, { radio: nubesR, alto: [2.2, 3.4], talla: 0.45, color: 0xfff4e6 });
   return b;
 }
@@ -137,6 +139,30 @@ function barco(civ, color) {
   o.scale.multiplyScalar(k); sombras(o); g.add(o); b.v.push(t => { g.position.y = -0.1 + Math.sin(t * 1.3) * 0.05; g.rotation.set(Math.sin(t * 0.9) * 0.04, 0, Math.sin(t * 1.1) * 0.06); });
   const lejos = grupo(b.escena, -7, 0, -9); isla(lejos, b.v, 1);
   return cerrar(b, { mira: [0, s.y * k * 0.36, 0], radio: 1.35, alto: 0.24, giro: 0.6, vueltas: 0.14 });
+}
+
+// El puerto propio de un imperio, unido a su pueblo o a su ciudad. Con nace, se transforma a la vista una y otra vez.
+function puerto(civ, color, parte, { r, sonido }) {
+  const nivel = parte === 'ciudad' ? 2 : 1, aparece = parte === 'nace', b = paisaje({ lado: 2.6, nubesR: [4, 7], nivel: -0.03 }), e = b.escena, m = new Mundito(r, e), X = -0.3 - radioDe(nivel) * 0.5;
+  for (const [i, z] of [-W / 2, W / 2].entries()) { const c = casilla(i ? 'pradera' : 'bosque'); c.position.set(-1.5, 0, z); sombras(c); e.add(vivo(b, c)); }
+  const o = vivo(b, crearConstruccion(civ, nivel, color)); o.position.set(X, ALTO, 0); o.scale.setScalar(ESCALA[nivel]); sombras(o); e.add(o);
+  const pie = malla(e, new THREE.CylinderGeometry(radioDe(nivel) + 0.05, radioDe(nivel) + 0.14, ALTO + 0.08, 20), mate(0xd9c48e), X, ALTO / 2 - 0.05); pie.receiveShadow = true;
+  const tabla = q => { const x0 = X + radioDe(nivel) - 0.03, largo = 0.16 - x0, baja = ALTO + 0.035 - 0.142; q.position.set(x0, ALTO + 0.035, 0); q.rotation.z = -Math.atan2(baja, largo); m.piezas.add(q); return q; }, medida = Math.hypot(0.16 - X - radioDe(nivel) + 0.03, 0.093);
+  let muelle = null, paso = null;
+  const armarlo = viste => { if (muelle) m.sacarPieza(muelle); if (paso) m.sacarPieza(paso); paso = null; muelle = crearPuerto(OBJETOS[`puerto:${civ}`] ? 'madera' : 'piedra', 0.35); m.piezas.add(muelle); if (viste) { muelle.userData.vestir({ civ, color, nivel }); paso = tabla(crearPasarela(civ, color, medida)); } };
+  armarlo(!aparece);
+  b.v.push((t, dt) => { m.cuadro(dt); muelle.userData.animar(t, dt); });
+  const enc = { mira: [0.55, 0.2, 0], radio: nivel === 2 ? 1.75 : 1.65, alto: 0.55, giro: 0.35, vaiven: 0.3 };
+  if (!aparece) return cerrar(b, enc);
+  const repetir = ciclo(b, primera => {
+    if (m.anims.length) return 0.4;
+    armarlo(false);
+    const dura = nacerPuerto(m, { civ, color, nivel }, muelle), q = paso = tabla(crearPasarela(civ, color, medida));
+    q.scale.x = 0.001; m.animar(dura * 0.2, k => { q.scale.x = Math.max(0.001, k); });
+    if (primera && sonido) sonido.aparicion(civ, 'camino', dura);
+    return dura;
+  }, 5);
+  return cerrar(b, enc, { repetir });
 }
 
 // ---- Mapas: el mar de verdad, con su historia, sobre un mundo sin partida.
@@ -249,8 +275,9 @@ export async function armar(id, parte, o) {
   const [que, v] = id.split(':');
   if (que === 'civ') {
     const color = CIVS[v].color;
-    return ['aldea', 'ciudad', 'camino'].includes(parte) ? nace(v, parte, { ...o, color }) : parte === 'guerrero' ? guerreros(id, v, color) : parte === 'reliquia' ? reliquia(id, v, color) : parte === 'barco' ? barco(v, color) : reino(v, color);
+    return ['aldea', 'ciudad', 'camino'].includes(parte) ? nace(v, parte, { ...o, color }) : parte === 'guerrero' ? guerreros(id, v, color) : parte === 'reliquia' ? reliquia(id, v, color) : parte === 'barco' ? barco(v, color) : parte === 'puerto' ? puerto(v, color, 'nace', o) : reino(v, color);
   }
+  if (que === 'puerto') return puerto(v, CIVS[v].color, parte, o);
   if (que === 'cofre') return cofre(id);
   if (que === 'mar') return mapa(v);
   if (que === 'dado') return parte === 'tirar' ? tirada(v, o) : sola(id, { mira: [0, 0, 0], radio: 1.35, alto: 0.3, giro: 0.5, vueltas: 0.5 });

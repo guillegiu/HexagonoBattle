@@ -12,6 +12,8 @@ import { fotoDe } from './skins.js';
 import { caritaDe } from '../caritas.js';
 import { pieza } from './tesoros.js';
 import { RETRATOS, crearRetrato } from './retratos.js';
+import { CIVS } from '../juego/consts.js';
+import { maquetaPuerto } from './puertos.js';
 
 const ALTO = 0.2;
 const mate = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...o });
@@ -101,6 +103,7 @@ HACER.retrato = v => {
   const justo = 0.74 * o.k, k = Math.min(justo, 1.5 / o.altura); o.g.scale.multiplyScalar(k); o.g.position.set(0, -(k < justo ? o.altura / 2 : o.foco) * k, 0.5); g.add(borde, cara, o.g);
   return { g, r: 1.05, tilt: 0.1, vaiven: true, vivos: o.vivos };
 };
+HACER.puerto = v => { const m = maquetaPuerto(v, CIVS[v].color), g = new THREE.Group(); m.position.y = -0.12; g.add(m); return { g, r: 0.92, tilt: 0.5, vivos: [m.userData.animar] }; };
 // Un montón de polvo de hexarium: crece con la cantidad. Es en lo que se convierte un repetido.
 HACER.polvo = v => {
   const n = Number(v) || 60, k = n < 100 ? 0.74 : n < 300 ? 0.84 : n < 1000 ? 0.94 : 1.06, g = new THREE.Group(), m = grupoDe(g), claro = mate(0xffd766, { metalness: 0.35, roughness: 0.4, emissive: 0x7a4a00, emissiveIntensity: 0.35 }), hondo = mate(0xd9962a, { metalness: 0.3, roughness: 0.55 });

@@ -391,7 +391,7 @@ function recibir(ws, m) {
       s.mesa = s.miembros.map(x => ({ asiento: x.asiento, usuario: x.cuenta ? x.cuenta.id : null, nombre: x.jugador, abandono: false }));
       s.sucia = true;
       for (const x of s.miembros) {
-        enviar(x, { t: 'iniciar', asientos: s.miembros.map(y => y.asiento), humanos: s.miembros.map(y => ({ nombre: y.jugador, civ: y.civ, color: y.color, skins: y.skins })), bots: s.bots, op: s.op });
+        enviar(x, { t: 'iniciar', asientos: s.miembros.map(y => y.asiento), humanos: s.miembros.map(y => ({ nombre: y.jugador, civ: y.civ, color: y.color, skins: y.skins, puerto: !!y.cuenta && armarioDe(y.cuenta.id).puerto(y.civ) })), bots: s.bots, op: s.op });
       }
       avisarLista();
       break;

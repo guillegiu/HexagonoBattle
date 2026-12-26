@@ -1,7 +1,7 @@
 // Revisa la economía del polvo de hexarium: que abrir cofres no dé ganancia, cuánto cuesta completar todo y qué tan seguido sale cada cosa.
 // Uso: node pruebas/economia.mjs
 
-import { OBJETOS, COFRE, RAREZAS, PREMIOS, sortearCofre, probabilidades, puedeApagar, mercadoDe } from '../src/juego/catalogo.js';
+import { OBJETOS, COFRE, RAREZAS, PREMIOS, sortearCofre, probabilidades, puedeApagar, mercadoDe, tienePuerto } from '../src/juego/catalogo.js';
 import { HOY, ORDEN, analizar } from '../src/juego/testeo.js';
 
 const N = 3000, total = Object.keys(OBJETOS).length, suma = l => l.reduce((a, b) => a + b, 0);
@@ -22,7 +22,7 @@ const cofres = 200000;
 vuelta /= cofres;
 console.log(`${total} objetos. Comprarlos uno por uno cuesta ${suma(Object.values(OBJETOS).map(o => o.precio))} de polvo.`);
 for (const r in cuenta) console.log(`  ${r}: uno cada ${(cofres / cuenta[r]).toFixed(1)} cofres`);
-for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'enojo', 'risa', 'triste', 'confundido', 'cansado', 'retrato']) console.log(`  ${g}: uno cada ${(cofres / grupos[g]).toFixed(1)} cofres`);
+for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'puerto', 'enojo', 'risa', 'triste', 'confundido', 'cansado', 'retrato']) console.log(`  ${g}: uno cada ${(cofres / grupos[g]).toFixed(1)} cofres`);
 const porSala = PREMIOS.sala.ganar * 0.3 + PREMIOS.sala.terminar * 0.7 + PREMIOS.sala.logro * 0.8;
 revisar(vuelta < 1125, `con todo repetido un cofre deja ${Math.round(vuelta)} de polvo, como ${(vuelta / porSala).toFixed(1)} partidas con amigos`);
 revisar(peorRacha <= COFRE.tope, `nunca pasan más de ${peorRacha} cofres sin legendario`);
@@ -61,6 +61,12 @@ for (let k = 0; k < N; k++) {
     if (!m && mio.size >= total / 2) m = dias;
   }
   mitad.push(m); todo.push(dias);
+}
+{
+  const con = id => x => x === id, nada = () => false, uno = tienePuerto('egipto', con('puerto:egipto')) && !tienePuerto('roma', con('puerto:egipto')) && !tienePuerto('egipto', nada);
+  const vienen = ['orcos', 'muertos', 'elfos'].every(c => tienePuerto(c, nada) && !OBJETOS[`puerto:${c}`]);
+  console.log(`${uno && vienen ? 'bien' : 'MAL'}  cada puerto vale solo con su imperio, y los de los legendarios vienen incluidos`);
+  if (!uno || !vienen) falla = true;
 }
 console.log(`Solo con el cofre diario: media colección en ${mediana(mitad)} días, toda en ${mediana(todo)}.`);
 console.log(`Una partida con amigos deja unos ${Math.round(porSala)}; un imperio, ${Math.round(18000 / porSala)} partidas.`);

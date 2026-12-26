@@ -79,7 +79,7 @@ function carreteras(civ, color) {
   return { g, vivos, frente: 0.5, alta: 0.45, margen: 1.25 };
 }
 // Invento: una esfera armilar de bronce con las cinco materias primas en órbita.
-function invento(color) {
+export function invento(color) {
   const g = new THREE.Group(), y0 = hexagono(g, color, 0.95), vivos = [], br = metal(0xc98a3c), oro = metal(0xe8b24a);
   malla(g, new THREE.LatheGeometry([[0.36, 0], [0.34, 0.05], [0.16, 0.1], [0.07, 0.2], [0.06, 0.32], [0.12, 0.38], [0.05, 0.44]].map(p => new THREE.Vector2(...p)), 9), br, 0, y0);
   const e = grupo(g, 0, y0 + 1.02, 0), nucleo = malla(e, new THREE.IcosahedronGeometry(0.17, 0), gema(0x5fd4ff, 1.1)); destello(e, 0x6fdcff, 1.1, 0.55);
@@ -91,7 +91,7 @@ function invento(color) {
   return { g, vivos, frente: 0.3 };
 }
 // Monopolio: la corona sobre el montón de monedas de todos.
-function monopolio(color) {
+export function monopolio(color) {
   const g = new THREE.Group(), y0 = hexagono(g, color, 0.95), vivos = [], oro = metal(0xe8b040);
   monedas(g, 150, r => { const a = r() * TAU, d = Math.sqrt(r()) * 0.56; return [Math.cos(a) * d, y0 + 0.02 + (1 - (d / 0.56) ** 2) * 0.42 * (0.75 + r() * 0.28), Math.sin(a) * d]; });
   malla(g, new THREE.SphereGeometry(0.55, 10, 4, 0, TAU, 0, Math.PI / 2), metal(0xc98a2a), 0, y0).scale.y = 0.66;

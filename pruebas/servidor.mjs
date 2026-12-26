@@ -110,6 +110,7 @@ try {
   c.close(); await esp(80); ok('corte en la espera', sala().jugadores[2].ausente, sala());
   const c2 = await ws(caro); c2.en(llave(c)); await esp(80); ok('vuelve a la espera', sala().jugadores.length === 3 && !sala().jugadores[2].ausente, sala());
   h.en({ t: 'iniciar' }); await esp(60); h.en({ t: 'estado', e: { n: 1 } }); await esp(60);
+  ok('el puerto propio lo decide el servidor', b.ult('iniciar').humanos.every(x => typeof x.puerto === 'boolean'), b.ult('iniciar').humanos);
   ok('los skins viajan filtrados', JSON.stringify(b.ult('iniciar').humanos[0].skins).includes('roma') && !b.ult('iniciar').humanos[0].skins.mar, b.ult('iniciar').humanos[0]);
   b.close(); await esp(60); ok('el anfitrión se entera del corte', !!h.ult('salio'));
   const b2 = await ws(beto); b2.en(llave(b)); await esp(60);

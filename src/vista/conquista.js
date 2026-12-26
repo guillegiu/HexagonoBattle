@@ -242,7 +242,12 @@ export class Conquista {
     yo.losetas = e.casillas.map((c, n) => ({ c, dar: encargo(() => crearLoseta(civ, color, c.terreno, n, m.zonasDe(c, false))) }));
     yo.edificios = e.vertices.filter(v => v.edificio && v.edificio.dueno !== dueno).map(v => ({ v, dar: encargo(() => crearConstruccion(civ, v.edificio.nivel, color)) }));
     yo.caminos = e.aristas.filter(a => a.dueno !== null && a.dueno !== dueno).map(a => ({ a, dar: encargo(() => crearCaminoNuevo(civ, color)) }));
-    yo.puertos = e.puertos.map((q, i) => ({ q, i, dar: encargo(() => crearPuerto(q.tipo, m.alcanceMar(e, q), { civ, color })) }));
+    yo.puertos = e.puertos.map((q, i) => ({ q, i, dar: encargo(() => {
+      if (!e.jugadores[dueno].puerto) return crearPuerto(q.tipo, m.alcanceMar(e, q), { civ, color });
+      const g = crearPuerto(q.tipo, m.alcanceMar(e, q)), v = [q.a, q.b].map(id => e.vertices[id]).find(v => v.edificio);
+      g.userData.vestir({ civ, color, nivel: v ? v.edificio.nivel : 1 });
+      return g;
+    }) }));
     // El mismo estado con todo a nombre de quien ganó, para unir los caminos entre sí.
     yo.todo = { ...e, aristas: e.aristas.map(a => (a.dueno === null ? a : { ...a, dueno })) };
   }
