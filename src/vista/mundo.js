@@ -23,7 +23,8 @@ import { skinDe } from './skins.js';
 import { crearCartel, crearMarcoMaterial } from './materiales.js';
 import { Victoria, texturaLuz } from './victoria.js';
 import { Conquista } from './conquista.js';
-import { Oceano } from './oceano.js';
+import { Oceano, crearMar } from './oceano.js';
+import { calidad } from './calidad.js';
 
 const CALMO = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -53,31 +54,13 @@ function texturaNumero(num) {
   return t;
 }
 
-// Mar facetado: las olas se calculan en la placa de video y la luz las talla sola.
-// uBravo: 1 en la partida, donde el agua se agita más lejos de la isla; 0 en las muestras de Assets.
-function crearMar(uTiempo, uBravo) {
-  const mat = new THREE.MeshStandardMaterial({ color: 0x2a86c6, roughness: 0.22, metalness: 0.2, flatShading: true });
-  mat.onBeforeCompile = sh => {
-    sh.uniforms.uT = uTiempo;
-    sh.uniforms.uBravo = uBravo;
-    sh.vertexShader = 'uniform float uT;\nuniform float uBravo;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      transformed.y += (sin(position.x * 1.7 + uT * 1.5) * 0.5
-        + sin(position.z * 2.3 - uT * 1.2) * 0.4
-        + sin((position.x + position.z) * 0.9 + uT * 0.8) * 0.5
-        + sin((position.x - position.z) * 3.1 + uT * 2.1) * 0.18) * 0.034 * (1.0 + uBravo * 1.7 * smoothstep(6.5, 13.0, length(position.xz)));`);
-  };
-  const mar = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, 190, 190).rotateX(-Math.PI / 2), mat);
-  mar.receiveShadow = true;
-  return mar;
-}
-
 export class Mundo {
   constructor(cont) {
     this.cont = cont;
     this.r = new THREE.WebGLRenderer({ antialias: true });
-    this.r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.r.shadowMap.enabled = true;
     this.r.shadowMap.type = THREE.PCFSoftShadowMap;
+    calidad.seguir(this.r);
     cont.appendChild(this.r.domElement);
 
     this.escena = new THREE.Scene();
@@ -220,7 +203,7 @@ export class Mundo {
     window.addEventListener('resize', () => this.ajustar());
     this.ajustar();
     this.reloj = new THREE.Clock();
-    this.r.setAnimationLoop(() => this.cuadro());
+    this.r.setAnimationLoop(ms => this.cuadro(ms));
   }
 
   ajustar() {
@@ -340,10 +323,12 @@ export class Mundo {
     return this.dados.lanzar(vals, tema);
   }
 
-  cuadro() {
+  cuadro(ms) {
+    calidad.medir(ms);
     // Con la portada o la página de Tesoros delante el mapa no se ve: espera quieto. Detrás del cofre de una partida se ve, pero alcanza con la mitad de los cuadros.
     const cofre = document.getElementById('cofreabre');
     if (cofre ? !cofre.classList.contains('sobremapa') || (this.salteo = !this.salteo) : document.querySelector('#capa > .portada') || document.getElementById('tesoprop')) return;
+    calidad.sombras(this.r);
     const dt = Math.min(this.reloj.getDelta(), 0.05);
     this.tiempo = (this.tiempo || 0) + dt;
     this.uMar.value = this.tiempo;
@@ -396,6 +381,7 @@ export class Mundo {
       this.dados.cuadro(dt);
       this.r.autoClear = false;
       this.r.clearDepth();
+      this.r.shadowMap.needsUpdate = true;
       this.r.render(this.dados.escena, this.dados.cam);
       this.r.autoClear = true;
     }
@@ -1493,7 +1479,7 @@ export class Mundo {
 
   // Polvo del golpe: un aro que se abre y unas motas que saltan.
   polvo(x, z, tam = 1) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xf5ead0, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xf5ead0, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     const aro = new THREE.Mesh(new THREE.RingGeometry(0.78, 1, 28).rotateX(-Math.PI / 2), mat);
     aro.position.set(x, ALTO + 0.03, z);
     const grano = new THREE.SphereGeometry(0.05, 6, 5);
@@ -1998,7 +1984,7 @@ export class Mundo {
   // Un aro que late en cada marca, para encontrarla de lejos cuando es una sola.
   latirMarcas() {
     for (const m of this.marcas.children) {
-      const aro = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, depthTest: false, side: THREE.DoubleSide }));
+      const aro = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.5, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe14a, transparent: true, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true }));
       const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: this.texturaAura(), color: 0xffd21e, transparent: true, depthTest: false, depthWrite: false }));
       aro.renderOrder = halo.renderOrder = 4;
       m.material.color.set(0xffe14a);

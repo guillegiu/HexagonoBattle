@@ -6,7 +6,7 @@ import { conMando } from './mando.js';
 import { RES_INFO } from '../juego/consts.js';
 import { M, poner, caja, cil, cono, cupula, tejado, EDIFICIOS as EDIFICIOS_BASE } from './modelos.js';
 import { EDIFICIOS_FANTASIA, VIAS_FANTASIA, SUELOS, PIELES_FANTASIA, GENTE, MONTURAS } from './fantasia.js';
-import { fundir, aligerar } from './construcciones.js';
+import { fundir, aligerar, agrupar } from './construcciones.js';
 import { VIAJEROS } from './viajeros.js';
 import { despejar } from './despejar.js';
 import { crearObra, dibujarMarco, dibujarMedalla, MARCO, PUERTOS_EPICOS } from './puertos.js';
@@ -768,12 +768,15 @@ export function crearPuerto(tipo, alcance = 2.4, tema = null) {
   caja(comun, 0.06, 0.06, 0.06, madera, 0.6, 0.135, -0.04);
   cil(comun, 0.03, 0.03, 0.075, 10, oscura, 0.36, 0.135, 0.04);
   if (est) muelleDe(comun, tema, est);
+  fundir(comun);
 
   // "barco" lleva el rumbo y la posición; "casco" se hamaca con las olas.
   const barco = new THREE.Group();
   const casco = new THREE.Group();
   barco.add(casco);
-  let vela = armarCasco(casco, tema, est, color);
+  let vela = null;
+  const armarBarco = (d, e) => { vela = armarCasco(casco, d, e, color); vela.userData.suelto = true; fundir(casco); };
+  armarBarco(tema, est);
   // Estela: una cuña de espuma que se abre detrás del barco y se desvanece, pegada al agua.
   // Bajo el casco, un rizo de espuma que late con las olas.
   const espuma = new THREE.MeshBasicMaterial({ map: texturaEstela(), transparent: true, opacity: 0, depthWrite: false });
@@ -807,7 +810,7 @@ export function crearPuerto(tipo, alcance = 2.4, tema = null) {
     obra = nueva;
     raiz.add(nueva);
     for (const o of [...casco.children]) { casco.remove(o); o.traverse(q => { if (q.geometry) q.geometry.dispose(); }); }
-    vela = armarCasco(casco, d, PUERTOS_CIV[d.civ], color);
+    armarBarco(d, PUERTOS_CIV[d.civ]);
     const marca = () => {
       cartel.material.map.dispose();
       cartel.material.map = texturaPuerto(tipo, d);
@@ -897,7 +900,18 @@ export function crearBloqueo(zonas = [], fichaZ = FICHA_Z) {
   }
 
   despejar(g, zonas);
-  for (const o of g.children) if (o !== sombra) { o.userData.parte = 'cerco'; o.userData.hunde = true; }
+  // Cada lado del cerco es una sola pieza, con su lugar propio: así se hunde y aparece en ola, un lado después del otro.
+  const lados = Array.from({ length: 6 }, (_, i) => {
+    const [ax, az] = esquina(i), [bx, bz] = esquina(i + 1), l = new THREE.Group();
+    l.position.set((ax + bx) / 2, 0, (az + bz) / 2); l.userData.parte = 'cerco'; l.userData.hunde = true;
+    return l;
+  });
+  for (const o of [...g.children]) {
+    if (o === sombra) continue;
+    const l = lados.reduce((m, q) => (Math.hypot(q.position.x - o.position.x, q.position.z - o.position.z) < Math.hypot(m.position.x - o.position.x, m.position.z - o.position.z) ? q : m));
+    o.position.sub(l.position); l.add(o);
+  }
+  for (const l of lados) if (l.children.length) { fundir(l); g.add(l); }
 
   // Cada bandido va en su grupo, para poder moverlo; el último lleva el estandarte.
   const capa = M(0x2b2230), piel = M(0xc9a27a);
@@ -1259,5 +1273,5 @@ export function crearAdornos(terreno, rnd, zonas = [], caidos = null) {
   const g = new THREE.Group();
   ADORNOS[terreno](g, rnd);
   despejar(g, zonas, caidos);
-  return aligerar(g);
+  return agrupar(aligerar(g));
 }

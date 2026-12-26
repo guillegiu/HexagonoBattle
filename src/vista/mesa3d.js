@@ -15,7 +15,9 @@ import { ESCALA, PUNTA_GRANDE, radioDe } from './despejar.js';
 import { crearDado } from './dadostema.js';
 import { nacer } from './apariciones.js';
 import { ficha } from './maqueta.js';
-import { TERR, agua, lugares } from './portadas.js';
+import { calidad } from './calidad.js';
+import { TERR, lugares } from './portadas.js';
+import { Oceano, crearMar } from './oceano.js';
 
 const ALTO = 0.2, FORMA = lugares(2), AMENAZA = 6, FOV = 42, ISLA = 4.9;
 const NUM = [9, 4, 8, 5, 10, 3, 6, 11, 4, 9, 0, 6, 3, 10, 5, 12, 8, 2, 11];
@@ -38,7 +40,7 @@ const respiro = () => new Promise(f => setTimeout(f, 0));
 // alNacer(civ, dura): empieza a aparecer el pueblo de ese imperio.
 export function crearMesa(lienzo, marco, copia, alNacer) {
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true }), cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 220), calmo = matchMedia('(prefers-reduced-motion: reduce)');
-  r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; const dejar = calidad.seguir(r, 1.5);
   let m = null, clave = '', quienes = '', dado = '', pide = 0, espera = 0, t = 3, antes = 0, W = 0, H = 0, vivo = true, encuadre = null, cuadro = 0, foco = 0, cerca = 0, obra = null;
 
   async function armar(skins, sigue) {
@@ -46,9 +48,9 @@ export function crearMesa(lienzo, marco, copia, alNacer) {
     if (sf) await letraLista(sf.id);
     const e = new THREE.Scene(), v = [], playa = new THREE.Color(0xe6d6a4), cieloC = d ? d.cielo : 0x9fd2ea, niebla = d ? d.niebla : [22, 60];
     e.background = new THREE.Color(cieloC); e.fog = new THREE.Fog(cieloC, ...niebla);
-    const sol = new THREE.DirectionalLight(...(d ? d.sol : [0xfff0d2, 2.6])); sol.position.set(-7, 14, 6); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.001;
+    const sol = new THREE.DirectionalLight(...(d ? d.sol : [0xfff0d2, 2.4])); if (d) sol.position.set(-7, 14, 6); else sol.position.set(7, 13, 5); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.001;
     Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
-    const hemi = new THREE.HemisphereLight(...(d ? d.hemi : [0xffffff, 0x7a6a4a, 1.5])); e.add(sol, hemi);
+    const hemi = new THREE.HemisphereLight(...(d ? d.hemi : [0xffffff, 0x3f6b86, 1.25])); e.add(sol, hemi);
     const pies = [];
     for (const [i, [x, z]] of FORMA.entries()) {
       const tipo = TERR[i], s = skinDe(skins, tipo), con = i === AMENAZA, zonas = ESQUINAS.map(({ p }) => ({ x: p[0] - x, z: p[1] - z, r: radioDe(1) })).filter(w => Math.hypot(w.x, w.z) < 1.1);
@@ -65,7 +67,17 @@ export function crearMesa(lienzo, marco, copia, alNacer) {
       for (const p of pies) p.color.copy(playa);
       for (let i = 0; i < 2; i++) otro.cuadro(2 + i * 0.05);
       v.push(x => otro.cuadro(x));
-    } else agua(e, v, 0x2a86a6, 130, 90, -0.12, 0.05);
+    } else {
+      // El mar de siempre: el mismo de la partida, con sus olas, sus crestas y la espuma en la costa. Sin las visitas del kraken y compañía.
+      const uT = { value: 0 }, uB = { value: 1 }, mar = crearMar(uT, uB), oceano = new Oceano(mar, uB, lienzo, [5.7, 12]); oceano.falta = Infinity;
+      const borde = new THREE.CylinderGeometry(1.36, 1.36, 0.012, 6), blanco = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false });
+      const espumas = FORMA.map(([x, z]) => { const q = new THREE.Mesh(borde, blanco); q.position.set(x, 0.012, z); return q; });
+      e.add(mar, oceano.g, ...espumas);
+      v.push((x, dt) => {
+        uT.value = x; oceano.cuadro(x, dt, cam, true);
+        const s = 1 + Math.sin(x * 0.9) * 0.035; for (const q of espumas) q.scale.set(s, 1, s); blanco.opacity = 0.3 + Math.sin(x * 0.9 + 1.2) * 0.14;
+      });
+    }
     return { e, v, niebla, otro, gente: new THREE.Group(), alto: d && d.vista ? Math.max(0.56, Math.min(0.95, Math.atan2(d.vista[1], Math.hypot(d.vista[0], d.vista[2])))) : 0.72, quitar() { if (otro) otro.quitar(); soltar(e); } };
   }
   // Lo que está pasando con el pueblo que aparece: lo mínimo del mundo del juego que pide la aparición.
@@ -132,13 +144,13 @@ export function crearMesa(lienzo, marco, copia, alNacer) {
     copia.getAnimations().forEach(a => a.cancel()); copia.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 750, easing: 'ease-in-out' });
   }
   function andar(ms) {
-    if (!vivo) return; cuadro = requestAnimationFrame(andar);
+    if (!vivo) return; cuadro = requestAnimationFrame(andar); if (m) calidad.medir(ms);
     if (!m || document.hidden || ms - antes < 30) return;
     const dt = Math.min(0.1, (ms - antes) / 1000); antes = ms; if (!calmo.matches) t += dt;
     if (!mirar(dt)) return;
     if (obra) obra.cuadro(dt);
     for (const f of m.v) f(t, dt); if (m.rodar) for (const f of m.rodar) f(t);
-    r.render(m.e, cam); lienzo.classList.add('listo');
+    calidad.sombras(r); r.render(m.e, cam); lienzo.classList.add('listo');
   }
   cuadro = requestAnimationFrame(andar);
   return {
@@ -153,6 +165,6 @@ export function crearMesa(lienzo, marco, copia, alNacer) {
         if (m) { fundir(); m.quitar(); } m = n; sentar(JSON.parse(quienes)); tirar(dado);
       }, m ? 180 : 0);
     },
-    soltar() { vivo = false; pide++; clearTimeout(espera); cancelAnimationFrame(cuadro); if (m) m.quitar(); r.dispose(); r.forceContextLoss(); },
+    soltar() { vivo = false; pide++; clearTimeout(espera); cancelAnimationFrame(cuadro); dejar(); if (m) m.quitar(); r.dispose(); r.forceContextLoss(); },
   };
 }

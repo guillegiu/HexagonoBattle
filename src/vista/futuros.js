@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { correrEntero, despejar } from './despejar.js';
 import { M, poner, caja, cil, cono, cupula, tejado } from './modelos.js';
 import { lugares, FICHA_Z } from './piezas.js';
-import { fundir, aligerar } from './construcciones.js';
+import { fundir, aligerar, agrupar } from './construcciones.js';
 import { brilloLava, charcoLava, coladaLava, relojLava } from './lavaviva.js';
 import { astillaCristal, racimoCristal, relojCristal, vetasCristal } from './cristalvivo.js';
 import { DESIERTOS } from './desiertos.js';
@@ -818,5 +818,5 @@ export function crearFuturo(v, rnd = Math.random, zonas = [], caidos = null) {
     o.geometry.computeBoundingSphere();
     if (o.geometry.boundingSphere.radius < 0.045) o.castShadow = false;
   });
-  return g;
+  return agrupar(g);
 }

@@ -1,7 +1,7 @@
 // Partidas completas entre bots, sin pantalla, para verificar que las reglas no se traban.
 // Uso: npm run sim
 
-import { crearPartida, sortear, tirarDados, terminarTurno, puntos, rutaMasLarga, totalRes, puertosDe } from '../src/juego/reglas.js';
+import { crearPartida, sortear, tirarDados, terminarTurno, puntos, rutaMasLarga, totalRes, puertosDe, faltanDescartar } from '../src/juego/reglas.js';
 import { botPreparar, botBarbaros, botActuar, botDescartar } from '../src/juego/bot.js';
 import { CIVS, CARTAS, META, RES } from '../src/juego/consts.js';
 import { SECUENCIA } from '../src/juego/tablero.js';
@@ -53,14 +53,21 @@ for (let s = 1; s <= 60; s++) {
   let guardia = 0;
   while (e.fase !== 'fin' && e.turno < 600) {
     tirarDados(e);
-    if (e.fase === 'descartar') {
-      for (const pid of Object.keys(e.descartes).map(Number)) {
-        const antes = totalRes(e.jugadores[pid]);
-        if (!botDescartar(e, pid) || totalRes(e.jugadores[pid]) !== antes - Math.floor(antes / 2)) { fallas++; console.log(`semilla ${s}: descarte mal hecho`); }
+    // Con un 7 descarta primero quien tiró; los demás, antes o después de que se mueva la amenaza.
+    const descartan = pids => {
+      for (const pid of pids) {
+        const antes = totalRes(e.jugadores[pid]), n = e.descartes[pid];
+        if (!botDescartar(e, pid) || totalRes(e.jugadores[pid]) !== antes - n) { fallas++; console.log(`semilla ${s}: descarte mal hecho`); }
         descartes++;
       }
+    };
+    if (e.fase === 'descartar') descartan([e.actual]);
+    if (e.fase === 'barbaros') {
+      const otros = faltanDescartar(e);
+      if (s % 2) descartan(otros);
+      botBarbaros(e);
+      if (!(s % 2) && otros.length) { if (e.fase !== 'descartar') { fallas++; console.log(`semilla ${s}: no esperó a los que faltaban descartar`); } descartan(otros); }
     }
-    if (e.fase === 'barbaros') botBarbaros(e);
     if (e.fase !== 'principal') { fallas++; console.log(`semilla ${s}: fase inesperada ${e.fase}`); break; }
     let acciones = 0;
     while (botActuar(e)) { if (++acciones > 60) { fallas++; console.log(`semilla ${s}: bucle de acciones`); break; } }

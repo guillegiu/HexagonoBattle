@@ -1303,6 +1303,7 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 
 /* Bandidos: el cartel de arriba cuenta a quién frena la casilla que se mira. En celular suma el botón para confirmar. */
 #colocar.bandidos > div { border-radius: 16px; padding: 8px 18px 9px 12px; width: min(480px, calc(100vw - 16px)); animation: none; }
+#colocar.bandidos > div { white-space: normal; }
 #colocar.bandidos p { flex: 1; min-width: 0; }
 #colocar.bandidos em { font-style: normal; }
 #colocar.bandidos em strong { color: #f6d98a; font: bold 15px Georgia, serif; }

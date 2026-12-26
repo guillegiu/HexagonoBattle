@@ -223,7 +223,8 @@ export function tirarDados(e) {
     for (const p of e.jugadores) {
       if (totalRes(p) > LIMITE_MANO) e.descartes[p.id] = Math.floor(totalRes(p) / 2);
     }
-    e.fase = Object.keys(e.descartes).length ? 'descartar' : 'barbaros';
+    // Quien tiró descarta primero si le toca. Los demás eligen mientras él mueve la amenaza: nadie espera de más.
+    e.fase = e.actual in e.descartes ? 'descartar' : 'barbaros';
     anotar(e, e.actual, `${quien.nombre} saca 7: se mueve la amenaza.`);
     return { suma, ganancias, casillas };
   }
@@ -255,9 +256,13 @@ export function tirarDados(e) {
   return { suma, ganancias, casillas };
 }
 
+// Quiénes todavía tienen que descartar por el último 7.
+export const faltanDescartar = e => Object.keys(e.descartes || {}).map(Number);
+
 // Con un 7, cada jugador con la mano cargada elige qué mitad entrega. sel = { recurso: cantidad }.
+// La cantidad queda fija al salir el 7: si en el medio lo saquean, entrega lo mismo que hubiera entregado antes.
 export function descartar(e, pid, sel) {
-  if (e.fase !== 'descartar' || !(pid in e.descartes)) return false;
+  if (e.fase === 'fin' || !(pid in (e.descartes || {}))) return false;
   const p = e.jugadores[pid];
   const n = RES.reduce((s, r) => s + (sel[r] || 0), 0);
   if (n !== e.descartes[pid] || RES.some(r => (sel[r] || 0) < 0 || (sel[r] || 0) > p.res[r])) return false;
@@ -266,7 +271,11 @@ export function descartar(e, pid, sel) {
   // Queda anotado qué entregó, para que todos lo vean en pantalla.
   e.avisosDescarte.push({ n: ++e.nDescarte, pid, sel: limpiarLote(sel) });
   anotar(e, pid, `${p.nombre} descarta ${n} recursos.`);
-  if (!Object.keys(e.descartes).length) e.fase = 'barbaros';
+  // La fase 'descartar' es la de quien tiró: al principio elige él; al final espera a los que faltan para seguir su turno.
+  if (e.fase === 'descartar') {
+    if (pid === e.actual) e.fase = 'barbaros';
+    else if (!faltanDescartar(e).length) e.fase = 'principal';
+  }
   return true;
 }
 
@@ -286,9 +295,10 @@ export function moverBarbaros(e, pid, cid) {
   return true;
 }
 
-// Fase que sigue a los bandidos: los dados si el Caballero se jugó antes de tirar; si no, el turno normal.
+// Fase que sigue a los bandidos: los dados si el Caballero se jugó antes de tirar; si no, el turno normal,
+// una vez que todos hayan descartado.
 function trasBandidos(e) {
-  const f = e.sinTirar ? 'tirar' : 'principal';
+  const f = e.sinTirar ? 'tirar' : faltanDescartar(e).length ? 'descartar' : 'principal';
   e.sinTirar = false;
   return f;
 }

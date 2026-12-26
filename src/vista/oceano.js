@@ -121,10 +121,30 @@ export function crearKraken() {
   return g;
 }
 
+// Mar facetado: las olas se calculan en la placa de video y la luz las talla sola.
+// uBravo: 1 en la partida, donde el agua se agita más lejos de la isla; 0 en las muestras de Assets.
+export function crearMar(uTiempo, uBravo) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0x2a86c6, roughness: 0.22, metalness: 0.2, flatShading: true });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uT = uTiempo;
+    sh.uniforms.uBravo = uBravo;
+    sh.vertexShader = 'uniform float uT;\nuniform float uBravo;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed.y += (sin(position.x * 1.7 + uT * 1.5) * 0.5
+        + sin(position.z * 2.3 - uT * 1.2) * 0.4
+        + sin((position.x + position.z) * 0.9 + uT * 0.8) * 0.5
+        + sin((position.x - position.z) * 3.1 + uT * 2.1) * 0.18) * 0.034 * (1.0 + uBravo * 1.7 * smoothstep(6.5, 13.0, length(position.xz)));`);
+  };
+  const mar = new THREE.Mesh(new THREE.PlaneGeometry(130, 130, 190, 190).rotateX(-Math.PI / 2), mat);
+  mar.receiveShadow = true;
+  return mar;
+}
+
 export class Oceano {
   // mar: la malla del agua. Las olas usan su mismo color, así acompañan cuando la conquista lo cambia.
-  constructor(mar, uBravo, dom) {
+  // rizos: entre qué distancias del centro aparece la espuma suelta.
+  constructor(mar, uBravo, dom, rizos = [7.2, 19]) {
     this.dom = dom;
+    this.franja = rizos;
     // Puertos de la partida que se está viendo: por delante navegan sus barcos.
     this.puertos = [];
     this.g = new THREE.Group();
@@ -136,7 +156,7 @@ export class Oceano {
     // Estela: el velo de espuma que la ola deja atrás.
     const velo = geoOla(4.4, [[-1.05, 0.09], [-0.6, 0.2], [-0.1, 0.4]], 0.05, 40, 0.5);
     this.olas = Array.from({ length: 11 }, (_, i) => {
-      const g = new THREE.Group(), espuma = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+      const g = new THREE.Group(), espuma = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false });
       const estela = espuma.clone();
       g.add(new THREE.Mesh(lomo, agua), new THREE.Mesh(velo, estela), new THREE.Mesh(cresta, espuma));
       this.g.add(g);
@@ -146,7 +166,7 @@ export class Oceano {
     });
 
     // Espuma suelta: crestitas blancas que aparecen y se deshacen.
-    this.rizos = new THREE.InstancedMesh(geoOla(0.62, [[-0.025, 0], [0, 0.05], [0.03, 0]], 0.3, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide }), 70);
+    this.rizos = new THREE.InstancedMesh(geoOla(0.62, [[-0.025, 0], [0, 0.05], [0.03, 0]], 0.3, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, forceSinglePass: true }), 70);
     this.rizos.frustumCulled = false;
     this.g.add(this.rizos);
     this.datosRizos = Array.from({ length: 70 }, () => this.nuevoRizo({ k: Math.random() }));
@@ -210,7 +230,7 @@ export class Oceano {
   }
 
   nuevoRizo(r) {
-    const a = Math.random() * Math.PI * 2, d = azar(7.2, 19);
+    const a = Math.random() * Math.PI * 2, d = azar(...this.franja);
     return Object.assign(r, { x: Math.cos(a) * d, z: Math.sin(a) * d, giro: Math.atan2(-Math.cos(a), -Math.sin(a)) + azar(-0.4, 0.4), dur: azar(2.2, 4.5), s: azar(0.7, 1.5) });
   }
 

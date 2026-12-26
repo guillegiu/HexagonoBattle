@@ -689,6 +689,60 @@ export function aligerar(g) {
   return g;
 }
 
+// Lo que se mueve por separado pero no cambia de forma (los árboles y el trigo con el viento) se dibuja junto, en una sola
+// malla con un hueso por parte. Las partes siguen en su lugar y moviéndose igual, solo que ya no se dibujan de a una.
+const huesos = new Map(), MIN_JUNTAS = 4;
+function materialHueso(comun) {
+  if (!huesos.has(comun)) huesos.set(comun, comun.clone());
+  return huesos.get(comun);
+}
+export function agrupar(g) {
+  const animar = g.userData.animar;
+  if (!animar) return g;
+  const seVe = o => { for (let q = o; q !== g; q = q.parent) if (!q.visible) return false; return true; };
+  const seMueve = o => { for (let q = o; q !== g; q = q.parent) if (q.userData.suelto) return true; return false; };
+  let lista = [];
+  g.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.renderOrder || o.children.length || o.geometry.morphAttributes.position) return;
+    const comun = materialComun(o.material);
+    if (comun && seMueve(o) && seVe(o)) lista.push({ o, comun, m: o.material, color: o.material.color.getHex(), v: o.geometry.attributes.position.version, geo: o.geometry });
+  });
+  // Queda afuera lo que cambia de forma, de color o se esconde.
+  for (let i = 1; i <= 30 && lista.length >= MIN_JUNTAS; i++) {
+    animar(26 + i * 0.61, 0.05);
+    lista = lista.filter(({ o, m, color, v, geo }) => o.material === m && m.color.getHex() === color && o.geometry === geo && geo.attributes.position.version === v && !m.transparent && m.visible && seVe(o));
+  }
+  const tandas = new Map();
+  for (const q of lista) { const k = [q.comun.uuid, q.o.castShadow].join(); if (!tandas.has(k)) tandas.set(k, []); tandas.get(k).push(q); }
+  for (const t of tandas.values()) {
+    if (t.length < MIN_JUNTAS) continue;
+    const geos = t.map(({ o, comun }, i) => {
+      const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), n = geo.attributes.position.count;
+      geo.deleteAttribute('uv');
+      if (!geo.attributes.color || o.material !== comun) {
+        const { r, g: v, b } = o.material.color, c = new Float32Array(n * 3);
+        for (let j = 0; j < c.length; j += 3) { c[j] = r; c[j + 1] = v; c[j + 2] = b; }
+        geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+      }
+      const quien = new Uint16Array(n * 4), peso = new Float32Array(n * 4);
+      for (let j = 0; j < quien.length; j += 4) { quien[j] = i; peso[j] = 1; }
+      geo.setAttribute('skinIndex', new THREE.BufferAttribute(quien, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(peso, 4));
+      return geo;
+    });
+    const junta = mergeGeometries(geos);
+    geos.forEach(x => x.dispose());
+    if (!junta) continue;
+    const malla = new THREE.SkinnedMesh(junta, materialHueso(t[0].comun)), esqueleto = new THREE.Skeleton(t.map(q => q.o), t.map(() => new THREE.Matrix4()));
+    malla.bind(esqueleto, new THREE.Matrix4());
+    malla.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.4, 0), 1.9);
+    malla.castShadow = t[0].o.castShadow; malla.receiveShadow = true;
+    junta.addEventListener('dispose', () => esqueleto.dispose());
+    for (const { o } of t) o.layers.mask = 0;
+    g.add(malla);
+  }
+  return g;
+}
+
 // nivel 1 = pueblo, nivel 2 = ciudad. Mismo tamaño de base que las piezas actuales.
 export function crearConstruccion(civ, nivel, color) {
   const g = new THREE.Group(), c = CONSTRUCCIONES[civ], ciudad = nivel === 2;

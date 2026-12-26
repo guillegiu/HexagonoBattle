@@ -29,6 +29,7 @@ import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { notaConquista } from './vista/conquista.js';
 import { PUERTOS_EPICOS } from './vista/puertos.js';
+import { calidad, MODOS } from './vista/calidad.js';
 import { crearJugar } from './entradas.js';
 import { caritaDe, IMPERIOS_CARITAS } from './caritas.js';
 import { CORREDORES } from './vista/rutas.js';
@@ -55,7 +56,6 @@ const UTIL = {
   costos: util('<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'),
   centrar: util('<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>'),
   mas: util('<path d="M5 7h14M5 12h14M5 17h14"/>'),
-  bajar: util('<path d="M6 9.5l6 6 6-6"/>'), subir: util('<path d="M6 14.5l6-6 6 6"/>'),
 };
 const UTIL_X = '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="#ffe7a6" stroke-width="5" stroke-linecap="round"><path d="M11 11l18 18M29 11L11 29"/></svg>';
 const PLANO = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 4.5-8 4.5-8-4.5z"/><path d="M4 13l8 4.5 8-4.5" opacity="0.55"/></svg>`;
@@ -263,8 +263,8 @@ export function crearUI(h) {
   let victimaSel = null, saqueo = null, desdeRobo = null, enAssets = false, assetsVar = 'a', repisaMin = true;
   let firmaRepisa = '', repisaVista = '', ofertaMin = false, cancionDe = null;
   let confirmar = null, turnoLogro = 0, formado = null;
-  // Modales del juego: información (tuerca), construir y la ficha de un logro. El panel de abajo se puede minimizar.
-  let info = null, salirConf = false, construir = false, bonoModal = null, panelMin = false;
+  // Modales del juego: información (tuerca), construir y la ficha de un logro.
+  let info = null, salirConf = false, construir = false, bonoModal = null;
   let fotoDet = { clave: '', src: null }, turnoAviso = 0, sorteoPend = false, turnoSorteo = 0;
   // Sorteo de inicio: cada jugador muestra sus dos dados, uno tras otro, y se marca quién empieza.
   // Quien mira tira los suyos con el botón de su fila; los demás aparecen a medida que tiran.
@@ -435,7 +435,7 @@ export function crearUI(h) {
   function htmlCambio(s) {
     const lista = p => `<ul>${cambiosDe(s, p).map(x => `<li>${x}</li>`).join('')}</ul>`, p = s.propuesta;
     const pliego = (titulo, cuerpo, pie = '') => `<section class="pedidos cambio" role="status"><h3>${titulo}</h3>${cuerpo}${pie ? `<div>${pie}</div>` : ''}</section>`;
-    if (!p) { const mio = sinProponer(); return mio ? pliego('Cambios sin proponer', `${lista(mio)}<p>Ya hay gente en la sala: valen solo si aceptan todos.</p>`, '<button class="avanzar" data-a="proponer">Proponer a la sala</button><button class="enlace" data-a="descartar">Descartar</button>') : ''; }
+    if (!p) { const mio = sinProponer(); return mio ? pliego('Cambios sin proponer', `${lista(mio)}<p>Ya hay gente en la sala: valen solo si aceptan todos.</p>`, '<button class="avanzar" data-a="proponer">Proponer a la sala</button><button class="enlace" data-a="soltarcambios">Descartar</button>') : ''; }
     const faltan = s.jugadores.filter(j => j.asiento !== s.anfitrion && !p.aceptan.includes(j.asiento)), espera = `<p>Falta que ${faltan.length === 1 ? 'conteste' : 'contesten'}: <b>${faltan.map(j => j.nombre + (j.ausente ? ' (sin conexión)' : '')).join(', ')}</b>.</p>`;
     if (soyAnfitrion()) return pliego('Esperando que acepten', lista(p) + espera, '<button class="enlace" data-a="despropone">Retirar el cambio</button>');
     return p.aceptan.includes(lobby.tu) ? pliego('Aceptaste el cambio', lista(p) + espera) : '';
@@ -576,17 +576,18 @@ export function crearUI(h) {
     if (!b || b.disabled) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (a !== 'carta') aviso = '';
-    if (['civ', 'info', 'ayuda', 'cerrar', 'comercio', 'desc', 'construir', 'minimizar', 'bono', 'salirpartida'].includes(a)) sonido.clic();
+    if (['civ', 'info', 'ayuda', 'cerrar', 'comercio', 'desc', 'construir', 'bono', 'salirpartida'].includes(a)) sonido.clic();
     if ((a === 'civ' || a === 'civsala') && civCerrada(v)) return;
     if (a === 'assets' && v === 'si' && !puedeAssets()) return;
     // Sin haber entrado no se juega: solo responde la pantalla de acceso y el sonido.
     if (enInicio && !enAssets && vestibulo.afuera && !['cuenta', 'nada', 'audioabrir', 'sonido', 'musica', 'completa'].includes(a)) { pintarCapa(); return; }
     // La muestra de Assets es solo para mirar: responden los botones que la acomodan.
-    if (demo && b.closest('#panel, #jugadores') && !['verjug', 'minimizar', 'repisa', 'utiles', 'gestos', 'costos'].includes(a)) return;
+    if (demo && b.closest('#panel, #jugadores') && !['verjug', 'repisa', 'utiles', 'gestos', 'costos'].includes(a)) return;
     if (a === 'audioabrir') { audioAbierto = !audioAbierto; sonido.clic(); pintarAudio(); audio.querySelector('.abreaudio').focus({ preventScroll: true }); }
     else if (a === 'verjug' && !chica.matches) { jugAbierta = jugAbierta === Number(v) ? null : Number(v); sonido.clic(); if (demo) pintarDemo(); else pintarJugadores(); }
-    else if (a === 'dispver') { as.disp = v; sonido.clic(); panelMin = false; pintarDemo(); pintarCapa(); }
-    else if (a === 'disp') { disp = v; guardado('imperios-panel', v); sonido.clic(); panelMin = false; if (demo) pintarDemo(); else { ponerPantalla(); pintarPanel(); } pintarCapa(); }
+    else if (a === 'dispver') { as.disp = v; sonido.clic(); pintarDemo(); pintarCapa(); }
+    else if (a === 'calidad') { calidad.elegir(v); sonido.clic(); pintarCapa(); }
+    else if (a === 'disp') { disp = v; guardado('imperios-panel', v); sonido.clic(); if (demo) pintarDemo(); else { ponerPantalla(); pintarPanel(); } pintarCapa(); }
     else if (a === 'opmeta' || a === 'opseg' || a === 'oplogro') cambiarOpcion(a, v);
     else if (a === 'nada') return;
     else if (a === 'costos') { costos = !costos; gestosAbierto = utiles = false; if (!chica.matches) guardado('imperios-costos', costos ? 'si' : 'no'); sonido.clic(); repintar(); $('panel').querySelector(':is(.esquina, .utiles) [data-a=costos]').focus({ preventScroll: true }); }
@@ -639,7 +640,7 @@ export function crearUI(h) {
     // Quién puede entrar: pública, con permiso o privada. A una privada se entra directo, con el enlace o el código.
     else if (a === 'salaentra') { sonido.clic(); h.salas('privada', { si: v === 'privada' }); h.salas('aprobar', { si: v === 'permiso' }); }
     else if (a === 'proponer') { const p = sinProponer(); sonido.clic(); avisoSala = ''; if (p) h.salas('proponer', { op: p.op, impone: p.impone, skins: p.aspecto }); }
-    else if (a === 'descartar') { sonido.clic(); soltarBorrador(); pintarCapa(); }
+    else if (a === 'soltarcambios') { sonido.clic(); soltarBorrador(); pintarCapa(); }
     else if (a === 'despropone') { sonido.clic(); h.salas('despropone', {}); }
     else if (a === 'votar') { sonido.clic(); b.disabled = true; if (lobby.sala && lobby.sala.propuesta) h.salas('votar', { id: lobby.sala.propuesta.id, si: v === 'si' }); }
     else if (a === 'admitir') { sonido.clic(); const [asiento, si] = v.split(':'); h.salas('admitir', { asiento: Number(asiento), si: si === 'si' }); }
@@ -746,7 +747,6 @@ export function crearUI(h) {
       if (ctx.modo) h.modo(ctx.modo); else { construir = true; porque = null; pintarCapa(); }
     }
     else if (a === 'porque') { construir = true; porque = v; sonido.clic(); pintarCapa(); }
-    else if (a === 'minimizar') { panelMin = !panelMin; utiles = false; if (demo) pintarDemo(); else pintarPanel(); }
     else if (a === 'ubicar') h.ubicar();
     else if (a === 'verjug' || a === 'fichajug') h.inspeccionar(detalle && detalle.clase === 'jugador' && detalle.id === Number(v) ? null : { clase: 'jugador', id: Number(v) });
     else if (a === 'cerrardet') h.inspeccionar(null);
@@ -945,7 +945,7 @@ export function crearUI(h) {
   const CUENTA_DESDE = 10;
   let ultimoSeg = null;
   // ¿El reloj que corre es el mío? En el descarte y el sorteo corre para varios a la vez.
-  const relojMio = () => e && e.fase !== 'fin' && (e.fase === 'descartar' ? !!(e.descartes && e.descartes[YO])
+  const relojMio = () => e && e.fase !== 'fin' && (e.descartes && e.descartes[YO] ? true : e.fase === 'descartar' ? false
     : e.fase === 'sorteo' ? !(e.sorteo && e.sorteo.tiros[YO]) : e.actual === YO);
   // Le toca a alguien que no está: todos ven cuánto falta para que la partida siga sin esa persona.
   const siNoVuelve = ms => (ms > 0 ? `Si no vuelve en <b>${Math.ceil(ms / 1000)} s</b>, la partida sigue.` : 'La partida sigue.');
@@ -958,19 +958,37 @@ export function crearUI(h) {
     if (!el) { el = document.createElement('div'); el.id = 'esperavuelta'; el.dataset.de = clave; el.setAttribute('role', 'status'); el.style.setProperty('--c', colorDe(p)); el.innerHTML = `<b class="seg" aria-hidden="true"></b><span><b>Esperamos a ${nombreDe(p)}</b><small>Si no vuelve, su turno pasa y la partida sigue.</small></span>`; $('ui').append(el); }
     el.firstElementChild.textContent = Math.ceil(falta / 1000);
   }
+  // Salió un 7 y falta que alguien elija qué descartar: todos ven a quién se espera, cuánto le queda y qué pasa mientras.
+  function pintarDescartan() {
+    const faltan = ctx && e && !enInicio && !ctx.cine && !demo && !ctx.descartar ? ctx.descartan || [] : [];
+    let el = $('esperadescarte');
+    if (!faltan.length) { if (el) el.remove(); return; }
+    const mio = e.actual === YO, mueve = ['barbaros', 'robar'].includes(e.fase), quien = e.jugadores[e.actual];
+    const nota = mio ? (mueve ? 'Mientras tanto, mové la amenaza.' : 'Después seguís con tu turno.') : `Después sigue ${nombreDe(quien)}.`;
+    const clave = faltan.join() + nota;
+    if (!el) { el = document.createElement('div'); el.id = 'esperadescarte'; el.setAttribute('role', 'status'); $('ui').append(el); }
+    if (el.dataset.de !== clave) {
+      el.dataset.de = clave; el.style.setProperty('--c', colorDe(e.jugadores[faltan[0]]));
+      const nombres = faltan.map(i => nombreDe(e.jugadores[i]));
+      el.innerHTML = `<b class="seg" aria-hidden="true"></b>${faltan.map(i => cara(e.jugadores[i], 'cara mini')).join('')}<span><b>${nombres.join(' y ')} ${nombres.length > 1 ? 'descartan' : 'descarta'} por el 7</b><small>${nota}</small></span>`;
+    }
+    const s = ctx.finDesc ? Math.max(0, Math.ceil((ctx.finDesc - Date.now()) / 1000)) : null;
+    el.firstElementChild.textContent = s === null ? '' : s; el.firstElementChild.hidden = s === null;
+  }
   // Qué se espera de mí en este momento, para avisar si me demoro. Mientras otros contestan mi oferta, la demora no es mía.
   const demora = crearDemora(sonido);
   function loMio(seg) {
     if (!e || !ctx || enInicio || enGuia || demo || ctx.cine || e.fase === 'fin' || !relojMio()) return null;
-    const o = e.oferta, tirada = e.fase === 'sorteo', descarte = e.fase === 'descartar';
+    const o = e.oferta, tirada = e.fase === 'sorteo', descarte = !!(e.descartes && e.descartes[YO]);
     if (tirada ? !$('sorteo').classList.contains('visible') : descarte ? !ctx.descartar : !ctx.mio) return null;
     if (o && o.de === YO && !o.contra && Object.values(o.resp).some(r => r === null)) return null;
-    return { clave: [e.turno, e.fase, tirada ? e.sorteo.ronda : '', e.prep ? e.prep.idx + e.prep.paso : ''].join(':'), color: colorDe(e.jugadores[YO]), seg,
+    return { clave: [e.turno, descarte ? 'descarte' : e.fase, tirada ? e.sorteo.ronda : '', e.prep ? e.prep.idx + e.prep.paso : ''].join(':'), color: colorDe(e.jugadores[YO]), seg,
       frase: tirada ? 'Tirá los dados para ver quién empieza.' : descarte ? 'Elegí qué recursos descartar.' : guiaTurno().replace(/^Tu turno: ./, x => x.slice(-1).toUpperCase()) };
   }
   function pintarReloj() {
     const falta = ctx && ctx.reloj ? ctx.reloj - Date.now() : null;
     pintarEspera(falta);
+    pintarDescartan();
     const seg = falta === null ? null : Math.ceil(falta / 1000);
     demora(loMio(seg));
     let c = $('cuentaatras');
@@ -1378,6 +1396,7 @@ export function crearUI(h) {
       <div class="volumenes"><label><b>Música</b>${barraVol('musica', sonido.musica.volumen, sonido.musica.apagada, 'Volumen de la música')}</label><label><b>Efectos</b>${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</label></div>
       <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button><button class="${h.centrando() ? 'on' : ''}" data-a="centrarsolo" aria-pressed="${h.centrando()}" title="Mientras juega otro la vista se aleja para ver todo el paisaje, y cuando te toca vuelve al centro. Si estás moviendo el mapa, no se mete">Alejar y centrar según el turno: ${h.centrando() ? 'sí' : 'no'}</button></div>
       <div class="dispo" role="group" aria-label="Disposición de la pantalla"><b>Pantalla</b>${DISPOSICIONES.map(([k, n, nota]) => `<button class="${disp === k ? 'on' : ''}" data-a="disp" data-v="${k}" aria-pressed="${disp === k}" title="${nota}">${n}</button>`).join('')}</div>
+      <div class="dispo camara" role="group" aria-label="Calidad de la imagen"><b>Calidad</b>${MODOS.map(([k, n, nota]) => `<button class="${calidad.modo === k ? 'on' : ''}" data-a="calidad" data-v="${k}" aria-pressed="${calidad.modo === k}" title="${nota}">${n}</button>`).join('')}</div>
       <div class="linea fin"><button class="solocel${sonido.callado ? '' : ' on'}" data-a="sonido"><b>Efectos: ${sonido.callado ? 'no' : 'sí'}</b></button>${salir}</div>
     </div>`;
   }
@@ -1545,7 +1564,7 @@ export function crearUI(h) {
   }
   function quitarDemo() {
     if (!demo) return;
-    demo = null; panelMin = false; repisaMin = true; repisaVista = ''; manoPrevia = {};
+    demo = null; repisaMin = true; repisaVista = ''; manoPrevia = {};
     raiz.classList.remove('demo-hud');
     $('jugadores').innerHTML = ''; $('panel').innerHTML = '';
     ponerPantalla();
@@ -1564,7 +1583,7 @@ export function crearUI(h) {
   function pintarPanel() {
     if (e && !enInicio && tesorosDe !== e.jugadores[YO].civ + colorDe(e.jugadores[YO])) { tesorosDe = e.jugadores[YO].civ + colorDe(e.jugadores[YO]); prepararTesoros(e.jugadores[YO].civ, colorDe(e.jugadores[YO])); }
     pintarCentro();
-    if (panelMin || demo || ctx.modo || e.fase === 'fin') recMenu = null;
+    if (demo || ctx.modo || e.fase === 'fin') recMenu = null;
     const nadaMas = demo ? as.demover === 'fin' : sinAcciones();
     const yo = e.jugadores[YO];
     const mano = manoHtml(yo, true);
@@ -1599,7 +1618,7 @@ export function crearUI(h) {
     const nMonu = susCartas(yo).filter(c => c.tipo === 'monumento').length;
     const sellos = nMonu ? `<button class="sellos${llega === 'monumento' ? ' llega' : ''}" data-a="bono" data-v="monumento" title="${nMonu > 1 ? `${nMonu} reliquias: valen` : 'Reliquia: vale'} 1 punto cada una. Los rivales no las ven hasta el final.">${`<i class="sello tes">${arteTes('monumento', yo)}</i>`.repeat(nMonu)}${nMonu > 1 ? `<u>×${nMonu}</u>` : ''}</button>` : '';
     const misPuntos = `<span class="mispv${misPts >= metaJ() - 2 ? ' cerca' : ''}" title="Tus puntos de victoria: ${misPts} de ${metaJ()}${secretos(yo) ? `. ${secretos(yo)} son secretos, por tus reliquias` : ''}">${PV}<b>${misPts}</b><small>de ${metaJ()}</small>${sellos}</span>`;
-    // Botones chicos sobre la esquina del panel: vista, sonido, dónde estoy y minimizar.
+    // Botones chicos sobre la esquina del panel: vista, sonido, y dónde estoy.
     // Tus logros quedan siempre a la vista, en una repisa propia sobre el panel, y no mezclados con la mano.
     const conteo = contadorHtml(yo);
     const tablaCostos = `<section class="costos" aria-label="Lo que cuesta cada cosa"><table>${[...TIPOS, ['carta', 'Tesoro']].map(([t, n]) => {
@@ -1615,7 +1634,6 @@ export function crearUI(h) {
         ${herramienta('costos', UTIL.costos, 'Costos', 'Qué materiales lleva cada cosa. Queda abierta hasta que la cierres.', costos ? 'on otra' : 'otra', `aria-expanded="${costos}"`)}
         ${herramienta('ubicar', FOCO, 'Lo mío', 'Ilumina tus pueblos, ciudades y caminos y lleva la vista ahí.', 'otra')}
         ${herramienta('plano', PLANO, 'Plano', 'Vista plana: mantené apretado para esconder árboles, cerros y demás adornos.', 'otra capas')}
-        ${herramienta('minimizar', panelMin ? UTIL.subir : UTIL.bajar, panelMin ? 'Mostrar' : 'Ocultar', panelMin ? 'Mostrar tus cartas y acciones' : 'Esconder tus cartas y acciones para ver mejor el mapa', panelMin ? '' : 'otra')}
         ${herramienta('utiles', UTIL.mas, utiles ? 'Menos' : 'Más', utiles ? 'Mostrar menos herramientas' : 'Mostrar todas las herramientas', 'abremas', `aria-expanded="${utiles}"`)}
       </nav>`;
     const mandos = () => `<div class="mandos">
@@ -1634,23 +1652,10 @@ export function crearUI(h) {
         <button data-a="sonido" class="${sonido.callado ? '' : 'on'}" title="Activar o silenciar los efectos de sonido"><b>Sonido</b><span>${sonido.callado ? 'no' : 'sí'}</span></button>
         <button data-a="ubicar" class="foco" title="¿Dónde estoy? Ilumina tus pueblos, ciudades y caminos y lleva la vista ahí.">${FOCO}</button>
         <button data-a="plano" class="foco capas" title="Vista plana: mantené apretado para esconder árboles, cerros y demás adornos, y ver de un vistazo las construcciones de todos.">${PLANO}</button>
-        <button data-a="minimizar" class="flechita" title="${panelMin ? 'Mostrar tus cartas y acciones' : 'Minimizar para ver mejor el mapa'}" aria-label="${panelMin ? 'Mostrar el panel' : 'Minimizar el panel'}"><b>${panelMin ? '▴' : '▾'}</b></button>
       </div>`}`;
     const panel = $('panel');
-    panel.classList.toggle('min', panelMin);
     panel.classList.toggle('miturno', e.actual === YO && e.fase !== 'fin');
     panel.style.setProperty('--c', colorDe(yo));
-    if (panelMin) {
-      panel.innerHTML = `${esquina}
-        <div class="resumen">
-          <span class="pista">${aviso || (demo ? ctx.pista : guiaTurno())}</span>
-          ${misPuntos}
-          <span class="minis">${RES.map(r => `<span>${icono(r)}<b>${yo.res[r]}</b></span>`).join('')}</span>
-          ${p.terminar ? `<button class="${flota ? 'finturno' : 'principal'}${nadaMas ? ' toca' : ''}" data-a="terminar"><b>Terminar turno</b></button>` : ''}
-        </div>`;
-      verPrecios();
-      return;
-    }
     panel.innerHTML = `${esquina}${recMenu ? menuRecurso(recMenu) : ''}
       <div class="pista">${aviso || (demo ? ctx.pista : guiaTurno())}</div>
       <div class="manofila">
@@ -2005,7 +2010,7 @@ export function crearUI(h) {
       <ul>
         <li>Gana quien llega primero a <b>${metaJ()} puntos</b>: pueblo 1, ciudad 2, cada reliquia 1, y +2 por cada logro en juego: ${bonosActivos().map(k => ({ ruta: `Mayor Ruta Comercial (la ruta más larga, desde ${RUTA_MIN} caminos)`, ejercito: `Mayor Ejército (quien más Caballeros usó, desde ${EJERCITO_MIN})`, puerto: `Mayor Puerto (quien más puntos en puertos suma, desde ${PUERTO_MIN}: pueblo en un puerto 1, ciudad 2)` }[k])).join('; ')}.</li>
         <li>Cada turno se tiran dos dados: las casillas con ese número dan su recurso a quien tenga un edificio en sus esquinas (pueblo 1, ciudad 2).</li>
-        <li>Con un 7, todo jugador con más de ${LIMITE_MANO} recursos descarta la mitad, a su elección. Después quien tiró mueve la amenaza: ocupa una casilla, que deja de producir, y saquea un recurso a un rival que esté en ella.</li>
+        <li>Con un 7, todo jugador con más de ${LIMITE_MANO} recursos descarta la mitad, a su elección. Mientras eligen, quien tiró mueve la amenaza: ocupa una casilla, que deja de producir, y saquea un recurso a un rival que esté en ella.</li>
         <li>Tocá una casilla del mapa para ver su número y quién cosecha ahí. Tocá un edificio o un camino para ver todo lo de ese jugador.</li>
         <li>Los pueblos van unidos a tus caminos y nunca pegados a otro edificio. La ciudad mejora un pueblo.</li>
         <li>El banco cambia ${TASA_BANCO} iguales por 1. Con un pueblo o ciudad en un puerto mejora: 3 a 1 en un puerto general, 2 a 1 en el puerto de ese recurso.</li>
@@ -2673,6 +2678,8 @@ export function crearUI(h) {
       if (!ctx.elegirVictima && !saqueo) victimaSel = null;
       if (!ctx.descartar) descarte = null;
       else if (!descarte) descarte = ceroSel();
+      // Me pueden saquear mientras elijo: lo marcado no pasa de lo que queda.
+      else for (const r of RES) descarte[r] = Math.min(descarte[r], e.jugadores[YO].res[r]);
       verGestos();
       avisarColocar();
       pintarJugadores();

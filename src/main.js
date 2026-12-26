@@ -85,7 +85,6 @@ let modo = null;
 let tiro = 0;
 let partida = 0;
 let ocupado = false;
-let alDescartar = null;
 let finSonado = false;
 let roboVisto = 0;
 let descarteVisto = 0, cartaVista = 0, pistaDada = false;
@@ -96,6 +95,9 @@ let vistoRuta = null, vistoEjercito = null, vistoPuerto = null, cambioVisto = 0,
 const T_TURNO = 90000, T_PREP = 60000, T_CORTO = 20000;
 // entero: cuándo vence el turno completo. fuera: si a quien le toca no está. corrido: el turno en que ya se tiró por quien no está.
 const reloj = { clave: null, fin: null, entero: 0, fuera: null, corrido: null };
+// El descarte por un 7 tiene su propio reloj: corre a la par del turno de quien tiró.
+const relojDesc = { turno: null, fin: null };
+let finDescLocal = null;
 // Quiénes figuraban desconectados en lo último que se dibujó; null: todavía no se dibujó nada.
 let ausentes = null;
 const conectado = p => !p.esBot && !p.ausente;
@@ -532,7 +534,6 @@ function reiniciar() {
   visto = null;
   modo = null;
   ocupado = false;
-  alDescartar = null;
   finSonado = false;
   cine = false;
   mundo.victoria.cortar();
@@ -543,7 +544,7 @@ function reiniciar() {
   roboVisto = 0;
   descarteVisto = 0; cartaVista = 0;
   vistoRuta = null; vistoEjercito = null; vistoPuerto = null; cambioVisto = 0; cosechaVista = 0;
-  reloj.clave = null; reloj.fin = null; reloj.corrido = null; finLocal = null; ausentes = null;
+  reloj.clave = null; reloj.fin = null; reloj.corrido = null; relojDesc.turno = null; relojDesc.fin = null; finDescLocal = null; finLocal = null; ausentes = null;
   pendientes.clear();
 }
 
@@ -764,11 +765,9 @@ function tomarMando(m) {
   ui.conexion(null);
   if (e.fase === 'fin') return;
   if (e.oferta && !conectado(e.jugadores[e.oferta.de])) e.oferta = null;
-  if (e.fase === 'descartar') alDescartar = () => avanzar();
   acomodar(m.asientos, m.presentes, m.fueron);
   if (e.fase === 'sorteo') { refrescar(); botsSortean(); }
-  else if (e.fase === 'descartar') { for (const p of e.jugadores) if (!conectado(p)) botDescartar(e, p.id); revisarDescartes(); refrescar(); }
-  else avanzar();
+  else { botsDescartan(); avanzar(); }
 }
 
 function iniciarSala(m) {
@@ -802,6 +801,7 @@ function recibirEstado(nuevo) {
   const primero = !e;
   e = nuevo;
   finLocal = typeof e.resta === 'number' ? Date.now() + e.resta : null;
+  finDescLocal = typeof e.restaDesc === 'number' ? Date.now() + e.restaDesc : null;
   ocupado = false;
   if (primero) armarMapa();
   // El anfitrión cambió el fondo para todos.
@@ -838,7 +838,7 @@ function alIrse(asiento, quiso = false) {
   if (e.oferta && e.oferta.resp[pid] === null) R.responderOferta(e, pid, false);
   if (e.oferta && e.oferta.de === pid) e.oferta = null;
   if (e.fase === 'sorteo') tirarEnSorteo(pid);
-  else if (e.fase === 'descartar') { botDescartar(e, pid); revisarDescartes(); }
+  else botDescartar(e, pid);
   refrescar();
 }
 
@@ -979,7 +979,7 @@ function aplicar(pid, a) {
     case 'descartar': {
       const ok = R.descartar(e, pid, a.sel);
       // El sonido y la animación del descarte salen al dibujar, en todos los navegadores.
-      if (ok) { revisarDescartes(); refrescar(); }
+      if (ok) refrescar();
       return ok;
     }
   }
@@ -990,7 +990,9 @@ function pista() {
   if (e.fase === 'fin') return '';
   if (e.fase === 'sorteo') return e.sorteo.tiros[YO] ? (e.sorteo.vivos ? 'Sorteo de inicio: desempatan los que sacaron más.' : 'Sorteo de inicio: faltan tirar los demás.') : 'Sorteo de inicio: tirá tus dados.';
   if (e.fase === 'descartar') {
-    return e.descartes[YO] ? 'Salió un 7: descartá la mitad de tus recursos.' : 'Salió un 7: los demás descartan.';
+    if (e.descartes[YO]) return 'Salió un 7: descartá la mitad de tus recursos.';
+    const faltan = R.faltanDescartar(e).map(i => e.jugadores[i].nombre);
+    return `Falta que ${faltan.length > 1 ? 'descarten' : 'descarte'} ${faltan.join(' y ')}.`;
   }
   const p = e.jugadores[e.actual];
   if (p.ausente && e.actual !== YO) return `${p.nombre} no está. Si no vuelve, su turno pasa solo.`;
@@ -1005,6 +1007,7 @@ function pista() {
   return 'Construí, comprá o usá un tesoro, comerciá o terminá el turno.';
 }
 
+const finDesc = () => (rol === 'invitado' ? finDescLocal : relojDesc.fin);
 function contexto() {
   const mio = e.actual === YO && !ocupado && e.fase !== 'sorteo';
   const principal = mio && e.fase === 'principal';
@@ -1012,10 +1015,12 @@ function contexto() {
   for (const t of TIPOS) puede[t] = principal && R.puedeConstruir(e, YO, t);
   return {
     yo: YO, mio, cine, puede, modo, tiro, pista: pista(),
-    reloj: rol === 'invitado' ? finLocal : reloj.fin,
+    reloj: e.descartes && e.descartes[YO] ? finDesc() : rol === 'invitado' ? finLocal : reloj.fin,
     jugables: principal || puede.tirar ? R.cartasJugables(e, YO) : [],
     elegirVictima: mio && e.fase === 'robar' ? e.victimas : null,
-    descartar: !ocupado && e.fase === 'descartar' ? e.descartes[YO] || 0 : 0,
+    descartar: !ocupado && e.fase !== 'fin' ? (e.descartes || {})[YO] || 0 : 0,
+    // A quiénes falta esperar por el 7, y hasta cuándo.
+    descartan: ocupado || e.fase === 'fin' ? [] : R.faltanDescartar(e), finDesc: finDesc(),
   };
 }
 
@@ -1193,22 +1198,29 @@ async function festejar() {
 function refrescar() {
   armarReloj();
   pintar();
-  if (rol === 'anfitrion') e.resta = reloj.fin ? reloj.fin - Date.now() : null;
+  if (rol === 'anfitrion') { e.resta = reloj.fin ? reloj.fin - Date.now() : null; e.restaDesc = relojDesc.fin ? relojDesc.fin - Date.now() : null; }
   difundir({ t: 'estado', e });
 }
 
 // ---- Reloj de turno.
 
 function armarReloj() {
-  const varios = e ? e.jugadores.filter(conectado).length > 1 : false, juntos = e && ['sorteo', 'descartar'].includes(e.fase), fuera = !!e && !juntos && !!e.jugadores[e.actual].ausente;
+  const faltan = rol === 'anfitrion' && e && e.fase !== 'fin' && e.jugadores.filter(conectado).length > 1 && R.faltanDescartar(e).length > 0;
+  // Lo que se esperó a los demás no se le descuenta a quien juega: al menos le quedan 20 segundos.
+  if (!faltan) {
+    if (relojDesc.fin && reloj.fin) reloj.entero = reloj.fin = Math.max(reloj.fin, Date.now() + T_CORTO);
+    relojDesc.turno = null; relojDesc.fin = null;
+  }
+  else if (relojDesc.turno !== e.turno) { relojDesc.turno = e.turno; relojDesc.fin = Date.now() + T_CORTO; }
+  const varios = e ? e.jugadores.filter(conectado).length > 1 : false, juntos = e && e.fase === 'sorteo', fuera = !!e && !juntos && !!e.jugadores[e.actual].ausente;
   const corre = rol === 'anfitrion' && e && e.fase !== 'fin'
-    && (juntos ? varios && e.jugadores.some(p => conectado(p) && (e.fase === 'sorteo' ? !e.sorteo.tiros[p.id] : e.descartes[p.id])) : fuera || (varios && !e.jugadores[e.actual].esBot));
+    && (juntos ? varios && e.jugadores.some(p => conectado(p) && !e.sorteo.tiros[p.id]) : fuera || (varios && !e.jugadores[e.actual].esBot));
   if (!corre) { reloj.clave = null; reloj.fin = null; return; }
-  const clave = e.fase === 'sorteo' ? 's' + e.sorteo.ronda : e.fase === 'preparacion' ? 'p' + e.prep.idx : e.fase === 'descartar' ? 'd' + e.turno : 't' + e.turno;
+  const clave = e.fase === 'sorteo' ? 's' + e.sorteo.ronda : e.fase === 'preparacion' ? 'p' + e.prep.idx : 't' + e.turno;
   if (clave !== reloj.clave) {
     reloj.clave = clave;
     reloj.fuera = null;
-    reloj.entero = Date.now() + (e.fase === 'preparacion' ? T_PREP : e.fase === 'descartar' || e.fase === 'sorteo' ? T_CORTO : e.op && e.op.segundos ? e.op.segundos * 1000 : T_TURNO);
+    reloj.entero = Date.now() + (e.fase === 'preparacion' ? T_PREP : e.fase === 'sorteo' ? T_CORTO : e.op && e.op.segundos ? e.op.segundos * 1000 : T_TURNO);
   }
   // Quien no está tiene 20 segundos para volver, una vez por turno. Si vuelve, le queda lo que faltaba, y nunca menos que eso.
   if (reloj.fuera !== fuera) { reloj.fuera = fuera; reloj.fin = !fuera ? Math.max(reloj.entero, Date.now() + T_CORTO) : Date.now() + (reloj.corrido === e.turno ? 1500 : T_CORTO); }
@@ -1222,12 +1234,6 @@ function vencer() {
       // Quien no tiró a tiempo en el sorteo: se tiran sus dados.
       const ronda = e.sorteo.ronda;
       for (const p of e.jugadores) if (e.fase === 'sorteo' && e.sorteo.ronda === ronda && !e.sorteo.tiros[p.id]) tirarEnSorteo(p.id);
-      return;
-    }
-    if (e.fase === 'descartar') {
-      for (const p of e.jugadores) if (e.descartes[p.id]) botDescartar(e, p.id);
-      revisarDescartes();
-      refrescar();
       return;
     }
     const pid = e.actual, falto = !!e.jugadores[pid].ausente;
@@ -1254,7 +1260,10 @@ function vencer() {
   } finally { venciendo = false; }
 }
 setInterval(() => {
-  if (rol !== 'anfitrion' || !e || e.fase === 'fin' || !reloj.fin || ocupado || venciendo || cortado || Date.now() < reloj.fin) return;
+  if (rol !== 'anfitrion' || !e || e.fase === 'fin' || ocupado || venciendo || cortado) return;
+  // A quien no eligió a tiempo qué descartar, se le elige.
+  if (relojDesc.fin && Date.now() >= relojDesc.fin) { for (const pid of R.faltanDescartar(e)) botDescartar(e, pid); refrescar(); return; }
+  if (!reloj.fin || e.fase === 'descartar' || Date.now() < reloj.fin) return;
   vencer();
 }, 400);
 
@@ -1312,19 +1321,9 @@ function avisarTurno() {
   ui.tuTurno();
 }
 
-// Con un 7: los bots cargados descartan solos y se espera a que cada persona elija.
-async function resolverDescartes() {
-  for (const p of e.jugadores) if (!conectado(p)) botDescartar(e, p.id);
-  if (e.fase !== 'descartar') return;
-  refrescar();
-  await new Promise(ok => { alDescartar = ok; });
-}
-
-function revisarDescartes() {
-  if (e.fase === 'descartar' || !alDescartar) return;
-  const ok = alDescartar;
-  alDescartar = null;
-  ok();
+// Con un 7: los bots y quienes no están descartan solos. Cada persona elige en su pantalla, sin frenar a quien mueve la amenaza.
+function botsDescartan() {
+  for (const pid of R.faltanDescartar(e)) if (!conectado(e.jugadores[pid])) botDescartar(e, pid);
 }
 
 // Tira los dados, muestra cómo ruedan y recién después reparte lo producido en pantalla.
@@ -1352,10 +1351,7 @@ async function lanzar() {
   // Si salió el número de la casilla cercada, se levanta con el cerco encima y suenan los bandidos.
   if (mundo.destacarCasillas(t.casillas)) sonarSkin('bandidos');
   difundir({ t: 'ev', ev: 'destacar', ids: t.casillas });
-  if (e.fase === 'descartar') {
-    await resolverDescartes();
-    if (id !== partida || !e) return false;
-  }
+  botsDescartan();
   refrescar();
   // Si quien tiró quedó a cargo de un bot mientras rodaban los dados, sigue el bot.
   if (e.fase !== 'fin' && e.jugadores[e.actual].esBot && !botCorriendo) turnoBot();
@@ -1394,6 +1390,8 @@ async function jugarBots() {
       if (!sigue()) return;
       if (!(await lanzar())) return;
     }
+    // El bot no tiene apuro: espera a que las personas terminen de descartar, así ven a dónde va la amenaza.
+    while (sigue() && R.faltanDescartar(e).length) await espera(200);
     if (!sigue()) return;
     if (e.fase === 'barbaros') {
       await espera(850);
