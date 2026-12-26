@@ -14,6 +14,7 @@ Rama `cuentas`. La rama `libre` es el juego de siempre, sin cuentas, para probar
 | Tienda: abre los cofres gratis de cada día. Colección: lo propio arriba y lo bloqueado abajo; al tocar algo bloqueado se ve qué trae y se crea pagando polvo | Hecho | `src/tienda.js`, `src/juego/catalogo.js`, `src/tesoro.js` |
 | Polvo de hexarium (adentro del código, `hexans`). Un repetido se convierte en un montón de polvo en 3D | Hecho | `HACER.polvo` en `src/vista/objetos3d.js`, `mostrarPolvo` en `src/tienda.js` |
 | Todo en 3D: miniaturas vivas y vitrina grande con partes para probar | Hecho | `src/vista/estante.js`, `src/vista/escaparate.js`, `src/vista/escenarios.js`, `src/vista/encuadre.js` |
+| Un administrador puede usar todos los objetos del catálogo, sin que cuenten como suyos en el mercado | Hecho | `objetosDe` en `servidor/cuentas.mjs` |
 | Control de mercado: en Assets, solo administradores. Una tilde saca un objeto de los cofres, de lo que se puede crear y de la vista; quien ya lo tenía lo ve temporalmente bloqueado. Quedan siempre 5 prendidos de cada rareza | Hecho | `src/mercado.js`, `servidor/cuentas.mjs` (tabla `apagados`) |
 | Retratos: 37 para crear o que salgan en cofres, más las caras de los imperios propios | Hecho | `src/vista/retratos.js`, `public/retratos/` |
 | Compra con dinero real | No hay: el polvo se gana jugando o convirtiendo repetidos | |

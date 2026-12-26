@@ -54,6 +54,9 @@ try {
   // Lo que le tocó por azar se va: lo que sigue cuenta con que solo tenga la ficha que compró.
   for (const t of ['objetos', 'repetidos']) dbs.prepare(`DELETE FROM ${t} WHERE usuario = (SELECT id FROM usuarios WHERE usuario = 'ana') AND ${t === 'objetos' ? "objeto <> 'ficha:roma'" : '1'}`).run();
   dbs.close();
+  r = await api('vestir', { skins: { mar: 'lava', dado: 'romanooro' } }, A); ok('el administrador usa todo el catálogo', Object.keys(OBJETOS).every(o => r.yo.objetos.includes(o)) && r.yo.skins.mar === 'lava' && r.yo.skins.dado === 'romanooro', r.yo.skins);
+  { const b = new DatabaseSync(path.join(dir, 'cuentas.db')), { n } = b.prepare("SELECT COUNT(*) AS n FROM objetos WHERE usuario IN (SELECT id FROM usuarios WHERE rol = 'admin')").get(); b.close(); ok('pero no queda guardado como dueño', n === 0, n); }
+  await api('vestir', { skins: {} }, A);
   r = await api('recargar', { paquete: 'boveda' }, A); ok('el polvo no se compra, ni siendo administrador', r.s === 404, r);
   r = await api('cofre', {}, beto); ok('lo que sale queda en la colección', r.salen.length === COFRE.objetos && r.yo.hexans === BIENVENIDA && r.yo.objetos.length === 5 && r.salen.every(o => o.nuevo), r);
   ok('lo que sale de un cofre figura como nuevo', r.yo.nuevos.length === COFRE.objetos && r.salen.every(o => r.yo.nuevos.includes(o.id)), r.yo.nuevos);

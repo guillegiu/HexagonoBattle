@@ -165,7 +165,14 @@ function sumarCofres(id) {
 
 // ---- Polvo de hexarium y objetos. En la base el polvo se llama hexans, su primer nombre. Todo cambio de saldo pasa por mover, que deja su renglón en movimientos.
 
-const objetosDe = id => q('SELECT objeto FROM objetos WHERE usuario = ? ORDER BY cuando, objeto').all(id).map(o => o.objeto);
+const ganadosDe = id => q('SELECT objeto FROM objetos WHERE usuario = ? ORDER BY cuando, objeto').all(id).map(o => o.objeto);
+// Un administrador usa todo el catálogo, para probar. No se guarda en la base: no cuenta como dueño en el mercado, y si deja de ser administrador le queda solo lo que ganó.
+function objetosDe(id) {
+  const suyos = ganadosDe(id);
+  if (porId(id)?.rol !== 'admin') return suyos;
+  const fuera = new Set(q('SELECT objeto FROM retirados').all().map(o => o.objeto));
+  return [...new Set([...suyos, ...Object.keys(OBJETOS).filter(o => !fuera.has(o))])];
+}
 // Copias de más que salieron de los cofres: quedan guardadas hasta que su dueño las convierte en polvo.
 const repetidosDe = id => q('SELECT objeto, n FROM repetidos WHERE usuario = ? ORDER BY objeto').all(id).filter(r => Object.hasOwn(OBJETOS, r.objeto)).map(r => ({ objeto: r.objeto, n: r.n }));
 // Lo que un administrador sacó del mercado por ahora.
@@ -487,7 +494,7 @@ const PROPIOS = {
   // El perfil de otro jugador: lo que se puede mostrar, sin saldo ni datos de acceso.
   ficha(d, { u: yo }) {
     const u = q('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1 AND ' + LISTA).get(String(d.usuario ?? '').slice(0, 40)) || falla(404, 'No encontramos a ese jugador.');
-    return { jugador: { ...publica(u), rol: undefined, skins: skinsDeCuenta(u), objetos: objetosDe(u.id).length }, lazo: social.lazo(yo.id, u.id), est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
+    return { jugador: { ...publica(u), rol: undefined, skins: skinsDeCuenta(u), objetos: ganadosDe(u.id).length }, lazo: social.lazo(yo.id, u.id), est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
   },
   // Por usuario (como empieza) o por mail, que tiene que estar entero: así nadie puede ir adivinando mails. El mail nunca se devuelve.
   jugadores(d, { u: yo }) {
