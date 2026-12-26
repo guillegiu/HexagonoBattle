@@ -15,7 +15,7 @@ const esp = ms => new Promise(r => setTimeout(r, ms));
 let registro = '', mal = 0, srv;
 async function prender() {
   registro = '';
-  srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir } });
+  srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, COFRES: 'cerrados' } });
   srv.stdout.on('data', d => { registro += d; }); srv.stderr.on('data', d => { registro += d; });
   for (let i = 0; i < 60 && !registro.includes('en el puerto'); i++) await esp(100);
 }
@@ -38,7 +38,7 @@ try {
   const crear = async (usuario, x = {}) => (await api('alta', { alta: (await api('invitar', { usuario }, A)).alta, clave, nombre: usuario[0].toUpperCase() + usuario.slice(1), ...x })).token;
   const [ana, beto, caro, dani] = [await crear('ana'), await crear('beto'), await crear('caro', { acepto: true }), await crear('dani')];
   let r;
-  for (const [quien, t] of [['un jugador', ana], ['un administrador', A]]) { const y = (await api('yo', {}, t)).yo; r = await api('cofre', {}, t); const l = (await api('avisos', {}, t)).lista; ok(`sin cofres nuevos: ${quien} no recibe el diario ni abre sin tener`, r.s === 409 && y.sincofres && y.cofres === 0 && (await api('yo', {}, t)).yo.cofres === 0 && !l.some(a => a.tipo === 'cofre'), [r, y.cofres]); }
+  for (const [quien, t] of [['un jugador', ana], ['un administrador', A]]) { const y = (await api('yo', {}, t)).yo; r = await api('cofre', {}, t); const l = (await api('avisos', {}, t)).lista; ok(`sin cofres nuevos: ${quien} no recibe los gratis ni abre sin tener`, r.s === 409 && y.sincofres && y.cofres === 0 && (await api('yo', {}, t)).yo.cofres === 0 && !l.some(a => a.tipo === 'cofre'), [r, y.cofres]); }
   // Cofres de regalo, solo desde un administrador
   { const lista = (await api('usuarios', {}, A)).usuarios, id = lista.find(x => x.usuario === 'dani').id, antes = (await api('yo', {}, dani)).yo.cofres;
     r = await api('regalarcofres', { id, n: 5 }, ana); ok('un jugador no regala cofres', r.s === 403, r);
@@ -61,7 +61,7 @@ try {
   r = await api('terminos', {}, ana); ok('aceptarlos después', r.yo.terminos === true, r.yo);
 
   // Amigos
-  const pedir = (de, usuario, que = 'pedir') => api('amistad', { usuario, que }, de), avisos = async t => (await api('avisos', {}, t)).lista.filter(a => a.tipo !== 'cofre'); // el del cofre diario se prueba en servidor.mjs
+  const pedir = (de, usuario, que = 'pedir') => api('amistad', { usuario, que }, de), avisos = async t => (await api('avisos', {}, t)).lista.filter(a => a.tipo !== 'cofre'); // el del cofre gratis se prueba en servidor.mjs
   r = await pedir(ana, 'ana'); ok('nadie se agrega a sí mismo', r.s === 400, r);
   r = await pedir(ana, 'fantasma'); ok('jugador que no existe', r.s === 404, r);
   r = await pedir(ana, 'beto', '__proto__'); ok('pedido inventado', r.s === 404, r);

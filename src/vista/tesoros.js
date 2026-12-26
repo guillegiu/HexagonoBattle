@@ -156,7 +156,7 @@ function cofre(civ, color) {
   const barra = (p, a, b, r1, r2, m, n = 5) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), o = malla(p, new THREE.CylinderGeometry(r2, r1, d.length(), n), m); o.position.copy(A).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return o; };
   const cono = (p, r, h, m, x, y, z, n = 5) => malla(p, new THREE.ConeGeometry(r, h, n), m, x, y + h / 2, z), hoja = (p, x, y, z, a, l, m, w = 0.4) => { const o = malla(p, new THREE.OctahedronGeometry(0.5, 0), m, x, y, z); o.scale.set(l, l * w, 0.05); o.rotation.z = a; return o; };
   if (civ === 'reino') {
-    // Cinco hexágonos al frente, uno por materia prima, y un sello de hexarium en la tapa.
+    // Cinco hexágonos al frente, uno por materia prima, y un sello de hextorium en la tapa.
     const hex = (p, r, h, m, x, y, z) => { const o = malla(p, new THREE.CylinderGeometry(r, r, h, 6), m, x, y, z); o.rotation.x = Math.PI / 2; return o; };
     [0x3f9a4c, 0xe3b63a, 0x8fce5a, 0xc8552c, 0x8a93a6].forEach((k, i) => { const x = [-0.575, -0.2, 0, 0.2, 0.575][i], y = i === 2 ? 0.12 : 0.2; hex(cuerpo, 0.105, 0.04, oro, x, y, zf - 0.02); hex(cuerpo, 0.078, 0.05, M(k), x, y, zf); });
     malla(T, new THREE.CylinderGeometry(0.2, 0.24, 0.1, 6), oro, 0, 0.44, 0); malla(T, new THREE.CylinderGeometry(0.13, 0.15, 0.1, 6), gema(C.gema, 0.9), 0, 0.48, 0);

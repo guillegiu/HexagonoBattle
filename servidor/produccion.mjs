@@ -77,4 +77,4 @@ recuperarSalas();
 // Al publicar, Railway apaga este servidor: se guarda lo último de cada sala.
 process.on('SIGTERM', () => { guardarSalas(); cerrarCuentas(); process.exit(0); });
 adjuntarSalas(servidor, { publico: true });
-servidor.listen(PUERTO, '0.0.0.0', () => console.log(`Hexarium en el puerto ${PUERTO}`));
+servidor.listen(PUERTO, '0.0.0.0', () => console.log(`Hextorium en el puerto ${PUERTO}`));

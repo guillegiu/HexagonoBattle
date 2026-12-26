@@ -1,6 +1,6 @@
 // Registro abierto: el correo con el enlace, y la verificación de quien entra con Google o con Discord.
 // Todo se prende con variables del servidor; lo que no esté configurado no se ofrece en la pantalla de entrada.
-//   RESEND_API_KEY y CORREO_DESDE ("Hexarium <hola@midominio.com>", de un dominio verificado en Resend): enlaces por correo.
+//   RESEND_API_KEY y CORREO_DESDE ("Hextorium <hola@midominio.com>", de un dominio verificado en Resend): enlaces por correo.
 //   GOOGLE_CLIENT_ID: entrar con Google. No es secreto.
 //   DISCORD_CLIENT_ID y DISCORD_CLIENT_SECRET: entrar con Discord.
 //   SITIOS: direcciones de la página, separadas por comas. CORREO_TOPE: cuántos correos por día, como mucho.
@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 
 const E = process.env;
-const SITIOS = (E.SITIOS || 'https://jugar-hexarium.vercel.app,https://hexagonobattle.vercel.app').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+const SITIOS = (E.SITIOS || 'https://hextorium.vercel.app,https://jugar-hexarium.vercel.app,https://hexagonobattle.vercel.app').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
 import { armarCorreo } from './correo.mjs';
 export const TOPE_CORREOS = Number(E.CORREO_TOPE) || 80;
 

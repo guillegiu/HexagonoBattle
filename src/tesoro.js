@@ -95,9 +95,9 @@ export function abrirPremios({ civ, color, premios, otra, saldo, suena, converti
       listo = true; delete el.dataset.rareza;
       const rep = repetidos(), suma = rep.reduce((s, i) => s + premios[i].polvo, 0), o = otra();
       dice.innerHTML = `<div class="loscinco">${premios.map((x, i) => `<article class="premio ${x.rareza}${hecho.has(i) ? ' ido' : ''}">${hueco(i)}<b>${x.nombre}</b><small>${x.tipo}</small>${sello(x)}
-          ${hecho.has(i) ? `<span class="estado"><span>+${polvo(x.polvo)}</span></span>` : x.nuevo ? '<span class="estado nuevo">Nuevo</span>' : `<button class="conv" data-conv="${i}" ${ocupado ? 'disabled' : ''} aria-label="Convertir ${x.nombre} en ${x.polvo} de polvo de hexarium"><span>Convertir</span><span>+${polvo(x.polvo)}</span></button>`}</article>`).join('')}</div>
+          ${hecho.has(i) ? `<span class="estado"><span>+${polvo(x.polvo)}</span></span>` : x.nuevo ? '<span class="estado nuevo">Nuevo</span>' : `<button class="conv" data-conv="${i}" ${ocupado ? 'disabled' : ''} aria-label="Convertir ${x.nombre} en ${x.polvo} de polvo de hextorium"><span>Convertir</span><span>+${polvo(x.polvo)}</span></button>`}</article>`).join('')}</div>
         <div class="premiospie">${error ? `<p class="avisosala" role="alert">${error}</p>` : rep.length ? '<p>Los repetidos que no conviertas quedan en tu colección.</p>' : ''}
-          <div><span class="tengo" title="Tu polvo de hexarium">${polvo(saldo())}</span>${rep.length > 1 ? `<button class="borde" data-conv="todos" ${ocupado ? 'disabled' : ''}>Convertir los ${rep.length} repetidos, +${polvo(suma)}</button>` : ''}
+          <div><span class="tengo" title="Tu polvo de hextorium">${polvo(saldo())}</span>${rep.length > 1 ? `<button class="borde" data-conv="todos" ${ocupado ? 'disabled' : ''}>Convertir los ${rep.length} repetidos, +${polvo(suma)}</button>` : ''}
           ${o ? `<button class="borde" data-si="si">${o}</button>` : ''}<button class="avanzar" data-si="no">${rep.length ? 'Listo' : 'Guardar todo'}</button></div></div>`;
       acomodar();
       if (foco) dice.querySelector('[data-si=no]').focus({ preventScroll: true });

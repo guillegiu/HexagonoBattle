@@ -139,7 +139,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   // La partida que dejó y todavía se juega: { codigo, llave, nombre, con }. cursoVisto: ya se le preguntó por esa. dejada: la acaba de dejar, no hace falta preguntarle.
   let curso = null, cursoVisto = null, dejada = false;
   const preguntaCurso = () => !!curso && cursoVisto !== curso.llave && !!cuenta.yo && cuenta.yo.terminos !== false && sinSala();
-  const castigo = () => { const n = Math.min(PREMIOS.sala.abandono, cuenta.yo ? cuenta.yo.hexans : 0); return n ? `${n} de polvo de hexarium` : 'el polvo que ibas a ganar'; };
+  const castigo = () => { const n = Math.min(PREMIOS.sala.abandono, cuenta.yo ? cuenta.yo.hexans : 0); return n ? `${n} de polvo de hextorium` : 'el polvo que ibas a ganar'; };
   // Sin sesión: 'entrar', 'crear', 'clave' (la olvidó) o 'enviado'. mandado: { correo, enlace } del último mail.
   let modo = 'entrar', mandado = null;
   // Con qué se puede entrar en este servidor: { correo, google: { id, sello }, discord }. null: todavía no se sabe.
@@ -244,7 +244,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'amigo') return `${de} aceptó tu solicitud. Ya son amigos.`;
     if (a.tipo === 'sala') return `${de} te invitó a su sala, <b>${esc(a.sala)}</b>.`;
     if (a.tipo === 'abandono') return `Te desconectaste de una partida${a.sala ? ` en <b>${esc(a.sala)}</b>` : ''} y terminó sin vos. ${a.polvo ? `Perdiste ${polvo(a.polvo)}.` : 'No ganaste polvo por ella.'}`;
-    if (a.tipo === 'cofre') return a.n > 1 ? `Tenés <b>${a.n} cofres gratis</b> para abrir.` : 'Llegó tu <b>cofre gratis</b> de hoy.';
+    if (a.tipo === 'cofre') return a.n > 1 ? `Tenés <b>${a.n} cofres gratis</b> para abrir.` : 'Llegó tu <b>cofre gratis</b> de la semana.';
     if (a.tipo === 'regalo') return `Te regalaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
     if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
     return '';
@@ -308,7 +308,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     mas: () => hacer(async () => { const d = await pedir('historial', { antes: hist.lista.at(-1).id }); hist = { lista: [...hist.lista, ...d.lista], mas: d.mas }; }),
     civ: v => hacer(async () => { const d = await pedir('editar', { civ: v, color: COLOR_DE_CIV[v] }); ponerYo(d.yo); if (puesto('retrato')) poner('retrato', null); }),
     partida: v => { detalle = detalle === +v ? null : +v; pintar(); },
-    convertir: v => hacer(async () => { const foto = copiarObjeto(v), d = await pedir('convertir', v ? { objetos: [v] } : { todos: true }); ponerYo(d.yo); suena('magia', 0.45); const suma = d.hechos.reduce((s, x) => s + x.polvo, 0); if (!mostrarPolvo(suma, foto)) aviso = `Listo: sumaste ${suma.toLocaleString('es-AR')} de polvo de hexarium.`; }),
+    convertir: v => hacer(async () => { const foto = copiarObjeto(v), d = await pedir('convertir', v ? { objetos: [v] } : { todos: true }); ponerYo(d.yo); suena('magia', 0.45); const suma = d.hechos.reduce((s, x) => s + x.polvo, 0); if (!mostrarPolvo(suma, foto)) aviso = `Listo: sumaste ${suma.toLocaleString('es-AR')} de polvo de hextorium.`; }),
     enlace: v => hacer(async () => { const d = await pedir('enlace', { id: +v }); gente = d.usuarios; enlace = d; }),
     regalar: v => { limpiar(); regala = regala === +v ? null : +v; pintar(); const n = document.getElementById('rcofres'); if (n) { n.focus(); n.select(); } },
     suspender: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: false })).usuarios; enlace = null; }),
@@ -449,7 +449,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       const puesto = p.jugadores.findIndex(j => j.yo), mio = p.jugadores[puesto], abierta = detalle === p.id;
       return `<li><button class="partida" data-a="cuenta" data-v="partida:${p.id}" aria-expanded="${abierta}">${hexa(mio.civ, '', `background:${mio.color ? COLORES[mio.color].color : CIVS[mio.civ].color}`)}
           <span class="como"><b>${mio.abandono ? (propio ? 'Te fuiste antes' : 'Se fue antes') : !propio && !puesto ? 'Ganó' : PUESTO[puesto]}</b><small><time datetime="${new Date(p.fin).toISOString()}">${fechaLarga.format(p.fin)}</time></small></span>
-          <span class="hizo"><b>${veces(mio.puntos, 'punto', 'puntos')}</b>${p.polvo ? `<small title="Polvo de hexarium que te ${p.polvo < 0 ? 'costó' : 'dejó'}">${p.polvo < 0 ? '−' : '+'}${polvo(Math.abs(p.polvo))}</small>` : ''}</span><i class="flecha" aria-hidden="true"></i></button>${abierta ? htmlDetalle(p, propio) : ''}</li>`;
+          <span class="hizo"><b>${veces(mio.puntos, 'punto', 'puntos')}</b>${p.polvo ? `<small title="Polvo de hextorium que te ${p.polvo < 0 ? 'costó' : 'dejó'}">${p.polvo < 0 ? '−' : '+'}${polvo(Math.abs(p.polvo))}</small>` : ''}</span><i class="flecha" aria-hidden="true"></i></button>${abierta ? htmlDetalle(p, propio) : ''}</li>`;
     }).join('')}</ol>`;
   }
   function htmlDetalle(p, propio) {
@@ -506,7 +506,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const frena = cuenta.yo && cuenta.yo.terminos === false && pag !== 'alta';
     if (!terminos && !frena) return '';
     return ventana({ id: `terminos-${frena}`, titulo: frena ? 'Antes de seguir' : 'Términos y condiciones', clase: 'terminos', cerrar: frena ? null : ['cuenta', 'soltar'],
-      cuerpo: `${frena ? `${mensajes()}<p>Para jugar hay que aceptar los términos y condiciones de Hexarium.</p>` : ''}<p class="resumen">${TERMINOS.resumen}</p>${TERMINOS.partes.map(([t, l]) => `<section><h3>${t}</h3>${l.map(x => `<p>${x}</p>`).join('')}</section>`).join('')}<p class="nota">Versión ${TERMINOS.version}, del ${TERMINOS.fecha}.</p>`,
+      cuerpo: `${frena ? `${mensajes()}<p>Para jugar hay que aceptar los términos y condiciones de Hextorium.</p>` : ''}<p class="resumen">${TERMINOS.resumen}</p>${TERMINOS.partes.map(([t, l]) => `<section><h3>${t}</h3>${l.map(x => `<p>${x}</p>`).join('')}</section>`).join('')}<p class="nota">Versión ${TERMINOS.version}, del ${TERMINOS.fecha}.</p>`,
       pie: frena ? `${bt('salir', 'Cerrar sesión', 'enlace', nada())}<div>${bt('acepto', ocupado ? 'Guardando' : 'Acepto', 'avanzar', nada())}</div>` : '' });
   }
 
@@ -615,14 +615,14 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Esquina de la portada: el retrato con el nombre y el polvo que hay.
     boton() {
       const yo = cuenta.yo;
-      return `${bt('tienda', polvo(yo.hexans), 'enlace irtienda', 'title="Tu polvo de hexarium. Tocá para ir a la tienda." aria-label="Tenés ' + yo.hexans + ' de polvo de hexarium"')}<button class="barratienda" data-a="cuenta" data-v="tienda" title="Tienda">${icono('tienda')}<span>Tienda</span></button><button class="campana${sinver ? ' hay' : ''}" data-a="cuenta" data-v="avisos" title="Avisos" aria-label="Avisos${sinver ? `, ${sinver} sin leer` : ''}">${icono('avisos')}${sinver ? `<i>${sinver}</i>` : ''}</button><button class="micuenta" data-a="cuenta" data-v="perfil" style="--c:${COLORES[yo.color].color}" title="Tu perfil" aria-label="Tu cuenta: ${esc(yo.nombre)}">${hexa(rostro(yo))}<b>${esc(yo.nombre)}</b></button>`;
+      return `${bt('tienda', polvo(yo.hexans), 'enlace irtienda', 'title="Tu polvo de hextorium. Tocá para ir a la tienda." aria-label="Tenés ' + yo.hexans + ' de polvo de hextorium"')}<button class="barratienda" data-a="cuenta" data-v="tienda" title="Tienda">${icono('tienda')}<span>Tienda</span></button><button class="campana${sinver ? ' hay' : ''}" data-a="cuenta" data-v="avisos" title="Avisos" aria-label="Avisos${sinver ? `, ${sinver} sin leer` : ''}">${icono('avisos')}${sinver ? `<i>${sinver}</i>` : ''}</button><button class="micuenta" data-a="cuenta" data-v="perfil" style="--c:${COLORES[yo.color].color}" title="Tu perfil" aria-label="Tu cuenta: ${esc(yo.nombre)}">${hexa(rostro(yo))}<b>${esc(yo.nombre)}</b></button>`;
     },
     tocar(v, b) { const i = v.indexOf(':'), que = i < 0 ? v : v.slice(0, i), dato = i < 0 ? undefined : v.slice(i + 1); clic(); if (ACCIONES[que]) ACCIONES[que](dato, b); else ir(v); },
     enviar(f) { const fn = ENVIOS[f.dataset.forma], d = Object.fromEntries(new FormData(f)); if (fn) hacer(() => fn(d)); },
     // La pantalla de acceso: el nombre del juego y el formulario, sobre la escena de la portada.
     htmlAcceso() {
       const x = pag === 'alta' ? htmlAlta() : htmlEntrar();
-      return `<div class="portada tapa acceso" data-pag="acceso-${pag === 'alta' ? 'alta' : modo}-${forma}"><section class="titular"><h1>Hexarium</h1><p>${x.lema}</p></section>
+      return `<div class="portada tapa acceso" data-pag="acceso-${pag === 'alta' ? 'alta' : modo}-${forma}"><section class="titular"><h1>Hextorium</h1><p>${x.lema}</p></section>
         <section class="entrada">${mensajes()}${x.cuerpo}${x.pie ? `<div class="piecita">${x.pie}</div>` : ''}${x.abajo || ''}<p class="piedetexto">${bt('leer', 'Términos y condiciones')}</p></section></div>${htmlTerminos()}`;
     },
     // La ventana grande de la cuenta, con todo adentro, y lo que se abra encima.
@@ -632,7 +632,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       const solapa = (k, x, marca = '') => `<button class="${pag === k ? 'on' : ''}" ${pag === k ? 'aria-current="page"' : ''} data-a="cuenta" data-v="${k}">${icono(k === 'amigos' ? 'gente' : k)}<span>${x}</span>${marca}</button>`;
       return `<div class="velo" data-a="cuenta" data-v="ir"><div class="salon ventana" data-ventana="cuenta-${pag}-${forma}" role="dialog" aria-modal="true" aria-label="${TITULOS[pag]}" data-a="nada" style="--c:${COLORES[yo.color].color}">
         <aside><div class="quiensoy">${botonFoto(yo, true)}<div><b>${esc(yo.nombre)}</b><small>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</small></div></div>
-          <p class="saldo" title="Tu polvo de hexarium">${polvo(yo.hexans)}</p>
+          <p class="saldo" title="Tu polvo de hextorium">${polvo(yo.hexans)}</p>
           <nav aria-label="Secciones">${solapa('perfil', 'Perfil')}${solapa('historial', 'Historial')}${solapa('coleccion', 'Colección', tienda.nuevos ? `<em title="${veces(tienda.nuevos, 'objeto nuevo', 'objetos nuevos')}">${tienda.nuevos}</em>` : n ? `<em title="${veces(n, 'repetido', 'repetidos')} para convertir">${n}</em>` : '')}${solapa('cofres', 'Cofres', yo.cofres ? `<em title="${veces(yo.cofres, 'cofre', 'cofres')} para abrir">${yo.cofres}</em>` : '')}${solapa('tienda', 'Tienda')}
             <i></i>${solapa('amigos', 'Amigos', amigos && amigos.recibidas.length ? `<em title="${veces(amigos.recibidas.length, 'solicitud', 'solicitudes')} sin responder">${amigos.recibidas.length}</em>` : '')}${solapa('avisos', 'Avisos', sinver ? `<em title="${sinver} sin leer">${sinver}</em>` : '')}${solapa('ajustes', 'Ajustes')}${yo.rol === 'admin' ? solapa('accesos', 'Accesos') : ''}<button data-a="cuenta" data-v="salir">${icono('salir')}<span>Cerrar sesión</span></button></nav></aside>
         <header><h2>${TITULOS[pag]}</h2><button class="cerrarx" data-a="cuenta" data-v="ir" aria-label="Cerrar">×</button></header>

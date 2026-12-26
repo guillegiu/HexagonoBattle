@@ -99,7 +99,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
   const orden = (a, b) => VALE[a.rareza] - VALE[b.rareza] || b.precio - a.precio;
 
   const quedan = () => yo().cofres || 0, cerrado = () => !!yo().sincofres; // cerrado: por ahora no se consiguen cofres nuevos, pero los guardados se abren
-  const enCuanto = () => { const m = Math.max(1, Math.round(((yo().proximo || 0) - Date.now()) / 60000)); return m > 90 ? `${Math.round(m / 60)} horas` : m === 1 ? '1 minuto' : `${m} minutos`; };
+  const enCuanto = () => { const m = Math.max(1, Math.round(((yo().proximo || 0) - Date.now()) / 60000)); return m > 2880 ? `${Math.round(m / 1440)} días` : m > 90 ? `${Math.round(m / 60)} horas` : m === 1 ? '1 minuto' : `${m} minutos`; };
   // El mismo cofre para todos: no depende del imperio ni del color de cada uno.
   const REINO = ['reino', '#27406b'];
   // Acá se compran los cofres, cuando esté habilitado. Los que ya se tienen se juntan y se abren en htmlCofres. Lo demás se crea con polvo, desde la colección.
@@ -111,7 +111,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
         <ul class="suerte">${Object.entries(RAREZAS).map(([k, r]) => `<li class="${k}"><b class="sellorareza ${k}">${r.nombre}</b><span>${COFRE.chances[k].toLocaleString('es-AR')} %</span></li>`).join('')}</ul>
         <p class="compra"><button class="avanzar" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>
         <p class="acciones">${bt('cofres', n ? `Ir a tus cofres, ${n === 1 ? 'tenés 1' : `tenés ${n}`}` : 'Ir a tus cofres')}${bt('hoja:chances', 'Cómo funciona')}</p></div></section>
-      <section class="ganar"><h3>Cómo se consigue el polvo de hexarium</h3><ul class="renglones">
+      <section class="ganar"><h3>Cómo se consigue el polvo de hextorium</h3><ul class="renglones">
         <li><span>Ganar con amigos</span><b>${polvo(PREMIOS.sala.ganar)}</b></li><li><span>Terminar con amigos</span><b>${polvo(PREMIOS.sala.terminar)}</b></li>
         <li><span>Ganar contra bots</span><b>${polvo(PREMIOS.bots.ganar)}</b></li><li><span>Terminar contra bots</span><b>${polvo(PREMIOS.bots.terminar)}</b></li></ul>
         <p class="tenue">Cada logro que tengas al final suma un poco más. Contra bots se ganan hasta ${PREMIOS.bots.dia} por día, y con amigos hasta ${PREMIOS.sala.dia.toLocaleString('es-AR')}. Los objetos repetidos también se convierten en polvo. Con el polvo creás lo que quieras desde tu colección.</p>
@@ -121,7 +121,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
   const MONTON = 40;
   function htmlCofres() {
     const n = quedan(), resta = Math.max(1, COFRE.tope + 1 - yo().sinleg), prueba = !n && admin() && !cerrado(), no = ocupado() ? 'disabled' : '';
-    const llegan = cerrado() ? 'Por ahora no se consiguen cofres nuevos.' : n >= COFRE.guardados ? 'Es el máximo que juntan los gratis de cada día: abrí alguno para seguir sumando.' : `El próximo cofre gratis llega en ${enCuanto()}.`;
+    const llegan = cerrado() ? 'Por ahora no se consiguen cofres nuevos.' : n >= COFRE.guardados ? 'Es el máximo que juntan los gratis de cada semana: abrí alguno para seguir sumando.' : `El próximo cofre gratis llega en ${enCuanto()}.`;
     return `<section class="miscofres"><h3>${n ? `${n} ${n === 1 ? 'cofre' : 'cofres'} para abrir` : 'No tenés cofres para abrir'}</h3>
       <p>${n ? `Tocá ${n === 1 ? 'el cofre para abrirlo' : 'cualquiera para abrirlo'}. Trae ${COFRE.objetos} objetos al azar. ` : ''}${resta === 1 ? 'El próximo trae un legendario seguro.' : `Legendario asegurado, como mucho, en ${resta} cofres.`}</p>
       ${n ? `<div class="monton-cofres${n < 4 ? ' pocos' : ''}">${Array.from({ length: Math.min(n, MONTON) }, (_, i) => `<button data-a="cuenta" data-v="cofre" ${no} aria-label="Abrir el cofre ${i + 1} de ${n}">${figura('cofre', ...REINO)}<span>Abrir</span></button>`).join('')}</div>${n > MONTON ? `<p class="tenue">Y ${n - MONTON} más, que aparecen a medida que abrís.</p>` : ''}` : `<div class="sincofres">${figura('cofre', ...REINO)}</div>`}

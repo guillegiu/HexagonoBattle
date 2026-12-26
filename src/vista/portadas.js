@@ -60,7 +60,7 @@ const hexagono = (r, y) => Array.from({ length: 6 }, (_, i) => { const a = i * M
 
 // radio: cuánto ocupa lo importante. mira: altura a la que apunta. alto: ángulo de la cámara sobre el horizonte. giro: vueltas lentas, o solo un vaivén.
 export const PORTADAS = [
-  { id: 'terrario', nombre: 'El hexarium', nota: 'Una isla viva adentro de una urna de vidrio con seis caras. Es el nombre del juego hecho objeto.', radio: 3.9, mira: 1.35, alto: 0.36, giro: 0.05, armar(e, v) {
+  { id: 'terrario', nombre: 'El hextorium', nota: 'Una isla viva adentro de una urna de vidrio con seis caras. Es el nombre del juego hecho objeto.', radio: 3.9, mira: 1.35, alto: 0.36, giro: 0.05, armar(e, v) {
     cielo(e, 0x0d1b26, 0x3a2a1c, 0.7); luces(e, { sol: 0xffe2b0, fuerza: 3, de: [6, 11, 5], hemi: [0xa9c8e6, 0x5a4028, 1.3], lado: 5.5 });
     const g = oro(), mad = mate(0x5a3420), R = 3.5, H = 2.5, giro = Math.PI / 3;
     malla(e, new THREE.CylinderGeometry(R + 0.3, R + 0.55, 0.55, 6).rotateY(giro), mad, 0, -0.62); malla(e, new THREE.CylinderGeometry(R + 0.12, R + 0.12, 0.16, 6).rotateY(giro), g, 0, -0.27);

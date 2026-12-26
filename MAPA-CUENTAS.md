@@ -12,7 +12,7 @@ Rama `cuentas`. La rama `libre` es el juego de siempre, sin cuentas, para probar
 | Assets: solo lo ve un administrador o quien pasó por `/admin` | Hecho | `puedeAssets` en `src/ui.js` |
 | Perfil de otros jugadores y buscador, por usuario o por mail completo (el mail nunca se muestra) | Hecho | `src/cuenta.js` |
 | Tienda: abre los cofres gratis de cada día. Colección: lo propio arriba y lo bloqueado abajo; al tocar algo bloqueado se ve qué trae y se crea pagando polvo | Hecho | `src/tienda.js`, `src/juego/catalogo.js`, `src/tesoro.js` |
-| Polvo de hexarium (adentro del código, `hexans`). Un repetido se convierte en un montón de polvo en 3D | Hecho | `HACER.polvo` en `src/vista/objetos3d.js`, `mostrarPolvo` en `src/tienda.js` |
+| Polvo de hextorium (adentro del código, `hexans`). Un repetido se convierte en un montón de polvo en 3D | Hecho | `HACER.polvo` en `src/vista/objetos3d.js`, `mostrarPolvo` en `src/tienda.js` |
 | Todo en 3D: miniaturas vivas y vitrina grande con partes para probar | Hecho | `src/vista/estante.js`, `src/vista/escaparate.js`, `src/vista/escenarios.js`, `src/vista/encuadre.js` |
 | Un administrador puede usar todos los objetos del catálogo, sin que cuenten como suyos en el mercado | Hecho | `objetosDe` en `servidor/cuentas.mjs` |
 | Control de mercado: en Assets, solo administradores. Una tilde saca un objeto de los cofres, de lo que se puede crear y de la vista; quien ya lo tenía lo ve temporalmente bloqueado. Quedan siempre 5 prendidos de cada rareza | Hecho | `src/mercado.js`, `servidor/cuentas.mjs` (tabla `apagados`) |
@@ -48,7 +48,7 @@ El sorteo, los precios y los saldos los decide el servidor. El navegador solo mu
 
 - En la espera de una sala, el lugar se guarda 45 segundos.
 - En plena partida, quien se va o se corta conserva su lugar y figura desconectado. En sus turnos se lo espera 20 segundos y después pasan solos. Si llevaba la partida, sigue otra persona.
-- Los cofres están cerrados para todos: se juntan, pero no se abren. Se habilitan con `COFRES=abiertos` en las variables del servidor.
+- Al crear la cuenta se reciben 3 cofres, y después llega 1 por semana. Con `COFRES=cerrados` en las variables del servidor no llegan nuevos; los que cada uno tiene se abren igual. Comprarlos todavía no está habilitado.
 - Lo que sale de un cofre figura como nuevo en la colección hasta que se mira su solapa (`objetos.visto`).
 - Al volver a la aplicación se le ofrece entrar de nuevo a la partida en curso, desde cualquier navegador con su cuenta.
 - Si no vuelve antes de que termine (o se van todos), pierde 100 de polvo (`PREMIOS.sala.abandono`), nunca debajo de cero, y le llega un aviso. Contra bots no se pierde nada.

@@ -1,4 +1,4 @@
-// Revisa la economía del polvo de hexarium: que abrir cofres no dé ganancia, cuánto cuesta completar todo y qué tan seguido sale cada cosa.
+// Revisa la economía del polvo de hextorium: que abrir cofres no dé ganancia, cuánto cuesta completar todo y qué tan seguido sale cada cosa.
 // Uso: node pruebas/economia.mjs
 
 import { OBJETOS, COFRE, RAREZAS, PREMIOS, sortearCofre, probabilidades, puedeApagar, mercadoDe, tienePuerto } from '../src/juego/catalogo.js';
@@ -49,18 +49,18 @@ revisar(Math.abs(suma(Object.values(COFRE.chances)) - 100) < 1e-9, 'las chances 
 { const a = analizar(HOY); for (const l of a.luces.filter(x => x.estado !== 'bien')) console.log(`  ${l.estado}: ${l.titulo}, ${l.dato}`); revisar(a.luces.every(l => l.estado !== 'mal'), `el mercado está sano: ${ORDEN.map(r => `${a.cuantos[r]} ${RAREZAS[r].plural}`).join(', ')}`); }
 revisar(puedeApagar('mar:lava', new Set()), 'se puede apagar mientras queden de sobra');
 
-// Una persona que abre su cofre de cada día, sin jugar nunca, y gasta el polvo de los repetidos en lo más barato que le falta.
+// Una persona que abre los del alta y el de cada semana, sin jugar nunca, y gasta el polvo de los repetidos en lo más barato que le falta.
 const mitad = [], todo = [], precios = Object.values(OBJETOS).sort((a, b) => a.precio - b.precio);
 for (let k = 0; k < N; k++) {
-  const mio = new Set(); let dias = 0, r = 0, m = 0, polvo = 0;
+  const mio = new Set(); let abiertos = 0, r = 0, m = 0, polvo = 0; const semana = () => Math.max(0, abiertos - COFRE.alta);
   while (mio.size < total) {
-    dias++;
+    abiertos++;
     const s = sortearCofre(r, Math.random); r = s.some(o => o.rareza === 'legendario') ? 0 : r + 1;
     for (const o of s) if (mio.has(o.id)) polvo += RAREZAS[o.rareza].repetido; else mio.add(o.id);
     for (const o of precios) if (!mio.has(o.id)) { if (polvo < o.precio) break; polvo -= o.precio; mio.add(o.id); }
-    if (!m && mio.size >= total / 2) m = dias;
+    if (!m && mio.size >= total / 2) m = semana() || 1;
   }
-  mitad.push(m); todo.push(dias);
+  mitad.push(m); todo.push(semana());
 }
 {
   const con = id => x => x === id, nada = () => false, uno = tienePuerto('egipto', con('puerto:egipto')) && !tienePuerto('roma', con('puerto:egipto')) && !tienePuerto('egipto', nada);
@@ -68,7 +68,7 @@ for (let k = 0; k < N; k++) {
   console.log(`${uno && vienen ? 'bien' : 'MAL'}  cada puerto vale solo con su imperio, y los de los legendarios vienen incluidos`);
   if (!uno || !vienen) falla = true;
 }
-console.log(`Solo con el cofre diario: media colección en ${mediana(mitad)} días, toda en ${mediana(todo)}.`);
+console.log(`Solo con los cofres gratis: media colección en ${mediana(mitad)} semanas, toda en ${mediana(todo)}.`);
 console.log(`Una partida con amigos deja unos ${Math.round(porSala)}; un imperio, ${Math.round(18000 / porSala)} partidas.`);
 console.log(falla ? 'CON FALLAS' : 'OK');
 process.exit(falla ? 1 : 0);

@@ -653,7 +653,7 @@ export function crearUI(h) {
       if (!lobby.sala) { h.salas('abrir'); h.salas('unirse', { codigo: v, jugador: leerNombre(), ...preferido(), skins: misSkins() }); }
       pintarCapa();
     }
-    else if (a === 'compartir') { sonido.clic(); try { await navigator.share({ title: 'Hexarium', text: `Te invito a jugar a Hexarium. El código de la sala es ${lobby.sala.codigo}.`, url: enlaceSala(lobby.sala.codigo) }); } catch { /* se arrepintió */ } }
+    else if (a === 'compartir') { sonido.clic(); try { await navigator.share({ title: 'Hextorium', text: `Te invito a jugar a Hextorium. El código de la sala es ${lobby.sala.codigo}.`, url: enlaceSala(lobby.sala.codigo) }); } catch { /* se arrepintió */ } }
     else if (a === 'crearsala') { avisoSala = ''; sonido.clic(); opciones = opcionesDe({ logros: opciones.logros }); h.salas('crear', { jugador: leerNombre(), sala: '', privada: false, ...preferido(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si, aprobar: true }); }
     else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), ...preferido(), skins: misSkins() }); }
     else if (a === 'volversala') { sonido.clic(); avisoSala = ''; vestibulo.cerrar(); ventanaSala = null; menu = 'salas'; h.volver(vestibulo.curso); vestibulo.mirado(); pintarCapa(); }
@@ -1702,7 +1702,7 @@ export function crearUI(h) {
   function htmlCasa() {
     const ir = (k, n, a = 'cuenta', v = k, t = '', n2 = 0, que = '') => `<button data-a="${a}" data-v="${v}" ${t ? `title="${t}"` : ''}>${dibujo(k === 'amigos' ? 'gente' : k)}<span>${n}</span>${n2 ? `<em title="${que}">${n2}</em>` : ''}</button>`;
     return `<div class="portada tapa casa" data-pag="casa"><header>${vestibulo.boton()}</header>
-      <section class="titular"><h1>Hexarium</h1><p>Fundá pueblos, abrí caminos y quedate con la isla.</p>${vestibulo.tirita()}
+      <section class="titular"><h1>Hextorium</h1><p>Fundá pueblos, abrí caminos y quedate con la isla.</p>${vestibulo.tirita()}
         <nav class="jugar" aria-label="Jugar y tienda"><button class="avanzar" data-a="menu" data-v="jugar">Jugar</button><button class="avanzar segundo" data-a="cuenta" data-v="tienda">${dibujo('tienda')}<span>Tienda</span></button></nav>
         <nav class="rincones" aria-label="Tu cuenta y ayuda">${ir('perfil', 'Perfil')}${ir('historial', 'Historial')}${ir('coleccion', 'Colección', 'cuenta', 'coleccion', '', vestibulo.nuevos, 'Objetos nuevos')}${ir('cofres', 'Cofres', 'cuenta', 'cofres', '', (miCuenta.yo && miCuenta.yo.cofres) || 0, 'Cofres para abrir')}${ir('amigos', 'Amigos')}${ir('tutorial', 'Tutorial', 'guia', 'si', 'Un minuto en un mapa de práctica')}${puedeAssets() ? ir('assets', 'Assets', 'assets', 'si', 'Muestrario de piezas, terrenos, puertos y cartas') : ''}</nav></section></div>`;
   }
@@ -2590,7 +2590,7 @@ export function crearUI(h) {
     // Polvo ganado al terminar.
     premio(n) {
       const el = document.createElement('div');
-      el.id = 'premiohex'; el.setAttribute('role', 'status'); el.innerHTML = `<b>+${polvo(n)}</b> de polvo de hexarium`;
+      el.id = 'premiohex'; el.setAttribute('role', 'status'); el.innerHTML = `<b>+${polvo(n)}</b> de polvo de hextorium`;
       document.body.append(el); setTimeout(() => el.remove(), 6500);
     },
     // Datos del servidor de salas: lista de salas abiertas o la sala en la que se está.

@@ -1,4 +1,4 @@
-// Catálogo de la tienda y economía del polvo de hexarium. Lo usan el navegador y el servidor: acá no hay nada de dibujo.
+// Catálogo de la tienda y economía del polvo de hextorium. Lo usan el navegador y el servidor: acá no hay nada de dibujo.
 // Cada objeto se llama grupo:variante ("mar:lava", "bosque:cerezos", "civ:orcos"). Lo que no figura acá es de todos.
 
 import { CARITAS, CIVS, CIVS_RESERVADAS, SUELTOS, TERRENOS } from './consts.js';
@@ -66,8 +66,8 @@ for (const [grupo, por] of Object.entries(GRUPO)) for (const [rareza, lista] of 
 }
 
 // Cofres: 5 objetos distintos entre sí. El último es raro o mejor. Si pasan TOPE cofres sin un legendario, el siguiente lo trae seguro.
-// No se pagan con polvo: llega uno gratis por día y se juntan hasta guardados. Comprarlos con dinero todavía no está habilitado.
-export const COFRE = { guardados: 30, objetos: 5, tope: 15, chances: { comun: 72, raro: 18.5, epico: 8, legendario: 1.5 } };
+// No se pagan con polvo: al crear la cuenta se reciben alta, después llega uno gratis cada tantos días, y esos se juntan hasta guardados. Comprarlos con dinero todavía no está habilitado.
+export const COFRE = { alta: 3, cada: 7, guardados: 30, objetos: 5, tope: 15, chances: { comun: 72, raro: 18.5, epico: 8, legendario: 1.5 } };
 export const BIENVENIDA = 1500;
 // Lo que se gana jugando. Contra bots el resultado lo informa el navegador del jugador, por eso rinde menos y tiene un tope por día.
 export const PREMIOS = {

@@ -104,7 +104,7 @@ HACER.retrato = v => {
   return { g, r: 1.05, tilt: 0.1, vaiven: true, vivos: o.vivos };
 };
 HACER.puerto = v => { const m = maquetaPuerto(v, CIVS[v].color), g = new THREE.Group(); m.position.y = -0.12; g.add(m); return { g, r: 0.92, tilt: 0.5, vivos: [m.userData.animar] }; };
-// Un montón de polvo de hexarium: crece con la cantidad. Es en lo que se convierte un repetido.
+// Un montón de polvo de hextorium: crece con la cantidad. Es en lo que se convierte un repetido.
 HACER.polvo = v => {
   const n = Number(v) || 60, k = n < 100 ? 0.74 : n < 300 ? 0.84 : n < 1000 ? 0.94 : 1.06, g = new THREE.Group(), m = grupoDe(g), claro = mate(0xffd766, { metalness: 0.35, roughness: 0.4, emissive: 0x7a4a00, emissiveIntensity: 0.35 }), hondo = mate(0xd9962a, { metalness: 0.3, roughness: 0.55 });
   let s = 7; const az = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };

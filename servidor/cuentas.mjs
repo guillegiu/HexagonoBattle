@@ -146,31 +146,31 @@ const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || 
 const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: cambiaDia(), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u) });
+const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u) });
 
-// ---- Cofre gratis: uno por día, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
-const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), cambiaDia = () => (diaDe() + 1) * DIA + HUSO;
-// Por ahora no se consiguen cofres nuevos: ni comprados ni el gratis de cada día. Los que cada uno ya tiene, o le regala un administrador, sí se abren.
-// Para habilitarlos: COFRES=abiertos en las variables del servidor. Los días hasta CORTE se cuentan igual, porque se habían prometido.
-const CORTE = Date.UTC(2026, 11, 26) / DIA;
-const sinCofres = () => process.env.COFRES !== 'abiertos';
-// Los que tiene hoy, con los días que pasaron. El tope es solo para los diarios: los regalados pueden pasarlo y no se pierden.
+// ---- Cofres gratis: COFRE.alta la primera vez que se entra, y después uno cada COFRE.cada días, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
+const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), proximoCofre = id => (porId(id).diacofre + COFRE.cada) * DIA + HUSO;
+// Con COFRES=cerrados en las variables del servidor no llega ninguno nuevo. Los que cada uno ya tiene, o le regala un administrador, se abren igual.
+const sinCofres = () => process.env.COFRES === 'cerrados';
+// Hasta CORTE llegaba uno por día: a quien no volvió desde entonces se le cuentan esos días, porque se habían prometido.
+const CORTE = Number(process.env.COFRES_CORTE) || Date.UTC(2026, 11, 26) / DIA;
+// Los que tiene hoy, y desde qué día se cuenta el próximo. El tope es solo para los semanales: los demás pueden pasarlo y no se pierden.
 function cofresDe({ cofres, diacofre }, dia = diaDe()) {
-  const hasta = sinCofres() ? (diacofre ? Math.min(dia, CORTE) : 0) : dia;
-  return diacofre >= hasta ? cofres : Math.max(cofres, Math.min(COFRE.guardados, cofres + (diacofre ? hasta - diacofre : 1)));
+  if (!diacofre) return sinCofres() ? { hay: cofres, desde: 0 } : { hay: cofres + COFRE.alta, desde: dia };
+  const diarios = Math.max(0, Math.min(dia, CORTE) - diacofre), base = diacofre + diarios, semanas = sinCofres() ? 0 : Math.max(0, Math.floor((dia - base) / COFRE.cada));
+  return { hay: Math.max(cofres, Math.min(COFRE.guardados, cofres + diarios + semanas)), desde: sinCofres() ? Math.max(dia, diacofre) : base + semanas * COFRE.cada };
 }
 function sumarCofres(id) {
-  const u = porId(id), { cofres } = u, dia = diaDe();
-  if (u.diacofre >= dia) return cofres;
-  const hay = cofresDe(u, dia);
+  const u = porId(id), { hay, desde } = cofresDe(u);
+  if (desde === u.diacofre) return u.cofres;
   junto(() => {
-    q('UPDATE usuarios SET cofres = ?, diacofre = ? WHERE id = ?').run(hay, dia, id);
-    if (hay > cofres) { q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(id); social.avisar(id, 'cofre', { n: hay }); }
+    q('UPDATE usuarios SET cofres = ?, diacofre = ? WHERE id = ?').run(hay, desde, id);
+    if (hay > u.cofres) { q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(id); social.avisar(id, 'cofre', { n: hay }); }
   });
   return hay;
 }
 
-// ---- Polvo de hexarium y objetos. En la base el polvo se llama hexans, su primer nombre. Todo cambio de saldo pasa por mover, que deja su renglón en movimientos.
+// ---- Polvo de hextorium y objetos. En la base el polvo se llama hexans, su primer nombre. Todo cambio de saldo pasa por mover, que deja su renglón en movimientos.
 
 const ganadosDe = id => q('SELECT objeto FROM objetos WHERE usuario = ? ORDER BY cuando, objeto').all(id).map(o => o.objeto);
 // Un administrador usa todo el catálogo, para probar. No se guarda en la base: no cuenta como dueño en el mercado, y si deja de ser administrador le queda solo lo que ganó.
@@ -188,7 +188,7 @@ const apagados = () => new Set(q('SELECT objeto FROM apagados UNION SELECT objet
 const tieneObjeto = id => { const s = new Set(objetosDe(id)), no = apagados(); return x => s.has(x) && !no.has(x); };
 function mover(id, hexans, motivo, detalle = '') {
   const { hexans: hay } = q('SELECT hexans FROM usuarios WHERE id = ?').get(id), saldo = hay + hexans;
-  if (saldo < 0) falla(409, `Te faltan ${-saldo} de polvo de hexarium.`);
+  if (saldo < 0) falla(409, `Te faltan ${-saldo} de polvo de hextorium.`);
   q('UPDATE usuarios SET hexans = ? WHERE id = ?').run(saldo, id);
   q('INSERT INTO movimientos (usuario, hexans, saldo, motivo, detalle, cuando) VALUES (?, ?, ?, ?, ?, ?)').run(id, hexans, saldo, motivo, detalle, Date.now());
 }
@@ -344,7 +344,7 @@ async function mandarEnlace(correo, tipo, usuario, { ip, origen, esLocal }) {
 function porVia(via, quien, usuario = null) {
   const ya = q('SELECT usuario FROM vinculos WHERE via = ? AND sub = ?').get(via, quien.sub);
   if (usuario) {
-    if (ya && ya.usuario !== usuario) falla(409, 'Esa cuenta ya la usa otro jugador de Hexarium.');
+    if (ya && ya.usuario !== usuario) falla(409, 'Esa cuenta ya la usa otro jugador de Hextorium.');
     if (!ya) { if (q('SELECT 1 FROM vinculos WHERE usuario = ? AND via = ?').get(usuario, via)) falla(409, 'Ya tenés otra cuenta conectada. Quitala primero.'); unir(via, quien.sub, usuario); }
     return usuario;
   }
@@ -373,7 +373,7 @@ async function comprobar(via, d, con) {
   try { return await VIAS[via](d, con); } catch (e) { anotarFallo(k); if (e instanceof Falla) throw e; console.error(e.message); return falla(502, 'No pudimos hablar con ese servicio. Probá de nuevo en un rato.'); }
 }
 const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, u.creado, u.cofres, u.diacofre, (u.clave IS NOT NULL OR u.id IN (SELECT usuario FROM vinculos)) AS lista,
-  (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all()).map(({ diacofre, ...u }) => ({ ...u, cofres: cofresDe({ cofres: u.cofres, diacofre }) }));
+  (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all()).map(({ diacofre, ...u }) => ({ ...u, cofres: cofresDe({ cofres: u.cofres, diacofre }).hay }));
 
 const social = crearSocial({ q, junto, falla, frenado, anotar: anotarFallo, conRetrato, LISTA });
 // Para las salas: avisos, y quién es un jugador.
@@ -536,7 +536,7 @@ const PROPIOS = {
     const salen = junto(() => {
       sumarCofres(u.id);
       const { sinleg } = porId(u.id);
-      if (!q('UPDATE usuarios SET cofres = cofres - 1 WHERE id = ? AND cofres > 0').run(u.id).changes && (sinCofres() || u.rol !== 'admin')) falla(409, sinCofres() ? 'No te quedan cofres.' : 'No te quedan cofres. Mañana llega otro.');
+      if (!q('UPDATE usuarios SET cofres = cofres - 1 WHERE id = ? AND cofres > 0').run(u.id).changes && (sinCofres() || u.rol !== 'admin')) falla(409, sinCofres() ? 'No te quedan cofres.' : 'No te quedan cofres. Cada semana llega otro.');
       if (!porId(u.id).cofres) q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(u.id);
       const lista = sortearCofre(sinleg, () => crypto.randomInt(2 ** 32) / 2 ** 32, apagados()).map(o => {
         const nuevo = dar(u.id, o.id, 'cofre');

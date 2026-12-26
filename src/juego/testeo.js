@@ -26,14 +26,16 @@ const n1 = x => x.toLocaleString('es-AR', { maximumFractionDigits: 1 });
 // Azar repetible: el mismo mercado da siempre las mismas cuentas.
 const dado = semilla => () => { semilla = (semilla + 0x6D2B79F5) | 0; let t = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
-// Una persona que abre un cofre por día, suma polvo jugando y crea lo más barato que le falta. Devuelve los días hasta tener media colección y toda.
+// Una persona que abre los cofres gratis (los del alta y uno por semana), suma polvo jugando y crea lo más barato que le falta. Devuelve los días hasta tener media colección y toda.
 function jugador(m, porDia, azar) {
   const precios = [...m.objetos].sort((a, b) => a.precio - b.precio), mio = new Set(), total = precios.length;
   let dias = 0, racha = 0, polvo = 0, media = 0, i = 0;
-  while (mio.size < total && dias < 3000) {
+  while (mio.size < total && dias < 9000) {
     dias++; polvo += porDia;
-    const s = sortearCofre(racha, azar, undefined, m); racha = s.some(o => o.rareza === 'legendario') ? 0 : racha + 1;
-    for (const o of s) if (mio.has(o.id)) polvo += RAREZAS[o.rareza].repetido; else mio.add(o.id);
+    for (let k = dias === 1 ? COFRE.alta : dias % COFRE.cada === 1 ? 1 : 0; k > 0; k--) {
+      const s = sortearCofre(racha, azar, undefined, m); racha = s.some(o => o.rareza === 'legendario') ? 0 : racha + 1;
+      for (const o of s) if (mio.has(o.id)) polvo += RAREZAS[o.rareza].repetido; else mio.add(o.id);
+    }
     for (; i < total; i++) { const o = precios[i]; if (mio.has(o.id)) continue; if (polvo < o.precio) break; polvo -= o.precio; mio.add(o.id); }
     if (!media && mio.size >= total / 2) media = dias;
   }
@@ -71,7 +73,7 @@ export function analizar(cfg) {
     let racha = 0, con = 0; const C = 20000;
     for (let i = 0; i < C; i++) { const hay = sortearCofre(racha, azar, undefined, m).some(o => o.rareza === 'legendario'); racha = hay ? 0 : racha + 1; con += hay; }
     a.cadaLeg = C / con;
-    luz(nivel(a.cadaLeg, [4, 6, 11, 14]), 'Cada cuánto cae un legendario', `1 de cada ${n1(a.cadaLeg)} cofres`, a.cadaLeg > 11 ? 'Tarda demasiado: casi siempre llega por el asegurado.' : a.cadaLeg < 6 ? 'Cae muy seguido para ser legendario.' : `Más o menos uno por semana con el cofre diario. A los ${COFRE.tope} cofres sin uno, sale seguro.`);
+    luz(nivel(a.cadaLeg, [4, 6, 11, 14]), 'Cada cuánto cae un legendario', `1 de cada ${n1(a.cadaLeg)} cofres`, a.cadaLeg > 11 ? 'Tarda demasiado: casi siempre llega por el asegurado.' : a.cadaLeg < 6 ? 'Cae muy seguido para ser legendario.' : `Con un cofre por semana, uno cada ${Math.round(a.cadaLeg)} semanas. A los ${COFRE.tope} cofres sin uno, sale seguro.`);
     a.vuelta = suma(m.objetos.map(o => p[o.id] * RAREZAS[o.rareza].repetido));
     const caro = Math.min(...m.porRareza.legendario.map(o => o.precio)), junta = caro / a.vuelta;
     luz(nivel(junta, [5, 7, 25, 40]), 'Polvo de los repetidos', `${Math.round(a.vuelta).toLocaleString('es-AR')} por cofre`, `Con todo repetido, hacen falta ${n1(junta)} cofres para crear el legendario más barato (${caro.toLocaleString('es-AR')}).`);
@@ -80,7 +82,7 @@ export function analizar(cfg) {
     luz(nivel(clases[0][1], [0, 0, 33, 42]), 'Variedad en los cofres', `${CLASES[clases[0][0]]}: ${n1(clases[0][1])} %`, 'Es la categoría que más sale. Pasando el 33 %, los cofres se sienten todos iguales.');
     const tanda = polvo => { const l = Array.from({ length: 80 }, () => jugador(m, polvo, azar)); return { media: mediana(l.map(x => x.media)), dias: mediana(l.map(x => x.dias)) }; };
     a.solo = tanda(0); a.activo = tanda(POR_PARTIDA * 2);
-    luz(nivel(a.activo.dias, [60, 90, 365, 540]), 'Cuánto dura la colección', `${a.activo.dias} días`, `Con el cofre diario y 2 partidas con amigos por día. La mitad se junta en ${a.activo.media} días. Solo con el cofre: ${a.solo.media} días la mitad y ${a.solo.dias} toda.`);
+    luz(nivel(a.activo.dias, [120, 180, 730, 1095]), 'Cuánto dura la colección', `${a.activo.dias} días`, `Con el cofre semanal y 2 partidas con amigos por día. La mitad se junta en ${a.activo.media} días. Solo con el cofre: ${a.solo.media} días la mitad y ${a.solo.dias} toda.`);
   }
   guardado.set(clave, a);
   return a;

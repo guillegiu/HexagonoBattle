@@ -12,7 +12,7 @@ import { OBJETOS, RAREZAS, COFRE, BIENVENIDA, PREMIOS } from '../src/juego/catal
 const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-prueba-')), PUERTO = 5391;
 const esp = ms => new Promise(r => setTimeout(r, ms));
 let registro = '', mal = 0;
-const srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, COFRES: 'abiertos', GRACIA_ESPERA_MS: 900, GRACIA_MANDO_MS: 900, GRACIA_VACIA_MS: 2500 } });
+const srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, COFRES_CORTE: '1', GRACIA_ESPERA_MS: 900, GRACIA_MANDO_MS: 900, GRACIA_VACIA_MS: 2500 } });
 srv.stdout.on('data', d => { registro += d; }); srv.stderr.on('data', d => { registro += d; });
 const ok = (nombre, si, x = '') => { if (!si) mal++; console.log(si ? 'bien' : 'MAL ', nombre, si ? '' : JSON.stringify(x).slice(0, 400)); };
 const api = async (que, d = {}, t = null, cab = {}) => { const r = await fetch(`http://127.0.0.1:${PUERTO}/api/${que}`, { method: 'POST', body: JSON.stringify(d), headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}), ...cab } }); return { s: r.status, ...await r.json() }; };
@@ -41,15 +41,19 @@ try {
   const [x, y] = await Promise.all([api('comprar', { objeto: 'ficha:roma' }, ana), api('comprar', { objeto: 'ficha:roma' }, ana)]);
   ok('doble clic compra una vez', [x.s, y.s].sort().join() === '200,409', [x, y]);
   r = await api('yo', {}, ana); ok('cobra una vez', r.yo.hexans === BIENVENIDA - OBJETOS['ficha:roma'].precio, r);
-  // El cofre de cada día
+  // Los cofres del alta y el de cada semana
   const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite'), dbs = new DatabaseSync(path.join(dir, 'cuentas.db')); dbs.exec('PRAGMA busy_timeout = 3000');
   const atras = (n, u) => dbs.prepare('UPDATE usuarios SET diacofre = diacofre - ? WHERE usuario = ?').run(n, u), deCofre = async t => (await api('avisos', {}, t)).lista.filter(a => a.tipo === 'cofre');
-  r = await api('yo', {}, ana); ok('un cofre gratis el primer día', r.yo.cofres === 1 && r.yo.proximo > Date.now() && r.yo.proximo - Date.now() <= 86400000, r.yo);
-  ok('con su aviso', (await deCofre(ana)).map(a => a.n).join() === '1');
+  r = await api('yo', {}, ana); ok('tres cofres gratis al crear la cuenta', r.yo.cofres === COFRE.alta && COFRE.alta === 3 && r.yo.proximo - Date.now() > 6 * 86400000 && r.yo.proximo - Date.now() <= 7 * 86400000, r.yo);
+  ok('y no se repiten al volver a entrar', (await api('yo', {}, ana)).yo.cofres === COFRE.alta);
+  ok('con su aviso', (await deCofre(ana)).map(a => a.n).join() === '3');
+  dbs.prepare("UPDATE usuarios SET cofres = 1 WHERE usuario = 'ana'").run();
   antes = r.yo.hexans; const dos = await Promise.all([api('cofre', {}, ana), api('cofre', {}, ana)]);
   ok('se abre una sola vez y no cuesta polvo', dos.map(x => x.s).sort().join() === '200,409' && dos.some(x => x.s === 200 && x.yo.cofres === 0 && x.yo.hexans === antes && x.salen.length === COFRE.objetos), dos.map(x => x.error));
   ok('abierto, el aviso se va', !(await deCofre(ana)).length);
-  atras(3, 'ana'); r = await api('avisos', {}, ana); ok('se juntan los de los días sin entrar, en un solo aviso', (await api('yo', {}, ana)).yo.cofres === 3 && (await deCofre(ana)).map(a => a.n).join() === '3', r.lista);
+  atras(6, 'ana'); ok('a los seis días todavía no llega otro', (await api('yo', {}, ana)).yo.cofres === 0);
+  atras(1, 'ana'); r = await api('yo', {}, ana); ok('a los siete sí', r.yo.cofres === 1 && r.yo.proximo > Date.now(), r.yo);
+  atras(17, 'ana'); r = await api('avisos', {}, ana); ok('se juntan los de las semanas sin entrar, en un solo aviso', (await api('yo', {}, ana)).yo.cofres === 3 && (await deCofre(ana)).map(a => a.n).join() === '3', r.lista);
   atras(500, 'ana'); r = await api('yo', {}, ana); ok('hasta el máximo', r.yo.cofres === COFRE.guardados, r.yo.cofres);
   // Lo que le tocó por azar se va: lo que sigue cuenta con que solo tenga la ficha que compró.
   for (const t of ['objetos', 'repetidos']) dbs.prepare(`DELETE FROM ${t} WHERE usuario = (SELECT id FROM usuarios WHERE usuario = 'ana') AND ${t === 'objetos' ? "objeto <> 'ficha:roma'" : '1'}`).run();
