@@ -245,14 +245,14 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'sala') return `${de} te invitó a su sala, <b>${esc(a.sala)}</b>.`;
     if (a.tipo === 'abandono') return `Te desconectaste de una partida${a.sala ? ` en <b>${esc(a.sala)}</b>` : ''} y terminó sin vos. ${a.polvo ? `Perdiste ${polvo(a.polvo)}.` : 'No ganaste polvo por ella.'}`;
     if (a.tipo === 'cofre') return a.n > 1 ? `Tenés <b>${a.n} cofres gratis</b> para abrir.` : 'Llegó tu <b>cofre gratis</b> de hoy.';
-    if (a.tipo === 'regalo') return `Te regalaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.${cuenta.yo.sincofres ? ' Quedan guardados hasta que se puedan abrir.' : ''}`;
+    if (a.tipo === 'regalo') return `Te regalaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
     if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
     return '';
   }
   function botonesAviso(a, dice = true) {
     if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
     if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
-    if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres && !cuenta.yo.sincofres ? bt('cofre', 'Abrir', 'borde', nada()) : '';
+    if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres ? bt('cofre', 'Abrir', 'borde', nada()) : '';
     if (a.tipo === 'retiro' && dice) return bt('leer', 'Por qué');
     return a.tipo === 'amigo' && dice ? bt(`ver:${a.de.usuario}`, 'Ver perfil') : '';
   }

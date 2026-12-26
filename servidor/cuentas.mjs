@@ -150,17 +150,22 @@ const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: 
 
 // ---- Cofre gratis: uno por día, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
 const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), cambiaDia = () => (diaDe() + 1) * DIA + HUSO;
-// Por ahora nadie abre cofres, tampoco los administradores. Se siguen juntando, sin avisar. Para habilitarlos: COFRES=abiertos en las variables del servidor.
+// Por ahora no se consiguen cofres nuevos: ni comprados ni el gratis de cada día. Los que cada uno ya tiene, o le regala un administrador, sí se abren.
+// Para habilitarlos: COFRES=abiertos en las variables del servidor. Los días hasta CORTE se cuentan igual, porque se habían prometido.
+const CORTE = Date.UTC(2026, 11, 26) / DIA;
 const sinCofres = () => process.env.COFRES !== 'abiertos';
 // Los que tiene hoy, con los días que pasaron. El tope es solo para los diarios: los regalados pueden pasarlo y no se pierden.
-const cofresDe = ({ cofres, diacofre }, dia = diaDe()) => (diacofre >= dia ? cofres : Math.max(cofres, Math.min(COFRE.guardados, cofres + (diacofre ? dia - diacofre : 1))));
+function cofresDe({ cofres, diacofre }, dia = diaDe()) {
+  const hasta = sinCofres() ? (diacofre ? Math.min(dia, CORTE) : 0) : dia;
+  return diacofre >= hasta ? cofres : Math.max(cofres, Math.min(COFRE.guardados, cofres + (diacofre ? hasta - diacofre : 1)));
+}
 function sumarCofres(id) {
   const u = porId(id), { cofres } = u, dia = diaDe();
   if (u.diacofre >= dia) return cofres;
   const hay = cofresDe(u, dia);
   junto(() => {
     q('UPDATE usuarios SET cofres = ?, diacofre = ? WHERE id = ?').run(hay, dia, id);
-    if (hay > cofres && !sinCofres()) { q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(id); social.avisar(id, 'cofre', { n: hay }); }
+    if (hay > cofres) { q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(id); social.avisar(id, 'cofre', { n: hay }); }
   });
   return hay;
 }
@@ -526,13 +531,12 @@ const PROPIOS = {
     junto(() => { for (const o of l) q('UPDATE objetos SET visto = 1 WHERE usuario = ? AND objeto = ?').run(u.id, o); });
     return {};
   },
-  // Gasta uno de los guardados. Un administrador puede seguir abriendo, para probar.
+  // Gasta uno de los guardados. Con los cofres habilitados, un administrador puede seguir abriendo, para probar.
   cofre(d, { u }) {
-    if (sinCofres()) falla(409, 'Por ahora los cofres no se pueden abrir. Los que juntes quedan guardados.');
     const salen = junto(() => {
       sumarCofres(u.id);
       const { sinleg } = porId(u.id);
-      if (!q('UPDATE usuarios SET cofres = cofres - 1 WHERE id = ? AND cofres > 0').run(u.id).changes && u.rol !== 'admin') falla(409, 'No te quedan cofres. Mañana llega otro.');
+      if (!q('UPDATE usuarios SET cofres = cofres - 1 WHERE id = ? AND cofres > 0').run(u.id).changes && (sinCofres() || u.rol !== 'admin')) falla(409, sinCofres() ? 'No te quedan cofres.' : 'No te quedan cofres. Mañana llega otro.');
       if (!porId(u.id).cofres) q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(u.id);
       const lista = sortearCofre(sinleg, () => crypto.randomInt(2 ** 32) / 2 ** 32, apagados()).map(o => {
         const nuevo = dar(u.id, o.id, 'cofre');
@@ -610,7 +614,7 @@ const DE_ADMIN = {
     const u = q('SELECT id, usuario FROM usuarios WHERE id = ? AND activo = 1').get(entero(d.id, 1, 1e9)) || falla(404, 'Ese usuario no está activo.');
     return { alta: nuevaAlta(u.id), usuario: u.usuario, usuarios: listaUsuarios() };
   },
-  // Le suma cofres a una cuenta y le avisa. Quedan guardados aunque por ahora no se puedan abrir.
+  // Le suma cofres a una cuenta y le avisa. Los puede abrir aunque por ahora no se consigan nuevos.
   regalarcofres(d) {
     const n = d.n, u = q('SELECT id, usuario FROM usuarios WHERE id = ? AND activo = 1').get(entero(d.id, 1, 1e9)) || falla(404, 'Ese usuario no está activo.');
     if (!Number.isInteger(n) || n < 1 || n > MAX_REGALO) falla(400, `Se pueden regalar de 1 a ${MAX_REGALO} cofres por vez.`);
@@ -661,7 +665,7 @@ export function atenderCuentas(req, res, { publico = false } = {}) {
     const token = (/^Bearer (.+)$/.exec(req.headers.authorization || '') || [])[1], u = cuentaDe(token);
     if (!u) falla(401, 'La sesión venció. Entrá de nuevo.');
     social.marcar(u.id);
-    if (que === 'avisos') { sumarCofres(u.id); if (sinCofres()) q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(u.id); }
+    if (que === 'avisos') sumarCofres(u.id);
     if (tiene(DE_ADMIN, que)) { if (u.rol !== 'admin') falla(403, 'Solo para administradores.'); return DE_ADMIN[que](d, { u }); }
     return PROPIOS[que](d, { u, token, ...con });
   })().then(r => responder(200, r), e => {

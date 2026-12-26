@@ -98,22 +98,21 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
   const grilla = lista => `<div class="objetos">${lista.map(carta).join('')}</div>`;
   const orden = (a, b) => VALE[a.rareza] - VALE[b.rareza] || b.precio - a.precio;
 
-  const quedan = () => yo().cofres || 0; // los guardados, aunque ahora no se puedan abrir
+  const quedan = () => yo().cofres || 0, cerrado = () => !!yo().sincofres; // cerrado: por ahora no se consiguen cofres nuevos, pero los guardados se abren
   const enCuanto = () => { const m = Math.max(1, Math.round(((yo().proximo || 0) - Date.now()) / 60000)); return m > 90 ? `${Math.round(m / 60)} horas` : m === 1 ? '1 minuto' : `${m} minutos`; };
   // El mismo cofre para todos: no depende del imperio ni del color de cada uno.
   const REINO = ['reino', '#27406b'];
-  // Acá se abren los cofres: llega uno gratis por día. Comprarlos todavía no está habilitado. Lo demás se crea con polvo, desde la colección.
+  // Acá se abren los cofres que cada uno tiene. Comprarlos todavía no está habilitado, y el gratis de cada día depende del servidor. Lo demás se crea con polvo, desde la colección.
   function htmlTienda() {
     sinMuestras(yo().apagados || []);
     const n = quedan(), resta = Math.max(1, COFRE.tope + 1 - yo().sinleg), id = `cofre:${REINO.join('|')}`;
     return `<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" tabindex="0" role="img" aria-label="El cofre del reino, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', ...REINO)}</div>
         <div class="cofredice"><h3>Cofre del reino</h3><p>Trae ${COFRE.objetos} objetos al azar, todos distintos: imperios, mapas, hexágonos, dados, retratos y más. El último es siempre raro o mejor.</p>
         <ul class="suerte">${Object.entries(RAREZAS).map(([k, r]) => `<li class="${k}"><b class="sellorareza ${k}">${r.nombre}</b><span>${COFRE.chances[k].toLocaleString('es-AR')} %</span></li>`).join('')}</ul>
-        ${yo().sincofres ? `<p class="tengocofres"><b>Los cofres están cerrados por ahora.</b> Tenés ${n === 1 ? '1 guardado' : `${n} guardados`}, y se sigue sumando uno por día hasta ${COFRE.guardados}. Vas a poder abrirlos más adelante.</p>
-        <p class="acciones"><button class="avanzar" disabled>Abrir un cofre</button>${bt('hoja:chances', 'Cómo funciona')}</p>` : `<p class="tengocofres"><b>${n ? `Tenés ${n === 1 ? '1 cofre' : `${n} cofres`} para abrir` : 'Ya abriste todos tus cofres'}</b> ${n >= COFRE.guardados ? `Es el máximo que se puede guardar: abrí alguno para seguir sumando.` : `El próximo cofre gratis llega en ${enCuanto()}.`}</p>
-        <p class="acciones">${bt('cofre', ocupado() ? 'Abriendo' : n || !admin() ? 'Abrir un cofre' : 'Abrir uno de prueba', 'avanzar', ocupado() || (!n && !admin()) ? 'disabled' : '')}${bt('hoja:chances', 'Cómo funciona')}</p>
-        <p class="tenue">Cada día llega uno gratis y se juntan hasta ${COFRE.guardados}. ${resta === 1 ? 'El próximo trae un legendario seguro.' : `Legendario asegurado, como mucho, en ${resta} cofres.`}</p>
-        <p class="compra"><button class="borde" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>`}</div></section>
+        <p class="tengocofres"><b>${n ? `Tenés ${n === 1 ? '1 cofre' : `${n} cofres`} para abrir` : cerrado() ? 'No tenés cofres para abrir' : 'Ya abriste todos tus cofres'}</b> ${cerrado() ? 'Por ahora no se consiguen cofres nuevos.' : n >= COFRE.guardados ? `Es el máximo que se puede guardar: abrí alguno para seguir sumando.` : `El próximo cofre gratis llega en ${enCuanto()}.`}</p>
+        <p class="acciones">${bt('cofre', ocupado() ? 'Abriendo' : n || !admin() || cerrado() ? 'Abrir un cofre' : 'Abrir uno de prueba', 'avanzar', ocupado() || (!n && (!admin() || cerrado())) ? 'disabled' : '')}${bt('hoja:chances', 'Cómo funciona')}</p>
+        <p class="tenue">${cerrado() ? '' : `Cada día llega uno gratis y se juntan hasta ${COFRE.guardados}. `}${resta === 1 ? 'El próximo trae un legendario seguro.' : `Legendario asegurado, como mucho, en ${resta} cofres.`}</p>
+        <p class="compra"><button class="borde" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p></div></section>
       <section class="ganar"><h3>Cómo se consigue el polvo de hexarium</h3><ul class="renglones">
         <li><span>Ganar con amigos</span><b>${polvo(PREMIOS.sala.ganar)}</b></li><li><span>Terminar con amigos</span><b>${polvo(PREMIOS.sala.terminar)}</b></li>
         <li><span>Ganar contra bots</span><b>${polvo(PREMIOS.bots.ganar)}</b></li><li><span>Terminar contra bots</span><b>${polvo(PREMIOS.bots.terminar)}</b></li></ul>
@@ -215,7 +214,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
     // Muestra lo que salió. Devuelve true si se pide abrir otro.
     revelar: (salen, suena, convertir) => abrirPremios({
       civ: REINO[0], color: REINO[1], suena, convertir, saldo: () => yo().hexans,
-      otra: () => (quedan() ? `Abrir otro, ${quedan() === 1 ? 'te queda 1' : `te quedan ${quedan()}`}` : admin() ? 'Abrir otro de prueba' : ''),
+      otra: () => (quedan() ? `Abrir otro, ${quedan() === 1 ? 'te queda 1' : `te quedan ${quedan()}`}` : admin() && !cerrado() ? 'Abrir otro de prueba' : ''),
       premios: salen.map(s => ({ ...describir(s.id), ...s })).sort((a, b) => VALE[b.rareza] - VALE[a.rareza])
         .map(d => ({ id: d.id, rareza: d.rareza, clase: RAREZAS[d.rareza].nombre, nombre: d.nombre, tipo: d.tipo, nuevo: d.nuevo, polvo: RAREZAS[d.rareza].repetido, retrato: fotoObjeto(d.id) })),
     }),

@@ -38,13 +38,20 @@ try {
   const crear = async (usuario, x = {}) => (await api('alta', { alta: (await api('invitar', { usuario }, A)).alta, clave, nombre: usuario[0].toUpperCase() + usuario.slice(1), ...x })).token;
   const [ana, beto, caro, dani] = [await crear('ana'), await crear('beto'), await crear('caro', { acepto: true }), await crear('dani')];
   let r;
-  for (const [quien, t] of [['un jugador', ana], ['un administrador', A]]) { const y = (await api('yo', {}, t)).yo; r = await api('cofre', {}, t); const l = (await api('avisos', {}, t)).lista; ok(`cofres cerrados: ${quien} no los abre, y los conserva`, r.s === 409 && y.sincofres && y.cofres === 1 && (await api('yo', {}, t)).yo.cofres === 1 && !l.some(a => a.tipo === 'cofre'), [r, y.cofres]); }
+  for (const [quien, t] of [['un jugador', ana], ['un administrador', A]]) { const y = (await api('yo', {}, t)).yo; r = await api('cofre', {}, t); const l = (await api('avisos', {}, t)).lista; ok(`sin cofres nuevos: ${quien} no recibe el diario ni abre sin tener`, r.s === 409 && y.sincofres && y.cofres === 0 && (await api('yo', {}, t)).yo.cofres === 0 && !l.some(a => a.tipo === 'cofre'), [r, y.cofres]); }
   // Cofres de regalo, solo desde un administrador
   { const lista = (await api('usuarios', {}, A)).usuarios, id = lista.find(x => x.usuario === 'dani').id, antes = (await api('yo', {}, dani)).yo.cofres;
     r = await api('regalarcofres', { id, n: 5 }, ana); ok('un jugador no regala cofres', r.s === 403, r);
     for (const n of [0, -3, 1.5, '4', 101, null]) { r = await api('regalarcofres', { id, n }, A); ok(`no se regalan ${JSON.stringify(n)}`, r.s === 400, r); }
     r = await api('regalarcofres', { id: 9999, n: 1 }, A); ok('ni a quien no existe', r.s === 404, r);
     r = await api('regalarcofres', { id, n: 40 }, A); ok('le suma los cofres y lo dice la lista', r.s === 200 && r.usuarios.find(x => x.id === id).cofres === antes + 40 && !JSON.stringify(r).includes('diacofre'), r);
+    { const eva = await crear('eva'), idEva = (await api('usuarios', {}, A)).usuarios.find(x => x.usuario === 'eva').id;
+      await api('regalarcofres', { id: idEva, n: 2 }, A);
+      r = await api('cofre', {}, eva); ok('los que tiene los abre', r.s === 200 && r.salen.length === COFRE.objetos && r.yo.cofres === 1, r);
+      await api('cofre', {}, eva); r = await api('cofre', {}, eva); ok('y sin ninguno ya no', r.s === 409, r);
+      const corte = Date.UTC(2026, 11, 26) / 86400000, desde = n => base(b => b.prepare('UPDATE usuarios SET cofres = 0, diacofre = ? WHERE id = ?').run(n, idEva));
+      desde(corte - 2); ok('los días anteriores al corte se cuentan', (await api('yo', {}, eva)).yo.cofres === 2 && (await api('yo', {}, eva)).yo.cofres === 2);
+      desde(corte); ok('los siguientes no', (await api('yo', {}, eva)).yo.cofres === 0); }
     base(b => b.prepare('UPDATE usuarios SET diacofre = diacofre - 3 WHERE id = ?').run(id));
     r = await api('yo', {}, dani); ok('al pasar los días no se pierden por el tope', r.yo.cofres === antes + 40, r.yo.cofres);
     r = await api('avisos', {}, dani); ok('y le llega el aviso', r.lista.some(a => a.tipo === 'regalo' && a.n === 40), r.lista); }

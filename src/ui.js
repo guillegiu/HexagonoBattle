@@ -1702,7 +1702,7 @@ export function crearUI(h) {
     const ir = (k, n, a = 'cuenta', v = k, t = '', n2 = 0, que = '') => `<button data-a="${a}" data-v="${v}" ${t ? `title="${t}"` : ''}>${dibujo(k === 'amigos' ? 'gente' : k)}<span>${n}</span>${n2 ? `<em title="${que}">${n2}</em>` : ''}</button>`;
     return `<div class="portada tapa casa" data-pag="casa"><header>${vestibulo.boton()}</header>
       <section class="titular"><h1>Hexarium</h1><p>Fundá pueblos, abrí caminos y quedate con la isla.</p>${vestibulo.tirita()}
-        <nav class="jugar" aria-label="Jugar y tienda"><button class="avanzar" data-a="menu" data-v="jugar">Jugar</button><button class="avanzar segundo" data-a="cuenta" data-v="tienda">${dibujo('tienda')}<span>Tienda</span>${miCuenta.yo && !miCuenta.yo.sincofres && miCuenta.yo.cofres ? `<em title="Cofres para abrir">${miCuenta.yo.cofres}</em>` : ''}</button></nav>
+        <nav class="jugar" aria-label="Jugar y tienda"><button class="avanzar" data-a="menu" data-v="jugar">Jugar</button><button class="avanzar segundo" data-a="cuenta" data-v="tienda">${dibujo('tienda')}<span>Tienda</span>${miCuenta.yo && miCuenta.yo.cofres ? `<em title="Cofres para abrir">${miCuenta.yo.cofres}</em>` : ''}</button></nav>
         <nav class="rincones" aria-label="Tu cuenta y ayuda">${ir('perfil', 'Perfil')}${ir('historial', 'Historial')}${ir('coleccion', 'Colección', 'cuenta', 'coleccion', '', vestibulo.nuevos, 'Objetos nuevos')}${ir('amigos', 'Amigos')}${ir('tutorial', 'Tutorial', 'guia', 'si', 'Un minuto en un mapa de práctica')}${puedeAssets() ? ir('assets', 'Assets', 'assets', 'si', 'Muestrario de piezas, terrenos, puertos y cartas') : ''}</nav></section></div>`;
   }
   function htmlMenu() {
