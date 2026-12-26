@@ -89,6 +89,12 @@ try {
   ok('nadie vuelve: no se cobra a los que cortó el reinicio', await saldo(ana) === sa && await saldo(beto) === sb && await curso(ana) === null, [sa, await saldo(ana)]);
   ok('sí a quien se había ido antes', await saldo(caro) === sc - PREMIOS.sala.abandono, [sc, await saldo(caro)]);
 
+  // Una sala que el anfitrión todavía prepara: vuelve igual, sin mostrarse.
+  const pz = await ws(ana); pz.en({ t: 'crear', nombre: 'Preparando', prepara: true }); await esp(60); const lp = llaveDe(pz); await reiniciar();
+  h = await vuelve(ana, lp); const mira = await ws(beto); mira.en({ t: 'listar' }); await esp(80);
+  ok('la que se prepara sigue sin mostrarse', h.ult('sala')?.sala.prepara === true && !mira.ult('salas').salas.length, [h.ult('sala'), mira.ult('salas')]);
+  h.en({ t: 'publicar' }); await esp(80); ok('y al crearla aparece', mira.ult('salas').salas.length === 1, mira.ult('salas')); h.en({ t: 'salir' }); await esp(60); h.close(); mira.close();
+
   // Una sala que no empezó.
   l = await partida([ana, beto]); ll = l.map(llaveDe); await reiniciar();
   [h, b] = [await vuelve(ana, ll[0]), await vuelve(beto, ll[1])];

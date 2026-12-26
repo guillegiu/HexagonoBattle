@@ -51,7 +51,7 @@ function avisarLista() {
 }
 function mandarLista() {
   listaPendiente = false;
-  const abiertas = [...salas.values()].filter(s => !s.privada), lista = abiertas.map(resumen), donde = direcciones();
+  const abiertas = [...salas.values()].filter(s => !s.privada && !s.prepara), lista = abiertas.map(resumen), donde = direcciones();
   for (const ws of conectados) {
     if (ws.sala) continue;
     const suyos = ws.cuenta && lista.length ? new Set(amigosDe(ws.cuenta.id)) : null;
@@ -85,7 +85,7 @@ function avisarSala(s) {
   s.sucia = true;
   if (!s.enJuego) avisarLista();
   const sala = {
-    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, aspecto: aspectoDe(s), privada: s.privada, aprobar: s.aprobar,
+    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, aspecto: aspectoDe(s), privada: s.privada, aprobar: s.aprobar, prepara: !!s.prepara,
     propuesta: s.propuesta ? { id: s.propuesta.id, op: s.propuesta.op, impone: s.propuesta.impone, aspecto: s.propuesta.impone ? s.propuesta.skins : null, aceptan: [...s.propuesta.aceptan] } : null,
     jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color, retrato: (m.skins && m.skins.retrato) || null, usuario: m.cuenta ? m.cuenta.usuario : null, ausente: !!m.ausente })),
   };
@@ -239,7 +239,7 @@ function vencerEsperas() {
 
 // ---- Reinicios del servidor (por ejemplo, al publicar). Las salas se guardan a cada segundo si cambiaron, sin esperar un aviso
 // de apagado, que puede no llegar. Al arrancar se recuperan con todos desconectados; cada navegador vuelve solo con su llave.
-const DE_SALA = ['codigo', 'nombre', 'anfitrion', 'bots', 'enJuego', 'op', 'impone', 'privada', 'aprobar', 'asientos', 'clave', 'mesa', 'ultimo'];
+const DE_SALA = ['codigo', 'nombre', 'anfitrion', 'bots', 'enJuego', 'op', 'impone', 'privada', 'aprobar', 'prepara', 'asientos', 'clave', 'mesa', 'ultimo'];
 const DE_MIEMBRO = ['asiento', 'jugador', 'civ', 'color', 'skins', 'llave', 'cuenta', 'ausente', 'quiso'];
 const tomar = (o, claves) => Object.fromEntries(claves.map(k => [k, o[k]]));
 function olvidar(s) { try { olvidarSala(s.codigo); } catch (err) { console.error('Sala sin borrar:', err.message); } }
@@ -311,7 +311,9 @@ function recibir(ws, m) {
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
       ws.jugador = nombreDe(ws) || 'Anfitrión';
       vestir(ws, m);
-      const sala = { piden: [], invitados: new Set(), negados: new Set(), cayeron: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true };
+      const sala = { piden: [], invitados: new Set(), negados: new Set(), cayeron: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true,
+        // Mientras el anfitrión la prepara no está en la lista ni entra nadie.
+        prepara: m.prepara === true };
       ws.color = colorLibre(sala, ws, m.color);
       salas.set(codigo, sala);
       ws.sala = sala;
@@ -325,6 +327,7 @@ function recibir(ws, m) {
       const sala = salas.get(String(m.codigo));
       if (!sala) return enviar(ws, { t: 'error', texto: 'Esa sala ya no existe.' });
       if (sala.enJuego) return enviar(ws, { t: 'error', texto: 'Esa partida ya empezó.' });
+      if (sala.prepara) return enviar(ws, { t: 'error', texto: 'El anfitrión todavía está preparando esa sala.' });
       if (sala.miembros.length >= MAX) return enviar(ws, { t: 'error', texto: 'La sala está llena.' });
       if (sala.negados.has(ws.cuenta.id)) return enviar(ws, { t: 'error', texto: 'El anfitrión prefirió no sumarte a esta sala.' });
       // Sin invitación del anfitrión hay que esperar a que él diga que sí.
@@ -391,7 +394,7 @@ function recibir(ws, m) {
     }
     // Invita a alguien por su usuario: le llega un aviso y entra sin esperar.
     case 'invitar': {
-      if (!soyAnfitrion || s.enJuego || !ws.cuenta) return;
+      if (!soyAnfitrion || s.enJuego || s.prepara || !ws.cuenta) return;
       const u = jugadorPor(m.usuario);
       if (!u || u.id === ws.cuenta.id || s.miembros.some(x => x.cuenta && x.cuenta.id === u.id)) return;
       if (s.invitados.has(u.id)) return;
@@ -402,6 +405,12 @@ function recibir(ws, m) {
       avisarSala(s);
       break;
     }
+    // Terminó de prepararla: desde acá la ven los demás.
+    case 'publicar':
+      if (!soyAnfitrion || !s.prepara) return;
+      s.prepara = false;
+      avisarSala(s);
+      break;
     case 'nombre':
       if (!soyAnfitrion || s.enJuego) return;
       s.nombre = texto(m.nombre, 24) || s.nombre;

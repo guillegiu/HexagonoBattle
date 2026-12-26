@@ -84,6 +84,12 @@ try {
   h.en({ t: 'civ', civ: 'roma' }); h.en({ t: 'color', color: 'verde' }); await esp(80); li = enLista(b); ok('la lista sigue los cambios de imperio y de color', li.gente[0].civ === 'roma' && li.gente[0].color === 'verde', li);
   h.en({ t: 'nombre', nombre: '<b>Mesa</b> nueva' }); await esp(60); ok('el anfitrión le cambia el nombre', enLista(b).nombre === 'bMesa/b nueva' && sala(h).nombre === enLista(b).nombre, enLista(b));
   h.en({ t: 'nombre', nombre: '  ' }); await esp(60); ok('nunca queda sin nombre', !!sala(h).nombre, sala(h).nombre); h.en({ t: 'nombre', nombre: 'De Ana' }); h.en({ t: 'civ', civ: 'maya' }); h.en({ t: 'color', color: 'rojo' }); await esp(60);
+  // En preparación: no se ve ni se entra hasta que el anfitrión la crea.
+  const pz = await ws(caro); pz.en({ t: 'crear', nombre: 'Preparando', prepara: true, aprobar: false }); await esp(80); const cp = sala(pz).codigo, estaP = () => b.ult('salas').salas.some(x => x.codigo === cp);
+  ok('en preparación no está en la lista', sala(pz).prepara === true && !estaP(), b.ult('salas'));
+  b.en({ t: 'unirse', codigo: cp }); await esp(50); ok('ni se entra con el código', /preparando/.test(b.ult('error')?.texto) && sala(pz).jugadores.length === 1, b.ult('error'));
+  pz.en({ t: 'opciones', op: { meta: 12 } }); await esp(50); pz.en({ t: 'publicar' }); await esp(80);
+  ok('al crearla aparece, con lo que eligió', !sala(pz).prepara && estaP() && b.ult('salas').salas.find(x => x.codigo === cp).meta === 12, b.ult('salas')); pz.en({ t: 'salir' }); await esp(50);
   h.en({ t: 'iniciar' }); await esp(50); ok('una persona sola no puede empezar', !h.ult('iniciar') && /otra persona/.test(h.ult('error')?.texto), h.m);
   b.en({ t: 'unirse', codigo, civ: 'maya', color: 'rojo' }); await esp(80);
   ok('entrar espera el permiso', b.ult('pidiendo')?.nombre === 'De Ana' && !b.ult('sala') && sala(h).jugadores.length === 1, b.m);

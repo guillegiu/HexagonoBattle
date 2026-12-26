@@ -656,6 +656,8 @@ export function crearUI(h) {
     else if (a === 'salirsala') { ventanaSala = null; h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
     else if (a === 'civsala') { civElegida = v; sonido.muestra(v); h.salas('civ', { civ: v }); }
     else if (a === 'quitarde') { sonido.clic(); ventanaSala = null; h.salas('quitar', { asiento: Number(v) }); pintarCapa(); }
+    // Las condiciones ya están elegidas: la sala pasa a estar abierta.
+    else if (a === 'publicarsala') { sonido.clic(); avisoReglas = ''; h.salas('publicar', {}); }
     // Con alguien más se juega en la sala; solo, la misma mesa se juega contra bots en este navegador.
     else if (a === 'iniciarsala' && conAlguien()) h.salas('iniciar', {});
     else if (a === 'iniciarsala') {
