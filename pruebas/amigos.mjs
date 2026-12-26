@@ -90,6 +90,11 @@ try {
   b.en({ t: 'unirse', codigo: cp }); await esp(50); ok('ni se entra con el código', /preparando/.test(b.ult('error')?.texto) && sala(pz).jugadores.length === 1, b.ult('error'));
   pz.en({ t: 'opciones', op: { meta: 12 } }); await esp(50); pz.en({ t: 'publicar' }); await esp(80);
   ok('al crearla aparece, con lo que eligió', !sala(pz).prepara && estaP() && b.ult('salas').salas.find(x => x.codigo === cp).meta === 12, b.ult('salas')); pz.en({ t: 'salir' }); await esp(50);
+  // El color preferido: si está libre es ese; si no, otro libre al azar.
+  const pc = await ws(caro), pd = await ws(dani), tocaron = new Set(); pc.en({ t: 'crear', nombre: 'Colores', aprobar: false, civ: 'roma', color: 'azul' }); await esp(60); const cc = sala(pc).codigo, suColor = () => sala(pc).jugadores.at(-1).color;
+  pd.en({ t: 'unirse', codigo: cc, civ: 'roma', color: 'verde' }); await esp(40); ok('entra con su color preferido', suColor() === 'verde', sala(pc)); pd.en({ t: 'salir' }); await esp(30);
+  for (let i = 0; i < 14; i++) { pd.en({ t: 'unirse', codigo: cc, civ: 'roma', color: 'azul' }); await esp(25); tocaron.add(suColor()); pd.en({ t: 'salir' }); await esp(25); }
+  ok('si está ocupado le toca otro al azar', !tocaron.has('azul') && tocaron.size > 1, [...tocaron]); pc.en({ t: 'salir' }); pc.close(); pd.close(); await esp(50);
   h.en({ t: 'iniciar' }); await esp(50); ok('una persona sola no puede empezar', !h.ult('iniciar') && /otra persona/.test(h.ult('error')?.texto), h.m);
   b.en({ t: 'unirse', codigo, civ: 'maya', color: 'rojo' }); await esp(80);
   ok('entrar espera el permiso', b.ult('pidiendo')?.nombre === 'De Ana' && !b.ult('sala') && sala(h).jugadores.length === 1, b.m);

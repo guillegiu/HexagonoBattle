@@ -95,9 +95,11 @@ function avisarSala(s) {
 }
 
 // El imperio se puede repetir; el color no, porque es lo que distingue a cada jugador en el mapa.
-// Color de un jugador: el que pide si está libre; si no, el de su imperio o el primero que quede.
-const colorLibre = (s, ws, pedido) => [pedido, COLOR_DE_CIV[ws.civ], ...Object.keys(COLORES)]
-  .find(k => COLORES[k] && !s.miembros.some(x => x !== ws && x.color === k));
+// Color de un jugador: el que pide si está libre; si no, uno al azar de los que quedan. Sin pedir ninguno vale el de su imperio.
+const colorLibre = (s, ws, pedido) => {
+  const libres = Object.keys(COLORES).filter(k => !s.miembros.some(x => x !== ws && x.color === k)), quiere = COLORES[pedido] ? pedido : COLOR_DE_CIV[ws.civ];
+  return libres.includes(quiere) ? quiere : libres[Math.floor(Math.random() * libres.length)];
+};
 // La mesa es siempre de 4: hacen falta dos personas para empezar, y los bots completan lo que falta.
 const MIN = 2;
 const ajustarBots = s => { s.bots = MAX - Math.max(MIN, s.miembros.length); };

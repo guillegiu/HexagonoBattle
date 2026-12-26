@@ -228,10 +228,10 @@ export function crearUI(h) {
   let aLaVista = null, llega = null;
   const susCartas = p => (aLaVista !== null && p.id === YO && e.fase !== 'fin' ? p.cartas.slice(0, aLaVista) : p.cartas);
   const susPuntos = (id, ocultos = true) => { const p = e.jugadores[id]; return puntos(e, id, ocultos) - (ocultos ? p.cartas.filter(c => c.tipo === 'monumento').length - susCartas(p).filter(c => c.tipo === 'monumento').length : 0); };
-  let enInicio = true, civElegida = 'egipto';
-  // El imperio con el que se juega se recuerda en este navegador, como el color.
-  try { const g = localStorage.getItem('imperios-civ'); if (Object.hasOwn(CIVS, g)) civElegida = g; } catch { /* sin almacenamiento */ }
-  const elegirCiv = v => { civElegida = v; try { localStorage.setItem('imperios-civ', v); } catch { /* sin almacenamiento */ } };
+  let enInicio = true, civElegida = 'egipto', favCiv = 'egipto';
+  // El imperio y el color preferidos se eligen en "Tu isla" y quedan en este navegador: con ellos se entra a cada sala. Lo que se cambia adentro vale para esa partida.
+  try { const g = localStorage.getItem('imperios-civ'); if (Object.hasOwn(CIVS, g)) favCiv = civElegida = g; } catch { /* sin almacenamiento */ }
+  const elegirCiv = v => { civElegida = favCiv = v; try { localStorage.setItem('imperios-civ', v); } catch { /* sin almacenamiento */ } };
   const rivales = 3; // contra bots la mesa es siempre de 4
   // elegirRecurso: carta que espera que se elijan materiales ({ tipo: 'invento' | 'monopolio', sel: [] }).
   let comercio = null, ayuda = false, elegirRecurso = null, aviso = '';
@@ -377,9 +377,10 @@ export function crearUI(h) {
   let opciones = opcionesDe(null);
   try { opciones = opcionesDe(JSON.parse(localStorage.getItem('imperios-opciones') || 'null')); } catch { /* sin almacenamiento */ }
   // Color elegido (null: el del imperio).
-  let avisoReglas = '', colorElegido = null;
-  try { const c = localStorage.getItem('imperios-color'); if (COLORES[c]) colorElegido = c; } catch { /* sin almacenamiento */ }
+  let avisoReglas = '', colorElegido = null, favColor = null;
+  try { const c = localStorage.getItem('imperios-color'); if (COLORES[c]) colorElegido = favColor = c; } catch { /* sin almacenamiento */ }
   const miColor = () => colorElegido || COLOR_DE_CIV[civElegida];
+  const preferido = () => { const civ = civCerrada(favCiv) ? Object.keys(CIVS)[0] : favCiv; return { civ, color: favColor || COLOR_DE_CIV[civ] }; };
   // Skins propios (con /admin): hexágonos, dados y bandidos. Se recuerdan en este navegador.
   // skinTab: grupo abierto en el selector (null: cerrado).
   let skins = null, skinTab = null;
@@ -615,6 +616,7 @@ export function crearUI(h) {
       pintarCapa();
     }
     else if (a === 'skinbots') { sonido.clic(); guardarSkinsBots(skinsBots.map(() => (v === 'azar' ? skinsAlAzar('bot') : null))); }
+    else if (a === 'miicono') { if (lobby.sala || (v && !suyo(`retrato:${v}`))) return; sonido.clic(); ponerSkins(skinsDe({ ...skins, retrato: v || null })); pintarCapa(); }
     else if (a === 'skin') { sonido.clic(); const [que, id] = v.split(':'); guardarSkins(elegirSkin(que, id || null)); }
     else if (a === 'skintodo') {
       sonido.clic();
@@ -622,12 +624,11 @@ export function crearUI(h) {
     }
     else if (a === 'micolor') {
       sonido.clic();
-      colorElegido = v;
-      try { localStorage.setItem('imperios-color', v); } catch { /* sin almacenamiento */ }
+      if (menu !== 'salas' || !lobby.sala) { colorElegido = favColor = v; try { localStorage.setItem('imperios-color', v); } catch { /* sin almacenamiento */ } }
       if (menu === 'salas' && lobby.sala) h.salas('color', { color: v }); else pintarCapa();
     }
     else if (a === 'cuenta') { vestibulo.tocar(v, b); }
-    else if (a === 'empezar') empezarSolo(opciones);
+    else if (a === 'empezar') { ({ civ: civElegida, color: colorElegido } = preferido()); empezarSolo(opciones); }
     else if (a === 'menu' && v === 'jugar') viajar();
     else if (a === 'menu') {
       menu = v; avisoSala = ''; avisoReglas = ''; sonido.clic();
@@ -647,17 +648,17 @@ export function crearUI(h) {
     // Desde un aviso: a la sala de quien invitó.
     else if (a === 'entrarsala') {
       sonido.clic(); vestibulo.cerrar(); enAssets = false; avisoSala = lobby.sala ? 'Para entrar a otra sala, primero salí de esta.' : ''; ventanaSala = null; menu = 'salas';
-      if (!lobby.sala) { h.salas('abrir'); h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor(), skins: misSkins() }); }
+      if (!lobby.sala) { h.salas('abrir'); h.salas('unirse', { codigo: v, jugador: leerNombre(), ...preferido(), skins: misSkins() }); }
       pintarCapa();
     }
     else if (a === 'compartir') { sonido.clic(); try { await navigator.share({ title: 'Hexarium', text: `Te invito a jugar a Hexarium. El código de la sala es ${lobby.sala.codigo}.`, url: enlaceSala(lobby.sala.codigo) }); } catch { /* se arrepintió */ } }
-    else if (a === 'crearsala') { avisoSala = ''; sonido.clic(); h.salas('crear', { jugador: leerNombre(), sala: '', privada: false, civ: civElegida, color: miColor(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si, aprobar: true }); }
-    else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), civ: civElegida, color: miColor(), skins: misSkins() }); }
+    else if (a === 'crearsala') { avisoSala = ''; sonido.clic(); h.salas('crear', { jugador: leerNombre(), sala: '', privada: false, ...preferido(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si, aprobar: true }); }
+    else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), ...preferido(), skins: misSkins() }); }
     else if (a === 'volversala') { sonido.clic(); avisoSala = ''; vestibulo.cerrar(); ventanaSala = null; menu = 'salas'; h.volver(vestibulo.curso); vestibulo.mirado(); pintarCapa(); }
     else if (a === 'dejarsala') { sonido.clic(); h.dejar(); }
     else if (a === 'cortarespera') { sonido.clic(); if (!e) h.nueva(); else { salirConf = true; pintarCapa(); } }
     else if (a === 'salirsala') { ventanaSala = null; h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
-    else if (a === 'civsala') { elegirCiv(v); sonido.muestra(v); if (lobby.sala) h.salas('civ', { civ: v }); else pintarCapa(); }
+    else if (a === 'civsala') { if (lobby.sala) { sonido.muestra(v); civElegida = v; h.salas('civ', { civ: v }); } else { sonido.clic(); elegirCiv(v); pintarCapa(); } }
     else if (a === 'quitarde') { sonido.clic(); ventanaSala = null; h.salas('quitar', { asiento: Number(v) }); pintarCapa(); }
     // Las condiciones ya están elegidas: la sala pasa a estar abierta.
     else if (a === 'publicarsala') { sonido.clic(); avisoReglas = ''; h.salas('publicar', {}); }
@@ -1742,11 +1743,11 @@ export function crearUI(h) {
   // La pantalla de "Jugar": las salas y la mesa.
   const jugar = crearJugar({
     lobby: () => lobby, anfitrion: soyAnfitrion, quiere, skins: misSkins, bot: BOT, candado: CANDADO, duracion: DURACION, ritmo: RITMO, reloj,
-    yo: () => { const j = lobby.sala && lobby.sala.jugadores.find(x => x.asiento === lobby.tu); return { nombre: leerNombre(), civ: j ? j.civ : civElegida, color: j ? j.color : miColor(), retrato: (misSkins() || {}).retrato || null }; },
+    yo: () => { const j = lobby.sala && lobby.sala.jugadores.find(x => x.asiento === lobby.tu); return { nombre: leerNombre(), ...(j ? { civ: j.civ, color: j.color } : preferido()), retrato: (misSkins() || {}).retrato || null }; },
     frena: () => (lobby.sala.propuesta ? 'Falta que contesten el cambio que propusiste.' : sinProponer() ? 'Proponé o descartá los cambios antes de empezar.' : ''),
     cambio: htmlCambio, pedido: p => vestibulo.pedido(p), invitada: () => salaInvitada, curso: () => (vestibulo.curso ? { ...vestibulo.curso, enJuego: true } : lobby.vuelta), castigo: () => vestibulo.castigo(),
     aviso: () => ({ texto: avisoSala, bien: avisoBien }), avisoReglas: () => avisoReglas, boton: () => vestibulo.boton(), enlace: enlaceSala, mirar: codigo => h.salas('mirar', { codigo }),
-    cerrado: civCerrada, oculto: k => miCuenta.apagado(`civ:${k}`) && !miCuenta.esSuyo(`civ:${k}`), suyo, conBots: () => desbloqueado() && botsVestibles() > 0,
+    nace: (civ, dura) => sonido.aparicion(civ, 'aldea', dura), carita: (que, id) => (id ? caritaDe(id, que) : carita(que)), cerrado: civCerrada, oculto: k => miCuenta.apagado(`civ:${k}`) && !miCuenta.esSuyo(`civ:${k}`), suyo, conBots: () => desbloqueado() && botsVestibles() > 0,
     propias: () => { skinDuenio = 'yo'; skinTab = null; }, clic: () => sonido.clic(), pintar: () => pintarCapa(),
   });
 
