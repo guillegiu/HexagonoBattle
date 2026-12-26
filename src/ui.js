@@ -374,9 +374,9 @@ export function crearUI(h) {
   // Código de la sala a la que lleva un enlace de invitación (?sala=1234), o null.
   let salaInvitada = (new URLSearchParams(location.search).get('sala') || '').match(/^\d{4}$/)?.[0] || null;
   const olvidarInvitacion = () => { if (salaInvitada) { salaInvitada = null; history.replaceState(null, '', location.pathname); } };
-  // Opciones de la partida que se eligen en el menú. Se recuerdan entre partidas.
+  // Opciones de la partida que se eligen en el menú. Entre partidas se recuerdan solo los logros: los puntos y el tiempo arrancan en 10 y 90.
   let opciones = opcionesDe(null);
-  try { opciones = opcionesDe(JSON.parse(localStorage.getItem('imperios-opciones') || 'null')); } catch { /* sin almacenamiento */ }
+  try { opciones = opcionesDe({ logros: JSON.parse(localStorage.getItem('imperios-opciones') || 'null')?.logros }); } catch { /* sin almacenamiento */ }
   // Color elegido (null: el del imperio).
   let avisoReglas = '', colorElegido = null, favColor = null;
   try { const c = localStorage.getItem('imperios-color'); if (COLORES[c]) colorElegido = favColor = c; } catch { /* sin almacenamiento */ }
@@ -654,7 +654,7 @@ export function crearUI(h) {
       pintarCapa();
     }
     else if (a === 'compartir') { sonido.clic(); try { await navigator.share({ title: 'Hexarium', text: `Te invito a jugar a Hexarium. El código de la sala es ${lobby.sala.codigo}.`, url: enlaceSala(lobby.sala.codigo) }); } catch { /* se arrepintió */ } }
-    else if (a === 'crearsala') { avisoSala = ''; sonido.clic(); h.salas('crear', { jugador: leerNombre(), sala: '', privada: false, ...preferido(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si, aprobar: true }); }
+    else if (a === 'crearsala') { avisoSala = ''; sonido.clic(); opciones = opcionesDe({ logros: opciones.logros }); h.salas('crear', { jugador: leerNombre(), sala: '', privada: false, ...preferido(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si, aprobar: true }); }
     else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), ...preferido(), skins: misSkins() }); }
     else if (a === 'volversala') { sonido.clic(); avisoSala = ''; vestibulo.cerrar(); ventanaSala = null; menu = 'salas'; h.volver(vestibulo.curso); vestibulo.mirado(); pintarCapa(); }
     else if (a === 'dejarsala') { sonido.clic(); h.dejar(); }
