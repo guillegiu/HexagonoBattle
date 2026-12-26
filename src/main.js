@@ -558,12 +558,13 @@ function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBo
 }
 
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
-// Cambia el mar en plena partida: en esta pantalla o, si el anfitrión lo superpone como admin, en todas.
-function cambiarFondo(id, paraTodos) {
+// Cambia el mar en plena partida, solo en esta pantalla. En una sala con las mismas skins para todos no se cambia: es lo que aceptaron al entrar.
+function cambiarFondo(id) {
   if (!e) return;
   mundo.cambiarMar(id);
   if (rol === 'invitado') return;
-  for (const p of e.jugadores) if (p.id === YO || paraTodos) p.skins = skinsDe({ ...(p.skins || {}), mar: id });
+  const yo = e.jugadores[YO];
+  yo.skins = skinsDe({ ...(yo.skins || {}), mar: id });
   refrescar();
 }
 // La cámara viene paseando por el fondo del menú: al empezar se centra, como con el botón Centrar.
@@ -626,7 +627,8 @@ function salas(que, dato) {
     }
     return;
   }
-  if (que === 'salir') anotarLugar(null);
+  // Sin sala, la lista de salas abiertas vuelve a ponerse al día.
+  if (que === 'salir') { anotarLugar(null); sala = null; }
   if (!red) return;
   // Retira el pedido para entrar a una sala, sin perder el lugar guardado en otra.
   if (que === 'retirar') { red.enviar({ t: 'salir' }); ui.sala({ pidiendo: null }); return; }
@@ -647,6 +649,7 @@ function recibir(m) {
   else if (m.t === 'pidiendo') ui.sala({ pidiendo: { codigo: m.codigo, nombre: m.nombre } });
   else if (m.t === 'negado') { ui.sala({ pidiendo: null }); ui.salaAviso(m.texto); red.enviar({ t: 'listar' }); }
   else if (m.t === 'fuera') { sala = null; anotarLugar(null); ui.sala({ sala: null, vuelta: null }); ui.salaAviso(m.texto); red.enviar({ t: 'listar' }); }
+  else if (m.t === 'cambio') ui.salaCambio(m);
   else if (m.t === 'aviso') ui.avisar();
   else if (m.t === 'mirada') {
     if (lugar && m.codigo === lugar.codigo && !sala) { if (m.sala) ui.sala({ vuelta: { ...lugar, enJuego: m.sala.enJuego } }); else { anotarLugar(null); ui.sala({ vuelta: null }); } }
@@ -779,10 +782,9 @@ function iniciarSala(m) {
   if (sala && sala.anfitrion === miAsiento) {
     rol = 'anfitrion';
     e = R.crearPartida({ humanos: m.humanos, bots: m.bots, opciones: m.op, skinsBots: ui.skinsBots() });
-    // Las mismas skins para todos: valen las del anfitrión, así cada uno ve igual el tablero, los bandidos y los dados.
-    const impone = ui.imponer();
+    // Las mismas skins para todos: valen las del anfitrión que quedaron en la sala, las que todos aceptaron.
     // El retrato es de cada uno y no se impone.
-    if (impone) for (const p of e.jugadores) p.skins = { ...impone.skins, retrato: (p.skins && p.skins.retrato) || null };
+    if (sala.impone) for (const p of e.jugadores) p.skins = { ...m.humanos[YO].skins, retrato: (p.skins && p.skins.retrato) || null };
     armarMapa();
     arrancar();
   } else {

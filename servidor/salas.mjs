@@ -7,7 +7,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { parseEnv } from 'node:util';
-import { opcionesDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
+import { opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
 import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, castigarMesa, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe, guardarSala, olvidarSala, salasGuardadas } from './cuentas.mjs';
 import { civLibre } from '../src/juego/catalogo.js';
 
@@ -15,7 +15,7 @@ const CIVS = Object.keys(IMPERIOS);
 const MAX = 4;
 const salas = new Map();
 const conectados = new Set();
-let nAsiento = 0;
+let nAsiento = 0, nPropuesta = 0;
 let puerto = 0;
 const OCIO = Number(process.env.OCIO_MS) || 10 * 60 * 1000; // sin partida y sin mover nada: se corta a los 10 minutos
 // Reconexión: a quien se le corta se le guarda el lugar. En la espera, un rato corto. En plena partida, mientras dure:
@@ -37,17 +37,40 @@ function direcciones() {
   return lista;
 }
 
-const resumen = s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: MAX, enJuego: s.enJuego, meta: s.op.meta, segundos: s.op.segundos, privada: s.privada, aprobar: s.aprobar });
+const resumen = s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: MAX, enJuego: s.enJuego, meta: s.op.meta, segundos: s.op.segundos, impone: s.impone, privada: s.privada, aprobar: s.aprobar });
 function avisarLista() {
   const lista = [...salas.values()].filter(s => !s.privada).map(resumen);
   const msg = { t: 'salas', salas: lista, direcciones: direcciones() };
   for (const ws of conectados) if (!ws.sala) enviar(ws, msg);
 }
 
+// ---- Las condiciones de la sala (reglas y skins para todos) quedan como estaban cuando entró la gente. Solo, el anfitrión las cambia
+// cuando quiere; con alguien adentro propone el cambio, y se aplica recién si aceptan todos. Quien está sin conexión también cuenta.
+const acompaniado = s => s.miembros.length > 1;
+const faltanVotar = s => s.miembros.filter(m => m.asiento !== s.anfitrion && !s.propuesta.aceptan.has(m.asiento));
+const mismasSkins = (a, b) => JSON.stringify({ ...skinsDe(a), retrato: null }) === JSON.stringify({ ...skinsDe(b), retrato: null });
+function cambiarSala(s, p) {
+  const a = anfitrionDe(s);
+  s.op = p.op; s.impone = p.impone;
+  if (p.impone) a.skins = skinsDe({ ...p.skins, retrato: a.skins && a.skins.retrato });
+  negarTodos(s, 'La sala cambió sus condiciones mientras esperabas. Miralas y volvé a pedir entrar.');
+}
+function cerrarPropuesta(s, si, texto) {
+  const p = s.propuesta;
+  s.propuesta = null;
+  if (si) cambiarSala(s, p);
+  avisarSala(s);
+  for (const m of s.miembros) enviar(m, { t: 'cambio', si, texto });
+  avisarLista();
+}
+
 function avisarSala(s) {
+  // Si se fue quien faltaba contestar, el cambio ya lo aceptaron todos los que quedan.
+  if (s.propuesta && !faltanVotar(s).length) return cerrarPropuesta(s, true, acompaniado(s) ? 'Todos aceptaron: la sala ya cambió.' : 'La sala ya cambió: no quedaba nadie más para aceptarlo.');
   s.sucia = true;
   const sala = {
-    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, privada: s.privada, aprobar: s.aprobar,
+    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, aspecto: s.impone ? anfitrionDe(s).skins : null, privada: s.privada, aprobar: s.aprobar,
+    propuesta: s.propuesta ? { id: s.propuesta.id, op: s.propuesta.op, impone: s.propuesta.impone, aspecto: s.propuesta.impone ? s.propuesta.skins : null, aceptan: [...s.propuesta.aceptan] } : null,
     jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color, retrato: (m.skins && m.skins.retrato) || null, usuario: m.cuenta ? m.cuenta.usuario : null, ausente: !!m.ausente })),
   };
   // Quién quiere entrar y a quién se invitó lo ve solo el anfitrión.
@@ -315,6 +338,14 @@ function recibir(ws, m) {
     // Skins propios: no se anuncian en la sala, viajan recién con la partida.
     case 'skins':
       if (!s || s.enJuego) return;
+      // Si las del anfitrión valen para todos, son parte de lo que la gente aceptó al entrar.
+      if (soyAnfitrion && s.impone) {
+        const skins = skinsPara(ws, m.skins);
+        if (acompaniado(s)) { ws.skins = skinsDe({ ...ws.skins, retrato: skins && skins.retrato }); break; }
+        if (mismasSkins(skins, ws.skins)) ws.skins = skins; else cambiarSala(s, { op: s.op, impone: true, skins });
+        avisarSala(s);
+        break;
+      }
       ws.skins = skinsPara(ws, m.skins);
       s.sucia = true;
       break;
@@ -368,19 +399,35 @@ function recibir(ws, m) {
       break;
     // Opciones de la partida: las cambia solo el anfitrión y las ven todos antes de empezar.
     case 'opciones':
-      if (!soyAnfitrion || s.enJuego) return;
-      s.op = opcionesDe(m.op);
-      avisarSala(s);
-      break;
-    // El anfitrión superpone su aspecto (hexágonos, bandidos y dados) para todos. Acá solo se avisa: lo aplica él al crear la partida.
+    // El anfitrión superpone su aspecto (hexágonos, bandidos y dados) para todos: lo aplica él al crear la partida.
     case 'impone':
       if (!soyAnfitrion || s.enJuego) return;
-      s.impone = m.si === true;
+      if (acompaniado(s)) { enviar(ws, { t: 'error', texto: 'Con gente en la sala, los cambios los tienen que aceptar todos.' }); break; }
+      cambiarSala(s, m.t === 'opciones' ? { op: opcionesDe(m.op), impone: s.impone, skins: ws.skins } : { op: s.op, impone: m.si === true, skins: ws.skins });
       avisarSala(s);
+      avisarLista();
+      break;
+    // Con gente adentro: el anfitrión propone y cada uno contesta. Con un solo no, la sala sigue como estaba.
+    case 'proponer': {
+      if (!soyAnfitrion || s.enJuego || s.propuesta) return;
+      const p = { id: ++nPropuesta, op: opcionesDe(m.op), impone: m.impone === true, skins: skinsPara(ws, m.skins), aceptan: new Set() };
+      if (JSON.stringify(p.op) === JSON.stringify(s.op) && p.impone === s.impone && (!p.impone || mismasSkins(p.skins, ws.skins))) return enviar(ws, { t: 'cambio', si: false, texto: 'No hay nada para cambiar.' });
+      s.propuesta = p;
+      avisarSala(s);
+      break;
+    }
+    case 'votar':
+      if (!s || soyAnfitrion || !s.propuesta || s.propuesta.id !== m.id) return;
+      if (m.si === true) { s.propuesta.aceptan.add(ws.asiento); avisarSala(s); } else cerrarPropuesta(s, false, `${ws.jugador} no aceptó el cambio. La sala sigue como estaba.`);
+      break;
+    case 'despropone':
+      if (!soyAnfitrion || !s.propuesta) return;
+      cerrarPropuesta(s, false, 'El anfitrión retiró el cambio. La sala sigue como estaba.');
       break;
     case 'iniciar':
       if (!soyAnfitrion || s.enJuego) return;
       if (presentes(s).length < MIN) return enviar(ws, { t: 'error', texto: 'Hace falta al menos otra persona conectada para empezar.' });
+      if (s.propuesta) return enviar(ws, { t: 'error', texto: 'Hay un cambio esperando respuesta. Retiralo o esperá a que contesten.' });
       // Quien está sin conexión no entra a la partida.
       for (const x of s.miembros.filter(y => y.ausente)) salir(x);
       negarTodos(s, 'La partida empezó sin vos.');

@@ -29,6 +29,7 @@ import { GRUPOS, skinDe, elegidos, ponerFotos } from './vista/skins.js';
 import { TRAMOS } from './vista/victoria.js';
 import { notaConquista } from './vista/conquista.js';
 import { PUERTOS_EPICOS } from './vista/puertos.js';
+import { abrirEntradas } from './entradas.js';
 import { caritaDe, IMPERIOS_CARITAS } from './caritas.js';
 import { CORREDORES } from './vista/rutas.js';
 import { HAZANAS } from './vista/hazanas.js';
@@ -148,7 +149,7 @@ const PARLANTE = si => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" 
 const SOLAPAS = [
   ['modelos', 'Modelos', [['piezas', 'Piezas del juego'], ['futuros:hex', 'Hexágonos'], ['futuros:cons', 'Construcciones'], ['futuros:cam', 'Caminos'], ['futuros:via', 'Caminantes'], ['futuros:bloq', 'Amenazas'], ['futuros:pue', 'Puertos'], ['futuros:dados', 'Dados'], ['fichas', 'Monedas']]],
   ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['puertos', 'Puertos'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros']]],
-  ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Mercado', [['mercado', 'Control de mercado'], ['testeo', 'Testear mercado']]],
+  ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['entradas', 'Pantalla de jugar'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Mercado', [['mercado', 'Control de mercado'], ['testeo', 'Testear mercado']]],
   ['desestimados', 'Desestimados', [['escenas', 'Escenas'], ['marcos', 'Marcos 3D'], ['dadosviejos', 'Dados exagerados']]],
 ];
 const DISPOSICIONES = [
@@ -374,7 +375,7 @@ export function crearUI(h) {
   // YO es el lugar de quien mira este navegador entre los jugadores de la partida.
   let YO = 0;
   // Menú de salas: lo que informa el servidor y lo que se está escribiendo.
-  let menu = 'casa', lobby = { conectado: false, salas: [], sala: null, tu: null, direcciones: [] }, avisoSala = '';
+  let menu = 'casa', lobby = { conectado: false, salas: [], sala: null, tu: null, direcciones: [] }, avisoSala = '', avisoBien = false;
   let miNombre = '';
   // Ventana abierta en "Con amigos" (null, 'crear', 'buscar' o, dentro de una sala propia, 'sumar') y lo elegido para la sala nueva.
   let ventanaSala = null, cuentaInicio = 0;
@@ -394,7 +395,7 @@ export function crearUI(h) {
     // En el estandarte queda un resumen: cada dato abre su propio paso.
     const dato = (paso, titulo, cuerpo) => { const toca = editable || paso === 'logros'; return `<${toca ? `button data-a="asistente" data-v="${pasos.indexOf(paso)}" title="${editable ? 'Cambiar' : 'Ver qué es cada uno'}"` : 'div'} class="regla ${paso}">${cuerpo}<small>${titulo}</small></${toca ? 'button' : 'div'}>`; };
     const resumen = `<section class="reglasmesa">
-      <h3>Reglas${editable ? '<button class="enlace" data-a="asistente" data-v="0">Cambiar</button>' : '<span>las elige el anfitrión</span>'}</h3>
+      <h3>Reglas${editable ? '<button class="enlace" data-a="asistente" data-v="0">Cambiar</button>' : '<span>cambian solo si aceptan todos</span>'}</h3>
       <div class="reglasfila">
         ${dato('meta', 'puntos para ganar', `<b>${op.meta}</b>`)}
         ${conSegundos ? dato('tiempo', 'segundos por turno', `<b>${op.segundos}</b>`) : ''}
@@ -455,7 +456,46 @@ export function crearUI(h) {
   try { const g = JSON.parse(localStorage.getItem('imperios-impone') || '{}'); impone = { si: g.si === true }; } catch { /* sin almacenamiento */ }
   let enSala = null;
   const soyAnfitrion = () => menu === 'salas' && !!lobby.sala && lobby.sala.anfitrion === lobby.tu;
-  const imponiendo = () => soyAnfitrion() && !!lobby.sala.impone;
+  // Las condiciones de una sala con gente no se tocan: el anfitrión arma los cambios en un borrador, los propone, y valen si aceptan todos.
+  let borrador = null;
+  const conAlguien = () => soyAnfitrion() && lobby.sala.jugadores.length > 1;
+  const quiere = () => { const s = lobby.sala; return { op: opcionesDe(borrador ? borrador.op : s.op), impone: borrador ? borrador.impone : !!s.impone }; };
+  const imponiendo = () => soyAnfitrion() && quiere().impone;
+  const DE_TODOS = GRUPOS.filter(g => !['retrato', 'puerto'].includes(g.id));
+  // Qué cambia entre la sala como está y lo que se propone, en palabras.
+  function cambiosDe(s, p) {
+    const a = opcionesDe(s.op), b = opcionesDe(p.op), l = [], nom = k => BONOS[k].nombre;
+    if (a.meta !== b.meta) l.push(`Se gana con <b>${b.meta} puntos</b>, en vez de ${a.meta}.`);
+    if (a.segundos !== b.segundos) l.push(`Turnos de <b>${b.segundos} segundos</b>, en vez de ${a.segundos}.`);
+    for (const k of b.logros.filter(x => !a.logros.includes(x))) l.push(`Se suma el logro <b>${nom(k)}</b>.`);
+    for (const k of a.logros.filter(x => !b.logros.includes(x))) l.push(`Se saca el logro <b>${nom(k)}</b>.`);
+    if (!!s.impone !== !!p.impone) l.push(p.impone ? '<b>Las mismas skins para todos</b>: las del anfitrión.' : '<b>Cada uno ve sus propias skins</b>, en vez de las del anfitrión.');
+    if (p.impone) for (const g of DE_TODOS) { const de = skinDe(s.impone ? s.aspecto : null, g.id), v = skinDe(p.aspecto, g.id); if (de !== v) l.push(`${g.nombre}: <b>${v ? v.nombre : 'Original'}</b>${s.impone ? `, en vez de ${de ? de.nombre : 'Original'}` : ''}.`); }
+    return l;
+  }
+  // Lo que el anfitrión cambió y todavía no propuso.
+  function sinProponer() {
+    if (!conAlguien() || lobby.sala.propuesta) return null;
+    const p = { ...quiere(), aspecto: misSkins() };
+    return cambiosDe(lobby.sala, p).length ? p : null;
+  }
+  // La sala quedó como estaba: el aspecto para todos vuelve a ser el que aceptaron.
+  function soltarBorrador() {
+    borrador = null;
+    const s = lobby.sala;
+    if (soyAnfitrion() && s.impone && cambiosDe(s, { op: s.op, impone: true, aspecto: misSkins() }).length) ponerSkins(skinsDe({ ...s.aspecto, retrato: (skins && skins.retrato) || null }));
+  }
+  function htmlCambio(s) {
+    const lista = p => `<ul>${cambiosDe(s, p).map(x => `<li>${x}</li>`).join('')}</ul>`, p = s.propuesta;
+    const pliego = (titulo, cuerpo, pie = '') => `<section class="pedidos cambio" role="status"><h3>${titulo}</h3>${cuerpo}${pie ? `<div>${pie}</div>` : ''}</section>`;
+    if (!p) { const mio = sinProponer(); return mio ? pliego('Cambios sin proponer', `${lista(mio)}<p>Ya hay gente en la sala: valen solo si aceptan todos.</p>`, '<button class="avanzar" data-a="proponer">Proponer a la sala</button><button class="enlace" data-a="descartar">Descartar</button>') : ''; }
+    const faltan = s.jugadores.filter(j => j.asiento !== s.anfitrion && !p.aceptan.includes(j.asiento)), espera = `<p>Falta que ${faltan.length === 1 ? 'conteste' : 'contesten'}: <b>${faltan.map(j => j.nombre + (j.ausente ? ' (sin conexión)' : '')).join(', ')}</b>.</p>`;
+    if (soyAnfitrion()) return pliego('Esperando que acepten', lista(p) + espera, '<button class="enlace" data-a="despropone">Retirar el cambio</button>');
+    return p.aceptan.includes(lobby.tu) ? pliego('Aceptaste el cambio', lista(p) + espera) : '';
+  }
+  const htmlVotar = s => (!s.propuesta || soyAnfitrion() || s.propuesta.aceptan.includes(lobby.tu) ? '' : ventana({ id: `votar-${s.propuesta.id}`, titulo: 'El anfitrión quiere cambiar la sala', clase: 'chica',
+    cuerpo: `<ul class="cambios">${cambiosDe(s, s.propuesta).map(x => `<li>${x}</li>`).join('')}</ul><p>Se aplica solo si aceptan todos. Si alguien dice que no, la sala sigue como estaba.</p>`,
+    pie: '<div><button data-a="votar" data-v="no">No acepto</button><button class="avanzar" data-a="votar" data-v="si">Aceptar el cambio</button></div>' }));
   const editando = () => (skinDuenio === 'yo' ? skins : skinsBots[skinDuenio]);
   // Cuántos bots puede vestir quien mira: en una sala, solo el anfitrión.
   const botsVestibles = () => (menu !== 'salas' ? rivales : soyAnfitrion() && !lobby.sala.impone ? lobby.sala.bots : 0);
@@ -494,7 +534,7 @@ export function crearUI(h) {
   }
   const fotoSkin = (que, v) => (que === 'retrato' ? `<img src="${v ? `/retratos/${v.id}` : `/facciones/cara/${miCuenta.yo ? miCuenta.yo.civ : civElegida}`}.webp" alt="" loading="lazy">` : CARITAS[que] ? `<span class="lacara">${v ? caritaDe(v.id, que) : carita(que)}</span>` : `<img data-skin="${que}:${v ? v.id : 'original'}" alt="">`);
   function htmlSkins() {
-    if (menu === 'salas' && lobby.sala && lobby.sala.impone && !soyAnfitrion()) return '<div class="ajustes resumen skinsbar"><span class="dato"><small>Aspecto del mapa y los dados</small><b>Las skins del anfitrión, iguales para todos</b></span></div>';
+    if (menu === 'salas' && lobby.sala && lobby.sala.impone && !soyAnfitrion()) { const suyas = elegidos(lobby.sala.aspecto).filter(x => DE_TODOS.some(g => g.id === x.que)); return `<div class="ajustes resumen skinsbar"><span class="dato"><small>Las mismas skins para todos</small><b>${suyas.length ? 'Las del anfitrión' : 'Todo original'}</b></span><span class="skinsmini">${suyas.map(x => `<i title="${x.grupo}: ${x.v.nombre}">${fotoSkin(x.que, x.v)}</i>`).join('')}</span></div>`; }
     if (!conSkins()) return '';
     const para = imponiendo();
     const n = desbloqueado() ? botsVestibles() : 0;
@@ -541,7 +581,8 @@ export function crearUI(h) {
   // Cambia una opción: en una sala la manda el anfitrión al servidor; contra bots queda guardada acá.
   function cambiarOpcion(a, v) {
     const enSala = menu === 'salas' && lobby.sala;
-    const op = opcionesDe(enSala ? lobby.sala.op : opciones);
+    if (enSala && lobby.sala.propuesta) return;
+    const op = opcionesDe(enSala ? quiere().op : opciones);
     avisoReglas = '';
     if (a === 'opmeta') op.meta = Number(v);
     else if (a === 'opseg') op.segundos = Number(v);
@@ -552,6 +593,7 @@ export function crearUI(h) {
       op.logros = LOGROS.filter(k => quedan.includes(k));
     }
     sonido.clic();
+    if (conAlguien()) { borrador = { op: opcionesDe(op), impone: quiere().impone }; pintarCapa(); return; }
     opciones = opcionesDe(op);
     try { localStorage.setItem('imperios-opciones', JSON.stringify(opciones)); } catch { /* sin almacenamiento */ }
     if (enSala) h.salas('opciones', { op: opciones }); else pintarCapa();
@@ -621,7 +663,9 @@ export function crearUI(h) {
     else if (a === 'copiar') copiarInvitacion(b);
     else if (a === 'asistente') { sonido.clic(); avisoReglas = ''; asistente = v === 'cerrar' ? null : Number(v); pintarCapa(); }
     else if (a === 'impone') {
+      if (lobby.sala && lobby.sala.propuesta) return;
       sonido.clic();
+      if (conAlguien()) { const q = quiere(); borrador = { op: q.op, impone: !q.impone }; pintarCapa(); return; }
       impone = { si: !(lobby.sala ? lobby.sala.impone : impone.si) };
       try { localStorage.setItem('imperios-impone', JSON.stringify(impone)); } catch { /* sin almacenamiento */ }
       if (lobby.sala) h.salas('impone', { si: impone.si }); else pintarCapa();
@@ -634,7 +678,7 @@ export function crearUI(h) {
       skinDuenio = 'yo';
       if (v && !suyo(`mar:${v}`)) return;
       ponerSkins(skinsDe(elegirSkin('mar', v || null)));
-      h.cambiarFondo(v || null, fondoParaTodos());
+      h.cambiarFondo(v || null);
       pintarCapa();
     }
     else if (a === 'skinbots') { sonido.clic(); guardarSkinsBots(skinsBots.map(() => (v === 'azar' ? skinsAlAzar('bot') : null))); }
@@ -661,6 +705,10 @@ export function crearUI(h) {
     } else if (a === 'salaventana') { sonido.clic(); if ($('minombre')) leerNombre(); avisoSala = ''; avisoReglas = ''; ventanaSala = v || null; if (v === 'sumar') vestibulo.sumar(); pintarCapa(); }
     else if (a === 'salapriv') { sonido.clic(); if (lobby.sala) h.salas('privada', { si: !lobby.sala.privada }); else { nuevaSala.privada = !nuevaSala.privada; pintarCapa(); } }
     else if (a === 'salaaprobar') { sonido.clic(); if (lobby.sala) h.salas('aprobar', { si: !lobby.sala.aprobar }); else { nuevaSala.aprobar = !nuevaSala.aprobar; pintarCapa(); } }
+    else if (a === 'proponer') { const p = sinProponer(); sonido.clic(); avisoSala = ''; if (p) h.salas('proponer', { op: p.op, impone: p.impone, skins: p.aspecto }); }
+    else if (a === 'descartar') { sonido.clic(); soltarBorrador(); pintarCapa(); }
+    else if (a === 'despropone') { sonido.clic(); h.salas('despropone', {}); }
+    else if (a === 'votar') { sonido.clic(); b.disabled = true; if (lobby.sala && lobby.sala.propuesta) h.salas('votar', { id: lobby.sala.propuesta.id, si: v === 'si' }); }
     else if (a === 'admitir') { sonido.clic(); const [asiento, si] = v.split(':'); h.salas('admitir', { asiento: Number(asiento), si: si === 'si' }); }
     else if (a === 'invitar') { sonido.clic(); b.disabled = true; h.salas('invitar', { usuario: v }); }
     else if (a === 'retirarpedido') { sonido.clic(); h.salas('retirar'); }
@@ -718,6 +766,7 @@ export function crearUI(h) {
     else if (a === 'futmat') { as.mat = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futciv') { as.civ = v; sonido.clic(); verFuturos(); pintarCapa(); }
     else if (a === 'futver') elegirMuestra(v);
+    else if (a === 'entradaver') { sonido.clic(); abrirEntradas({ clic: () => sonido.clic(), bot: BOT, candado: CANDADO, cerrado: civCerrada, skins, duracion: DURACION, ritmo: RITMO, reloj, nombre: miCuenta.yo ? miCuenta.yo.nombre : 'Vos' }); }
     else if (a === 'puevista') { as.pue = v; sonido.clic(); pintarCapa(); verFuturos(); }
     else if (a === 'pueciv' || a === 'puemar') { as[a] = v; sonido.clic(); pintarCapa(); verPuerto(); }
     else if (a === 'puever') { sonido.clic(); verPuerto(+v); }
@@ -1356,13 +1405,11 @@ export function crearUI(h) {
       </div>`;
   }
 
-  // El mar se cambia también en plena partida. Si las skins son las mismas para todos, manda el del anfitrión.
-  const impuestoPorOtro = () => !!enSala && enSala.impone && !enSala.anfitrion;
-  const fondoParaTodos = () => !!enSala && enSala.impone && enSala.anfitrion;
-  const puedeFondo = () => (miCuenta.yo ? MARES.some(x => suyo(`mar:${x.id}`)) : desbloqueado()) && !impuestoPorOtro();
+  // El mar se cambia también en plena partida, salvo que las skins sean las mismas para todos: ahí queda el que aceptaron al entrar.
+  const puedeFondo = () => (miCuenta.yo ? MARES.some(x => suyo(`mar:${x.id}`)) : desbloqueado()) && !(enSala && enSala.impone);
   function fondoHtml() {
     const puesto = h.marActual();
-    return `<p class="sub">${fondoParaTodos() ? 'Lo que rodea la isla. Cambia al instante para toda la sala.' : 'Lo que rodea la isla. Cambia al instante, solo en tu pantalla, y queda para las próximas partidas.'}</p>
+    return `<p class="sub">Lo que rodea la isla. Cambia al instante, solo en tu pantalla, y queda para las próximas partidas.</p>
       <div class="skinslista">${[null, ...MARES.filter(x => suyo(`mar:${x.id}`))].map(x => `<button class="skin${(x ? x.id : null) === puesto ? ' on' : ''}" data-a="fondo" data-v="${x ? x.id : ''}" aria-pressed="${(x ? x.id : null) === puesto}" title="${x ? x.nota : 'El de siempre.'}">${fotoSkin('mar', x)}<b>${x ? x.nombre : 'Original'}</b></button>`).join('')}</div>`;
   }
   // Antes de irse: qué se pierde. En una sala el lugar queda guardado; contra bots la partida se termina ahí.
@@ -1787,7 +1834,7 @@ export function crearUI(h) {
   // "Con amigos": en el estandarte quedan las opciones; crear y buscar se hacen en una ventana.
   const pips = (n, max) => `<span class="pips" aria-hidden="true">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
   const abierta = x => !x.enJuego && x.n < x.max;
-  const filaSala = (x, clase = '') => `<li class="${clase}">${pips(x.n, x.max)}<span><b>${x.nombre}</b><small>${x.enJuego ? 'Ya están jugando' : x.n >= x.max ? 'Llena' : `${x.n} de ${x.max} jugadores`}${x.meta ? `, a ${x.meta} puntos, ${x.segundos} s por turno` : ''}</small></span>${abierta(x) && !clase ? `<button data-a="unirse" data-v="${x.codigo}">${x.aprobar ? 'Pedir entrar' : 'Unirme'}</button>` : ''}</li>`;
+  const filaSala = (x, clase = '') => `<li class="${clase}">${pips(x.n, x.max)}<span><b>${x.nombre}</b><small>${x.enJuego ? 'Ya están jugando' : x.n >= x.max ? 'Llena' : `${x.n} de ${x.max} jugadores`}${x.meta ? `, a ${x.meta} puntos, ${x.segundos} s por turno${x.impone ? ', con las skins del anfitrión' : ''}` : ''}</small></span>${abierta(x) && !clase ? `<button data-a="unirse" data-v="${x.codigo}">${x.aprobar ? 'Pedir entrar' : 'Unirme'}</button>` : ''}</li>`;
   const elige = (accion, lista, puesto, texto = n => n) => `<div class="tanda" role="radiogroup">${lista.map(n => `<button role="radio" class="${n === puesto ? 'on' : ''}" aria-checked="${n === puesto}" data-a="${accion}" data-v="${n}">${texto(n)}</button>`).join('')}</div>`;
   const avisoDeSala = () => (avisoSala ? `<p class="avisosala" role="alert">${avisoSala}</p>` : '');
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -1842,7 +1889,8 @@ export function crearUI(h) {
     const s = lobby.sala;
     const soyAnfitrion = s.anfitrion === lobby.tu;
     const yo = s.jugadores.find(j => j.asiento === lobby.tu), otros = s.jugadores.filter(j => j.asiento !== lobby.tu);
-    const listos = s.jugadores.filter(j => !j.ausente).length >= 2, n = s.jugadores.length;
+    const hayGente = s.jugadores.filter(j => !j.ausente).length >= 2, n = s.jugadores.length, frena = s.propuesta ? 'Falta que contesten el cambio que propusiste.' : soyAnfitrion && sinProponer() ? 'Proponé o descartá los cambios antes de empezar.' : '', listos = hayGente && !frena;
+    const ahora = soyAnfitrion && !s.propuesta ? { ...s, ...quiere() } : s;
     const lugares = s.jugadores.map((j, i) => ({ num: numero(i, j.color), civ: j.civ, rostro: j.retrato ? `r:${j.retrato}` : null, color: colorDe(j), nombre: j.nombre, nota: j.ausente ? 'sin conexión' : CIVS[j.civ].nombre, marca: j.asiento === s.anfitrion ? CORONA : '', clase: `${j.asiento === lobby.tu ? 'yo' : ''}${j.ausente ? ' ausente' : ''}`, quitar: soyAnfitrion && j.asiento !== lobby.tu ? j : null, ...(miCuenta.yo && j.usuario && j.asiento !== lobby.tu ? { accion: 'cuenta', v: `ver:${j.usuario}`, titulo: `Ver el perfil de ${j.nombre}` } : {}) }));
     // Falta la segunda persona: su lugar queda libre. Los demás los tienen los bots, y cada amigo que llega ocupa uno.
     const suma = soyAnfitrion ? { accion: 'salaventana', v: 'sumar' } : {};
@@ -1853,16 +1901,16 @@ export function crearUI(h) {
       accion: 'civsala', civ: yo ? yo.civ : civElegida, gente: s.jugadores,
       color: yo && COLORES[yo.color] ? yo.color : miColor(), coloresTomados: otros.map(j => j.color),
       nota: repite ? 'Hay más de uno con este imperio: los distingue el color.' : 'Pueden repetir imperio. El color es de uno solo.',
-      estandarte: `${piden.length ? `<section class="pedidos" role="status"><h3>${piden.length === 1 ? 'Alguien quiere entrar' : 'Quieren entrar'}</h3><ul>${piden.map(vestibulo.pedido).join('')}</ul></section>` : ''}<section><h3>${s.nombre}<span>${n === 1 ? '1 persona' : `${n} personas`}${s.bots ? `, ${s.bots === 1 ? '1 bot' : `${s.bots} bots`}` : ''}</span></h3>${htmlMesa(lugares)}</section>
+      estandarte: `${htmlCambio(s)}${piden.length ? `<section class="pedidos" role="status"><h3>${piden.length === 1 ? 'Alguien quiere entrar' : 'Quieren entrar'}</h3><ul>${piden.map(vestibulo.pedido).join('')}</ul></section>` : ''}<section><h3>${s.nombre}<span>${n === 1 ? '1 persona' : `${n} personas`}${s.bots ? `, ${s.bots === 1 ? '1 bot' : `${s.bots} bots`}` : ''}</span></h3>${htmlMesa(lugares)}</section>
         <section class="pase"><div class="cifras4" role="img" aria-label="Código de la sala: ${[...s.codigo].join(' ')}">${[...s.codigo].map(x => `<i>${x}</i>`).join('')}</div>
           <div class="pasetexto"><h3>Invitá a tus amigos</h3><p>${enInternet ? 'Con el enlace o con este código llegan a la sala.' : 'Con el enlace o con este código llegan a la sala. Tienen que estar en tu misma red.'}</p></div>
           <input class="oculto" readonly tabindex="-1" value="${enlaceSala(s.codigo)}" aria-label="Enlace de la sala">
           <div class="pasebotones">${soyAnfitrion ? `<button data-a="salaventana" data-v="sumar">${dibujo('sumar')}<span>Invitar amigos</span></button>` : ''}${navigator.share ? `<button data-a="compartir">${dibujo('compartir')}<span>Compartir</span></button>` : ''}<button data-a="copiar">${dibujo('enlace')}<span>Copiar enlace</span></button></div></section>
-        ${soyAnfitrion ? `<section class="reglasala"><h3>Cómo es la sala</h3>${reglasSala(s)}</section>` : s.privada ? '<p class="tenue">Es una sala privada: no aparece en la lista.</p>' : ''}
-        ${avisoSala ? `<p class="avisosala" role="status">${avisoSala}</p>` : ''}
-        ${htmlOpciones(opcionesDe(s.op), soyAnfitrion, true)}${htmlSkins()}`,
-      pie: `${soyAnfitrion ? `${listos ? '' : '<p class="faltagente" role="status">Falta al menos otra persona para empezar.</p>'}<button class="avanzar grande" data-a="iniciarsala" ${listos ? '' : 'disabled'}>Empezar partida</button>` : '<p class="aguarda"><i class="ruedita"></i>Esperando al anfitrión</p>'}<button class="enlace" data-a="salirsala">Salir de la sala</button>`,
-    }) + (ventanaSala === 'sumar' ? vestibulo.htmlSumar() : ventanaSala && ventanaSala.startsWith('quitar:') ? htmlQuitar(s.jugadores.find(j => `quitar:${j.asiento}` === ventanaSala)) : '');
+        ${soyAnfitrion ? `<section class="reglasala"><h3>Cómo es la sala</h3><p>${n > 1 ? 'Ya hay gente: para cambiar las reglas o las skins de todos tienen que aceptar todos.' : 'Mientras estés solo podés cambiar todo. Cuando entre alguien, los cambios los tienen que aceptar todos.'}</p>${reglasSala(ahora)}</section>` : s.privada ? '<p class="tenue">Es una sala privada: no aparece en la lista.</p>' : ''}
+        ${avisoSala ? `<p class="avisosala${avisoBien ? ' bien' : ''}" role="status">${avisoSala}</p>` : ''}
+        ${htmlOpciones(opcionesDe(ahora.op), soyAnfitrion && !s.propuesta, true)}${htmlSkins()}`,
+      pie: `${soyAnfitrion ? `${listos ? '' : `<p class="faltagente" role="status">${hayGente ? frena : 'Falta al menos otra persona para empezar.'}</p>`}<button class="avanzar grande" data-a="iniciarsala" ${listos ? '' : 'disabled'}>Empezar partida</button>` : '<p class="aguarda"><i class="ruedita"></i>Esperando al anfitrión</p>'}<button class="enlace" data-a="salirsala">Salir de la sala</button>`,
+    }) + (ventanaSala === 'sumar' ? vestibulo.htmlSumar() : ventanaSala && ventanaSala.startsWith('quitar:') ? htmlQuitar(s.jugadores.find(j => `quitar:${j.asiento}` === ventanaSala)) : '') + htmlVotar(s);
   }
 
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
@@ -2000,6 +2048,8 @@ export function crearUI(h) {
       <p class="anota"><b>${PUERTOS_EPICOS[as.pueciv].nombre}.</b> ${PUERTOS_EPICOS[as.pueciv].nace} Después el poblado sube a ciudad y el puerto crece.</p>
       <div class="achips"><button data-a="puever" data-v="1"><b>Ver otra vez</b></button><button data-a="puever" data-v="2">Solo la ciudad</button></div>`);
     if (as.pag === 'dadosviejos') return barra + panel('Dados exagerados', '<div id="dadosprop"></div>', { clase: 'alto' });
+    if (as.pag === 'entradas') return barra + panel('Pantalla de jugar', `<p class="anota">El recorrido entero, desde que se aprieta Jugar hasta la mesa, con la isla de verdad de fondo. Las salas y la gente son inventadas; lo que hoy se usa no cambió.</p>
+      <div class="achips"><button data-a="entradaver" data-v="directo"><b>Recorrerla</b></button></div>`, { clase: 'alto' });
     if (as.pag === 'portadas') return barra + panel('Portada del juego', '<div id="portadaprop"></div>', { clase: 'alto' });
     if (as.pag === 'escenas') {
       return barra + panel('Escenas en movimiento', `${chips('escenaciv', Object.entries(CIVS).map(([k, c]) => [k, c.nombre]), as.escena)}
@@ -2707,8 +2757,14 @@ export function crearUI(h) {
     },
     // Datos del servidor de salas: lista de salas abiertas o la sala en la que se está.
     sala(datos) {
-      const pedian = lobby.sala && lobby.sala.piden ? lobby.sala.piden.length : 0;
+      const pedian = lobby.sala && lobby.sala.piden ? lobby.sala.piden.length : 0, antes = lobby.sala;
       lobby = { ...lobby, ...datos };
+      const s = lobby.sala, nueva = !!s && !!s.propuesta && (!antes || !antes.propuesta || antes.propuesta.id !== s.propuesta.id);
+      if (!s || (antes && antes.codigo !== s.codigo)) borrador = null;
+      if (s && s.propuesta) asistente = null;
+      // Dejaron de valer para todos: la sala vuelve a necesitar las de ahora.
+      if (s && antes && antes.impone && !s.impone && soyAnfitrion()) h.salas('skins', { skins: misSkins() });
+      if (nueva) { avisoSala = ''; if (enInicio && !soyAnfitrion()) sonido.aviso(); }
       if (lobby.sala) { olvidarInvitacion(); const saca = ventanaSala && ventanaSala.startsWith('quitar:') && lobby.sala.jugadores.some(j => `quitar:${j.asiento}` === ventanaSala); if (!(ventanaSala === 'sumar' || saca) || !soyAnfitrion()) ventanaSala = null; }
       const llega = enInicio && lobby.sala && (lobby.sala.piden || []).length > pedian;
       if (llega) sonido.aviso();
@@ -2718,17 +2774,23 @@ export function crearUI(h) {
         const pedidos = llega && $('capa').querySelector('.pedidos'); if (pedidos) pedidos.scrollIntoView({ block: 'center' });
       }
     },
+    // Cómo terminó el cambio que propuso el anfitrión.
+    salaCambio({ si, texto }) {
+      if (!lobby.sala) return;
+      if (si) borrador = null; else soltarBorrador();
+      this.salaAviso(texto + (!si && conAlguien() ? ' Si querés jugar con otras condiciones, podés salir y crear otra sala.' : ''), si);
+    },
     get invitacion() { return salaInvitada; },
     irASalas() { menu = 'salas'; pintarCapa(); h.salas('abrir'); },
-    salaAviso(texto) {
-      avisoSala = texto; if (!enInicio) return;
+    salaAviso(texto, bien = false) {
+      avisoSala = texto; avisoBien = bien; if (!enInicio) return;
       pintarCapa(); const dice = $('capa').querySelector('.avisosala'); if (texto && dice) dice.scrollIntoView({ block: 'center' });
     },
     // Empieza una partida de sala: se sale del menú.
     enJuego() {
       enInicio = false; comercio = null; contra = null; contraMandada = null; manoPrevia = {}; detalle = null; descarte = null; e = null; ctx = null;
-      // Al empezar se suelta la sala: queda anotado si este navegador es el anfitrión y si superpone los skins.
-      enSala = menu === 'salas' && lobby.sala ? { anfitrion: soyAnfitrion(), impone: !!lobby.sala.impone } : null;
+      // Al empezar se suelta la sala: queda anotado si las skins son las mismas para todos.
+      enSala = menu === 'salas' && lobby.sala ? { impone: !!lobby.sala.impone } : null; borrador = null;
       lobby.sala = null; skinTab = null; ventanaSala = null; lobby.vuelta = null; vestibulo.cerrar();
       sorteoPend = true; sorteoVisto.clear(); turnoSorteo++;
       sonido.muestra(null);
@@ -2758,8 +2820,6 @@ export function crearUI(h) {
     formando(promesa) { formado = promesa; raiz.classList.toggle('formando', !!promesa); },
     // Los skins elegidos para los bots (null sin /admin).
     skinsBots: misSkinsBots,
-    // Las skins del anfitrión para todos, o null si cada uno ve las suyas. Se pide al empezar, cuando ya se salió del menú de la sala.
-    imponer: () => (enSala && enSala.anfitrion && enSala.impone ? { skins: misSkins() } : null),
     avisar: () => vestibulo.avisar(),
     // Acaba de dejar una partida con otros: se ofrece volver sin tapar la pantalla.
     dejo: () => vestibulo.dejo(),

@@ -106,6 +106,29 @@ try {
   d.en({ t: 'unirse', codigo }); await esp(60); ok('no vuelve solo, aunque la sala no pida permiso', !deDani(), sala(h));
   h.en({ t: 'invitar', usuario: 'dani' }); await esp(50); d.en({ t: 'unirse', codigo }); await esp(60); ok('si lo invitan, vuelve', !!deDani(), d.m);
   d.en({ t: 'salir' }); h.en({ t: 'aprobar', si: true }); await esp(50);
+  // Con gente adentro, las condiciones cambian solo si aceptan todos
+  { const lee = w => sala(w), cambio = w => w.ult('cambio'), prop = () => lee(b).propuesta, vota = (w, si, id = prop()?.id) => w.en({ t: 'votar', id, si });
+    ok('la gente ve las skins que valen para todos', 'aspecto' in lee(b));
+    const reglas = JSON.stringify(lee(h).op); h.en({ t: 'opciones', op: { meta: 12 } }); h.en({ t: 'impone', si: false }); await esp(60);
+    ok('con gente no se cambia de una', JSON.stringify(lee(b).op) === reglas && lee(b).impone === true && /aceptar todos/.test(h.ult('error')?.texto), lee(b));
+    b.en({ t: 'proponer', op: { meta: 12 } }); await esp(40); ok('solo el anfitrión propone', !prop());
+    const op = { ...lee(h).op, meta: 12, segundos: 120 }; h.en({ t: 'proponer', op, impone: false }); await esp(60);
+    ok('todos ven la propuesta y la sala sigue igual', prop()?.op.meta === 12 && prop().impone === false && lee(c).propuesta && JSON.stringify(lee(c).op) === reglas, lee(b));
+    const antes = h.m.filter(m => m.t === 'iniciar').length; h.en({ t: 'iniciar' }); await esp(50); ok('no se empieza con un cambio en el aire', h.m.filter(m => m.t === 'iniciar').length === antes && /esperando respuesta/.test(h.ult('error')?.texto));
+    vota(h, true); vota(b, true, 9999); await esp(50); ok('el anfitrión no vota, y el voto es para esa propuesta', !prop().aceptan.length, prop());
+    vota(b, true); await esp(50); ok('con uno solo no alcanza', prop()?.aceptan.length === 1 && JSON.stringify(lee(h).op) === reglas, lee(h));
+    vota(c, false); await esp(50); ok('con un no, queda como estaba', !prop() && JSON.stringify(lee(b).op) === reglas && lee(b).impone === true && cambio(h).si === false && /Caro no aceptó/.test(cambio(h).texto), cambio(h));
+    h.en({ t: 'proponer', op, impone: false }); await esp(50); vota(b, true); vota(c, true); await esp(60); ok('si aceptan todos, cambia', !prop() && lee(b).op.meta === 12 && lee(b).op.segundos === 120 && lee(b).impone === false && cambio(b).si === true, lee(b));
+    h.en({ t: 'proponer', op: { ...op, meta: 9 }, impone: false }); await esp(50); h.en({ t: 'despropone' }); await esp(50); ok('el anfitrión lo puede retirar', !prop() && lee(b).op.meta === 12, lee(b));
+    const d2 = await ws(dani); h.en({ t: 'invitar', usuario: 'dani' }); await esp(50); d2.en({ t: 'unirse', codigo }); await esp(60);
+    h.en({ t: 'proponer', op: { ...op, meta: 9 }, impone: false }); await esp(50); vota(b, true); vota(c, true); await esp(50); ok('falta quien entró después', !!prop());
+    d2.en({ t: 'salir' }); await esp(60); ok('si se va el que faltaba, ya aceptaron todos', !prop() && lee(b).op.meta === 9, lee(b)); d2.close(); }
+  // A solas se cambia libremente, y a quien esperaba para entrar se le avisa
+  { const s1 = await ws(A), q = await ws(dani); s1.en({ t: 'crear', impone: true, skins: { mar: 'lava' } }); await esp(60); const cod = sala(s1).codigo;
+    q.en({ t: 'unirse', codigo: cod }); await esp(50); s1.en({ t: 'opciones', op: { ...sala(s1).op, meta: 8 } }); await esp(60); ok('a solas cambia al instante, y quien esperaba se entera', sala(s1).op.meta === 8 && /cambió sus condiciones/.test(q.ult('negado')?.texto), q.m);
+    s1.en({ t: 'aprobar', si: false }); await esp(40); q.en({ t: 'unirse', codigo: cod }); await esp(60); ok('entra viendo el mapa', sala(q).aspecto?.mar === 'lava', sala(q));
+    s1.en({ t: 'skins', skins: { mar: 'hielo' } }); await esp(50); ok('el mapa tampoco se cambia de una', sala(q).aspecto.mar === 'lava' && sala(s1).aspecto.mar === 'lava');
+    s1.en({ t: 'iniciar' }); await esp(60); ok('se juega con el mapa que aceptaron', q.ult('iniciar')?.humanos[0].skins.mar === 'lava', q.ult('iniciar')); s1.close(); q.close(); await esp(60); }
   h.en({ t: 'iniciar' }); await esp(60); r = await api('amigos', {}, beto); ok('en partida', r.amigos.find(x => x.usuario === 'ana').estado === 'partida', r.amigos);
   const e = crearPartida({ humanos: b.ult('iniciar').humanos, bots: b.ult('iniciar').bots, opciones: b.ult('iniciar').op });
   ok('la partida es de 4', e.jugadores.length === 4, e.jugadores.length);

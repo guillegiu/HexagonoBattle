@@ -23,7 +23,7 @@ function recortable(m) {
 }
 
 // La ficha de número de siempre: marfil, y en rojo el 6 y el 8.
-function ficha(n, x, z) {
+export function ficha(n, x, z) {
   const l = document.createElement('canvas'), k = l.getContext('2d'); l.width = l.height = 128;
   k.fillStyle = '#f8eed6'; k.fillRect(0, 0, 128, 128); k.fillStyle = n === 6 || n === 8 ? '#b3261e' : '#2b1d10'; k.font = '700 78px Georgia, serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(n, 64, 70);
   const t = new THREE.CanvasTexture(l); t.colorSpace = THREE.SRGBColorSpace;

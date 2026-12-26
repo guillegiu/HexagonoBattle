@@ -1,0 +1,116 @@
+// El fondo de la mesa: la isla en vivo con el mapa, los hexágonos, las fichas y la amenaza que se van a jugar,
+// y las construcciones de cada jugador sentado, con su color.
+import * as THREE from 'three';
+import { TERRENOS } from '../juego/consts.js';
+import { MARES, ponerMar } from './mares.js';
+import { skinDe } from './skins.js';
+import { casilla } from './objetos3d.js';
+import { crearAdornos, crearBloqueo, FICHA_Z } from './piezas.js';
+import { crearFuturo } from './futuros.js';
+import { crearBloqueoNuevo } from './bloqueos.js';
+import { crearFicha, letraLista } from './fichas.js';
+import { crearConstruccion } from './construcciones.js';
+import { crearCaminoNuevo } from './caminos.js';
+import { ESCALA, PUNTA_GRANDE, radioDe } from './despejar.js';
+import { ficha } from './maqueta.js';
+import { TERR, agua, lugares } from './portadas.js';
+
+const ALTO = 0.2, FORMA = lugares(2), AMENAZA = 6, FOV = 42, ISLA = 4.9;
+const NUM = [9, 4, 8, 5, 10, 3, 6, 11, 4, 9, 0, 6, 3, 10, 5, 12, 8, 2, 11];
+// Ocho esquinas repartidas alrededor de la isla, cada una con el camino que sale hacia adentro. La primera queda al frente.
+const ESQUINAS = (() => {
+  const v = new Map();
+  for (const [x, z] of FORMA) for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6, p = [x + Math.cos(a), z + Math.sin(a)]; v.set(p.map(n => n.toFixed(2)).join(), p); }
+  const l = [...v.values()], cerca = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  return Array.from({ length: 8 }, (_, i) => {
+    const a = Math.PI / 2 + i * Math.PI / 4, ideal = [Math.cos(a) * 2.75, Math.sin(a) * 2.75], p = l.reduce((m, q) => (cerca(q, ideal) < cerca(m, ideal) ? q : m));
+    return { p, q: l.filter(q => Math.abs(cerca(q, p) - 1) < 0.05).reduce((m, q) => (Math.hypot(...q) < Math.hypot(...m) ? q : m)) };
+  });
+})();
+const ORDEN = [0, 4, 2, 6, 1, 7, 3, 5];
+const soltar = g => g.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); for (const x of [m.material].flat()) if (x) { if (x.map) x.map.dispose(); x.dispose(); } if (m.isLight && m.shadow && m.shadow.map) m.shadow.map.dispose(); });
+const sombra = g => { g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); return g; };
+const respiro = () => new Promise(f => setTimeout(f, 0));
+
+// marco(): el rectángulo de la pantalla donde tiene que quedar la isla.
+export function crearMesa(lienzo, marco) {
+  const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true }), cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 220), calmo = matchMedia('(prefers-reduced-motion: reduce)');
+  r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+  let m = null, clave = '', quienes = '', pide = 0, espera = 0, t = 3, antes = 0, W = 0, H = 0, vivo = true, encuadre = null, cuadro = 0;
+
+  async function armar(skins, sigue) {
+    const mar = skinDe(skins, 'mar'), d = mar && MARES.find(x => x.id === mar.id), sf = skinDe(skins, 'ficha'), sb = skinDe(skins, 'bandidos');
+    if (sf) await letraLista(sf.id);
+    const e = new THREE.Scene(), v = [], playa = new THREE.Color(0xe6d6a4), cieloC = d ? d.cielo : 0x9fd2ea, niebla = d ? d.niebla : [22, 60];
+    e.background = new THREE.Color(cieloC); e.fog = new THREE.Fog(cieloC, ...niebla);
+    const sol = new THREE.DirectionalLight(...(d ? d.sol : [0xfff0d2, 2.6])); sol.position.set(-7, 14, 6); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.001;
+    Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
+    const hemi = new THREE.HemisphereLight(...(d ? d.hemi : [0xffffff, 0x7a6a4a, 1.5])); e.add(sol, hemi);
+    const pies = [];
+    for (const [i, [x, z]] of FORMA.entries()) {
+      const tipo = TERR[i], s = skinDe(skins, tipo), con = i === AMENAZA, zonas = ESQUINAS.map(({ p }) => ({ x: p[0] - x, z: p[1] - z, r: radioDe(1) })).filter(w => Math.hypot(w.x, w.z) < 1.1);
+      if (tipo !== 'desierto') zonas.push({ x: 0, z: FICHA_Z, r: 0.31 });
+      const cosa = con ? (sb ? crearBloqueoNuevo(sb, zonas) : crearBloqueo(zonas)) : s ? crearFuturo(s, Math.random, zonas) : crearAdornos(tipo, Math.random, zonas);
+      const c = casilla(tipo, s, cosa); c.position.set(x, 0, z); pies.push(c.children[0].material); e.add(c);
+      if (!con) sombra(c); if (c.userData.animar) v.push(c.userData.animar);
+      if (NUM[i] && !con) { const f = sf ? crearFicha(sf.id, NUM[i]) : ficha(NUM[i], x, z + FICHA_Z); if (sf) f.position.set(x, ALTO + 0.03, z + FICHA_Z); e.add(f); }
+      if (i % 3 === 2) { await respiro(); if (!sigue()) { soltar(e); return null; } }
+    }
+    let otro = null;
+    if (d) {
+      otro = ponerMar({ estado: { puertos: [], casillas: FORMA.map(([x, z]) => ({ x, z })) }, escena: e, sol, hemi, playa: { color: playa }, espumas: [], mar: {}, puertos: [], muestra: true, jugando: () => false }, d.id);
+      for (const p of pies) p.color.copy(playa);
+      for (let i = 0; i < 2; i++) otro.cuadro(2 + i * 0.05);
+      v.push(x => otro.cuadro(x));
+    } else agua(e, v, 0x2a86a6, 130, 90, -0.12, 0.05);
+    return { e, v, niebla, otro, gente: new THREE.Group(), alto: d && d.vista ? Math.max(0.56, Math.min(0.95, Math.atan2(d.vista[1], Math.hypot(d.vista[0], d.vista[2])))) : 0.72, quitar() { if (otro) otro.quitar(); soltar(e); } };
+  }
+  function sentar(gente) {
+    if (!m) return;
+    soltar(m.gente); m.gente.removeFromParent(); m.gente = new THREE.Group(); m.e.add(m.gente);
+    const yo = Math.max(0, gente.findIndex(g => g.yo));
+    gente.forEach((g, i) => {
+      const { p, q } = ESQUINAS[ORDEN[(i - yo + gente.length) % gente.length]], nivel = i === yo ? 2 : 1, o = sombra(crearConstruccion(g.civ, nivel, g.tinte)), c = sombra(crearCaminoNuevo(g.civ, g.tinte, false));
+      o.position.set(p[0], ALTO, p[1]); o.scale.setScalar(ESCALA[nivel]);
+      c.userData.recortar(nivel, 0, PUNTA_GRANDE); c.position.set((p[0] + q[0]) / 2, ALTO, (p[1] + q[1]) / 2); c.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]);
+      m.gente.add(o, c);
+    });
+  }
+  function mirar(dt) {
+    const w = lienzo.clientWidth, h = lienzo.clientHeight; if (!w || !h) return false;
+    if (w !== W || h !== H) { W = w; H = h; r.setSize(w, h, false); }
+    const b = marco(), q = lienzo.getBoundingClientRect(), tg = Math.tan(FOV * Math.PI / 360), al = m.alto;
+    if (b && b.width > 40 && b.height > 40) {
+      const f = { x: b.left - q.left + b.width / 2, y: b.top - q.top + b.height / 2, d: Math.max(ISLA * h / (b.width * tg), ISLA * (Math.sin(al) + 0.12) * h / (b.height * tg)) + 1.2 };
+      if (!encuadre) encuadre = f; else { const k = 1 - Math.exp(-dt * 6); for (const x in f) encuadre[x] += (f[x] - encuadre[x]) * k; }
+    }
+    const { x, y, d } = encuadre || { x: w / 2, y: h / 2, d: 20 }, g = calmo.matches ? 0 : Math.sin(t * 0.16) * 0.22, k = Math.max(1, d / 17);
+    cam.aspect = w / h; cam.position.set(Math.sin(g) * Math.cos(al) * d, Math.sin(al) * d, Math.cos(g) * Math.cos(al) * d); cam.lookAt(0, 0, 0);
+    cam.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
+    m.e.fog.near = m.niebla[0] * k; m.e.fog.far = m.niebla[1] * k; if (m.otro) m.otro.alcance(m.e.fog.near, m.e.fog.far);
+    return true;
+  }
+  function andar(ms) {
+    if (!vivo) return; cuadro = requestAnimationFrame(andar);
+    if (!m || document.hidden || ms - antes < 30) return;
+    const dt = Math.min(0.1, (ms - antes) / 1000); antes = ms; if (!calmo.matches) t += dt;
+    if (!mirar(dt)) return;
+    for (const f of m.v) f(t, dt);
+    r.render(m.e, cam); lienzo.classList.add('listo');
+  }
+  cuadro = requestAnimationFrame(andar);
+  return {
+    // gente: [{ civ, tinte, yo }]
+    poner(skins, gente) {
+      const k = JSON.stringify(['mar', 'ficha', 'bandidos', ...Object.keys(TERRENOS)].map(x => (skinDe(skins, x) || {}).id || 0)), g = JSON.stringify(gente);
+      if (k === clave) { if (g !== quienes) { quienes = g; sentar(gente); } return; }
+      clave = k; quienes = g; const mio = ++pide; lienzo.classList.remove('listo'); clearTimeout(espera);
+      espera = setTimeout(async () => {
+        const n = await armar(skins, () => vivo && mio === pide); if (!n) return;
+        if (!vivo || mio !== pide) return n.quitar();
+        if (m) m.quitar(); m = n; sentar(JSON.parse(quienes));
+      }, m ? 180 : 0);
+    },
+    soltar() { vivo = false; pide++; clearTimeout(espera); cancelAnimationFrame(cuadro); if (m) m.quitar(); r.dispose(); r.forceContextLoss(); },
+  };
+}
