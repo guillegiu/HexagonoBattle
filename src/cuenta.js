@@ -125,7 +125,7 @@ const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1
 export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon, sinSala }) {
   // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'coleccion', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
   // detalle: la partida del historial que está abierta.
-  let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, enlace = null, invitado = null;
+  let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, regala = null, enlace = null, invitado = null;
   // Otro jugador: null, { usuario, d } con su perfil, o { busca } con el buscador.
   let otro = null;
   // Amigos: { amigos, recibidas, enviadas }. Avisos: la lista, y cuántos faltan ver. terminos: si se están leyendo.
@@ -214,7 +214,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Al entrar, el cofre del día se muestra aunque no haya llegado recién.
     const cofre = !antes && l.find(a => a.tipo === 'cofre' && !a.visto); if (cofre) nuevos.push(cofre);
     if (igual) { if (otroCurso && enMenu()) pintar(); return; }
-    if (nuevos.some(a => ['retiro', 'cofre', 'abandono'].includes(a.tipo))) try { ponerYo((await pedir('yo')).yo); } catch { /* se verá al volver a entrar */ }
+    if (nuevos.some(a => ['retiro', 'cofre', 'regalo', 'abandono'].includes(a.tipo))) try { ponerYo((await pedir('yo')).yo); } catch { /* se verá al volver a entrar */ }
     if (nuevos.some(a => a.tipo === 'amistad' || a.tipo === 'amigo') && amigos) try { amigos = await pedir('amigos'); } catch { /* queda lo que había */ }
     if (!enMenu()) return;
     if (nuevos.length && cuenta.yo.terminos !== false) { mostrarAviso(nuevos[0]); sonarAviso(nuevos[0]); }
@@ -237,7 +237,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     document.getElementById('ui').append(el);
     setTimeout(() => el.remove(), 12000);
   }
-  const caraAviso = a => (a.tipo === 'cofre' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono('coleccion')}</span>`);
+  const caraAviso = a => (a.tipo === 'cofre' || a.tipo === 'regalo' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono('coleccion')}</span>`);
   function textoAviso(a) {
     const de = a.de ? `<b>${esc(a.de.nombre)}</b>` : '';
     if (a.tipo === 'amistad') return `${de} te mandó una solicitud de amistad.`;
@@ -245,13 +245,14 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'sala') return `${de} te invitó a su sala, <b>${esc(a.sala)}</b>.`;
     if (a.tipo === 'abandono') return `Te desconectaste de una partida${a.sala ? ` en <b>${esc(a.sala)}</b>` : ''} y terminó sin vos. ${a.polvo ? `Perdiste ${polvo(a.polvo)}.` : 'No ganaste polvo por ella.'}`;
     if (a.tipo === 'cofre') return a.n > 1 ? `Tenés <b>${a.n} cofres gratis</b> para abrir.` : 'Llegó tu <b>cofre gratis</b> de hoy.';
+    if (a.tipo === 'regalo') return `Te regalaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.${cuenta.yo.sincofres ? ' Quedan guardados hasta que se puedan abrir.' : ''}`;
     if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
     return '';
   }
   function botonesAviso(a, dice = true) {
     if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
     if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
-    if (a.tipo === 'cofre') return cuenta.yo.cofres ? bt('cofre', 'Abrir', 'borde', nada()) : '';
+    if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres && !cuenta.yo.sincofres ? bt('cofre', 'Abrir', 'borde', nada()) : '';
     if (a.tipo === 'retiro' && dice) return bt('leer', 'Por qué');
     return a.tipo === 'amigo' && dice ? bt(`ver:${a.de.usuario}`, 'Ver perfil') : '';
   }
@@ -281,6 +282,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       if (f.nueva !== f.repetida) throw new Error('Las dos claves nuevas no son iguales.');
       const tenia = cuenta.yo.conclave !== false, d = await pedir('clave', { actual: f.actual, nueva: f.nueva }); if (d.yo) ponerYo(d.yo); forma++; cambia = null; aviso = tenia ? 'Clave cambiada. Se cerraron tus otras sesiones.' : 'Listo: ya podés entrar también con tu clave.';
     },
+    // Desde Accesos: cofres de regalo para la cuenta elegida.
+    cofres: async f => { const d = await pedir('regalarcofres', { id: regala, n: Number(f.n) }); gente = d.usuarios; regala = null; forma++; aviso = `Listo: ${d.usuario} recibió ${veces(d.n, 'cofre', 'cofres')}.`; if (d.usuario === cuenta.yo.usuario) ponerYo((await pedir('yo')).yo); },
     invitar: async f => { const d = await pedir('invitar', { usuario: f.usuario }); gente = d.usuarios; enlace = d; forma++; },
   };
   const olvidar = () => { ponerSesion(null); est = hist = gente = amigos = avisos = null; sinver = 0; pag = null; terminos = false; if (cartelito) cartelito.remove(); };
@@ -307,6 +310,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     partida: v => { detalle = detalle === +v ? null : +v; pintar(); },
     convertir: v => hacer(async () => { const foto = copiarObjeto(v), d = await pedir('convertir', v ? { objetos: [v] } : { todos: true }); ponerYo(d.yo); suena('magia', 0.45); const suma = d.hechos.reduce((s, x) => s + x.polvo, 0); if (!mostrarPolvo(suma, foto)) aviso = `Listo: sumaste ${suma.toLocaleString('es-AR')} de polvo de hexarium.`; }),
     enlace: v => hacer(async () => { const d = await pedir('enlace', { id: +v }); gente = d.usuarios; enlace = d; }),
+    regalar: v => { limpiar(); regala = regala === +v ? null : +v; pintar(); const n = document.getElementById('rcofres'); if (n) { n.focus(); n.select(); } },
     suspender: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: false })).usuarios; enlace = null; }),
     activar: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: true })).usuarios; }),
     local: () => hacer(async () => entro(await pedir('local'))),
@@ -569,12 +573,14 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   function htmlAccesos() {
     if (!gente) return cargando('los accesos');
     const estado = u => !u.activo ? 'Suspendido' : !u.lista ? 'Todavía no entró' : `${veces(u.partidas, 'partida', 'partidas')}${u.visto ? `, visto ${fecha.format(u.visto)}` : ''}`;
+    const datos = u => `Creada el ${fecha.format(u.creado)}. ${u.cofres ? `Tiene ${veces(u.cofres, 'cofre', 'cofres')}` : 'Sin cofres'}`;
+    const regalo = u => `<form class="regalo" data-forma="cofres"><label for="rcofres">Cofres para ${esc(u.usuario)}</label><div><input id="rcofres" name="n" type="number" inputmode="numeric" min="1" max="100" step="1" value="1" required>${enviar('Regalar')}${bt(`regalar:${u.id}`, 'Cancelar', 'enlace', 'type="button"')}</div></form>`;
     return `<form data-forma="invitar"><h3>Invitar a alguien</h3>${campo('iusuario', 'usuario', 'Usuario, sin espacios', 'maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"')}${enviar('Crear acceso', 'borde')}</form>
       ${enlace ? `<section class="invita"><h3>Enlace para ${esc(enlace.usuario)}</h3><div><input id="enlacealta" readonly value="${esc(`${location.origin}/#alta=${enlace.alta}`)}" aria-label="Enlace de alta"><button data-a="cuenta" data-v="copiar">Copiar</button></div>
         <small>Pasáselo solo a esa persona: con él elige su clave. Sirve una vez y vence en 7 días. No se vuelve a mostrar.</small></section>` : ''}
-      <section><h3>Quiénes pueden entrar<span>${gente.length}</span></h3><ul class="admitidos">${gente.map(u => `<li class="${u.activo ? '' : 'baja'}" style="--c:${CIVS[u.civ].color}">${hexa(rostro(u))}<span><b>${esc(u.usuario)}</b><small>${estado(u)}</small></span>
-        <span class="acc">${u.activo ? bt(`enlace:${u.id}`, u.lista ? 'Clave nueva' : 'Otro enlace', 'enlace', `aria-label="Enlace nuevo para ${esc(u.usuario)}"`) : ''}
-        ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}</span></li>`).join('')}</ul></section>`;
+      <section><h3>Cuentas creadas<span>${gente.length}</span></h3><ul class="admitidos">${gente.map(u => `<li class="${u.activo ? '' : 'baja'}" style="--c:${CIVS[u.civ].color}">${hexa(rostro(u))}<span><b>${esc(u.usuario)}</b><small>${estado(u)}</small><small>${datos(u)}</small></span>
+        <span class="acc">${u.activo ? bt(`regalar:${u.id}`, 'Regalar cofres', 'enlace', `aria-expanded="${regala === u.id}" aria-label="Regalar cofres a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`enlace:${u.id}`, u.lista ? 'Clave nueva' : 'Otro enlace', 'enlace', `aria-label="Enlace nuevo para ${esc(u.usuario)}"`) : ''}
+        ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}</span>${regala === u.id && u.activo ? regalo(u) : ''}</li>`).join('')}</ul></section>`;
   }
 
   const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', tienda: 'Tienda', coleccion: 'Tu colección', amigos: 'Amigos', avisos: 'Avisos', ajustes: 'Ajustes', accesos: 'Accesos' };

@@ -152,10 +152,12 @@ const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: 
 const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), cambiaDia = () => (diaDe() + 1) * DIA + HUSO;
 // Por ahora nadie abre cofres, tampoco los administradores. Se siguen juntando, sin avisar. Para habilitarlos: COFRES=abiertos en las variables del servidor.
 const sinCofres = () => process.env.COFRES !== 'abiertos';
+// Los que tiene hoy, con los días que pasaron. El tope es solo para los diarios: los regalados pueden pasarlo y no se pierden.
+const cofresDe = ({ cofres, diacofre }, dia = diaDe()) => (diacofre >= dia ? cofres : Math.max(cofres, Math.min(COFRE.guardados, cofres + (diacofre ? dia - diacofre : 1))));
 function sumarCofres(id) {
-  const { cofres, diacofre } = porId(id), dia = diaDe();
-  if (diacofre >= dia) return cofres;
-  const hay = Math.min(COFRE.guardados, cofres + (diacofre ? dia - diacofre : 1));
+  const u = porId(id), { cofres } = u, dia = diaDe();
+  if (u.diacofre >= dia) return cofres;
+  const hay = cofresDe(u, dia);
   junto(() => {
     q('UPDATE usuarios SET cofres = ?, diacofre = ? WHERE id = ?').run(hay, dia, id);
     if (hay > cofres && !sinCofres()) { q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(id); social.avisar(id, 'cofre', { n: hay }); }
@@ -365,8 +367,8 @@ async function comprobar(via, d, con) {
   const k = `via ip ${con.ip}`; if (frenado(k, 20)) falla(429, 'Demasiados intentos. Probá de nuevo en unos minutos.');
   try { return await VIAS[via](d, con); } catch (e) { anotarFallo(k); if (e instanceof Falla) throw e; console.error(e.message); return falla(502, 'No pudimos hablar con ese servicio. Probá de nuevo en un rato.'); }
 }
-const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, (u.clave IS NOT NULL OR u.id IN (SELECT usuario FROM vinculos)) AS lista,
-  (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all());
+const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, u.creado, u.cofres, u.diacofre, (u.clave IS NOT NULL OR u.id IN (SELECT usuario FROM vinculos)) AS lista,
+  (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all()).map(({ diacofre, ...u }) => ({ ...u, cofres: cofresDe({ cofres: u.cofres, diacofre }) }));
 
 const social = crearSocial({ q, junto, falla, frenado, anotar: anotarFallo, conRetrato, LISTA });
 // Para las salas: avisos, y quién es un jugador.
@@ -567,6 +569,7 @@ const PROPIOS = {
   },
 };
 const mercado = id => ({ duenios: Object.fromEntries(q('SELECT objeto, COUNT(*) AS n FROM objetos GROUP BY objeto').all().map(o => [o.objeto, o.n])), retirados: q('SELECT objeto FROM retirados').all().map(o => o.objeto), yo: mia(porId(id)) });
+const MAX_REGALO = 100;
 const DE_ADMIN = {
   // Control de mercado: qué está apagado y cuántas personas tienen cada objeto. Con { objeto, si } lo prende o lo apaga.
   mercado(d, { u }) {
@@ -604,6 +607,13 @@ const DE_ADMIN = {
   enlace(d) {
     const u = q('SELECT id, usuario FROM usuarios WHERE id = ? AND activo = 1').get(entero(d.id, 1, 1e9)) || falla(404, 'Ese usuario no está activo.');
     return { alta: nuevaAlta(u.id), usuario: u.usuario, usuarios: listaUsuarios() };
+  },
+  // Le suma cofres a una cuenta y le avisa. Quedan guardados aunque por ahora no se puedan abrir.
+  regalarcofres(d) {
+    const n = d.n, u = q('SELECT id, usuario FROM usuarios WHERE id = ? AND activo = 1').get(entero(d.id, 1, 1e9)) || falla(404, 'Ese usuario no está activo.');
+    if (!Number.isInteger(n) || n < 1 || n > MAX_REGALO) falla(400, `Se pueden regalar de 1 a ${MAX_REGALO} cofres por vez.`);
+    junto(() => { sumarCofres(u.id); q('UPDATE usuarios SET cofres = cofres + ? WHERE id = ?').run(n, u.id); social.avisar(u.id, 'regalo', { n }); });
+    return { usuario: u.usuario, n, usuarios: listaUsuarios() };
   },
   activar(d, { u }) {
     const id = entero(d.id, 1, 1e9);

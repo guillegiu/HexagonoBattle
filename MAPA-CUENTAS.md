@@ -62,7 +62,7 @@ El sorteo, los precios y los saldos los decide el servidor. El navegador solo mu
 2. Dejarlo en una sola réplica: los volúmenes no admiten más.
 3. Hecho: copias diarias y semanales.
 4. Publicar la rama. En los registros aparece un enlace `/#alta=...`: con ese se crea el administrador, una sola vez.
-5. Desde "Accesos a la beta" se crean las invitaciones.
+5. Desde "Accesos a la beta" se crean las invitaciones. Ahí se ven también las cuentas creadas, con su fecha y sus cofres, y se les pueden regalar cofres (de 1 a 100 por vez). Los regalados pueden pasar el tope de los diarios.
 
 ## Amigos, avisos y términos
 

@@ -30,6 +30,8 @@
 .retratos button:hover:not(:disabled) .hexa { background: var(--papel); } .retratos .on .hexa { background: var(--oro); padding: 4px; } :is(.portada, .salon) .retratos button:disabled { opacity: 0.35; } .retratos button:disabled img { filter: grayscale(1); }
 .salon li { max-width: none; } .acc { display: flex; gap: 18px; }
 .admitidos li { padding: 7px 0; border-top: 1px solid rgba(245, 235, 211, 0.18); flex-wrap: wrap; } .admitidos .hexa { --t: 36px; flex: none; } .admitidos li > span:nth-child(2) { flex: 1 1 130px; min-width: 0; } .admitidos b { font-size: 17px; overflow-wrap: anywhere; } .admitidos small { display: block; font-size: 14px; opacity: 0.88; } :is(.portada, .salon) .admitidos .enlace { min-height: 44px; font-weight: 400; } .admitidos .baja :is(.hexa, b) { opacity: 0.5; }
+.salon .vrollo.accesos { align-items: start; }
+.salon .admitidos .regalo { flex: 1 0 100%; margin: 4px 0 8px; } .admitidos .regalo div { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .salon .admitidos .regalo input { width: 96px; margin: 0; }
 
 @media (max-width: 840px) and (min-height: 521px) {
   .portada:not(.tapa) > header { flex-wrap: wrap; gap: 0 14px; } .portada:not(.tapa) > header h1 { flex: 1 0 100%; }
