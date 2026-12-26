@@ -37,6 +37,7 @@ import { cuenta as miCuenta, crearPantallasCuenta } from './cuenta.js';
 import { ventana, polvo } from './ventana.js';
 import { icono as dibujo } from './iconos.js';
 import { OBJETOS, puedeCiv } from './juego/catalogo.js';
+import { crearTesteo } from './testeo.js';
 import { crearMomentos, quemar } from './momentos.js';
 import { figura, encender, abrirTesoro, prepararTesoros, nombreTesoro, RELIQUIAS } from './tesoro.js';
 import { guiaVista, guiaDescartada, htmlBienvenida, htmlAyuda } from './guia.js';
@@ -146,7 +147,7 @@ const PARLANTE = si => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" 
 const SOLAPAS = [
   ['modelos', 'Modelos', [['piezas', 'Piezas del juego'], ['futuros:hex', 'Hexágonos'], ['futuros:cons', 'Construcciones'], ['futuros:cam', 'Caminos'], ['futuros:via', 'Caminantes'], ['futuros:bloq', 'Amenazas'], ['futuros:pue', 'Puertos'], ['futuros:dados', 'Dados'], ['fichas', 'Monedas']]],
   ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros']]],
-  ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Control de mercado'],
+  ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Mercado', [['mercado', 'Control de mercado'], ['testeo', 'Testear mercado']]],
   ['desestimados', 'Desestimados', [['escenas', 'Escenas'], ['marcos', 'Marcos 3D'], ['dadosviejos', 'Dados exagerados']]],
 ];
 const DISPOSICIONES = [
@@ -458,6 +459,10 @@ export function crearUI(h) {
   const botsVestibles = () => (menu !== 'salas' ? rivales : soyAnfitrion() && !lobby.sala.impone ? lobby.sala.bots : 0);
   // El fondo es de quien mira: a un bot no le corresponde. El retrato es de la cuenta y se cambia solo desde el perfil.
   const gruposDe = quien => GRUPOS.filter(g => !(quien === 'yo' ? ['retrato'] : ['mar', 'ficha', ...Object.keys(CARITAS), 'retrato']).includes(g.id));
+  // Lo que se ve como un botón en Personalizar: todas las caritas comparten el mismo.
+  const CARAS = { id: 'caritas', nombre: 'Caritas' };
+  const pestaniasDe = quien => { const l = gruposDe(quien), i = l.findIndex(g => CARITAS[g.id]), resto = l.filter(g => !CARITAS[g.id]); if (i >= 0) resto.splice(i, 0, CARAS); return resto; };
+  const pestaniaDe = que => (CARITAS[que] ? CARAS.id : que);
   const skinsAlAzar = quien => {
     const s = { hex: {} };
     for (const g of gruposDe(quien)) { const l = quien === 'yo' ? g.lista.filter(v => suyo(`${g.id}:${v.id}`)) : g.lista; if (!l.length) continue; const id = l[Math.floor(Math.random() * l.length)].id; if (TERRENOS[g.id]) s.hex[g.id] = id; else s[g.id] = id; }
@@ -499,25 +504,32 @@ export function crearUI(h) {
       <button data-a="skindueno" data-v="0"><b>Personalizar</b></button></span>
     </div>` : '';
     const barra = `<div class="ajustes resumen skinsbar">
-      <span class="dato"><small>${para ? 'Aspecto para todos' : 'Tus skins'}</small><b>${puestos.length ? `${puestos.length} de ${gruposDe('yo').length}` : 'Todo original'}</b></span>
+      <span class="dato"><small>${para ? 'Aspecto para todos' : 'Tus skins'}</small><b>${puestos.length ? `${new Set(puestos.map(x => pestaniaDe(x.que))).size} de ${pestaniasDe('yo').length}` : 'Todo original'}</b></span>
       <span class="skinsmini">${puestos.map(x => `<i title="${x.grupo}: ${x.v.nombre}">${fotoSkin(x.que, x.v)}</i>`).join('')}</span>
       <button data-a="skindueno" data-v="yo"><b>Personalizar</b></button>
     </div>${barraBots}`;
-    const g = GRUPOS.find(x => x.id === skinTab);
+    const g = pestaniasDe(skinDuenio).find(x => x.id === skinTab);
     if (!g) return barra;
     const suyos = editando(), bot = skinDuenio !== 'yo';
     const puesto = skinDe(suyos, g.id);
-    const nota = para ? 'Lo ven todos los jugadores de la sala, y reemplaza lo que haya elegido cada uno.' : bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : g.id === 'mar' ? 'Lo que rodea la isla. Lo ves solo vos. El kraken aparece solo en el original.' : g.id === 'ficha' ? 'Los números de tu tablero. Los ves solo vos.' : CARITAS[g.id] ? 'La ven todos cuando la mandás desde Avisar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
+    const nota = para ? 'Lo ven todos los jugadores de la sala, y reemplaza lo que haya elegido cada uno.' : bot ? (g.id === 'dado' ? 'Los ven todos los jugadores cuando tira este bot.' : 'Se ven al abrir la ficha de este bot. Tu tablero sigue con tus skins.') + ' El imperio de cada bot sale al azar; el número es su orden entre los bots.' : g.id === 'dado' ? 'Los ven todos los jugadores cuando te toca tirar.' : g.id === 'mar' ? 'Lo que rodea la isla. Lo ves solo vos. El kraken aparece solo en el original.' : g.id === 'ficha' ? 'Los números de tu tablero. Los ves solo vos.' : g === CARAS ? 'Elegí una por reacción; podés mezclar imperios. Las ven todos cuando las mandás desde Avisar.' : 'Los ves solo vos en tu tablero. Los demás los ven si abren tu ficha.';
+    const casilla = (que, v) => `<button class="skin${v === skinDe(suyos, que) ? ' on' : ''}" aria-pressed="${v === skinDe(suyos, que)}" data-a="skin" data-v="${que}:${v ? v.id : ''}" title="${v ? v.nota : 'La de siempre.'}">${fotoSkin(que, v)}<b>${v ? CIVS[v.id].nombre : 'Original'}</b></button>`;
+    // Una fila por reacción, con las que se tienen. Las que faltan se cuentan, no se muestran.
+    const filasCaras = () => { let faltan = 0; const filas = GRUPOS.filter(x => CARITAS[x.id]).map(x => { const l = x.lista.filter(v => suyo(`${x.id}:${v.id}`)); faltan += x.lista.length - l.length; return `<section><h4>${CARITAS[x.id]}</h4><div>${[null, ...l].map(v => casilla(x.id, v)).join('')}</div></section>`; }).join('');
+      return `<div class="eligecaras">${filas}</div>${faltan ? `<p>Te ${faltan === 1 ? 'falta 1 carita' : `faltan ${faltan} caritas`}. Están en tu colección.</p>` : ''}`; };
+    if (g === CARAS) return `${barra}${marco(filasCaras())}`;
     // Lo que todavía no se tiene va al final y no se toca: se consigue desde la colección.
     const mios = g.lista.filter(v => bot || suyo(`${g.id}:${v.id}`)), apagado = v => miCuenta.apagado(`${g.id}:${v.id}`), faltan = g.lista.filter(v => !mios.includes(v) && (!apagado(v) || miCuenta.esSuyo(`${g.id}:${v.id}`)));
-    return `${barra}${ventana({
+    return `${barra}${marco(`<div class="skinslista">${[null, ...mios].map(v => `<button class="skin${v === puesto ? ' on' : ''}" aria-pressed="${v === puesto}" data-a="skin" data-v="${g.id}:${v ? v.id : ''}" title="${v ? v.nota : 'El de siempre.'}">${fotoSkin(g.id, v)}<b>${v ? v.nombre : 'Original'}</b></button>`).join('')}${faltan.map(v => `<div class="skin cerrado" title="${apagado(v) ? 'Es tuyo, pero está bloqueado por ahora' : 'Bloqueado. Se consigue en tu colección o en un cofre'}">${fotoSkin(g.id, v)}${CANDADO}<b>${v.nombre}</b><small>${apagado(v) ? 'Temporalmente bloqueado' : 'Bloqueado'}</small></div>`).join('')}</div>`)}`;
+    // Función declarada: se usa arriba.
+    function marco(cuerpo) { return ventana({
       id: `skins-${skinDuenio}-${g.id}`, titulo: para ? 'Aspecto para todos' : 'Personalizar', clase: 'grande', cerrar: ['skintab', 'cerrar'],
       arriba: `<div class="solapas2">${n ? `<div class="tanda">${['yo', ...Array(n).keys()].map(d => `<button class="${d === skinDuenio ? 'on' : ''}" aria-pressed="${d === skinDuenio}" data-a="skindueno" data-v="${d}">${d === 'yo' ? 'Vos' : `Bot ${d + 1}`}${(d === 'yo' ? skins : skinsBots[d]) ? '<i></i>' : ''}</button>`).join('')}</div>` : ''}
-        <div class="tanda">${gruposDe(skinDuenio).map(x => `<button class="${x === g ? 'on' : ''}" aria-pressed="${x === g}" data-a="skintab" data-v="${x.id}">${x.nombre}${skinDe(suyos, x.id) ? '<i></i>' : ''}</button>`).join('')}</div></div>`,
-      cuerpo: `<div class="skinslista">${[null, ...mios].map(v => `<button class="skin${v === puesto ? ' on' : ''}" aria-pressed="${v === puesto}" data-a="skin" data-v="${g.id}:${v ? v.id : ''}" title="${v ? v.nota : 'El de siempre.'}">${fotoSkin(g.id, v)}<b>${v ? v.nombre : 'Original'}</b></button>`).join('')}${faltan.map(v => `<div class="skin cerrado" title="${apagado(v) ? 'Es tuyo, pero está bloqueado por ahora' : 'Bloqueado. Se consigue en tu colección o en un cofre'}">${fotoSkin(g.id, v)}${CANDADO}<b>${v.nombre}</b><small>${apagado(v) ? 'Temporalmente bloqueado' : 'Bloqueado'}</small></div>`).join('')}</div>
+        <div class="tanda">${pestaniasDe(skinDuenio).map(x => `<button class="${x === g ? 'on' : ''}" aria-pressed="${x === g}" data-a="skintab" data-v="${x.id}">${x.nombre}${elegidos(suyos).some(y => pestaniaDe(y.que) === x.id) ? '<i></i>' : ''}</button>`).join('')}</div></div>`,
+      cuerpo: `${cuerpo}
         <p>${nota}</p>`,
       pie: `<div><button data-a="skintodo" data-v="azar">Al azar</button><button data-a="skintodo" data-v="original">Todo original</button></div><button class="avanzar" data-a="skintab" data-v="cerrar">Listo</button>`,
-    })}`;
+    }); }
   }
   // Los skins de un jugador, en su ficha.
   function skinsJugador(p) {
@@ -613,7 +625,7 @@ export function crearUI(h) {
       if (lobby.sala) h.salas('impone', { si: impone.si }); else pintarCapa();
     }
     else if (a === 'skintab') { sonido.clic(); skinTab = v === 'cerrar' ? null : v; pintarCapa(); }
-    else if (a === 'skindueno') { sonido.clic(); skinDuenio = v === 'yo' ? v : Number(v); skinTab = gruposDe(skinDuenio).some(g => g.id === skinTab) ? skinTab : GRUPOS[0].id; pintarCapa(); }
+    else if (a === 'skindueno') { sonido.clic(); skinDuenio = v === 'yo' ? v : Number(v); skinTab = pestaniasDe(skinDuenio).some(g => g.id === skinTab) ? skinTab : GRUPOS[0].id; pintarCapa(); }
     else if (a === 'fondo') {
       if (!puedeFondo()) return;
       sonido.clic();
@@ -688,12 +700,14 @@ export function crearUI(h) {
         else if (v === 'pantalla') verDemo();
         else if (v === 'fichas') verFichas(true);
         else if (v === 'mercado') ferial.abrir();
+        else if (v === 'testeo') probeta.abrir();
         else if (v === 'mares') h.muestra('mar', { id: as.mar, nueva: true });
         else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'mares', 'pantalla', 'fichas'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
     else if (a === 'mercado') ferial.tocar(v);
+    else if (a === 'testeo') probeta.tocar(v);
     else if (a === 'assetsmin') { as.min = !as.min; sonido.clic(); pintarCapa(); }
     else if (a === 'assetssec') { if (!as.cerradas.delete(v)) as.cerradas.add(v); sonido.clic(); pintarCapa(); }
     else if (a === 'assetstodas') { as.cerradas = new Set(v === 'cerrar' ? SECCIONES_CARTAS : []); sonido.clic(); pintarCapa(); }
@@ -1847,6 +1861,7 @@ export function crearUI(h) {
 
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   // Control de mercado: solo para la cuenta de un administrador, porque los cambios los guarda el servidor.
+  const probeta = crearTesteo({ pintar: () => { if (enInicio && enAssets && as.pag === 'testeo') pintarCapa(); }, clic: () => sonido.clic() });
   const ferial = crearMercado({ cuenta: miCuenta, pintar: () => { if (enInicio && enAssets && as.pag === 'mercado') pintarCapa(); }, clic: () => sonido.clic() });
   function htmlAssets() {
     const solapas = SOLAPAS.filter(([k]) => k !== 'mercado' || ferial.puede());
@@ -1865,6 +1880,7 @@ export function crearUI(h) {
         ${as.min ? fijo : `<div class="rollo">${cuerpo}</div>`}
       </div>`;
     const chips = (accion, lista, on) => `<div class="achips">${lista.map(([k, n]) => `<button class="${on === k ? 'on' : ''}" data-a="${accion}" data-v="${k}">${n}</button>`).join('')}</div>`;
+    if (as.pag === 'testeo' && ferial.puede()) return barra + panel('Testear mercado', probeta.html(), { clase: 'alto' });
     if (as.pag === 'mercado') return barra + panel('Control de mercado', ferial.html(), { clase: 'alto' }) + ferial.encima();
     if (as.pag === 'sonidos') {
       // Cada skin con su sonido nuevo, si ya lo tiene, y el original para comparar.
@@ -1919,7 +1935,7 @@ export function crearUI(h) {
       const d = FICHAS[as.ficha];
       return barra + panel('Monedas con los números', `${chips('fichaver', [['todas', 'Todas'], ['actual', 'La de siempre'], ...Object.keys(FICHAS).map(k => [k, FICHAS[k].material])], as.ficha)}
         ${as.ficha === 'todas' ? '' : chips('fichafoco', [['isla', 'Isla entera'], ['cerca', 'De cerca']], as.fichafoco)}
-        <p class="anota">${d ? `<b>${d.material}, para ${CIVS[as.ficha].nombre}.</b> ${d.nota}` : as.ficha === 'todas' ? 'Un material por imperio, en grande. El número va tallado y oscuro en todas, y tallado en rojo en el 6 y el 8. Los puntos de abajo se mantienen. Tocá una para verla en una isla. En las partidas siguen las de siempre hasta que las apruebes.' : 'La ficha que se usa hoy en las partidas, para comparar sobre la misma isla.'}</p>`);
+        <p class="anota">${d ? `<b>${d.material}${CIVS[as.ficha] ? `, para ${CIVS[as.ficha].nombre}` : ''}.</b> ${d.nota}` : as.ficha === 'todas' ? 'Los nueve materiales, en grande. El número va tallado y oscuro en todas, y tallado en rojo en el 6 y el 8. Los puntos de abajo se mantienen. Tocá una para verla en una isla.' : 'La ficha que se usa hoy en las partidas, para comparar sobre la misma isla.'}</p>`);
     }
     if (as.pag === 'mares') {
       const d = MARES.find(x => x.id === as.mar);
@@ -2519,6 +2535,12 @@ export function crearUI(h) {
         v.querySelector('.vrollo').scrollTop = x.bajo; v.querySelectorAll('.tanda').forEach((t, i) => { t.scrollLeft = x.tiras[i] || 0; });
         for (const [id, valor] of x.campos) if ($(id)) $(id).value = valor;
       }
+      // La solapa elegida queda siempre a la vista, aunque la tira se corra de costado.
+      for (const t of capa.querySelectorAll('.solapas2 .tanda')) {
+        const on = t.querySelector('.on'); if (!on || t.scrollWidth <= t.clientWidth) continue;
+        const a = on.getBoundingClientRect(), b = t.getBoundingClientRect();
+        if (a.left < b.left || a.right > Math.min(b.right, innerWidth)) t.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+      }
       const sala = lobby.sala ? lobby.sala.codigo : null, estandarte = p.querySelector('.colgante');
       if (sala !== salaVista && (!sala || estandarte)) {
         salaVista = sala;
@@ -2551,9 +2573,10 @@ export function crearUI(h) {
     }
     if (enInicio && enAssets) {
       $('capa').dataset.obra = '';
-      const rollo = $('capa').querySelector('.apanel .rollo'), alto = rollo ? rollo.scrollTop : 0, tenia = document.activeElement, foco = tenia && $('capa').contains(tenia) && tenia.dataset.a === 'mercado' ? tenia.dataset.v : null;
+      const rollo = $('capa').querySelector('.apanel .rollo'), alto = rollo ? rollo.scrollTop : 0, tenia = document.activeElement, foco = tenia && $('capa').contains(tenia) && /^(mercado|testeo)$/.test(tenia.dataset.a) ? tenia.dataset.v : null;
       $('capa').innerHTML = htmlAssets();
       if (as.pag === 'mercado') { ponerEstante($('capa')); ferial.foco($('capa'), foco); }
+      if (as.pag === 'testeo') { ponerEstante($('capa')); const b = foco && $('capa').querySelector(`[data-a="testeo"][data-v="${CSS.escape(foco)}"]`); if (b) b.focus({ preventScroll: true }); }
       ponerMarcos3d($('capa'));
       ponerFotos($('capa'));
       const esc = $('capa').querySelector('canvas[data-escena]');

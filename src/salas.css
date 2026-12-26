@@ -53,3 +53,10 @@ ul.gente { display: block; } .gente, .puestos { list-style: none; margin: 0; pad
 @media (max-height: 520px) { .portada .micuenta b { display: none; } .portada > header { gap: 10px !important; } .buscador, .solapas2 { padding: 2px 22px 8px; } .solapas2 { gap: 6px; } .solapas2 .tanda { flex-wrap: nowrap; overflow-x: auto; } .solapas2 .tanda button { flex: none; } }
 /* La carita del primero de la lista, entera dentro de la pantalla. */
 @media (min-width: 841px) { #jugadores > .globoancla:nth-child(2) .concarita { top: -18px; } }
+/* Personalizar, caritas: una fila por reacción, todas en la misma ventana. */
+.eligecaras { display: grid; gap: 12px; } .eligecaras h4 { margin: 0 0 6px; font: 700 18px/1.1 var(--titulo); }
+.eligecaras section > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.reglamento .eligecaras .skin { flex: none; width: 70px; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 6px 3px 7px; background: #fff7e2; border: 3px solid #cdb486; border-radius: 5px; color: #2c1d0d; } .reglamento .eligecaras .skin:hover { border-color: #8a6a3a; } .reglamento .eligecaras .skin.on { border-color: #8a2a18; box-shadow: 0 0 0 2px #8a2a18; }
+.eligecaras .carita { width: 48px; height: 48px; } .eligecaras .carita svg { width: 100%; height: 100%; } .eligecaras .skin b { font-size: 14px; line-height: 1.1; letter-spacing: -0.2px; }
+@media (min-width: 841px) { .eligecaras section { display: grid; grid-template-columns: 112px 1fr; align-items: center; } .eligecaras section > div { gap: 5px; } }
+@media (max-width: 420px) { .eligecaras section > div { gap: 6px; } .reglamento .eligecaras .skin { width: calc(20% - 4.8px); min-width: 58px; padding: 5px 0 6px; } .eligecaras .carita { width: 44px; height: 44px; } .eligecaras .skin b { font-size: 13px; } }

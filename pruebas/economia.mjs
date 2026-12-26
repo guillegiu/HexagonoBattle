@@ -1,7 +1,8 @@
 // Revisa la economía del polvo de hexarium: que abrir cofres no dé ganancia, cuánto cuesta completar todo y qué tan seguido sale cada cosa.
 // Uso: node pruebas/economia.mjs
 
-import { OBJETOS, COFRE, RAREZAS, PREMIOS, sortearCofre, probabilidades, puedeApagar } from '../src/juego/catalogo.js';
+import { OBJETOS, COFRE, RAREZAS, PREMIOS, sortearCofre, probabilidades, puedeApagar, mercadoDe } from '../src/juego/catalogo.js';
+import { HOY, ORDEN, analizar } from '../src/juego/testeo.js';
 
 const N = 3000, total = Object.keys(OBJETOS).length, suma = l => l.reduce((a, b) => a + b, 0);
 const mediana = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
@@ -34,6 +35,18 @@ for (const no of [new Set(), new Set(['mar:lava', 'civ:orcos', 'dado:lava', 'ret
   const peor = Math.max(...Object.keys(OBJETOS).map(id => Math.abs((veces[id] || 0) / C - p[id]) / Math.max(1e-9, Math.sqrt(Math.max(p[id], 1e-6) / C))));
   revisar(peor < 5 && Math.abs(suma(Object.values(p)) - COFRE.objetos) < 1e-9 && [...no].every(id => !veces[id]), `la probabilidad que se muestra es la real con ${no.size} apagados (${peor.toFixed(1)} desvíos el peor)`);
 }
+// El mercado de prueba de Assets: mismas cuentas, con otras rarezas y otras chances, sin tocar el de verdad.
+{
+  const OTRO = { rarezas: { 'mar:lava': 'epico', 'dado:rojo': 'raro', 'retrato:abeja': 'legendario', 'dado:lava': 'comun' }, chances: { comun: 55, raro: 30, epico: 11.5, legendario: 3.5 } };
+  const m = mercadoDe(OTRO), p = probabilidades(undefined, m), veces = {}, C = 400000, antes = JSON.stringify(OBJETOS);
+  for (let i = 0; i < C; i++) for (const o of sortearCofre(0, Math.random, undefined, m)) veces[o.id] = (veces[o.id] || 0) + 1;
+  const peor = Math.max(...m.objetos.map(o => Math.abs((veces[o.id] || 0) / C - p[o.id]) / Math.sqrt(p[o.id] / C)));
+  revisar(peor < 5 && Math.abs(suma(Object.values(p)) - COFRE.objetos) < 1e-9, `las probabilidades de un mercado de prueba son las reales (${peor.toFixed(1)} desvíos el peor)`);
+  analizar(OTRO); revisar(JSON.stringify(OBJETOS) === antes, 'probar otro mercado no cambia el de verdad');
+}
+// El de verdad, con las mismas luces que muestra Assets.
+revisar(Math.abs(suma(Object.values(COFRE.chances)) - 100) < 1e-9, 'las chances del cofre suman 100 %');
+{ const a = analizar(HOY); for (const l of a.luces.filter(x => x.estado !== 'bien')) console.log(`  ${l.estado}: ${l.titulo}, ${l.dato}`); revisar(a.luces.every(l => l.estado !== 'mal'), `el mercado está sano: ${ORDEN.map(r => `${a.cuantos[r]} ${RAREZAS[r].plural}`).join(', ')}`); }
 revisar(puedeApagar('mar:lava', new Set()), 'se puede apagar mientras queden de sobra');
 
 // Una persona que abre su cofre de cada día, sin jugar nunca, y gasta el polvo de los repetidos en lo más barato que le falta.

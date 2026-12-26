@@ -1,4 +1,4 @@
-// Fichas de número de materiales: oro, bronce, jade, piedra, mármol, hierro, hueso y madera, uno por imperio.
+// Fichas de número de materiales: bronce, jade, piedra, mármol, hierro, hueso y madera, de un imperio cada uno, más oro y plata pulidos.
 // Todas siguen la misma regla para leerse igual: el material a la vista, el número tallado y oscuro, y tallado en rojo el 6 y el 8.
 // Cada ficha es una sola malla, y el tallado es relieve: la luz del juego le marca los bordes.
 
@@ -34,14 +34,6 @@ const MONEDA = [[0.97, 0], [1, 0.008], [1, 0.05], [0.97, 0.062], [0.88, 0.062], 
 const poligono = (n, r, giro = 0) => a => { const p = TAU / n, b = ((a - giro) % p + p) % p - p / 2; return r * Math.cos(p / 2) / Math.cos(b) * 0.7 + r * 0.3 * Math.cos(p / 2 * 0.4); };
 
 export const FICHAS = {
-  egipto: {
-    material: 'Oro', nota: 'Una moneda de oro macizo, apenas martillada, con el canto acordonado y rayos de sol grabados en el borde.',
-    letra: 'cinzel', tinta: [0.13, 0.055, 0.01], radio: () => 0.262, perfil: MONEDA,
-    superficie(x, y, r, a) {
-      const n = nube(x * 3 + 4, y * 3), rayo = r > 0.87 ? paso(0.2, 0.7, Math.cos(a * 32)) : 0, g = ranura(r, 0.8, 0.018);
-      return [mez(mez(rgb(0xf2bd4e), rgb(0xffdc86), n), rgb(0x8a5414), Math.max(rayo * 0.5, g * 0.7)), n * 7 - rayo * 5 - g * 4, 0.27 + ruido(x * 30, y * 30) * 0.1, 1];
-    },
-  },
   roma: {
     material: 'Bronce', nota: 'Un bronce de monumento, gastado en lo alto y con pátina verde en los rincones. Lleva una corona de laurel en relieve.',
     letra: 'cinzel', tinta: [0.075, 0.035, 0.02], radio: () => 0.262, perfil: MONEDA,
@@ -108,6 +100,23 @@ export const FICHAS = {
       const d = Math.hypot(x - 0.12, y + 0.08) + (nube(x * 1.7, y * 1.7 + 6) - 0.5) * 0.24, anillo = Math.pow((Math.max(0, d) * 10.5) % 1, 2.2), f = ruido(a * 26, r * 3 + 9), corteza = paso(0.875, 0.905, r + (f - 0.5) * 0.02), raja = ranura(((a + 2.2 + (ruido(r * 9, 3) - 0.5) * 0.08) + TAU) % TAU, 0.3, 0.028) * paso(0.4, 0.85, r);
       if (corteza > 0.5) { const c = ruido(a * 22, r * 16); return [mez(rgb(0x3d2818), rgb(0x7a573a), c), c * 14, 0.95, 0]; }
       return [mez(mez(mez(rgb(0xf2cf98), rgb(0xdcab6c), nube(x * 2, y * 2)), rgb(0xa06a36), anillo * 0.55), rgb(0x3b2110), raja * 0.8), -anillo * 2.5 + f - raja * 9, 0.42 + anillo * 0.15, 0];
+    },
+  },
+  oro: {
+    material: 'Oro', nota: 'Oro pulido como un espejo, recién acuñado: una ronda de perlas en el borde y un aro doble alrededor del número.',
+    letra: 'cinzel', tinta: [0.16, 0.06, 0.005], radio: () => 0.266, perfil: [[0.96, 0], [1, 0.012], [1, 0.054], [0.97, 0.068], [0.79, 0.068], [0.75, 0.052]],
+    superficie(x, y, r) {
+      const d = enRonda(x, y, 26, 0.885), perla = Math.sqrt(Math.max(0, 1 - (d / 0.066) ** 2)), hueco = r > 0.81 && r < 0.96 ? 1 - paso(0, 0.2, perla) : 0, g = Math.max(ranura(r, 0.68, 0.016), ranura(r, 0.725, 0.012)), n = nube(x * 1.4 + 3, y * 1.4);
+      return [mez(mez(mez(rgb(0xffb916), rgb(0xffd95a), n), rgb(0xfff0a8), perla * 0.7), rgb(0x9a5a06), Math.max(hueco * 0.75, g * 0.8)), perla * 16 - hueco * 4 - g * 5, 0.13 + hueco * 0.3, 1];
+    },
+  },
+  plata: {
+    material: 'Plata', nota: 'Plata lustrada, con la sombra que le queda en los rincones. El borde lleva una soga torcida y rombos tallados.',
+    letra: 'cinzel', tinta: [0.025, 0.035, 0.06], radio: () => 0.266, perfil: [[0.96, 0], [1, 0.012], [1, 0.054], [0.97, 0.066], [0.84, 0.066], [0.81, 0.054]],
+    superficie(x, y, r, a) {
+      const soga = r > 0.87 ? Math.pow(Math.abs(Math.sin(a * 20 + r * 16)), 0.7) : 0, hueco = r > 0.87 ? 1 - paso(0.15, 0.6, soga) : 0;
+      const p = TAU / 16, u = (((a / p) % 1 + 1) % 1 - 0.5) * p * 0.73, rombo = 1 - paso(0.75, 1, Math.abs(u) / 0.062 + Math.abs(r - 0.73) / 0.05), g = Math.max(ranura(r, 0.65, 0.014), rombo * 0.8), n = nube(x * 1.6 + 30, y * 1.6), fina = ruido(r * 60, 4);
+      return [mez(mez(rgb(0xd3dbe6), rgb(0xfbfdff), n * 0.7 + fina * 0.3), rgb(0x4d566a), Math.max(hueco * 0.8, g * 0.75)), soga * 12 - g * 6, 0.17 + fina * 0.08 + g * 0.25, 1];
     },
   },
 };

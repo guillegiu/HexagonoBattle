@@ -229,11 +229,11 @@ async function sola(id, enc, op) {
 }
 // El cofre de la tienda, con algunas de las cosas que pueden salir dándole vueltas.
 // Las primeras seis que estén en el mercado: lo apagado no se muestra.
-const MUESTRAS = ['dado:lava', 'retrato:dragon', 'montana:volcan', 'risa:orcos', 'bandidos:aranas', 'ficha:egipto', 'dado:hielo', 'retrato:kraken', 'ficha:muertos', 'enojo:elfos', 'bandidos:goblins', 'retrato:abeja'];
+const MUESTRAS = ['dado:lava', 'retrato:dragon', 'montana:volcan', 'risa:orcos', 'bandidos:aranas', 'ficha:oro', 'dado:hielo', 'retrato:ballena', 'ficha:muertos', 'enojo:elfos', 'bandidos:goblins', 'retrato:abeja'];
 let fuera = [];
 export const sinMuestras = ids => { fuera = ids; };
 async function cofre(id) {
-  const b = salon(id, { suelo: -0.95, ancho: 1.5 }), [c, ...L] = await Promise.all([id, ...MUESTRAS.filter(x => !fuera.includes(x)).slice(0, 6)].map(x => objeto3d(x))), g = grupo(b.escena);
+  const b = salon(id, { suelo: -0.95, ancho: 1.5 }), [c, ...L] = await Promise.all([id, ...MUESTRAS.filter(x => OBJETOS[x] && !fuera.includes(x)).slice(0, 6)].map(x => objeto3d(x))), g = grupo(b.escena);
   g.add(c.g); g.scale.setScalar(1.1); const caja = new THREE.Box3().setFromObject(g); g.position.y = b.suelo - caja.min.y; sombras(g);
   b.v.push(t => { const u = (t % 4.5) / 0.6; g.rotation.z = u < 1 ? Math.sin(u * 25) * 0.035 * (1 - u) : 0; });
   const P = L.map((o, i) => { const p = grupo(b.escena), q = grupo(p); q.add(o.g); q.rotation.x = o.tilt * 0.6; p.scale.setScalar(0.44); sombras(p); return { p, q, o, a: i / L.length * TAU }; });

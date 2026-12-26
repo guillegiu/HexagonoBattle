@@ -125,9 +125,9 @@ try {
   h3.en({ t: 'resultado', r: res }); await esp(40); ok('solo quien la lleva manda el resultado', !h3.ult('premio'));
   b2.en({ t: 'resultado', r: res }); b2.en({ t: 'resultado', r: res }); await esp(100);
   r = await api('yo', {}, beto); ok('premio al ganador, una vez', r.yo.hexans === BIENVENIDA + PREMIOS.sala.ganar + PREMIOS.sala.logro && !!b2.ult('premio'), r.yo);
-  r = await api('yo', {}, ana); ok('premio por terminar', r.yo.hexans === BIENVENIDA - 500 + PREMIOS.sala.terminar, r.yo);
+  r = await api('yo', {}, ana); ok('premio por terminar', r.yo.hexans === BIENVENIDA - OBJETOS['ficha:roma'].precio + PREMIOS.sala.terminar, r.yo);
   for (let i = 0; i < 9; i++) await api('partida', { clave: `partida-${i}00`, r: { ...res, jugadores: [j('roma', 10, true), j('china', 4, false)] } }, ana);
-  r = await api('yo', {}, ana); ok('tope diario contra bots', r.yo.hexans === BIENVENIDA - 500 + PREMIOS.sala.terminar + PREMIOS.bots.dia, r.yo);
+  r = await api('yo', {}, ana); ok('tope diario contra bots', r.yo.hexans === BIENVENIDA - OBJETOS['ficha:roma'].precio + PREMIOS.sala.terminar + PREMIOS.bots.dia, r.yo);
   r = await api('historial', {}, ana); ok('el historial dice lo que dejó cada partida', r.lista.at(-1).polvo === PREMIOS.sala.terminar && r.lista[0].polvo === 0 && r.lista.at(-1).jugadores[0].logros[0] === 'ruta' && r.lista.at(-1).jugadores[0].obra.pueblos === 3 && r.lista.at(-1).jugadores[0].obra.caballeros === 0, r.lista.at(-1));
   r = await api('ficha', { usuario: 'ana' }, beto); ok('el polvo ajeno no se cuenta', !('polvo' in r.hist[0]), r.hist[0]);
   for (const w of [b2, c2, h3]) w.close();

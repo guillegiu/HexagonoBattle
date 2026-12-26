@@ -6,7 +6,7 @@ import { oveja, crearAnimal, crearCaminante } from './piezas.js';
 import { gallina, cerdo, llama, pinguino, zorro, ovejaZombi, calabaza } from './futuros.js';
 import { BLOQUEOS, crearBloqueoNuevo, arana, goblin } from './bloqueos.js';
 import { cuerpoAbeja, batir, vaquita, gato } from './mares-nuevos.js';
-import { crearBallena, crearDelfin, crearKraken } from './oceano.js';
+import { crearBallena, crearDelfin } from './oceano.js';
 import { tropa } from './huestes.js';
 import { VIAJEROS } from './viajeros.js';
 import { CIVS } from '../juego/consts.js';
@@ -62,13 +62,6 @@ const LISTA = [
   ['ballena', 'Ballena', 'Asoma lejos de la costa.', 0x3fa0d0, () => { const b = crearBallena(), g = new THREE.Group(), { cola } = b.userData.partes; b.rotation.set(-0.15, 0.85, 0, 'YXZ'); g.add(b); return { g, vivos: [t => { cola.rotation.x = Math.sin(t * 1.4) * 0.35; b.rotation.x = -0.15 + Math.sin(t * 0.8) * 0.06; }] }; }, { k: 1.4 }],
   // Legendarios
   ['dragon', 'Dragón', 'El que sobrevuela la isla y deja un reguero de fuego.', 0xd8702a, deAmenaza('dragon', 'dragon', 0.6), { k: 1.4 }],
-  ['kraken', 'Kraken', 'Lo que espera en el fondo.', 0x1f6a8a, () => {
-    const g = crearKraken(), { coronas, tentaculos } = g.userData.partes;
-    return { g, vivos: [t => {
-      tentaculos.forEach(q => q.huesos.forEach((h, j) => { h.rotation.x = (j ? 0.02 + j * 0.032 : 0.5) + Math.sin(t * 1.3 + q.fase - j * 0.45) * 0.09; h.rotation.z = Math.sin(t * 0.9 + q.fase + j * 0.3) * 0.05; }));
-      coronas.forEach(c => c.dientes.forEach(d => { d.rotation.x = -(0.25 + 0.5 * (0.5 + 0.5 * Math.sin(t * 1.5))) * c.cierre; }));
-    }] };
-  }, { alto: 0.55, k: 1.3 }],
   ['trol', 'Trol', 'Un garrote y pocas palabras.', 0x5a6a3a, viajero('orcos', 'trol', -0.75), { y: 0.62, k: 1.35 }],
   ['ent', 'Ent', 'Un árbol muy viejo que decidió caminar.', 0x4a9a6a, viajero('elfos', 'ent'), { y: 0.62, k: 1.3 }],
   ['anubis', 'Guardia de Anubis', 'Pesa los corazones de Anukar.', 0xc89a3a, viajero('egipto', 'anubis'), { y: 0.56, k: 1.9 }],
