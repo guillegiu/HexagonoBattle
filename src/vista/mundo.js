@@ -241,13 +241,12 @@ export class Mundo {
     const forma = lejos > 0.5 ? 'parada' : h < 520 ? 'baja' : 'normal';
     const antes = this.forma;
     this.forma = forma;
-    if (this.muestra) { if (this.marcoMuestra) this.encuadrar(...this.marcoMuestra, true); } else if (antes !== undefined && antes !== forma) this.camaraInicial();
+    if (this.muestra) { if (this.marcoMuestra) this.encuadrar(...this.marcoMuestra, true); } else if (antes !== undefined && antes !== forma) { this.camaraInicial(); this.recentrar(this.desdeLejos); }
   }
 
   // Hasta dónde se puede alejar la vista. Los mares que se entienden de lejos, como la tortuga, dejan más.
   topeLejos() {
-    const v = this.otroMar && this.otroMar.vista;
-    return Math.max(22 * (1 + this.lejania() * 0.55), v ? v[3] * Math.min(2.1, Math.max(1, 1.25 / this.cam.aspect)) : 0);
+    return Math.max(22 * (1 + this.lejania() * 0.55), this.miraLejana().lejos + 0.5);
   }
 
   // En una pantalla angosta la vista se aleja, y la niebla con ella.
@@ -759,7 +758,7 @@ export class Mundo {
     if (!this.acompana || this.muestra || this.paseando || this.alElegir || document.hidden || !this.estado || this.estado.fase === 'fin') return;
     const t = this.ctl.target, c = this.cam.position, s = this.seguida;
     if (s && s.agarre) return;
-    const casa = s ? s.casa : this.centraSolo && this.quieta() ? this.centroGirado() : { t: t.clone(), c: c.clone() }, lado = casa.c.clone().sub(casa.t), lejos = lado.length();
+    const casa = s ? s.casa : this.centraSolo && this.quieta() ? this.casaDeTurno() : { t: t.clone(), c: c.clone() }, lado = casa.c.clone().sub(casa.t), lejos = lado.length();
     // Con la vista ya cerca y la jugada a la vista no hace falta moverse.
     const largo = Math.min(lejos, Math.max(6.2, Math.min(lejos * 0.62, 8.2 * (1 + this.lejania() * 0.5))));
     if (!fija && !s && lejos < 8 && Math.hypot(t.x - p.x, t.z - p.z) < 1.8) return;
@@ -776,14 +775,36 @@ export class Mundo {
     const { t, c } = this.vistaCentrada(), eje = new THREE.Vector3(0, 1, 0), giro = Math.atan2(lado.x, lado.z);
     return { t: t.applyAxisAngle(eje, giro), c: c.applyAxisAngle(eje, giro) };
   }
-  // Pide volver al centro con suavidad. Se hace apenas se pueda: sin nadie moviendo el mapa, sin otra escena y sin un lugar por elegir.
-  recentrar() { this.porCentrar = !!this.centraSolo && !this.enCinematica; }
+  // Cómo es la vista de lejos en este mar: hacia dónde mira y a qué distancia entra todo.
+  miraLejana() {
+    let [x, y, z, lejos, parado] = (this.otroMar && this.otroMar.vista) || [0.22, 0.52, 0.82, 21];
+    if (parado && this.cam.aspect < 0.9) [x, z] = parado;
+    return { x, y, z, lejos: lejos * Math.min(parado || lejos > 21 ? 2.1 : 1.6, Math.max(1, 1.25 / this.cam.aspect)) };
+  }
+  // Dónde descansa la vista: de lejos mientras juega otro, para disfrutar el paisaje, y centrada en el turno propio.
+  casaDeTurno(lado = this.cam.position.clone().sub(this.ctl.target)) {
+    if (!this.desdeLejos) return this.centroGirado(lado);
+    const { x, y, z, lejos } = this.miraLejana(), giro = Math.atan2(lado.x, lado.z), r = Math.hypot(x, z);
+    // En un celular parado la isla sube y queda algo más cerca, para que no la tapen los botones.
+    const parada = this.forma === 'parada', t = new THREE.Vector3(Math.sin(giro), 0, Math.cos(giro)).multiplyScalar(parada ? 4.2 : 0);
+    return { t, c: new THREE.Vector3(Math.sin(giro) * r, y, Math.cos(giro) * r).setLength(lejos * (parada ? 0.92 : 1)).add(t) };
+  }
+  // Pide ir a esa vista con suavidad. Se hace apenas se pueda: sin nadie moviendo el mapa y sin otra escena.
+  recentrar(lejos = false) {
+    this.desdeLejos = lejos;
+    if (!this.centraSolo) return;
+    const q = this.enCinematica, s = this.seguida;
+    // En la vista cinemática no se mueve nada, pero al salir se vuelve a la que corresponde.
+    if (q) { q.casa = this.casaDeTurno(q.casa.c.clone().sub(q.casa.t)); return; }
+    // Si está mostrando una jugada, de ahí va derecho.
+    if (s && !s.vuelve && !s.agarre && this.quieta()) { s.casa = this.casaDeTurno(s.casa.c.clone().sub(s.casa.t)); this.porCentrar = false; } else this.porCentrar = true;
+  }
   volverAlCentro() {
-    if (this.seguida || this.porSeguir || this.paseando || this.muestra || this.alElegir || document.hidden || !this.quieta() || !this.estado || this.estado.fase === 'fin') return;
+    if (this.seguida || this.porSeguir || this.paseando || this.muestra || (this.alElegir && this.desdeLejos) || document.hidden || !this.quieta() || !this.estado || this.estado.fase === 'fin') return;
     this.porCentrar = false;
-    const t = this.ctl.target.clone(), c = this.cam.position.clone(), casa = this.centroGirado();
+    const t = this.ctl.target.clone(), c = this.cam.position.clone(), casa = this.casaDeTurno();
     if (t.distanceTo(casa.t) + c.distanceTo(casa.c) < 0.3) return;
-    this.seguida = { casa, de: { t, c }, a: casa, k: 0, dur: 1.2, queda: 0, vuelve: true, agarre: null, fija: true };
+    this.seguida = { casa, de: { t, c }, a: casa, k: 0, dur: this.desdeLejos ? 2 : 1.2, queda: 0, vuelve: true, agarre: null, fija: true };
   }
   moverSeguida(dt) {
     if (this.porCentrar) this.volverAlCentro();
@@ -814,9 +835,7 @@ export class Mundo {
   verCinematica() {
     if (this.muestra || this.paseando || this.alElegir || this.cine || !this.estado || this.estado.fase === 'fin') return false;
     const t = this.ctl.target.clone(), c = this.cam.position.clone(), casa = this.seguida ? this.seguida.casa : { t, c };
-    let [x, y, z, lejos, parado] = (this.otroMar && this.otroMar.vista) || [0.22, 0.52, 0.82, 21];
-    if (parado && this.cam.aspect < 0.9) [x, z] = parado;
-    lejos *= Math.min(parado || lejos > 21 ? 2.1 : 1.6, Math.max(1, 1.25 / this.cam.aspect));
+    const { x, y, z, lejos } = this.miraLejana();
     this.ctl.maxDistance = Math.max(this.ctl.maxDistance, lejos + 0.5);
     this.enCinematica = { casa };
     this.porSeguir = null; this.porCentrar = false;

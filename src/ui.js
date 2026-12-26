@@ -14,6 +14,7 @@ import { desbloqueado, civBloqueada } from './admin.js';
 import { aplicarTema } from './tema.js';
 import { FUTUROS } from './vista/futuros.js';
 import { TEMAS_DADO } from './vista/dadostema.js';
+import { crearDemora } from './demora.js';
 import { CONSTRUCCIONES } from './vista/construcciones.js';
 import { CAMINOS } from './vista/caminos.js';
 import { BLOQUEOS } from './vista/bloqueos.js';
@@ -947,10 +948,21 @@ export function crearUI(h) {
     if (!el) { el = document.createElement('div'); el.id = 'esperavuelta'; el.dataset.de = clave; el.setAttribute('role', 'status'); el.style.setProperty('--c', colorDe(p)); el.innerHTML = `<b class="seg" aria-hidden="true"></b><span><b>Esperamos a ${nombreDe(p)}</b><small>Si no vuelve, su turno pasa y la partida sigue.</small></span>`; $('ui').append(el); }
     el.firstElementChild.textContent = Math.ceil(falta / 1000);
   }
+  // Qué se espera de mí en este momento, para avisar si me demoro. Mientras otros contestan mi oferta, la demora no es mía.
+  const demora = crearDemora(sonido);
+  function loMio(seg) {
+    if (!e || !ctx || enInicio || enGuia || demo || ctx.cine || e.fase === 'fin' || !relojMio()) return null;
+    const o = e.oferta, tirada = e.fase === 'sorteo', descarte = e.fase === 'descartar';
+    if (tirada ? !$('sorteo').classList.contains('visible') : descarte ? !ctx.descartar : !ctx.mio) return null;
+    if (o && o.de === YO && !o.contra && Object.values(o.resp).some(r => r === null)) return null;
+    return { clave: [e.turno, e.fase, tirada ? e.sorteo.ronda : '', e.prep ? e.prep.idx + e.prep.paso : ''].join(':'), color: colorDe(e.jugadores[YO]), seg,
+      frase: tirada ? 'Tirá los dados para ver quién empieza.' : descarte ? 'Elegí qué recursos descartar.' : guiaTurno().replace(/^Tu turno: ./, x => x.slice(-1).toUpperCase()) };
+  }
   function pintarReloj() {
     const falta = ctx && ctx.reloj ? ctx.reloj - Date.now() : null;
     pintarEspera(falta);
     const seg = falta === null ? null : Math.ceil(falta / 1000);
+    demora(loMio(seg));
     let c = $('cuentaatras');
     if (seg !== null && seg >= 1 && seg <= CUENTA_DESDE && relojMio()) {
       if (!c) { c = document.createElement('div'); c.id = 'cuentaatras'; c.innerHTML = '<b></b><span>se te termina el tiempo</span>'; document.body.appendChild(c); }
@@ -1356,7 +1368,7 @@ export function crearUI(h) {
       <div class="pestanas">${PESTANAS.filter(([k]) => k !== 'fondo' || puedeFondo()).map(([k, n]) => `<button class="${info === k ? 'on' : ''}" data-a="info" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
       <div class="infocuerpo">${cuerpo}</div>
       <div class="volumenes"><label><b>Música</b>${barraVol('musica', sonido.musica.volumen, sonido.musica.apagada, 'Volumen de la música')}</label><label><b>Efectos</b>${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</label></div>
-      <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button><button class="${h.centrando() ? 'on' : ''}" data-a="centrarsolo" aria-pressed="${h.centrando()}" title="Al cambiar el turno la vista vuelve sola al centro, salvo que estés moviendo el mapa">Centrar en cada turno: ${h.centrando() ? 'sí' : 'no'}</button></div>
+      <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button><button class="${h.centrando() ? 'on' : ''}" data-a="centrarsolo" aria-pressed="${h.centrando()}" title="Mientras juega otro la vista se aleja para ver todo el paisaje, y cuando te toca vuelve al centro. Si estás moviendo el mapa, no se mete">Alejar y centrar según el turno: ${h.centrando() ? 'sí' : 'no'}</button></div>
       <div class="dispo" role="group" aria-label="Disposición de la pantalla"><b>Pantalla</b>${DISPOSICIONES.map(([k, n, nota]) => `<button class="${disp === k ? 'on' : ''}" data-a="disp" data-v="${k}" aria-pressed="${disp === k}" title="${nota}">${n}</button>`).join('')}</div>
       <div class="linea fin"><button class="solocel${sonido.callado ? '' : ' on'}" data-a="sonido"><b>Efectos: ${sonido.callado ? 'no' : 'sí'}</b></button>${salir}</div>
     </div>`;

@@ -448,6 +448,8 @@ export const sonido = {
     // Suena solo el efecto grabado (public/sonidos/logro.mp3).
     archivo('logro', 0.8);
   }),
+  // La mesa te espera: dos golpecitos en la madera y una campanita. Si ya van varios, un tercer golpe.
+  demora: con(insiste => { (insiste ? [0, 0.16, 0.32] : [0, 0.16]).forEach(t => { golpe(t, 0.07, { vol: 0.34, f: 520, q: 3 }); tono(196, t, 0.09, { vol: 0.14, hasta: 150 }); }); const t = insiste ? 0.56 : 0.4; tono(784, t, 0.7, { vol: 0.11 }); tono(1175, t + 0.13, 0.8, { vol: 0.09 }); }),
   // Cuenta regresiva del turno: un toque por segundo, más agudo y fuerte en los últimos tres.
   tic: con(fuerte => { tono(fuerte ? 1320 : 880, 0, 0.1, { tipo: 'square', vol: fuerte ? 0.13 : 0.07 }); if (fuerte) tono(660, 0.1, 0.12, { tipo: 'square', vol: 0.08 }); }),
   // La oferta armada sirve para el banco: tres notas que suben, como una caja que se abre.

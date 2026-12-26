@@ -984,7 +984,7 @@ function contexto() {
   const puede = { tirar: mio && e.fase === 'tirar', comercio: principal, terminar: principal, carta: principal && R.puedeComprarCarta(e, YO) };
   for (const t of TIPOS) puede[t] = principal && R.puedeConstruir(e, YO, t);
   return {
-    yo: YO, cine, puede, modo, tiro, pista: pista(),
+    yo: YO, mio, cine, puede, modo, tiro, pista: pista(),
     reloj: rol === 'invitado' ? finLocal : reloj.fin,
     jugables: principal || puede.tirar ? R.cartasJugables(e, YO) : [],
     elegirVictima: mio && e.fase === 'robar' ? e.victimas : null,
@@ -1047,8 +1047,9 @@ function pintar() {
   if (gana) { finSonado = true; cine = true; }
   mundo.sincronizar(e, true, gana ? e.final : null);
   marcar();
-  const turno = `${e.turno}:${e.actual}`;
-  if (turno !== turnoCentrado) { turnoCentrado = turno; mundo.recentrar(); }
+  // Mientras juega otro la vista se aleja; en el turno propio vuelve al centro.
+  const deOtro = e.actual !== YO && !['sorteo', 'fin'].includes(e.fase), turno = `${e.turno}:${e.actual}:${deOtro}`;
+  if (turno !== turnoCentrado) { turnoCentrado = turno; mundo.recentrar(deOtro); }
   ambientar();
   ui.pintar(e, contexto());
   avisarAusentes();
