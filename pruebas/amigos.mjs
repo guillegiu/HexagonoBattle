@@ -77,6 +77,13 @@ try {
   const h = await ws(ana), b = await ws(beto), c = await ws(caro), d = await ws(dani), sala = w => w.ult('sala')?.sala;
   h.en({ t: 'crear', nombre: 'De Ana', civ: 'maya', color: 'rojo', bots: 0, impone: true }); await esp(80); const codigo = sala(h).codigo;
   ok('sola, la mesa espera a otra persona y a dos bots', sala(h).bots === 2, sala(h));
+  // La lista: qué se ve de una sala antes de entrar.
+  const enLista = w => (w.ult('salas')?.salas || []).find(x => x.codigo === codigo);
+  let li = enLista(b); ok('la lista dice quién está, los logros y las skins de todos', li.gente.length === 1 && li.gente[0].civ === 'maya' && li.gente[0].color === 'rojo' && li.logros.length && li.aspecto && li.aspecto.retrato === null && !('usuario' in li.gente[0]), li);
+  ok('un amigo adentro se señala, y solo a sus amigos', li.amigos?.length === 1 && !enLista(d).amigos?.length, [li, enLista(d)]);
+  h.en({ t: 'civ', civ: 'roma' }); h.en({ t: 'color', color: 'verde' }); await esp(80); li = enLista(b); ok('la lista sigue los cambios de imperio y de color', li.gente[0].civ === 'roma' && li.gente[0].color === 'verde', li);
+  h.en({ t: 'nombre', nombre: '<b>Mesa</b> nueva' }); await esp(60); ok('el anfitrión le cambia el nombre', enLista(b).nombre === 'bMesa/b nueva' && sala(h).nombre === enLista(b).nombre, enLista(b));
+  h.en({ t: 'nombre', nombre: '  ' }); await esp(60); ok('nunca queda sin nombre', !!sala(h).nombre, sala(h).nombre); h.en({ t: 'nombre', nombre: 'De Ana' }); h.en({ t: 'civ', civ: 'maya' }); h.en({ t: 'color', color: 'rojo' }); await esp(60);
   h.en({ t: 'iniciar' }); await esp(50); ok('una persona sola no puede empezar', !h.ult('iniciar') && /otra persona/.test(h.ult('error')?.texto), h.m);
   b.en({ t: 'unirse', codigo, civ: 'maya', color: 'rojo' }); await esp(80);
   ok('entrar espera el permiso', b.ult('pidiendo')?.nombre === 'De Ana' && !b.ult('sala') && sala(h).jugadores.length === 1, b.m);

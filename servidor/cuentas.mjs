@@ -378,6 +378,8 @@ export const avisarA = (id, tipo, datos, de) => { if (db) social.avisar(id, tipo
 export const frenar = (k, max) => { if (frenado(k, max)) return true; anotarFallo(k); return false; };
 // La cara de una cuenta y cuánto jugó, para que el anfitrión sepa quién quiere entrar.
 export const caraDe = id => { const u = db && porId(id); return u ? { ...conRetrato([{ id, usuario: u.usuario, nombre: u.nombre, civ: u.civ, color: u.color, skins: u.skins }])[0], id: undefined, partidas: q('SELECT COUNT(*) AS n FROM lugares WHERE usuario = ?').get(id).n } : null; };
+// Para señalar en la lista las salas donde hay un amigo.
+export const amigosDe = id => (db ? q('SELECT CASE WHEN de = ?1 THEN a ELSE de END AS id FROM amistades WHERE estado = 1 AND (de = ?1 OR a = ?1)').all(id).map(x => x.id) : []);
 const aceptar = id => q('UPDATE usuarios SET terminos = ?, aceptados = ? WHERE id = ?').run(TERMINOS.version, Date.now(), id);
 
 // Sin sesión.

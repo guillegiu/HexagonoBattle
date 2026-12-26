@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { parseEnv } from 'node:util';
 import { opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
-import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, castigarMesa, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe, guardarSala, olvidarSala, salasGuardadas } from './cuentas.mjs';
+import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, castigarMesa, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe, amigosDe, guardarSala, olvidarSala, salasGuardadas } from './cuentas.mjs';
 import { civLibre } from '../src/juego/catalogo.js';
 
 const CIVS = Object.keys(IMPERIOS);
@@ -37,11 +37,26 @@ function direcciones() {
   return lista;
 }
 
-const resumen = s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: MAX, enJuego: s.enJuego, meta: s.op.meta, segundos: s.op.segundos, impone: s.impone, privada: s.privada, aprobar: s.aprobar });
+// Lo que se ve de una sala antes de entrar: quiénes están (primero el anfitrión), las reglas y con qué skins se juega.
+const enFila = s => [...s.miembros].sort((a, b) => (b.asiento === s.anfitrion) - (a.asiento === s.anfitrion));
+const resumen = s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: MAX, enJuego: s.enJuego, meta: s.op.meta, segundos: s.op.segundos, logros: s.op.logros, impone: s.impone, aspecto: aspectoDe(s), privada: s.privada, aprobar: s.aprobar,
+  gente: enFila(s).map(m => ({ nombre: m.jugador, civ: m.civ, color: m.color, retrato: (m.skins && m.skins.retrato) || null })) });
+const aspectoDe = s => (s.impone && anfitrionDe(s) ? { ...anfitrionDe(s).skins, retrato: null } : null);
+// Varios cambios seguidos salen en un solo aviso.
+let listaPendiente = false;
 function avisarLista() {
-  const lista = [...salas.values()].filter(s => !s.privada).map(resumen);
-  const msg = { t: 'salas', salas: lista, direcciones: direcciones() };
-  for (const ws of conectados) if (!ws.sala) enviar(ws, msg);
+  if (listaPendiente) return;
+  listaPendiente = true;
+  setImmediate(mandarLista);
+}
+function mandarLista() {
+  listaPendiente = false;
+  const abiertas = [...salas.values()].filter(s => !s.privada), lista = abiertas.map(resumen), donde = direcciones();
+  for (const ws of conectados) {
+    if (ws.sala) continue;
+    const suyos = ws.cuenta && lista.length ? new Set(amigosDe(ws.cuenta.id)) : null;
+    enviar(ws, { t: 'salas', direcciones: donde, salas: suyos && suyos.size ? lista.map((x, i) => ({ ...x, amigos: abiertas[i].miembros.filter(m => m.cuenta && suyos.has(m.cuenta.id)).map(m => m.jugador) })) : lista });
+  }
 }
 
 // ---- Las condiciones de la sala (reglas y skins para todos) quedan como estaban cuando entró la gente. Solo, el anfitrión las cambia
@@ -68,8 +83,9 @@ function avisarSala(s) {
   // Si se fue quien faltaba contestar, el cambio ya lo aceptaron todos los que quedan.
   if (s.propuesta && !faltanVotar(s).length) return cerrarPropuesta(s, true, acompaniado(s) ? 'Todos aceptaron: la sala ya cambió.' : 'La sala ya cambió: no quedaba nadie más para aceptarlo.');
   s.sucia = true;
+  if (!s.enJuego) avisarLista();
   const sala = {
-    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, aspecto: s.impone ? anfitrionDe(s).skins : null, privada: s.privada, aprobar: s.aprobar,
+    codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, aspecto: aspectoDe(s), privada: s.privada, aprobar: s.aprobar,
     propuesta: s.propuesta ? { id: s.propuesta.id, op: s.propuesta.op, impone: s.propuesta.impone, aspecto: s.propuesta.impone ? s.propuesta.skins : null, aceptan: [...s.propuesta.aceptan] } : null,
     jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color, retrato: (m.skins && m.skins.retrato) || null, usuario: m.cuenta ? m.cuenta.usuario : null, ausente: !!m.ausente })),
   };
@@ -386,6 +402,11 @@ function recibir(ws, m) {
       avisarSala(s);
       break;
     }
+    case 'nombre':
+      if (!soyAnfitrion || s.enJuego) return;
+      s.nombre = texto(m.nombre, 24) || s.nombre;
+      avisarSala(s);
+      break;
     case 'aprobar':
       if (!soyAnfitrion || s.enJuego) return;
       s.aprobar = m.si === true;
