@@ -29,10 +29,23 @@ export function ladera(r, a) {
   return [h - sua(r, R - 1.6, R) * 0.9 - 0.12, cauce, luz];
 }
 
-export function crearVolcan(k, padre, u) {
+// La malla se calcula una vez y queda guardada. Va fila por fila, para poder repartirla en varios cuadros.
+let malla = null, armando = null;
+function* calcular() {
   const A = 190, B = 78, pos = [], uv = [], col = [], idx = [];
-  for (let i = 0; i <= B; i++) { const v = i / B, r = v < 0.16 ? v / 0.16 * RC * 1.1 : RC * 1.1 + (R - RC * 1.1) * Math.pow((v - 0.16) / 0.84, 1.25); for (let j = 0; j <= A; j++) { const a = (j % A) / A * TAU, [h, c, l] = ladera(r, a), t = r < RC ? 0 : (capas(Math.cos(a) * r * 1.5, Math.sin(a) * r * 1.5, h * 1.5, 2) - 0.4) * 0.3; pos.push(Math.cos(a) * (r + t), h, Math.sin(a) * (r + t)); uv.push(c, r / R); col.push(l, l, l); if (i < B && j < A) { const o = i * (A + 1) + j; idx.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1); } } }
+  for (let i = 0; i <= B; i++) { yield; const v = i / B, r = v < 0.16 ? v / 0.16 * RC * 1.1 : RC * 1.1 + (R - RC * 1.1) * Math.pow((v - 0.16) / 0.84, 1.25); for (let j = 0; j <= A; j++) { const a = (j % A) / A * TAU, [h, c, l] = ladera(r, a), t = r < RC ? 0 : (capas(Math.cos(a) * r * 1.5, Math.sin(a) * r * 1.5, h * 1.5, 2) - 0.4) * 0.3; pos.push(Math.cos(a) * (r + t), h, Math.sin(a) * (r + t)); uv.push(c, r / R); col.push(l, l, l); if (i < B && j < A) { const o = i * (A + 1) + j; idx.push(o, o + 1, o + A + 1, o + 1, o + A + 2, o + A + 1); } } }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  malla = geo;
+}
+// Antes de mostrar el volcán en un equipo lento: lo arma sin trabar lo que se está viendo.
+export const prepararVolcan = () => (armando = armando || (async () => {
+  const paso = calcular();
+  while (!malla) { const de = performance.now(); while (!malla && performance.now() - de < 8) paso.next(); await new Promise(ok => setTimeout(ok, 0)); }
+})());
+
+export function crearVolcan(k, padre, u) {
+  if (!malla) for (const _ of calcular());
+  const geo = malla.clone();
   const roca = encendido(k, { color: 0x4a3d39, roughness: 0.95, vertexColors: true }, u, {
     decl: 'varying vec2 vC;', forma: 'vC = uv;',
     // Capas de ceniza y piedra, óxido cerca del cráter, coladas viejas y negras en los barrancos.

@@ -22,6 +22,7 @@ import './costos.css';
 import './flotante.css';
 import './salas.css';
 import './celular.css';
+import './libreta.css';
 import { crearOnda } from './onda.js';
 import { crearCinematica } from './cinematica.js';
 import { Mundo } from './vista/mundo.js';
@@ -40,7 +41,7 @@ import { TRAMOS } from './vista/victoria.js';
 import { enAdmin, pantallaAdmin } from './admin.js';
 import { duraTirada } from './vista/dadostema.js';
 import { tienePuerto } from './juego/catalogo.js';
-import { CIVS, COLORES, CARTAS, TERRENOS, colorDe, skinsDe } from './juego/consts.js';
+import { CIVS, COLORES, CARTAS, TERRENOS, colorDe } from './juego/consts.js';
 
 const TIPOS = ['camino', 'aldea', 'ciudad'];
 const NOMBRE = { camino: 'camino', aldea: 'pueblo', ciudad: 'ciudad' };
@@ -181,11 +182,9 @@ const ui = crearUI({
   cerrarTrato: con => pedir({ t: 'cerrar', con }),
   cancelarOferta: () => pedir({ t: 'cancelar' }),
   centrar: () => mundo.camaraInicial(),
-  marActual: () => (mundo.otroMar ? mundo.otroMar.id : null),
-  cambiarFondo,
   // Marca en el mapa todo lo del jugador de este navegador y lleva la vista ahí.
   pasear: si => mundo.pasear(si),
-  // La vista que va a cada jugada y vuelve: se puede apagar desde Información.
+  // La vista que va a cada jugada y vuelve: se puede apagar desde la tuerca.
   siguiendo: () => seguirJugadas,
   seguir() {
     seguirJugadas = !seguirJugadas;
@@ -243,7 +242,7 @@ cuenta.empezar(() => {
   if (entra) retomarLugar();
 }, n => ui.premio(n));
 retomarLugar();
-if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, reloj, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
+if (import.meta.env.DEV) window.__juego = { get e() { return e; }, get yo() { return YO; }, get rol() { return rol; }, get ui() { return ui; }, reloj, mundo, R, sonido, avanzar, refrescar, inspeccionar, pedir };
 
 // Tablero de muestra que gira detrás de la pantalla de inicio.
 function fondo() {
@@ -637,15 +636,6 @@ function retomarBots() {
 }
 
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
-// Cambia el mar en plena partida, solo en esta pantalla. En una sala con las mismas skins para todos no se cambia: es lo que aceptaron al entrar.
-function cambiarFondo(id) {
-  if (!e) return;
-  mundo.cambiarMar(id);
-  if (recibe()) return;
-  const yo = e.jugadores[YO];
-  yo.skins = skinsDe({ ...(yo.skins || {}), mar: id });
-  refrescar();
-}
 // La cámara viene paseando por el fondo del menú: al empezar se centra, como con el botón Centrar.
 function armarMapa() { ui.traerAmigos(); comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); islaPartida = mundo.terrenos; mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.camaraInicial();
   // Solo al arrancar: quien vuelve a una partida empezada encuentra el mapa armado. Lo pesado espera a que termine de formarse.

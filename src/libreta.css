@@ -1,0 +1,126 @@
+/* La libreta de la tuerca: el mismo cuero oscuro del perfil. Va al costado, o abajo en un celular parado, y el mapa queda a la vista. */
+#ui { --libreta: min(610px, 47vw); }
+#capa:has(> .infocaja) { background: none; }
+.infocaja {
+  place-self: stretch end; position: relative; width: var(--libreta); min-height: 0; box-sizing: border-box; overflow: hidden;
+  display: grid; grid-template: auto minmax(0, 1fr) auto / 104px minmax(0, 1fr); grid-template-areas: 'nav h2' 'nav cuerpo' 'sale cuerpo';
+  color: var(--papel); font: 400 17px/1.4 var(--texto); background: #211810; box-shadow: -14px 0 50px rgba(0, 0, 0, 0.55);
+}
+.infocaja[data-entra] { animation: libretaEntra 0.26s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes libretaEntra { from { translate: 60px 0; opacity: 0; } }
+.infocaja button { font: inherit; color: inherit; text-shadow: none; }
+.infocaja :focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+.infocaja > h2 { grid-area: h2; margin: 0; padding: 20px 76px 12px 26px; font: 700 38px/1 var(--titulo); color: inherit; }
+.infocaja > .cerrarx { position: absolute; top: 12px; right: 14px; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 4px; background: none; font-size: 32px; line-height: 1; }
+.infocaja > .cerrarx:hover { background: rgba(245, 235, 211, 0.16); }
+
+.infocaja > nav { grid-area: nav; min-height: 0; overflow-y: auto; scrollbar-width: none; padding-top: 10px; background: #15100b; }
+.infocaja > nav button, .infocaja > .sale { display: grid; justify-items: center; align-content: center; gap: 5px; width: 100%; min-height: 68px; padding: 6px 4px; border: 0; border-radius: 0; background: none; color: #cdbd9a; }
+.infocaja > nav button b, .infocaja > .sale b { font: 700 14.5px/1.1 var(--texto); }
+.infocaja > nav svg, .infocaja > .sale svg { width: 25px; height: 25px; }
+.infocaja > nav .corto { display: none; }
+.infocaja > nav button:hover { background: rgba(245, 235, 211, 0.08); color: var(--papel); }
+.infocaja > nav button.on { background: #211810; color: var(--oro); box-shadow: inset 4px 0 var(--oro); }
+.infocaja > .sale { grid-area: sale; background: #15100b; color: #ffab94; } .infocaja > .sale:hover { background: #5b2116; color: #fff; }
+
+.infocuerpo { grid-area: cuerpo; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 26px 30px; scrollbar-width: thin; scrollbar-color: rgba(245, 235, 211, 0.35) transparent; }
+.infocuerpo > * { margin-top: 0; } .infocuerpo p { margin: 0; }
+.infocuerpo .tenue, .infocuerpo .sub { opacity: 1; margin: 0 0 14px; font-size: 16px; line-height: 1.4; color: #d3c4a3; }
+.infocuerpo h3 { margin: 0 0 12px; font: 600 25px/1.1 var(--titulo); color: var(--oro); }
+.infocuerpo section + section { margin-top: 30px; }
+
+/* Registro */
+.cronicas { list-style: none; margin: 0; padding: 0; }
+.cronicas li { display: flex; align-items: center; gap: 12px; padding: 7px 0 7px 12px; border-left: 4px solid var(--c); } .cronicas li + li { margin-top: 3px; }
+.cronicas .cara { flex: none; width: 32px; height: 32px; } .cronicas li:last-child { background: rgba(239, 189, 82, 0.13); } .cronicas .nada { border: 0; padding: 0; background: none !important; }
+
+/* Logros */
+.logrosinfo { display: grid; gap: 26px; }
+.logrosinfo .logroficha { grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: start; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.logrosinfo .logroficha .lam { aspect-ratio: 4 / 5; border-radius: 4px; } .logrosinfo .tomado .lamina { box-shadow: 0 0 0 3px var(--c); border-radius: 4px; }
+.logrosinfo .logroficha .lamina em { top: auto; right: auto; left: 0; bottom: 0; padding: 5px 10px; border-radius: 0 4px 0 4px; font: 700 15px/1 var(--texto); }
+.logrosinfo .logroficha h3 { margin: 0 0 5px; font: 600 25px/1.1 var(--titulo); color: var(--oro); }
+.logrosinfo .logroficha p { font-size: 16px; line-height: 1.35; } .logrosinfo .logroficha p.tenue { margin: 5px 0 0; }
+.carrera { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 10px 0; padding: 0; }
+.carrera li { display: flex; align-items: center; gap: 6px; } .carrera .cara { width: 30px; height: 30px; } .carrera b { font: 700 21px/1 var(--texto); font-variant-numeric: lining-nums; } .carrera .tiene b { color: var(--oro); }
+
+/* Tesoros */
+.infocuerpo .fichacarta.tes { gap: 16px; margin: 0; padding: 10px 0; font-size: 16px; line-height: 1.35; } .infocuerpo .fichacarta + .fichacarta { border-top: 1px solid rgba(245, 235, 211, 0.16); }
+.infocuerpo .fichacarta b { font: 600 22px/1.1 var(--titulo); color: var(--oro); } .infocuerpo .fichacarta .tenue { margin-left: 6px; font-size: 15px; }
+
+/* Dados y mapa */
+.infocuerpo .conconteo { grid-template-columns: minmax(0, 1fr); gap: 30px; } .infocuerpo .conconteo section + section { margin: 0; }
+.infocuerpo .conteo table { width: 100%; border-collapse: collapse; } .infocuerpo .conconteo h3 { font-size: 25px; } .infocuerpo .conconteo h3 span { font: 400 16px var(--texto); color: #d3c4a3; }
+.infocuerpo .comovienen { border: 0; border-left: 4px solid #8a8271; border-radius: 0; } .infocuerpo .comovienen b { font-size: 17px; } .infocuerpo .comovienen p { font-size: 15.5px; }
+.infocuerpo .comovienen.normal { border-color: #5fbf8f; } .infocuerpo .comovienen.algo { border-color: #f6d98a; } .infocuerpo .comovienen.raro { border-color: #ff9d6b; }
+.infocuerpo .plano { display: block; width: min(100%, 360px); margin: 0 auto 14px; }
+
+/* Reglas */
+.infocuerpo .reglas ul { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 16px; max-width: none; }
+.infocuerpo .reglas h4 { margin: 0 0 2px; font: 700 18px/1.2 var(--texto); color: var(--oro); }
+.infocuerpo .reglas table { width: 100%; margin: 0 0 28px; border-collapse: collapse; } .infocuerpo .reglas td { padding: 8px 14px 8px 0; vertical-align: top; border-bottom: 1px solid rgba(245, 235, 211, 0.16); } .infocuerpo .reglas td:first-child { white-space: nowrap; font-weight: 700; }
+
+/* Ajustes: opciones pegadas, como una sola pieza, y llaves para lo que se prende o se apaga. */
+.infocaja .gustos { gap: 18px; margin: 0; } .infocaja .gusto + .gusto { margin-top: 0; } .infocaja section > * + * { margin-top: 18px; }
+.infocaja .gusto b, .llave b { font-size: 17px; line-height: 1.25; } .infocaja .gusto small, .llave small { font-size: 15px; line-height: 1.35; opacity: 1; color: #d3c4a3; } .infocaja .gusto small { margin: 1px 0 8px; }
+.infocaja .gusto > div { gap: 2px; }
+.infocaja .gusto > div button { flex: 1 1 auto; min-height: 46px; padding: 6px 10px; border: 0; border-radius: 0; background: #3a2c1c; font-size: 16px; } .infocaja .gusto > div button:hover { background: #4d3b26; }
+.infocaja .gusto > div button:first-child { border-radius: 5px 0 0 5px; } .infocaja .gusto > div button:last-child { border-radius: 0 5px 5px 0; }
+.infocaja .gusto > div button.on { background: var(--oro); color: #2a1a05; font-weight: 700; }
+.infocaja .llave { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; min-height: 48px; padding: 0; border: 0; border-radius: 0; background: none; text-align: left; } .llave b, .llave small { display: block; }
+.llave > i { flex: none; position: relative; width: 52px; height: 30px; border-radius: 15px; background: #5a4a35; transition: background 0.18s; } .llave > i::after { content: ''; position: absolute; top: 4px; left: 4px; width: 22px; height: 22px; border-radius: 50%; background: var(--papel); transition: translate 0.18s; }
+.llave[aria-pressed='true'] > i { background: var(--oro); } .llave[aria-pressed='true'] > i::after { translate: 22px 0; background: #2a1a05; }
+.vol { display: grid; grid-template-columns: 46px 70px minmax(0, 1fr); align-items: center; gap: 10px; } .infocaja .vol + .vol { margin-top: 8px; } .infocaja section > .gustos:not(h3 + *) { margin-top: 18px; }
+.vol button { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 5px; background: var(--oro); color: #2a1a05; } .vol.mudo button { background: #3a2c1c; color: var(--papel); } .vol button svg { width: 25px; height: 25px; }
+.vol input { width: 100%; min-width: 0; height: 40px; accent-color: var(--oro); } .vol.mudo input { opacity: 0.4; }
+
+/* Los dados van primero: con la libreta abierta, el botón queda en lo que se ve del mapa. */
+#ui:has(#capa.visible > .infocaja) #centro { z-index: 40; right: var(--libreta); }
+
+@media (max-width: 840px), (max-height: 520px) {
+  .solocompu.solocompu { display: none; }
+}
+/* Celular parado y tableta: hoja de abajo, con el índice en dos filas. */
+@media (max-width: 840px) and (min-height: 521px) {
+  #ui { --hoja: 64dvh; }
+  .infocaja {
+    place-self: end stretch; width: 100%; height: var(--hoja); border-radius: 14px 14px 0 0; box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55); font-size: 16px;
+    grid-template: 54px auto minmax(0, 1fr) / minmax(0, 1fr) auto 54px; grid-template-areas: 'h2 sale .' 'nav nav nav' 'cuerpo cuerpo cuerpo';
+  }
+  @keyframes libretaEntra { from { translate: 0 60px; opacity: 0; } }
+  .infocaja > h2 { padding: 0 0 0 16px; align-self: center; font-size: 28px; white-space: nowrap; } .infocaja > .cerrarx { top: 4px; right: 4px; }
+  .infocaja > .sale { display: flex; align-items: center; gap: 6px; width: auto; min-height: 44px; align-self: center; padding: 0 10px; border-radius: 5px; background: none; } .infocaja > .sale b { font-size: 15px; } .infocaja > .sale svg { width: 20px; height: 20px; }
+  .infocaja > nav { display: flex; flex-wrap: wrap; padding: 0; overflow: visible; } .infocaja > nav button { display: flex; align-items: center; justify-content: center; flex: 1 0 25%; width: auto; min-height: 44px; gap: 6px; padding: 2px 4px; } .infocaja > nav button b { font-size: 15px; white-space: nowrap; } .infocaja > nav .ancho { display: none; } .infocaja > nav .corto { display: inline; } .infocaja > nav svg { width: 19px; height: 19px; flex: none; }
+  .infocaja > nav button.on { box-shadow: inset 0 -3px var(--oro); }
+  .infocuerpo { padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); }
+  .logrosinfo .logroficha { grid-template-columns: 96px minmax(0, 1fr); gap: 14px; }
+  #ui:has(#capa.visible > .infocaja) #centro { inset: calc(96px + env(safe-area-inset-top)) 0 var(--hoja); padding: 0; } #ui:has(#capa.visible > .infocaja) #centro button { scale: 0.8; }
+}
+@media (max-width: 350px) and (min-height: 521px) { .infocaja > nav button { gap: 4px; padding: 2px; } .infocaja > nav button b { font-size: 14px; } .infocaja > nav svg { width: 16px; height: 16px; } .infocaja > .sale b { display: none; } }
+/* Celular acostado: el índice queda finito, solo con lo necesario. */
+@media (max-height: 520px) {
+  #ui { --libreta: min(440px, 58vw); }
+  .infocaja { grid-template-columns: 76px minmax(0, 1fr); font-size: 16px; }
+  .infocaja > h2 { padding: 9px 60px 6px 16px; font-size: 27px; } .infocaja > .cerrarx { top: 0; right: 4px; }
+  .infocaja > nav { padding: 0; display: grid; grid-auto-rows: minmax(40px, 1fr); } .infocaja > nav button { min-height: 0; gap: 1px; padding: 1px 2px; } .infocaja > nav button b, .infocaja > .sale b { font-size: 13px; } .infocaja > nav .ancho { display: none; } .infocaja > nav .corto { display: inline; } .infocaja > nav svg { width: 18px; height: 18px; }
+  .infocaja > .sale { min-height: 46px; gap: 0; padding: 2px; } .infocaja > .sale svg { width: 18px; height: 18px; }
+  .infocuerpo { padding: 2px 16px 20px; } .logrosinfo .logroficha { grid-template-columns: 90px minmax(0, 1fr); gap: 12px; }
+  #ui:has(#capa.visible > .infocaja) #centro { padding: 0; } #ui:has(#capa.visible > .infocaja) #centro button { scale: 0.85; }
+}
+@media (prefers-reduced-motion: reduce) { .infocaja[data-entra] { animation: none; } .llave > i, .llave > i::after { transition: none; } }
+
+/* ¿Terminás el turno? Cada cosa que queda lleva directo a hacerla. */
+.quedaba { display: grid; gap: 6px; } .ventana > .vrollo > .quedaba { margin-top: 14px; }
+.reglamento .quedaba button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 58px; padding: 6px 14px 6px 8px; border: 0; border-left: 5px solid #b8934f; border-radius: 3px; background: #fff7e2; text-align: left; }
+.reglamento .quedaba button:hover { background: #fffdf3; border-color: #8a2a18; }
+.quedaba i { display: grid; place-items: center; width: 44px; height: 44px; color: #8a2a18; overflow: hidden; } .quedaba i > * { max-width: 100%; max-height: 100%; } .quedaba i svg { width: 32px; height: 32px; } .quedaba i > img, .quedaba i > canvas { width: 44px; height: 44px; object-fit: contain; }
+.quedaba b { font: 600 22px/1.1 var(--titulo); } .quedaba span { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; font: 400 15px/1.2 var(--texto); color: #4c3316; }
+
+/* El banco cobra menos de lo que se puso. */
+.reglamento.mercado footer:has(.barato) { flex-wrap: wrap; } .reglamento .ventana footer .avanzar, .reglamento.ventana footer .avanzar { white-space: nowrap; }
+.reglamento.mercado footer > .barato { flex: 1 0 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; gap: 14px; padding: 9px 14px; background: #dcebc8; border-left: 5px solid var(--recibe); border-right: 5px solid var(--recibe); color: #20350f; }
+.barato .barco { flex: none; width: 44px; height: 33px; animation: none; } .barato p { margin: 0; font-size: 16px; line-height: 1.3; } .barato b { display: block; font-size: 19px; } 
+@media (max-width: 840px), (max-height: 520px) { .reglamento.mercado footer > .barato { gap: 10px; padding: 5px 10px; } .barato b { font-size: 17px; } .barato p { font-size: 15px; } .barato .barco { width: 34px; height: 26px; } }
+@media (max-width: 840px) { .barato .ancho { display: none; } }
+@media (max-height: 520px) { .quedaba { grid-template-columns: 1fr 1fr; } .quedaba .q-comerciar ~ span, .quedaba .q-tesoro ~ span { display: none; } .reglamento .quedaba button { min-height: 48px; padding: 3px 10px 3px 6px; gap: 8px; } .quedaba b { font-size: 19px; } }
+@media (max-width: 380px) { .quedaba .q-comerciar ~ span, .quedaba .q-tesoro ~ span { display: none; } .reglamento.ventana[data-ventana='finturno'] > header h2 { font-size: 26px; } .reglamento.ventana[data-ventana='finturno'] footer button { padding-left: 12px; padding-right: 12px; } .reglamento.ventana[data-ventana='finturno'] footer .avanzar { padding-left: 24px; padding-right: 24px; } .reglamento .quedaba button { gap: 8px; } .quedaba b { font-size: 20px; } }

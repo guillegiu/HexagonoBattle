@@ -229,15 +229,24 @@ export function crearJugar(o) {
     if (!lienzo.classList.contains('listo')) telon.src = fotoMapa(sk);
     if (mesa) mesa.poner(sk, sentados(s).map(g => ({ civ: g.civ, tinte: tinte(g.color), ...(g.yo ? { yo: true } : {}) })), !s);
   }
+  // Un mapa pesado tarda en armarse en un celular: se avisa sobre la isla, que mientras sigue a la vista.
+  let cartelMapa = null;
+  function armando(si) {
+    if (!si) { if (cartelMapa) cartelMapa.hidden = true; return; }
+    if (!cartelMapa) { cartelMapa = document.createElement('p'); cartelMapa.className = 'e-armando'; cartelMapa.setAttribute('role', 'status'); cartelMapa.innerHTML = '<i></i>Preparando el mapa'; }
+    cartelMapa.hidden = false; if (!cartelMapa.isConnected && lienzo && lienzo.isConnected) lienzo.parentElement.append(cartelMapa);
+    const v = document.querySelector('#entradas .e-ventana'), q = lienzo && lienzo.getBoundingClientRect(), b = v && v.getBoundingClientRect();
+    if (b && b.width) { cartelMapa.style.left = `${b.left - q.left + b.width / 2}px`; cartelMapa.style.top = `${b.top - q.top + b.height / 2}px`; }
+  }
   function colgar(raiz) {
     if (!lienzo) {
       telon = new Image(); telon.className = 'e-telon'; telon.alt = '';
       lienzo = document.createElement('canvas'); lienzo.className = 'e-mundo'; lienzo.setAttribute('aria-hidden', 'true');
       copia = document.createElement('canvas'); copia.className = 'e-copia'; copia.setAttribute('aria-hidden', 'true');
       const mio = ++turno;
-      import('./vista/mesa3d.js').then(({ crearMesa }) => { if (mio !== turno) return; mesa = crearMesa(lienzo, () => { const v = document.querySelector('#entradas .e-ventana'); return v && v.getBoundingClientRect(); }, copia, { nace: o.nace, loseta: o.loseta, llegada: o.llegada() }); mundo(); }, err => console.error(err));
+      import('./vista/mesa3d.js').then(({ crearMesa }) => { if (mio !== turno) return; mesa = crearMesa(lienzo, () => { const v = document.querySelector('#entradas .e-ventana'); return v && v.getBoundingClientRect(); }, copia, { nace: o.nace, loseta: o.loseta, prepara: armando, llegada: o.llegada() }); mundo(); }, err => console.error(err));
     }
-    raiz.querySelector('.e-todo').prepend(telon, lienzo, copia);
+    raiz.querySelector('.e-todo').prepend(telon, lienzo, copia); if (cartelMapa) raiz.querySelector('.e-todo').append(cartelMapa);
     mundo();
   }
   // Al escribir o filtrar cambian solo los resultados: el campo no se toca.
@@ -245,6 +254,8 @@ export function crearJugar(o) {
     raiz.querySelector('.e-hojea').innerHTML = resultados(); raiz.querySelector('.e-cuantas').innerHTML = cuantas(); raiz.querySelector('.e-detalle').innerHTML = detalle(); raiz.querySelector('.e-hay').classList.toggle('sola', !actual());
     raiz.querySelectorAll('.e-filtros label').forEach((x, i) => x.classList.toggle('on', !!filtro[FILTROS[i][0]])); ponerFotos(raiz, true);
   }
+  // El volcán del mapa de lava es lo que más tarda: se va calculando mientras se mira la lista de mapas.
+  const adelantar = () => { if (elige === 'mar' && mesa && o.suyo('mar:lava')) import('./vista/volcan.js').then(m => m.prepararVolcan()).catch(() => {}); };
   const HACE = {
     abrir(v) { modal = v; elige = viendo = null; mirada = null; if (v === 'crear') { o.nueva(); idea = { nombre: '', entra: 'permiso' }; } },
     cerrar() { modal = null; mirada = null; }, lista() { mirada = null; }, mirar(v) { mirada = v; },
@@ -252,7 +263,7 @@ export function crearJugar(o) {
     codigo(v) { pedida = mirada = v; o.mirar(v); },
     entra(v) { idea.entra = v; }, crear() { o.crear(idea); }, ver(v) { viendo = v; },
     volver() { visita = null; },
-    elegir(v) { elige = v || null; viendo = null; o.propias(); }, grupo(v) { elige = v; viendo = null; },
+    elegir(v) { elige = v || null; viendo = null; o.propias(); adelantar(); }, grupo(v) { elige = v; viendo = null; adelantar(); },
   };
   return {
     html() {
@@ -296,6 +307,6 @@ export function crearJugar(o) {
     visitar(j) { visita = j; modal = mirada = elige = viendo = null; },
     foto: () => (mesa ? mesa.foto() : null),
     // Fuera de esta pantalla no se dibuja nada.
-    apagar() { if (!lienzo) return; turno++; if (mesa) mesa.soltar(); lienzo.remove(); telon.remove(); copia.remove(); lienzo = telon = copia = mesa = null; anterior = ''; antesModal = antesElige = modal = mirada = elige = viendo = visita = null; },
+    apagar() { if (!lienzo) return; turno++; if (mesa) mesa.soltar(); if (cartelMapa) cartelMapa.remove(); cartelMapa = null; lienzo.remove(); telon.remove(); copia.remove(); lienzo = telon = copia = mesa = null; anterior = ''; antesModal = antesElige = modal = mirada = elige = viendo = visita = null; },
   };
 }

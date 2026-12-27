@@ -715,11 +715,9 @@ table.salas td { padding: 6px 14px 6px 0; border-bottom: 1px solid rgba(107, 90,
 #tuerca:hover svg { transform: rotate(90deg); }
 #ui.en-inicio #tuerca, #ui.en-inicio #turno, #ui.en-inicio #vuelos { display: none; }
 #ui #lateral { top: 64px; max-height: calc(100vh - 290px); }
-.infocaja { position: relative; width: min(780px, calc(100vw - 32px)); }
 .pestanas { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 10px; border-bottom: 1px solid #6b5a3c; padding-bottom: 10px; }
 .pestanas button { padding: 6px 14px; border-radius: 16px; }
 .infocuerpo { overflow-y: auto; padding-right: 4px; font-size: 13.5px; }
-.infocuerpo .lineas { max-height: none; padding: 0; }
 .infocuerpo .plano { max-width: 420px; margin: 0 auto 8px; }
 .infocuerpo .cuerpo { padding: 0; }
 .reglas ul { margin-top: 0; }
@@ -1010,7 +1008,7 @@ html, body { height: 100dvh; }
   /* Ventanas: casi todo el ancho y con menos margen. En partida tapan la tira de jugadores, la tuerca y la música. */
   #ui:not(.en-inicio) #capa.visible:not(.libre) { z-index: 35; }
   .caja { padding: 14px 13px; border-radius: 12px; max-width: calc(100vw - 12px); max-height: calc(100dvh - 12px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-  .inicio, .infocaja, .bonocaja, .construir, .final, .final:has(.estampa .faccion) { width: calc(100vw - 12px); }
+  .inicio, .bonocaja, .construir, .final, .final:has(.estampa .faccion) { width: calc(100vw - 12px); }
   .caja.asistente { width: calc(100vw - 12px); padding: 14px 12px; }
   .cerrarx { top: 8px; right: 8px; padding: 7px 13px; }
   .sub { margin: 4px 0 10px; }
@@ -1325,9 +1323,9 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgba(224, 190, 110, 0.6) transparent; } }
 
 /* Cuando algo no entra: cabecera y botones quietos, y se desplaza solo el medio (ver encajar en ui.js). */
-.caja.conrueda, .infocaja { display: flex; flex-direction: column; overflow: hidden; }
-.caja.conrueda > *, .infocaja > * { flex: none; }
-.caja.conrueda > .rueda, .infocaja > .infocuerpo { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -14px; padding-right: 10px; }
+.caja.conrueda { display: flex; flex-direction: column; overflow: hidden; }
+.caja.conrueda > * { flex: none; }
+.caja.conrueda > .rueda { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-right: -14px; padding-right: 10px; }
 .caja.conrueda > .linea { margin-top: 0; padding-top: 10px; border-top: 1px solid rgba(138, 116, 70, 0.5); }
 .midiendo, .midiendo * { animation: none !important; transition: none !important; }
 .caja:has(.abanico) { overflow: hidden; }
@@ -1338,7 +1336,6 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .skinscaja > .tenue { margin: 6px 0 0; text-align: center; }
 .apanel .rollo > * { flex: none; }
 @media (max-height: 820px) { #lateral .detalle > .vista3d { max-height: 112px; object-fit: cover; } }
-.infocaja .linea.fin { margin-top: 10px; }
 
 /* Ficha de la derecha: el encabezado queda siempre a mano y se desplaza lo de adentro. */
 #ui #lateral { overflow: hidden; }
@@ -1359,13 +1356,10 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
 .gente small { font-size: 11px; opacity: 0.75; }
 
 /* Información > Logros: los tres a la vista. */
-.logrosinfo { display: grid; gap: 10px; }
-.logrosinfo .logroficha { margin: 0; padding: 9px; grid-template-columns: 210px 1fr; }
-.logrosinfo .logroficha p { margin-bottom: 4px; }
 
 @media (max-width: 840px), (max-height: 520px) {
   ::-webkit-scrollbar { width: 6px; height: 6px; }
-  .caja.conrueda > .rueda, .infocaja > .infocuerpo { margin-right: -9px; padding-right: 7px; }
+  .caja.conrueda > .rueda { margin-right: -9px; padding-right: 7px; }
   body:has(#ui:not(.en-inicio)) #version { display: none; }
   /* La guarda del imperio no entra en tan poco lugar: se encimaba con el texto y con las cartas. */
   [data-tema] #panel { background-image: none; padding: 7px calc(7px + env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) calc(7px + env(safe-area-inset-left)); border-width: 2px 0 0; }
@@ -1382,14 +1376,6 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
   #lateral .bloque { overflow: hidden; }
   #lateral .detalle > .vista3d { max-height: 19dvh; object-fit: cover; }
   .pestanas button { padding: 8px 11px; }
-  /* En dos filas: en una sola no entran todas y las últimas quedaban fuera de la pantalla. */
-  .infocaja .pestanas { flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
-  .infocaja .pestanas button { flex: 1 1 auto; min-height: 44px; padding: 8px 6px; font-size: 14.5px; }
-  .logrosinfo .logroficha { grid-template-columns: 104px 1fr; gap: 10px; }
-  .logrosinfo .logroficha .lam { aspect-ratio: 3 / 4; }
-  .logrosinfo .logroficha .lamina em { top: 5px; right: 5px; font-size: 11px; padding: 1px 6px; }
-  .logrosinfo .logroficha h3 { font-size: 16px; margin-bottom: 3px; }
-  .logrosinfo .logroficha p { font-size: 12.5px; line-height: 1.3; }
   #panel .trofeos:not(.cerrada) { right: auto; max-width: calc(100vw - 12px); }
   .trofeo.monu span { font-size: 8px; padding-left: 4px; }
   /* Inicio */

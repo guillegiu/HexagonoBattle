@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { TERRENOS } from '../juego/consts.js';
 import { MARES, ponerMar } from './mares.js';
+import { prepararVolcan } from './volcan.js';
 import { skinDe } from './skins.js';
 import { casilla } from './objetos3d.js';
 import { crearAdornos, crearBloqueo, FICHA_Z } from './piezas.js';
@@ -33,17 +34,22 @@ const ESQUINAS = (() => {
   });
 })();
 const ORDEN = [0, 4, 2, 6, 1, 7, 3, 5];
-const soltar = g => g.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); for (const x of [m.material].flat()) if (x) { if (x.map) x.map.dispose(); x.dispose(); } if (m.isLight && m.shadow && m.shadow.map) m.shadow.map.dispose(); });
+// queda: la escena que sigue. Lo que las dos comparten no se tira, para no tener que subirlo otra vez.
+const soltar = (g, queda = null) => {
+  const usa = new Set(); if (queda) queda.traverse(m => { usa.add(m.geometry); for (const x of [m.material].flat()) if (x) usa.add(x).add(x.map); });
+  g.traverse(m => { if (m.geometry && !usa.has(m.geometry)) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); for (const x of [m.material].flat()) if (x) { if (x.map && !usa.has(x.map)) x.map.dispose(); if (!usa.has(x)) x.dispose(); } if (m.isLight && m.shadow && m.shadow.map) m.shadow.map.dispose(); });
+};
 const sombra = g => { g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); return g; };
 const respiro = () => new Promise(f => setTimeout(f, 0));
 
 // marco(): el rectángulo de la pantalla donde tiene que quedar la isla. copia: un lienzo encima, donde queda lo de antes mientras aparece lo nuevo.
 // nace(civ, dura): empieza a aparecer el pueblo de ese imperio. loseta(): una casilla se planta.
+// prepara(si): empieza o termina de armar otro mapa, que puede llevar un rato.
 // llegada: { partir(), lista() } si se viene de la portada. Se arranca viendo lo mismo que allá, y una ola va dando vuelta la tierra y el mar hasta dejar tu isla.
-export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, llegada = null } = {}) {
+export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, prepara = () => {}, llegada = null } = {}) {
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true }), cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 220), calmo = matchMedia('(prefers-reduced-motion: reduce)');
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; const dejar = calidad.seguir(r);
-  let m = null, clave = '', quienes = '', dado = '', pide = 0, espera = 0, t = 3, antes = 0, W = 0, H = 0, vivo = true, encuadre = null, cuadro = 0, foco = 0, cerca = 0, obra = null;
+  let m = null, clave = '', quienes = '', dado = '', pide = 0, espera = 0, t = 3, antes = 0, W = 0, H = 0, vivo = true, encuadre = null, cuadro = 0, foco = 0, cerca = 0, obra = null, previo = null;
 
   function numero(i, sf) {
     const [x, z] = FORMA[i], f = sf ? crearFicha(sf.id, NUM[i]) : ficha(NUM[i], x, z + FICHA_Z);
@@ -66,6 +72,7 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, llegada
   async function armar(skins, sigue) {
     const mar = skinDe(skins, 'mar'), d = mar && MARES.find(x => x.id === mar.id), sf = skinDe(skins, 'ficha');
     if (sf) await letraLista(sf.id);
+    if (mar && mar.id === 'lava') { await prepararVolcan(); if (!sigue()) return null; }
     const e = new THREE.Scene(), v = [], playa = new THREE.Color(0xe6d6a4), cieloC = d ? d.cielo : 0x9fd2ea, niebla = d ? d.niebla : [22, 60];
     e.background = new THREE.Color(cieloC); e.fog = new THREE.Fog(cieloC, ...niebla);
     const sol = new THREE.DirectionalLight(...(d ? d.sol : [0xfff0d2, 2.4])); if (d) sol.position.set(-7, 14, 6); else sol.position.set(7, 13, 5); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.001;
@@ -94,7 +101,7 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, llegada
         const s = 1 + Math.sin(x * 0.9) * 0.035; for (const q of espumas) q.scale.set(s, 1, s); blanco.opacity = 0.3 + Math.sin(x * 0.9 + 1.2) * 0.14;
       });
     }
-    return { e, v, losetas, playa, ids: elegidas(skins), giros: null, cambios: [], puestos: [], niebla, otro, gente: new THREE.Group(), alto: d && d.vista ? Math.max(0.56, Math.min(0.95, Math.atan2(d.vista[1], Math.hypot(d.vista[0], d.vista[2])))) : 0.72, quitar() { if (otro) otro.quitar(); soltar(e); } };
+    return { e, v, losetas, playa, ids: elegidas(skins), giros: null, cambios: [], puestos: [], niebla, otro, gente: new THREE.Group(), alto: d && d.vista ? Math.max(0.56, Math.min(0.95, Math.atan2(d.vista[1], Math.hypot(d.vista[0], d.vista[2])))) : 0.72, quitar(queda) { if (otro) otro.quitar(); soltar(e, queda); } };
   }
   // Saca algo de la escena sin tirar los materiales que otras piezas siguen usando.
   function retirar(g, e) {
@@ -174,22 +181,32 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, llegada
   }
   // La portada se da vuelta en ola: cada hexágono de mar cae y deja ver el tuyo, y cada casilla da una vuelta entera y vuelve siendo la propia.
   const cuadroSiguiente = () => new Promise(ok => { requestAnimationFrame(ok); setTimeout(ok, 120); });
-  async function preparar(n) {
-    // Primero queda todo compilado y subido: mientras tanto la portada sigue viva encima.
+  // Hace algo justo antes del próximo cuadro. Si no se está dibujando, ya mismo.
+  const enCuadro = f => (!m || m.quieta ? Promise.resolve(f()).then(cuadroSiguiente) : new Promise(ok => { const mio = previo = () => { previo = null; f(); ok(); }; setTimeout(() => { if (previo === mio) mio(); else ok(); }, 400); }));
+  // Deja una isla compilada y subida a la placa de video mientras se sigue viendo la de antes. Devuelve si todavía hace falta.
+  async function calentar(n, sigue) {
     mirar(0, n);
     const listos = [];
-    for (const o of [...n.e.children]) { if (o.isLight || !o.visible) continue; const de = performance.now(); listos.push(r.compileAsync(o, cam, n.e).catch(() => {})); if (performance.now() - de > 3) await cuadroSiguiente(); if (!vivo) return; }
-    await Promise.race([Promise.all(listos), new Promise(f => setTimeout(f, 2500))]);
-    if (!vivo) return;
-    // La primera vez que se dibuja cada cosa hay que subirla a la placa de video: va de a poco, un grupo por cuadro, así la portada no se traba.
+    for (const o of [...n.e.children]) { if (o.isLight || !o.visible) continue; const de = performance.now(); listos.push(r.compileAsync(o, cam, n.e).catch(() => {})); if (performance.now() - de > 3) await cuadroSiguiente(); if (!sigue()) return false; }
+    await Promise.race([Promise.all(listos), new Promise(f => setTimeout(f, m && !m.quieta ? 6000 : 2500))]);
+    if (!sigue()) return false;
+    // La primera vez que se dibuja cada cosa hay que subirla a la placa de video: va de a poco, un grupo por cuadro, así lo que se ve no se traba. Se dibuja un solo punto.
     const cosas = n.e.children.filter(o => !o.isLight && o.visible), tanda = Math.ceil(cosas.length / 14);
     for (const o of cosas) o.visible = false;
-    for (let i = 0; i < cosas.length && vivo; i += tanda) {
-      const van = cosas.slice(i, i + tanda); for (const o of van) o.visible = true;
-      r.shadowMap.needsUpdate = true; r.render(n.e, cam); for (const o of van) o.visible = false;
-      await cuadroSiguiente();
+    for (let i = 0; i < cosas.length && sigue(); i += tanda) {
+      const van = cosas.slice(i, i + tanda);
+      await enCuadro(() => {
+        for (const o of van) o.visible = true;
+        mirar(0, n); r.setScissor(0, 0, 1, 1); r.setScissorTest(true); r.shadowMap.needsUpdate = true; r.render(n.e, cam); r.setScissorTest(false);
+        for (const o of van) o.visible = false;
+      });
     }
     for (const o of cosas) o.visible = true;
+    return sigue();
+  }
+  async function preparar(n) {
+    // Primero queda todo listo: mientras tanto la portada sigue viva encima.
+    if (!await calentar(n, () => vivo)) return;
     const primera = vivo && llegada.partir(); if (!primera) return;
     let casa = primera;
     const ola = crearOla(casa, FORMA), dorsos = crearDorsos();
@@ -337,13 +354,15 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, llegada
   function andar(ms) {
     if (!vivo) return; cuadro = requestAnimationFrame(andar); if (m) calidad.medir(ms);
     if (!m || m.quieta || document.hidden || ms - antes < (m.entrada || m.giros || m.cambios.length || !calidad.nivel ? 0 : 30)) return;
-    const dt = Math.min(0.1, (ms - antes) / 1000); antes = ms; if (!calmo.matches) t += dt;
-    if (m.entrada) m.entrada.cuadro(Math.min(dt, 0.05)); if (m.giros) m.giros(Math.min(dt, 0.05)); if (!mirar(dt)) return;
+    // Un equipo lento muestra menos cuadros, pero el giro dura lo mismo.
+    const dt = Math.min(0.15, (ms - antes) / 1000); antes = ms; if (!calmo.matches) t += dt;
+    if (m.entrada) m.entrada.cuadro(Math.min(dt, 0.05)); if (m.giros) m.giros(dt); if (previo) previo(); if (!mirar(dt)) return;
     if (obra) obra.cuadro(dt);
-    if (m.cambios.length) m.cambios = m.cambios.filter(c => { c.t += Math.min(dt, 0.05); const k = Math.min(1, c.t / c.dura); c.fn(k); return k < 1; });
+    if (m.cambios.length) m.cambios = m.cambios.filter(c => { c.t += dt; const k = Math.min(1, c.t / c.dura); c.fn(k); return k < 1; });
     for (const f of m.v) f(t, dt); if (m.rodar) for (const f of m.rodar) f(t);
     calidad.sombras(r, m.entrada ? 3 : 2); r.render(m.e, cam); lienzo.classList.add('listo');
   }
+  if (import.meta.env.DEV) window.__mesa = () => m;
   cuadro = requestAnimationFrame(andar);
   return {
     // Una foto de la isla como se ve ahora, para despedirla cuando arranca la partida.
@@ -368,10 +387,14 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, llegada
             return;
           }
         }
-        const n = await armar(skins, () => vivo && mio === pide); if (!n) return;
-        if (!vivo || mio !== pide) return n.quitar();
-        const entra = llegada && !m && !calmo.matches, otroMar = !!m && m.ids.mar !== n.ids.mar && !calmo.matches; if (m) { fundir(); m.quitar(); }
-        m = n;
+        // Cambiar de mapa puede llevar un rato: se avisa, y la isla de antes sigue andando hasta que la nueva está lista.
+        const cambiaMapa = !!m, avisa = cambiaMapa ? setTimeout(() => prepara(true), 350) : 0;
+        let n = null;
+        try { n = await armar(skins, sigue); if (n && cambiaMapa) await calentar(n, sigue); } finally { clearTimeout(avisa); if (cambiaMapa && sigue()) prepara(false); }
+        if (!n) return;
+        if (!sigue()) return n.quitar(m && m.e);
+        const entra = llegada && !m && !calmo.matches, otroMar = !!m && m.ids.mar !== n.ids.mar && !calmo.matches; const deAntes = m; if (m) fundir();
+        m = n; if (deAntes) setTimeout(() => deAntes.quitar(n.e), 900);
         n.quieta = entra; sentar(JSON.parse(quienes)); tirar(dado);
         if (!entra) { if (otroMar) darVueltas(n); return; }
         try { await preparar(n); } catch (err) { console.error(err); }

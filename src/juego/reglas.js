@@ -370,6 +370,18 @@ export function valeBanco(e, pid, da) {
   return k;
 }
 
+// Lo menos que hay que darle al banco, de lo que está puesto en "da", para que entregue "pide" recursos. null si no alcanza.
+export function justoBanco(e, pid, da, pide) {
+  if (!pide) return null;
+  const lote = {};
+  for (const [r, n] of Object.entries(da).sort((a, b) => tasa(e, pid, a[0]) - tasa(e, pid, b[0]))) {
+    const t = tasa(e, pid, r), k = Math.min(pide, Math.floor(n / t));
+    if (k) { lote[r] = k * t; pide -= k; }
+    if (!pide) return lote;
+  }
+  return null;
+}
+
 // Cambio con el banco de un lote por otro: { recurso: cantidad }.
 export function cambioBanco(e, pid, da, recibe) {
   if (e.fase !== 'principal' || e.actual !== pid) return false;

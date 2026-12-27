@@ -18,10 +18,6 @@
 #ui #audio .perillas .efe { display: contents; }
 #ui :is(#audio, #jugadores, #panel) button:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
 
-/* Elegir la disposición desde la tuerca. */
-.dispo { display: none; }
-.dispo.camara { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; }
-.dispo.camara button { min-height: 44px; padding: 6px 12px; }
 
 /* Assets: la muestra usa el panel y las tarjetas de verdad. */
 #ui.en-inicio.demo-hud #jugadores { display: flex; }
@@ -36,9 +32,6 @@
 }
 
 @media (min-width: 841px) and (min-height: 521px) {
-  .dispo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; font-size: 14px; }
-  .dispo b { min-width: 58px; }
-  .dispo button { padding: 6px 12px; }
   #ui.en-inicio.demo-hud #capa { grid-template-rows: auto auto 1fr; }
   #ui.en-inicio.demo-hud #capa > .abarra { max-width: calc(100vw - 80px); flex-wrap: nowrap; margin-top: 6px; padding: 5px 12px; }
   #ui.demo-hud .abarra .apags { flex: 1 1 0; flex-wrap: nowrap; overflow-x: auto; min-width: 0; }
@@ -280,12 +273,6 @@
 .gusto button { min-height: 44px; padding: 6px 13px; font-size: 14px; }
 .gusto.sinuso { opacity: 0.5; }
 #audio .masajustes { width: 100%; min-height: 40px; margin-top: 8px; justify-content: center; }
-/* El panel va al costado o abajo, sin oscurecer, para ver el mapa cambiar. */
-#capa:has(> .infocaja.ajustando) { background: none; }
-#capa > .infocaja.ajustando { width: min(440px, calc(100vw - 12px)); justify-self: end; margin-right: 12px; max-height: calc(100dvh - 24px); }
-@media (max-width: 760px) and (orientation: portrait) { #capa > .infocaja.ajustando { justify-self: center; align-self: end; margin: 0 0 6px; max-height: 60dvh; } #capa > .infocaja.ajustando > h2 { display: none; } #capa > .infocaja.ajustando .pestanas { margin-top: 44px; } }
-@media (max-height: 520px) { #capa > .infocaja.ajustando { width: 54vw; } }
-@media (max-width: 760px) and (orientation: portrait) { #capa > .infocaja.ajustando .linea.fin { display: none; } }
 
 /* Mapa y dados: lo que salió contra lo esperado. */
 .infocuerpo .conconteo { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px 26px; align-items: start; }
@@ -307,10 +294,8 @@
 .conteo .mas .barrasale i { background: #ff9d6b; } .conteo .menos .barrasale i { background: #7fc4ff; }
 .conteo .mas small { color: #ffb48c; } .conteo .menos small { color: #a5d6ff; }
 @media (max-width: 760px) { .infocuerpo .conconteo { grid-template-columns: minmax(0, 1fr); } }
-.infocaja .pestanas button { white-space: nowrap; }
 
 /* En un celular, desenfocar lo que hay detrás de cada panel se rehace en cada cuadro del mapa y lo frena. Los fondos ya son casi opacos. */
 @media (pointer: coarse) { #ui *, #ui { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
-@media (max-width: 360px) { .infocaja .pestanas.pestanas { gap: 4px; } .infocaja .pestanas.pestanas button { padding: 8px 4px; font-size: 13px; } }
 /* La pista para mover la vista no tapa una ventana abierta. */
 #ui:has(#capa.visible) #pistacursor { visibility: hidden; }
