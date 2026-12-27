@@ -235,7 +235,7 @@ if (enAdmin()) pantallaAdmin();
 // Sin sesión no hay salas: al cerrarla fuera de una partida, se corta la conexión. Al entrar se retoma el lugar que hubiera quedado.
 let conCuenta = !!cuenta.token;
 cuenta.empezar(() => {
-  if (red) red.enviar({ t: 'soy', token: cuenta.token });
+  if (red) red.enviar({ t: 'soy', token: cuenta.token, confirma: true });
   const entra = !conCuenta && !!cuenta.token, sale = conCuenta && !cuenta.token;
   conCuenta = !!cuenta.token;
   if (sale && rol === 'solo') { if (sala && red) red.enviar({ t: 'salir' }); sala = null; if (red) red.cerrar(); }
@@ -724,7 +724,7 @@ function salas(que, dato) {
       // En el celular la conexión se cae seguido (cambio de red, pantalla apagada): se vuelve a intentar sola.
       if (intentos++ < 20) reintentar(intentos === 1 ? 400 : Math.min(1000 * intentos, 5000));
     });
-    if (cuenta.token) red.enviar({ t: 'soy', token: cuenta.token });
+    if (cuenta.token) red.enviar({ t: 'soy', token: cuenta.token, confirma: true });
     if (rol === 'mira') red.enviar({ t: 'ver', usuario: mirando.usuario });
     else if (cortado && lugar) red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave });
     else {
@@ -757,6 +757,7 @@ function recibir(m) {
   else if (m.t === 'negado') { ui.sala({ pidiendo: null }); ui.salaAviso(m.texto); red.enviar({ t: 'listar' }); }
   else if (m.t === 'fuera') { sala = null; anotarLugar(null); ui.sala({ sala: null, vuelta: null }); ui.salaAviso(m.texto); red.enviar({ t: 'listar' }); }
   else if (m.t === 'cambio') ui.salaCambio(m);
+  else if (m.t === 'noempieza') ui.salaAviso(m.texto);
   else if (m.t === 'aviso') ui.avisar();
   else if (m.t === 'mirada') {
     if (lugar && m.codigo === lugar.codigo && !sala) { if (m.sala) ui.sala({ vuelta: { ...lugar, enJuego: m.sala.enJuego } }); else { anotarLugar(null); ui.sala({ vuelta: null }); } }

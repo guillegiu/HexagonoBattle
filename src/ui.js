@@ -461,6 +461,13 @@ export function crearUI(h) {
   const htmlVotar = s => (!s.propuesta || soyAnfitrion() || s.propuesta.aceptan.includes(lobby.tu) ? '' : ventana({ id: `votar-${s.propuesta.id}`, titulo: 'El anfitrión quiere cambiar la sala', clase: 'chica',
     cuerpo: `<ul class="cambios">${cambiosDe(s, s.propuesta).map(x => `<li>${x}</li>`).join('')}</ul><p>Se aplica solo si aceptan todos. Si alguien dice que no, la sala sigue como estaba.</p>`,
     pie: '<div><button data-a="votar" data-v="no">No acepto</button><button class="avanzar" data-a="votar" data-v="si">Aceptar el cambio</button></div>' }));
+  // El anfitrión da comienzo: cada uno confirma. venceListos: hasta cuándo, con el reloj de este equipo.
+  let venceListos = 0;
+  const restaListos = () => `<span class="restalistos">${Math.max(0, Math.ceil((venceListos - Date.now()) / 1000))}</span>`;
+  setInterval(() => { if (lobby.sala && lobby.sala.listos) for (const x of document.querySelectorAll('.restalistos')) x.outerHTML = restaListos(); }, 500);
+  const htmlListo = s => (!s.listos || soyAnfitrion() || s.listos.aceptan.includes(lobby.tu) ? '' : ventana({ id: `listo-${s.listos.id}`, titulo: '¿Empezamos la partida?', clase: 'chica',
+    cuerpo: `<p><b>${s.jugadores.find(j => j.asiento === s.anfitrion).nombre}</b> quiere arrancar. Empieza cuando todos confirmen.</p><p>Tenés ${restaListos()} segundos para contestar.</p>`,
+    pie: '<div><button data-a="listo" data-v="no">Todavía no</button><button class="avanzar" data-a="listo" data-v="si">Estoy listo</button></div>' }));
   const editando = () => (skinDuenio === 'yo' ? skins : skinsBots[skinDuenio]);
   // Cuántos bots puede vestir quien mira: en una sala, solo el anfitrión.
   const botsVestibles = () => (!soyAnfitrion() || lobby.sala.impone ? 0 : conAlguien() ? lobby.sala.bots : rivales);
@@ -679,6 +686,7 @@ export function crearUI(h) {
     else if (a === 'proponer') { const p = sinProponer(); sonido.clic(); avisoSala = ''; if (p) h.salas('proponer', { op: p.op, impone: p.impone, skins: p.aspecto }); }
     else if (a === 'soltarcambios') { sonido.clic(); soltarBorrador(); pintarCapa(); }
     else if (a === 'despropone') { sonido.clic(); h.salas('despropone', {}); }
+    else if (a === 'listo') { sonido.clic(); b.disabled = true; if (lobby.sala && lobby.sala.listos) h.salas('listo', { id: lobby.sala.listos.id, si: v === 'si' }); }
     else if (a === 'votar') { sonido.clic(); b.disabled = true; if (lobby.sala && lobby.sala.propuesta) h.salas('votar', { id: lobby.sala.propuesta.id, si: v === 'si' }); }
     else if (a === 'admitir') { sonido.clic(); const [asiento, si] = v.split(':'); h.salas('admitir', { asiento: Number(asiento), si: si === 'si' }); }
     else if (a === 'invitar') { sonido.clic(); b.disabled = true; h.salas('invitar', { usuario: v }); }
@@ -711,7 +719,7 @@ export function crearUI(h) {
     // Las condiciones ya están elegidas: la sala pasa a estar abierta.
     else if (a === 'publicarsala') { sonido.clic(); avisoReglas = ''; h.salas('publicar', {}); }
     // Con alguien más se juega en la sala; solo, la misma mesa se juega contra bots en este navegador.
-    else if (a === 'iniciarsala' && conAlguien()) h.salas('iniciar', {});
+    else if (a === 'iniciarsala' && conAlguien()) { avisoSala = ''; h.salas('iniciar', {}); }
     else if (a === 'iniciarsala') {
       const s = lobby.sala, yo = s && s.jugadores[0]; if (!yo || !soyAnfitrion()) return;
       civElegida = yo.civ; colorElegido = yo.color;
@@ -1055,7 +1063,7 @@ export function crearUI(h) {
     pintarEspera(falta);
     pintarDescartan();
     const seg = falta === null ? null : Math.ceil(falta / 1000);
-    demora(loMio(seg));
+    const s = lobby.sala; demora(loMio(seg), enInicio && s && s.listos && !s.listos.aceptan.includes(lobby.tu) ? 'Confirmá la partida' : '');
     let c = $('cuentaatras');
     if (seg !== null && seg >= 1 && seg <= CUENTA_DESDE && relojMio()) {
       if (!c) { c = document.createElement('div'); c.id = 'cuentaatras'; c.innerHTML = '<b></b><span>se te termina el tiempo</span>'; document.body.appendChild(c); }
@@ -1851,12 +1859,13 @@ export function crearUI(h) {
   function ventanasDeSala() {
     if (!skinTab) skinDuenio = 'yo';
     const s = lobby.sala; if (!s) return '';
-    return htmlSkins() + (ventanaSala === 'sumar' ? vestibulo.htmlSumar() : ventanaSala === 'nombre' ? htmlNombre() : ventanaSala && ventanaSala.startsWith('quitar:') ? htmlQuitar(s.jugadores.find(j => `quitar:${j.asiento}` === ventanaSala)) : '') + htmlVotar(s);
+    return htmlSkins() + (ventanaSala === 'sumar' ? vestibulo.htmlSumar() : ventanaSala === 'nombre' ? htmlNombre() : ventanaSala && ventanaSala.startsWith('quitar:') ? htmlQuitar(s.jugadores.find(j => `quitar:${j.asiento}` === ventanaSala)) : '') + (htmlVotar(s) || htmlListo(s));
   }
   // La pantalla de "Jugar": las salas y la mesa.
   const jugar = crearJugar({
     lobby: () => lobby, anfitrion: soyAnfitrion, quiere, skins: misSkins, bot: BOT, candado: CANDADO, duracion: DURACION, ritmo: RITMO, reloj,
     yo: () => { const j = lobby.sala && lobby.sala.jugadores.find(x => x.asiento === lobby.tu); return { nombre: leerNombre(), ...(j ? { civ: j.civ, color: j.color } : preferido()), retrato: (misSkins() || {}).retrato || null }; },
+    resta: restaListos,
     frena: () => (lobby.sala.propuesta ? 'Falta que contesten el cambio que propusiste.' : sinProponer() ? 'Proponé o descartá los cambios antes de empezar.' : ''),
     cambio: htmlCambio, pedido: p => vestibulo.pedido(p), invitada: () => salaInvitada, curso: () => (vestibulo.curso ? { ...vestibulo.curso, enJuego: true } : lobby.vuelta), castigo: () => vestibulo.castigo(),
     aviso: () => ({ texto: avisoSala, bien: avisoBien }), avisoReglas: () => avisoReglas, boton: () => vestibulo.boton(), enlace: enlaceSala, mirar: codigo => h.salas('mirar', { codigo }),
@@ -2738,6 +2747,10 @@ export function crearUI(h) {
       const pedian = lobby.sala && lobby.sala.piden ? lobby.sala.piden.length : 0, antes = lobby.sala;
       lobby = { ...lobby, ...datos };
       const s = lobby.sala, nueva = !!s && !!s.propuesta && (!antes || !antes.propuesta || antes.propuesta.id !== s.propuesta.id);
+      if (s && s.listos) {
+        venceListos = Date.now() + s.listos.falta;
+        if (!antes || !antes.listos || antes.listos.id !== s.listos.id) { avisoSala = ''; if (enInicio && !soyAnfitrion()) { sonido.aviso(); if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([70, 90, 70]); } }
+      }
       if (!s || (antes && antes.codigo !== s.codigo)) borrador = null;
       if (s && !antes && convidado) { if (soyAnfitrion() && Date.now() - convidado.cuando < 20000) h.salas('invitar', { usuario: convidado.usuario }); convidado = null; }
       // Dejaron de valer para todos: la sala vuelve a necesitar las de ahora.

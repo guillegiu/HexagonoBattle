@@ -21,9 +21,10 @@ export function crearDemora(sonido) {
     fuera = setTimeout(sacar, DURA);
   }
   // Se llama varias veces por segundo. que: null si no hay nada que esperar de uno, o { clave, turno, frase, color, seg } (seg: lo que queda de reloj, o null).
-  return que => {
+  // otro: algo distinto que también espera respuesta, para el título.
+  return (que, otro = '') => {
     // Con el juego en otra pestaña, el título avisa.
-    const titulo = que && document.hidden ? `Te toca jugar | ${TITULO}` : TITULO; if (document.title !== titulo) document.title = titulo;
+    const titulo = document.hidden && (que || otro) ? `${que ? 'Te toca jugar' : otro} | ${TITULO}` : TITULO; if (document.title !== titulo) document.title = titulo;
     if (!que) { if (clave !== null) sacar(); clave = seg = null; return; }
     if (que.clave !== clave) { clave = que.clave; toco(); seg = null; }
     const antes = seg; seg = que.seg;

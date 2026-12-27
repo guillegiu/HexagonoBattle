@@ -117,3 +117,6 @@
 @media (max-width: 840px) and (min-height: 521px) { .e-filtros { display: flex; overflow-x: auto; scrollbar-width: none; flex: none; margin-right: calc(-1 * var(--b)); } .e-filtros label { flex: 0 0 148px; } }
 @media (max-width: 840px), (max-height: 520px) { .e-mia .e-datos { width: 100%; } .e-mia .e-datos > header { flex-wrap: nowrap; } .e-mia header .hexa { --t: 52px; } .e-mia h2 { font-size: 25px; } #entradas .e-mia .e-linea { padding: 8px 11px; font-size: 16px; } .e-mia .e-cosas { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; } .e-mia .e-cosas li { flex: none; } }
 @media (max-width: 360px) { .e-soy .hexa { --t: 56px; } .e-soy .e-imperios b { font-size: 15px; } .v-mesa .e-arriba h1 { max-width: calc(100% - 92px); font-size: 24px; } }
+
+/* Una pregunta que hay que contestar ya no comparte la pantalla con las novedades. */
+body:has([data-ventana^="listo-"], [data-ventana="encurso"]) #avisito { display: none; }

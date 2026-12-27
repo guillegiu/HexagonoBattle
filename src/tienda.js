@@ -94,7 +94,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
   function carta(o) {
     const d = describir(o.id), mio = tiene(o.id), pausa = pausado(o.id), alcanza = yo().hexans >= o.precio;
     return `<button class="obj ${o.rareza}${mio ? ' mio' : ' cerrado'}${pausa ? ' pausado' : ''}${mio || alcanza ? '' : ' caro'}${lleva(o) ? ' llevo' : ''}" data-a="cuenta" data-v="objeto:${o.id}" aria-label="${esNuevo(o.id) ? 'Nuevo: ' : ''}${d.nombre}, ${d.tipo}, ${rango(o).toLowerCase()}${pausa ? ', es tuyo, temporalmente bloqueado' : mio ? ', lo tenés' : `, bloqueado, se crea con ${o.precio} de polvo`}">
-      <span class="lamina">${retratoObjeto(o.id)}${mio && !pausa ? '' : CANDADO}${esNuevo(o.id) ? '<em class="nuevo">Nuevo</em>' : ''}</span><b>${d.nombre}</b><small>${d.tipo}</small><span class="cinta">${pausa ? 'Temporalmente bloqueado' : lleva(o) ? 'Puesto' : mio ? 'Tuyo' : polvo(o.precio)}</span></button>`;
+      <span class="lamina">${retratoObjeto(o.id)}${mio && !pausa ? '' : CANDADO}${esNuevo(o.id) ? '<em class="nuevo">Nuevo</em>' : ''}</span><b>${d.nombre}</b><small>${d.tipo}</small><span class="cinta">${pausa ? 'Temporalmente bloqueado' : lleva(o) ? 'Equipado' : mio ? 'Tuyo' : polvo(o.precio)}</span></button>`;
   }
   const grilla = lista => `<div class="objetos">${lista.map(carta).join('')}</div>`;
   const orden = (a, b) => VALE[a.rareza] - VALE[b.rareza] || b.precio - a.precio;
@@ -185,7 +185,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
     const pie = pausado(mirando) ? '<p><b>Temporalmente bloqueado.</b> Sigue siendo tuyo: cuando vuelva, lo podés usar otra vez.</p>' : !mio ? `<p>${falta > 0 ? `Te faltan ${polvo(falta)}.` : `Te quedarían ${polvo(-falta)}.`}</p><div>${bt(`comprar:${mirando}`, ocupado() ? 'Creando' : `Crear por ${polvo(o.precio)}`, 'avanzar', falta > 0 || ocupado() ? 'disabled' : '')}</div>`
       : o.grupo === 'civ' ? `<p>${o.libre ? 'Viene con el juego.' : 'Ya es tuyo.'}</p><div>${bt(`jugarcon:${o.variante}`, 'Jugar con este imperio', 'avanzar')}</div>`
         : o.grupo === 'puerto' ? `<p>Ya es tuyo. Se pone solo cuando jugás con ${CIVS[o.variante].nombre}.</p><div>${bt(`jugarcon:${o.variante}`, `Jugar con ${CIVS[o.variante].nombre}`, 'avanzar')}</div>`
-        : `<p>${o.libre ? 'Viene con el juego.' : o.exclusivo ? 'Es tuyo por ser administrador.' : 'Ya es tuyo.'}</p><div>${lleva(o) ? bt(`poner:${o.grupo}:`, retrato ? 'Volver al de tu imperio' : 'Volver al original', '') : bt(`poner:${mirando}`, retrato ? 'Usar este retrato' : 'Ponérmelo', 'avanzar')}</div>`;
+        : `<p>${o.libre ? 'Viene con el juego.' : o.exclusivo ? 'Es tuyo por ser administrador.' : 'Ya es tuyo.'}</p><div>${lleva(o) ? bt(`poner:${o.grupo}:`, retrato ? 'Volver al de tu imperio' : 'Volver al original', '') : bt(`poner:${mirando}`, 'Equipar', 'avanzar')}</div>`;
     const escena = hay3d() ? `<div class="lienzo3d" data-objeto="${mirando}" data-parte="${parte}" tabindex="0" role="img" aria-label="${d.nombre} en 3D. Con las flechas se da vuelta."><i class="ruedita" aria-hidden="true"></i></div>` : `<div class="lienzoplano">${fotoObjeto(mirando)}</div>`;
     return ventana({ id: `objeto-${mirando}`, titulo: d.nombre, clase: `escaparate ${o.rareza}`, cerrar: ['cuenta', 'soltar'], pie,
       arriba: `<div class="tarima">${escena}${hay3d() ? `${parte === 'tirar' ? '' : '<span class="comogira">Arrastrá para girar</span>'}${SE_REPITE.includes(parte) ? bt('repetir', 'Verlo de nuevo', 'otravez') : ''}

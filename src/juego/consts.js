@@ -12,7 +12,7 @@ export const RES_INFO = {
 
 export const TERRENOS = {
   bosque: { nombre: 'Bosque', res: 'madera', color: 0x3c7a36 },
-  barrial: { nombre: 'Barrial', res: 'arcilla', color: 0xb7603d },
+  barrial: { nombre: 'Barranca', res: 'arcilla', color: 0xb7603d },
   campos: { nombre: 'Campos', res: 'grano', color: 0xd9bf4a },
   pradera: { nombre: 'Pradera', res: 'carne', color: 0x86c25a },
   montana: { nombre: 'Montaña', res: 'piedra', color: 0x8b9299 },

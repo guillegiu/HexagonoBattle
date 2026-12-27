@@ -12,7 +12,7 @@ import { OBJETOS, RAREZAS, COFRE, BIENVENIDA, PREMIOS } from '../src/juego/catal
 const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-prueba-')), PUERTO = 5391;
 const esp = ms => new Promise(r => setTimeout(r, ms));
 let registro = '', mal = 0;
-const srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, COFRES_CORTE: '1', GRACIA_ESPERA_MS: 900, GRACIA_MANDO_MS: 900, GRACIA_VACIA_MS: 2500, OCULTO_MS: 500 } });
+const srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, COFRES_CORTE: '1', GRACIA_ESPERA_MS: 900, GRACIA_MANDO_MS: 900, GRACIA_VACIA_MS: 2500, OCULTO_MS: 500, PLAZO_LISTOS_MS: 700 } });
 srv.stdout.on('data', d => { registro += d; }); srv.stderr.on('data', d => { registro += d; });
 const ok = (nombre, si, x = '') => { if (!si) mal++; console.log(si ? 'bien' : 'MAL ', nombre, si ? '' : JSON.stringify(x).slice(0, 400)); };
 const api = async (que, d = {}, t = null, cab = {}) => { const r = await fetch(`http://127.0.0.1:${PUERTO}/api/${que}`, { method: 'POST', body: JSON.stringify(d), headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}), ...cab } }); return { s: r.status, ...await r.json() }; };
@@ -146,6 +146,16 @@ try {
   r = await api('historial', {}, ana); ok('el historial dice lo que dejó cada partida', r.lista.at(-1).polvo === PREMIOS.sala.terminar && r.lista[0].polvo === 0 && r.lista.at(-1).jugadores[0].logros[0] === 'ruta' && r.lista.at(-1).jugadores[0].obra.pueblos === 3 && r.lista.at(-1).jugadores[0].obra.caballeros === 0, r.lista.at(-1));
   r = await api('ficha', { usuario: 'ana' }, beto); ok('el polvo ajeno no se cuenta', !('polvo' in r.hist[0]), r.hist[0]);
   for (const w of [b2, c2, h3]) w.close();
+  // Al dar comienzo, cada uno confirma.
+  { const con = async t => { const w = await ws(); w.en({ t: 'soy', token: t, confirma: true }); await esp(30); return w; }, sala = w => w.ult('sala').sala;
+    const x = await con(ana), y = await con(beto), z = await con(caro); x.en({ t: 'crear', aprobar: false }); await esp(60); for (const w of [y, z]) { w.en({ t: 'unirse', codigo: sala(x).codigo }); await esp(50); }
+    x.en({ t: 'iniciar' }); await esp(60); ok('no arranca hasta que confirmen', !y.ult('iniciar') && sala(y).listos?.aceptan.length === 1 && sala(y).listos.falta > 0, sala(y).listos);
+    y.en({ t: 'listo', id: sala(y).listos.id, si: true }); await esp(60); ok('con uno solo no alcanza', !y.ult('iniciar') && sala(z).listos.aceptan.length === 2, sala(z).listos);
+    z.en({ t: 'listo', id: sala(z).listos.id, si: false }); await esp(60); ok('si alguien dice que no, no empieza', !sala(x).listos && /Caro/.test(x.ult('noempieza')?.texto) && !x.ult('iniciar'), x.m.slice(-2));
+    x.m.length = 0; x.en({ t: 'iniciar' }); await esp(1500); ok('si no contestan, tampoco', !sala(x).listos && /no contestaron/.test(x.ult('noempieza')?.texto) && !x.ult('iniciar'), x.m.slice(-2));
+    x.en({ t: 'iniciar' }); await esp(60); const id = sala(y).listos.id; y.en({ t: 'listo', id: id - 1, si: true }); await esp(40); ok('una respuesta vieja no vale', sala(x).listos.aceptan.length === 1);
+    y.en({ t: 'listo', id, si: true }); z.en({ t: 'listo', id, si: true }); await esp(80); ok('con todos listos, arranca', [x, y, z].every(w => w.ult('iniciar')?.asientos.length === 3), x.m.slice(-2));
+    for (const w of [x, y, z]) { w.en({ t: 'salir' }); await esp(30); w.close(); } await esp(60); }
   // El anfitrión se va porque quiere, en plena partida.
   const p = await ws(ana), q = await ws(beto); p.en({ t: 'crear', aprobar: false }); await esp(60); q.en({ t: 'unirse', codigo: p.ult('sala').sala.codigo }); await esp(50); p.en({ t: 'iniciar' }); await esp(40); p.en({ t: 'estado', e: { n: 7 } }); await esp(40);
   p.en({ t: 'salir' }); await esp(60); ok('si se va quien la lleva, sigue otro al instante', q.ult('mando')?.e.n === 7 && !q.ult('cerrada'), q.m.slice(-2));

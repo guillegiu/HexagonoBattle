@@ -23,6 +23,7 @@ const OCIO = Number(process.env.OCIO_MS) || 10 * 60 * 1000; // sin partida y sin
 // la partida espera un momento y después la toma otra persona.
 const GRACIA_ESPERA = Number(process.env.GRACIA_ESPERA_MS) || 3 * 60000, GRACIA_MANDO = Number(process.env.GRACIA_MANDO_MS) || 20000, GRACIA_VACIA = Number(process.env.GRACIA_VACIA_MS) || 30 * 60000;
 const GUARDA_VIEJA = Number(process.env.GUARDA_VIEJA_MS) || 60 * 60000; // si el servidor estuvo apagado más que esto, las salas ya no se retoman
+const PLAZO_LISTOS = Number(process.env.PLAZO_LISTOS_MS) || 45000; // lo que se espera a que todos confirmen que arranca la partida
 const OCULTO = Number(process.env.OCULTO_MS) || 10000; // quien lleva la partida se fue a otra aplicación: el celular la congela y nadie más puede jugar
 let publico = false; // en internet no se anuncian las direcciones de la red local
 
@@ -137,10 +138,16 @@ function cerrarPropuesta(s, si, texto) {
 function avisarSala(s) {
   // Si se fue quien faltaba contestar, el cambio ya lo aceptaron todos los que quedan.
   if (s.propuesta && !faltanVotar(s).length) return cerrarPropuesta(s, true, acompaniado(s) ? 'Todos aceptaron: la sala ya cambió.' : 'La sala ya cambió: no quedaba nadie más para aceptarlo.');
+  if (s.listos) {
+    if (anfitrionDe(s).ausente) return noEmpieza(s, 'Se le cortó la conexión al anfitrión. La partida no empezó.');
+    if (presentes(s).length < MIN) return noEmpieza(s, 'No quedó nadie más conectado. La partida no empezó.');
+    if (!faltanListos(s).length) return empezar(s);
+  }
   s.sucia = true;
   if (!s.enJuego) avisarLista();
   const sala = {
     codigo: s.codigo, nombre: s.nombre, anfitrion: s.anfitrion, bots: s.bots, enJuego: s.enJuego, op: s.op, impone: s.impone, aspecto: aspectoDe(s), privada: s.privada, aprobar: s.aprobar, prepara: !!s.prepara,
+    listos: s.listos ? { id: s.listos.id, falta: Math.max(0, s.listos.vence - Date.now()), aceptan: s.miembros.filter(m => m.asiento === s.anfitrion || !m.confirma || s.listos.aceptan.has(m.asiento)).map(m => m.asiento) } : null,
     propuesta: s.propuesta ? { id: s.propuesta.id, op: s.propuesta.op, impone: s.propuesta.impone, aspecto: s.propuesta.impone ? s.propuesta.skins : null, aceptan: [...s.propuesta.aceptan] } : null,
     jugadores: s.miembros.map(m => ({ asiento: m.asiento, nombre: m.jugador, civ: m.civ, color: m.color, retrato: (m.skins && m.skins.retrato) || null, usuario: m.cuenta ? m.cuenta.usuario : null, ausente: !!m.ausente })),
   };
@@ -203,6 +210,31 @@ function pasarMando(s, a) {
   aLosQueMiran(s, { t: 'sigue' });
   avisarSala(s);
   avisarMiran(s);
+}
+
+// ---- Arrancar. El anfitrión da comienzo y cada persona confirma que está lista: si alguien dice que no, o no contesta a tiempo, no empieza.
+// Un navegador con una versión de antes de este cambio no sabe contestar: a ese no se lo espera.
+const faltanListos = s => s.miembros.filter(m => m.asiento !== s.anfitrion && m.confirma && !s.listos.aceptan.has(m.asiento));
+function noEmpieza(s, texto) {
+  s.listos = null;
+  avisarSala(s);
+  for (const m of s.miembros) enviar(m, { t: 'noempieza', texto });
+}
+function empezar(s) {
+  s.listos = null;
+  // Quien está sin conexión no entra a la partida.
+  for (const x of s.miembros.filter(y => y.ausente)) salir(x);
+  negarTodos(s, 'La partida empezó sin vos.');
+  ajustarBots(s);
+  s.enJuego = true;
+  s.asientos = s.miembros.map(x => x.asiento);
+  s.clave = crypto.randomUUID();
+  s.mesa = s.miembros.map(x => ({ asiento: x.asiento, usuario: x.cuenta ? x.cuenta.id : null, nombre: x.jugador, abandono: false }));
+  s.sucia = true;
+  for (const x of s.miembros) {
+    enviar(x, { t: 'iniciar', asientos: s.miembros.map(y => y.asiento), humanos: s.miembros.map(y => ({ nombre: y.jugador, civ: y.civ, color: y.color, skins: y.skins, puerto: !!y.cuenta && armarioDe(y.cuenta.id).puerto(y.civ) })), bots: s.bots, op: s.op });
+  }
+  avisarLista();
 }
 
 // Quién sigue llevando la partida: primero alguien que la tenga a la vista.
@@ -306,7 +338,10 @@ function vencerEsperas() {
       const otro = quienSigue(s), a = anfitrionDe(s);
       if (s.espera && ya > s.espera && otro) { if (s.ultimo) pasarMando(s, otro); else cerrar(s); }
       else if (viva(s) && s.ultimo && a && !a.ausente && a.oculto && ya - a.oculto > OCULTO && otro && !otro.oculto) cederMando(s, a, otro);
-    } else for (const m of s.miembros.filter(x => x.ausente && ya - x.ausente > GRACIA_ESPERA)) salir(m);
+    } else {
+      if (s.listos && ya > s.listos.vence) { const l = faltanListos(s).map(m => m.jugador); noEmpieza(s, `${l.join(' y ')} no ${l.length === 1 ? 'contestó' : 'contestaron'} a tiempo. La partida no empezó.`); }
+      for (const m of s.miembros.filter(x => x.ausente && ya - x.ausente > GRACIA_ESPERA)) salir(m);
+    }
   }
 }
 
@@ -369,6 +404,7 @@ function recibir(ws, m) {
     // Quién es. Sin cuenta no se crea ni se entra a una sala.
     case 'soy': {
       const u = cuentaDe(m.token);
+      ws.confirma = m.confirma === true;
       ws.cuenta = u ? { id: u.id, usuario: u.usuario, nombre: u.nombre } : null;
       break;
     }
@@ -537,7 +573,7 @@ function recibir(ws, m) {
       break;
     // Con gente adentro: el anfitrión propone y cada uno contesta. Con un solo no, la sala sigue como estaba.
     case 'proponer': {
-      if (!soyAnfitrion || s.enJuego || s.propuesta) return;
+      if (!soyAnfitrion || s.enJuego || s.propuesta || s.listos) return;
       const p = { id: ++nPropuesta, op: opcionesDe(m.op), impone: m.impone === true, skins: skinsPara(ws, m.skins), aceptan: new Set() };
       if (JSON.stringify(p.op) === JSON.stringify(s.op) && p.impone === s.impone && (!p.impone || mismasSkins(p.skins, ws.skins))) return enviar(ws, { t: 'cambio', si: false, texto: 'No hay nada para cambiar.' });
       s.propuesta = p;
@@ -556,19 +592,15 @@ function recibir(ws, m) {
       if (!soyAnfitrion || s.enJuego) return;
       if (presentes(s).length < MIN) return enviar(ws, { t: 'error', texto: 'Hace falta al menos otra persona conectada para empezar.' });
       if (s.propuesta) return enviar(ws, { t: 'error', texto: 'Hay un cambio esperando respuesta. Retiralo o esperá a que contesten.' });
-      // Quien está sin conexión no entra a la partida.
-      for (const x of s.miembros.filter(y => y.ausente)) salir(x);
-      negarTodos(s, 'La partida empezó sin vos.');
-      ajustarBots(s);
-      s.enJuego = true;
-      s.asientos = s.miembros.map(x => x.asiento);
-      s.clave = crypto.randomUUID();
-      s.mesa = s.miembros.map(x => ({ asiento: x.asiento, usuario: x.cuenta ? x.cuenta.id : null, nombre: x.jugador, abandono: false }));
-      s.sucia = true;
-      for (const x of s.miembros) {
-        enviar(x, { t: 'iniciar', asientos: s.miembros.map(y => y.asiento), humanos: s.miembros.map(y => ({ nombre: y.jugador, civ: y.civ, color: y.color, skins: y.skins, puerto: !!y.cuenta && armarioDe(y.cuenta.id).puerto(y.civ) })), bots: s.bots, op: s.op });
-      }
-      avisarLista();
+      if (s.listos) return;
+      s.listos = { id: ++nPropuesta, aceptan: new Set(), vence: Date.now() + PLAZO_LISTOS };
+      avisarSala(s);
+      break;
+    // Contestan si están listos. El anfitrión puede arrepentirse.
+    case 'listo':
+      if (!s || !s.listos || s.listos.id !== m.id) return;
+      if (soyAnfitrion) noEmpieza(s, 'El anfitrión canceló el comienzo.');
+      else if (m.si === true) { s.listos.aceptan.add(ws.asiento); avisarSala(s); } else noEmpieza(s, `${ws.jugador} pidió esperar un poco más. La partida no empezó.`);
       break;
     case 'salir':
       salir(ws);
