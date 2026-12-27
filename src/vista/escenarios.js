@@ -3,7 +3,7 @@
 // o: { r: dibujante, color, sonido }. Los sonidos solo se usan cuando la parte tiene algo que se mueve.
 import * as THREE from 'three';
 import { CARITAS, CIVS, TERRENOS } from '../juego/consts.js';
-import { OBJETOS } from '../juego/catalogo.js';
+import { OBJETOS, SOLO_ADMIN } from '../juego/catalogo.js';
 import { crearAdornos, crearBarco, crearCaminante, crearPuerto, FICHA_Z } from './piezas.js';
 import { crearConstruccion } from './construcciones.js';
 import { crearCaminoNuevo } from './caminos.js';
@@ -46,10 +46,10 @@ function base() {
 
 // ---- Salón: un pedestal con la luz de la rareza, para lo que se mira de a uno.
 function salon(id, { suelo = -1.25, ancho = 1.15 } = {}) {
-  const b = base(), e = b.escena, c = LUZ[(OBJETOS[id] || { rareza: id.startsWith('cofre:') ? 'legendario' : 'comun' }).rareza];
+  const b = base(), e = b.escena, c = SOLO_ADMIN[id] ? 0x9a7ae0 : LUZ[(OBJETOS[id] || { rareza: id.startsWith('cofre:') ? 'legendario' : 'comun' }).rareza];
   cielo(e, mezcla(c, 0x0e0a10, 0.84), mezcla(c, 0x1c120c, 0.72), 0.75);
-  luces(e, { sol: 0xfff0d6, fuerza: 3.3, de: [3.5, 7, 5.5], hemi: [mezcla(c, 0xffffff, 0.72), 0x5a4632, 1.55], lado: 3.4 });
-  const contra = new THREE.DirectionalLight(c, 2.2); contra.position.set(-4, 3.5, -5); e.add(contra);
+  luces(e, { sol: 0xfff0d6, fuerza: 3.3, de: [3.5, 7, 5.5], hemi: [mezcla(c, 0xffffff, SOLO_ADMIN[id] ? 0.95 : 0.72), 0x5a4632, 1.55], lado: 3.4 });
+  const contra = new THREE.DirectionalLight(c, SOLO_ADMIN[id] ? 0.9 : 2.2); contra.position.set(-4, 3.5, -5); e.add(contra);
   const piedra = mate(0x4a3a30), g = grupo(e, 0, suelo, 0);
   malla(g, new THREE.CylinderGeometry(ancho * 1.02, ancho * 1.16, 0.3, 6), piedra, 0, -0.15); malla(g, new THREE.CylinderGeometry(ancho * 1.06, ancho * 1.06, 0.07, 6), oro(), 0, -0.07); malla(g, new THREE.CylinderGeometry(ancho * 1.3, ancho * 1.5, 0.3, 6), mate(0x33271f), 0, -0.48);
   malla(g, new THREE.CylinderGeometry(ancho * 1.34, ancho * 1.34, 0.05, 6), oro(), 0, -0.34);
@@ -58,6 +58,8 @@ function salon(id, { suelo = -1.25, ancho = 1.15 } = {}) {
   const l = document.createElement('canvas'), x = l.getContext('2d'); l.width = l.height = 256;
   const q = x.createRadialGradient(128, 128, 0, 128, 128, 128); for (const [p, a] of [[0, 0.85], [0.3, 0.42], [0.65, 0.12], [1, 0]]) q.addColorStop(p, `rgba(255,255,255,${a})`); x.fillStyle = q; x.fillRect(0, 0, 256, 256);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(l), color: new THREE.Color(c).multiplyScalar(0.42), depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(6); halo.renderOrder = -1; e.add(halo);
+  // Lo exclusivo conserva sus colores: el halo queda atrás de verdad.
+  if (SOLO_ADMIN[id]) { halo.material.depthTest = true; halo.position.set(0, 0, -3); halo.scale.setScalar(8); }
   const m = grupo(e, 0, suelo, 0); motas(m, b.v, 46, 2.6, 4, c, 0.075);
   return { ...b, suelo };
 }

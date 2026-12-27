@@ -60,6 +60,7 @@ try {
   dbs.close();
   r = await api('vestir', { skins: { mar: 'lava', dado: 'romanooro' } }, A); ok('el administrador usa todo el catálogo', Object.keys(OBJETOS).every(o => r.yo.objetos.includes(o)) && r.yo.skins.mar === 'lava' && r.yo.skins.dado === 'romanooro', r.yo.skins);
   { const b = new DatabaseSync(path.join(dir, 'cuentas.db')), { n } = b.prepare("SELECT COUNT(*) AS n FROM objetos WHERE usuario IN (SELECT id FROM usuarios WHERE rol = 'admin')").get(); b.close(); ok('pero no queda guardado como dueño', n === 0, n); }
+  r = await api('vestir', { skins: { retrato: 'tortuga' } }, A); ok('la tortuga es del administrador', r.yo.objetos.includes('retrato:tortuga') && r.yo.skins?.retrato === 'tortuga', r.yo.skins);
   await api('vestir', { skins: {} }, A);
   r = await api('recargar', { paquete: 'boveda' }, A); ok('el polvo no se compra, ni siendo administrador', r.s === 404, r);
   r = await api('cofre', {}, beto); ok('lo que sale queda en la colección', r.salen.length === COFRE.objetos && r.yo.hexans === BIENVENIDA && r.yo.objetos.length === 5 && r.salen.every(o => o.nuevo), r);
@@ -93,6 +94,8 @@ try {
   for (const o of malos) r = await api('mercado', { objeto: o, si: true }, A);
   ok('prender todo de nuevo', r.yo.apagados.length === 0, r.yo.apagados);
   r = await api('vestir', { skins: { ficha: 'roma', mar: 'lava', hex: { bosque: 'cerezos' } } }, ana); ok('viste solo lo suyo', r.yo.skins.ficha === 'roma' && !r.yo.skins.mar && !r.yo.skins.hex.bosque, r.yo);
+  r = await api('vestir', { skins: { ficha: 'roma', retrato: 'tortuga' } }, ana); ok('nadie más se la puede poner', !r.yo.skins?.retrato && !r.yo.objetos.includes('retrato:tortuga'), r.yo.skins);
+  r = await api('comprar', { objeto: 'retrato:tortuga' }, ana); ok('no se crea con polvo', r.s === 404, r);
   r = await api('editar', { civ: 'elfos' }, ana); ok('imperio que no tiene', r.s === 403, r);
   r = await api('ficha', { usuario: 'ana' }, beto); ok('perfil ajeno sin datos privados', r.jugador.nombre === 'Ana' && !('hexans' in r.jugador) && !JSON.stringify(r).includes('"clave"'), r);
   r = await api('jugadores', { texto: 'Ana' }, beto); ok('buscar por usuario', r.jugadores.length === 1 && r.jugadores[0].usuario === 'ana', r);

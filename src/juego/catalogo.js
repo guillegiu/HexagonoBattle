@@ -65,6 +65,9 @@ for (const [grupo, por] of Object.entries(GRUPO)) for (const [rareza, lista] of 
   OBJETOS[id] = { id, grupo, variante, rareza, precio: precioDe(grupo, variante, rareza), peso: PESO[claseDe(grupo)] || 1 };
 }
 
+// Lo que solo tienen los administradores. Queda fuera de OBJETOS a propósito: no sale en cofres, no se crea con polvo ni entra en el mercado.
+export const SOLO_ADMIN = Object.fromEntries(['retrato:tortuga'].map(id => { const [grupo, variante] = id.split(':'); return [id, { id, grupo, variante, rareza: 'legendario', precio: 0, exclusivo: true }]; }));
+
 // Cofres: 5 objetos distintos entre sí. El último es raro o mejor. Si pasan TOPE cofres sin un legendario, el siguiente lo trae seguro.
 // No se pagan con polvo: al crear la cuenta se reciben alta, después llega uno gratis cada tantos días, y esos se juntan hasta guardados. Comprarlos con dinero todavía no está habilitado.
 export const COFRE = { alta: 3, cada: 7, guardados: 30, objetos: 5, tope: 15, chances: { comun: 72, raro: 18.5, epico: 8, legendario: 1.5 } };

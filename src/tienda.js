@@ -1,7 +1,7 @@
 // Tienda, colección y cofres de la cuenta. Los precios y los sorteos los decide el servidor: acá solo se muestran.
 import './tienda.css';
 import { CARITAS, CIVS, CIVS_RESERVADAS, TERRENOS, colorDe } from './juego/consts.js';
-import { OBJETOS, RAREZAS, COFRE, PREMIOS } from './juego/catalogo.js';
+import { OBJETOS, SOLO_ADMIN, RAREZAS, COFRE, PREMIOS } from './juego/catalogo.js';
 import { GRUPOS } from './vista/skins.js';
 import { ventana, polvo } from './ventana.js';
 import { caritaDe } from './caritas.js';
@@ -24,7 +24,8 @@ const LEMAS = {
 const DE_GRUPO = Object.fromEntries(GRUPOS.map(g => [g.id, g]));
 // Los imperios de siempre: son de todos, no están en el catálogo.
 const LIBRES = Object.fromEntries(Object.keys(CIVS).filter(k => !CIVS_RESERVADAS.includes(k)).map(k => [`civ:${k}`, { id: `civ:${k}`, grupo: 'civ', variante: k, rareza: 'comun', precio: 0, libre: true }]));
-const cosa = id => OBJETOS[id] || LIBRES[id];
+const cosa = id => OBJETOS[id] || LIBRES[id] || SOLO_ADMIN[id];
+const rango = o => (o.libre ? 'Inicial' : o.exclusivo ? 'Exclusivo' : RAREZAS[o.rareza].nombre);
 // Qué es, cómo se llama y cómo se ve un objeto del catálogo.
 export function describir(id) {
   const o = cosa(id), { grupo, variante } = o;
@@ -78,21 +79,21 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
   let estante = 'civ', mirando = null, parte = '', oyendo = false, hoja = null, movidas = null;
   const tiene = id => !!LIBRES[id] || yo().objetos.includes(id);
   // Apagado por un administrador: quien no lo tiene ni lo ve; quien lo tiene lo ve bloqueado por ahora.
-  const apagado = id => (yo().apagados || []).includes(id), pausado = id => tiene(id) && apagado(id), seVe = id => tiene(id) || !apagado(id);
+  const apagado = id => (yo().apagados || []).includes(id), pausado = id => tiene(id) && apagado(id), seVe = id => tiene(id) || !(apagado(id) || SOLO_ADMIN[id]);
   // Lo que ganó y todavía no miró acá. La marca queda mientras sigue en la misma solapa; al servidor se le avisa apenas se ve.
   const marca = new Set(), esNuevo = id => tiene(id) && (marca.has(id) || (yo().nuevos || []).includes(id));
   const nuevosDe = k => deEstante(k).filter(o => esNuevo(o.id));
   function anotar() { const l = nuevosDe(estante).map(o => o.id).filter(id => !marca.has(id)); if (!l.length) return; for (const id of l) marca.add(id); vistos(l); }
   function dejar() { if (!marca.size) return; if (yo()) yo().nuevos = (yo().nuevos || []).filter(id => !marca.has(id)); marca.clear(); }
   const admin = () => yo().rol === 'admin';
-  const TODOS = [...Object.values(LIBRES), ...Object.values(OBJETOS)], deEstante = k => TODOS.filter(o => seVe(o.id) && ESTANTES.find(x => x[0] === k)[2](o));
+  const TODOS = [...Object.values(LIBRES), ...Object.values(OBJETOS), ...Object.values(SOLO_ADMIN)], deEstante = k => TODOS.filter(o => seVe(o.id) && ESTANTES.find(x => x[0] === k)[2](o));
   const estantes = () => `<div class="estantes" role="group" aria-label="Qué ver">${ESTANTES.map(([k, n]) => { const l = deEstante(k), m = l.filter(o => tiene(o.id)).length; return `<button class="${k === estante ? 'on' : ''}" aria-pressed="${k === estante}" data-a="cuenta" data-v="estante:${k}">${n} <small>${m}</small>${nuevosDe(k).length ? '<em class="nuevo">Nuevo</em>' : ''}</button>`; }).join('')}${cuantos() ? `<button class="${estante === 'rep' ? 'on' : ''}" aria-pressed="${estante === 'rep'}" data-a="cuenta" data-v="estante:rep">Repetidos <small>${cuantos()}</small></button>` : ''}</div>`;
   const cuantos = () => (yo().repetidos || []).reduce((s, r) => s + r.n, 0);
   const lleva = o => o.grupo !== 'civ' && puesto(o.grupo) === o.variante;
   const CANDADO = '<svg class="candado" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.500a5 5 0 0 1 10 0V10" fill="none" stroke="currentColor" stroke-width="2.400"/><rect x="4.500" y="10" width="15" height="11" rx="2" fill="currentColor"/></svg>';
   function carta(o) {
     const d = describir(o.id), mio = tiene(o.id), pausa = pausado(o.id), alcanza = yo().hexans >= o.precio;
-    return `<button class="obj ${o.rareza}${mio ? ' mio' : ' cerrado'}${pausa ? ' pausado' : ''}${mio || alcanza ? '' : ' caro'}${lleva(o) ? ' llevo' : ''}" data-a="cuenta" data-v="objeto:${o.id}" aria-label="${esNuevo(o.id) ? 'Nuevo: ' : ''}${d.nombre}, ${d.tipo}, ${o.libre ? 'inicial' : RAREZAS[o.rareza].nombre.toLowerCase()}${pausa ? ', es tuyo, temporalmente bloqueado' : mio ? ', lo tenés' : `, bloqueado, se crea con ${o.precio} de polvo`}">
+    return `<button class="obj ${o.rareza}${mio ? ' mio' : ' cerrado'}${pausa ? ' pausado' : ''}${mio || alcanza ? '' : ' caro'}${lleva(o) ? ' llevo' : ''}" data-a="cuenta" data-v="objeto:${o.id}" aria-label="${esNuevo(o.id) ? 'Nuevo: ' : ''}${d.nombre}, ${d.tipo}, ${rango(o).toLowerCase()}${pausa ? ', es tuyo, temporalmente bloqueado' : mio ? ', lo tenés' : `, bloqueado, se crea con ${o.precio} de polvo`}">
       <span class="lamina">${retratoObjeto(o.id)}${mio && !pausa ? '' : CANDADO}${esNuevo(o.id) ? '<em class="nuevo">Nuevo</em>' : ''}</span><b>${d.nombre}</b><small>${d.tipo}</small><span class="cinta">${pausa ? 'Temporalmente bloqueado' : lleva(o) ? 'Puesto' : mio ? 'Tuyo' : polvo(o.precio)}</span></button>`;
   }
   const grilla = lista => `<div class="objetos">${lista.map(carta).join('')}</div>`;
@@ -184,15 +185,15 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
     const pie = pausado(mirando) ? '<p><b>Temporalmente bloqueado.</b> Sigue siendo tuyo: cuando vuelva, lo podés usar otra vez.</p>' : !mio ? `<p>${falta > 0 ? `Te faltan ${polvo(falta)}.` : `Te quedarían ${polvo(-falta)}.`}</p><div>${bt(`comprar:${mirando}`, ocupado() ? 'Creando' : `Crear por ${polvo(o.precio)}`, 'avanzar', falta > 0 || ocupado() ? 'disabled' : '')}</div>`
       : o.grupo === 'civ' ? `<p>${o.libre ? 'Viene con el juego.' : 'Ya es tuyo.'}</p><div>${bt(`jugarcon:${o.variante}`, 'Jugar con este imperio', 'avanzar')}</div>`
         : o.grupo === 'puerto' ? `<p>Ya es tuyo. Se pone solo cuando jugás con ${CIVS[o.variante].nombre}.</p><div>${bt(`jugarcon:${o.variante}`, `Jugar con ${CIVS[o.variante].nombre}`, 'avanzar')}</div>`
-        : `<p>${o.libre ? 'Viene con el juego.' : 'Ya es tuyo.'}</p><div>${lleva(o) ? bt(`poner:${o.grupo}:`, retrato ? 'Volver al de tu imperio' : 'Volver al original', '') : bt(`poner:${mirando}`, retrato ? 'Usar este retrato' : 'Ponérmelo', 'avanzar')}</div>`;
+        : `<p>${o.libre ? 'Viene con el juego.' : o.exclusivo ? 'Es tuyo por ser administrador.' : 'Ya es tuyo.'}</p><div>${lleva(o) ? bt(`poner:${o.grupo}:`, retrato ? 'Volver al de tu imperio' : 'Volver al original', '') : bt(`poner:${mirando}`, retrato ? 'Usar este retrato' : 'Ponérmelo', 'avanzar')}</div>`;
     const escena = hay3d() ? `<div class="lienzo3d" data-objeto="${mirando}" data-parte="${parte}" tabindex="0" role="img" aria-label="${d.nombre} en 3D. Con las flechas se da vuelta."><i class="ruedita" aria-hidden="true"></i></div>` : `<div class="lienzoplano">${fotoObjeto(mirando)}</div>`;
     return ventana({ id: `objeto-${mirando}`, titulo: d.nombre, clase: `escaparate ${o.rareza}`, cerrar: ['cuenta', 'soltar'], pie,
       arriba: `<div class="tarima">${escena}${hay3d() ? `${parte === 'tirar' ? '' : '<span class="comogira">Arrastrá para girar</span>'}${SE_REPITE.includes(parte) ? bt('repetir', 'Verlo de nuevo', 'otravez') : ''}
         ${P.length > 1 ? `<div class="partes tanda" role="group" aria-label="Qué mirar">${P.map(([k, n]) => `<button class="${k === parte ? 'on' : ''}" aria-pressed="${k === parte}" data-a="cuenta" data-v="parte:${k}">${n}</button>`).join('')}</div>` : ''}` : ''}</div>`,
-      cuerpo: `${mensajes()}<p class="queson"><b class="sellorareza ${o.rareza}">${o.libre ? 'Inicial' : RAREZAS[o.rareza].nombre}</b> ${d.tipo}</p><p class="lema${(d.nota || '').length > 130 ? ' largo' : ''}">${d.nota || ''}</p>
+      cuerpo: `${mensajes()}<p class="queson"><b class="sellorareza ${o.rareza}">${rango(o)}</b> ${d.tipo}</p><p class="lema${(d.nota || '').length > 130 ? ' largo' : ''}">${d.nota || ''}</p>
         <ul class="trae">${trae(o).map(x => `<li>${x}</li>`).join('')}</ul>
         ${retrato ? `<div class="asiseve"><span class="hexa" style="--c:${colorDe(yo())}"><span><img src="/retratos/${o.variante}.webp" alt=""></span></span><p>Así te van a ver los demás.</p></div>` : ''}
-        ${o.libre ? '' : `<p class="nota">Los objetos pueden cambiar o retirarse. Si este se retira, te devolvemos el 100 % de lo que cuesta crearlo. ${bt('leer', 'Leer más')}</p>`}
+        ${o.exclusivo ? '<p class="nota">No sale en cofres ni se crea con polvo.</p>' : o.libre ? '' : `<p class="nota">Los objetos pueden cambiar o retirarse. Si este se retira, te devolvemos el 100 % de lo que cuesta crearlo. ${bt('leer', 'Leer más')}</p>`}
         ${oye ? bt(`oir:${mirando}`, oyendo ? 'Parar la música' : oye, 'borde', `aria-pressed="${oyendo}"`) : ''}` });
   }
   const HOJAS = {

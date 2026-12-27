@@ -1,7 +1,7 @@
 // Revisa la economía del polvo de hextorium: que abrir cofres no dé ganancia, cuánto cuesta completar todo y qué tan seguido sale cada cosa.
 // Uso: node pruebas/economia.mjs
 
-import { OBJETOS, COFRE, RAREZAS, PREMIOS, sortearCofre, probabilidades, puedeApagar, mercadoDe, tienePuerto } from '../src/juego/catalogo.js';
+import { OBJETOS, SOLO_ADMIN, COFRE, RAREZAS, PREMIOS, sortearCofre, probabilidades, puedeApagar, mercadoDe, tienePuerto } from '../src/juego/catalogo.js';
 import { HOY, ORDEN, analizar } from '../src/juego/testeo.js';
 
 const N = 3000, total = Object.keys(OBJETOS).length, suma = l => l.reduce((a, b) => a + b, 0);
@@ -26,6 +26,7 @@ for (const g of ['civ', 'mar', 'bandidos', 'dado', 'ficha', 'puerto', 'enojo', '
 const porSala = PREMIOS.sala.ganar * 0.3 + PREMIOS.sala.terminar * 0.7 + PREMIOS.sala.logro * 0.8;
 revisar(vuelta < 1125, `con todo repetido un cofre deja ${Math.round(vuelta)} de polvo, como ${(vuelta / porSala).toFixed(1)} partidas con amigos`);
 revisar(peorRacha <= COFRE.tope, `nunca pasan más de ${peorRacha} cofres sin legendario`);
+revisar(Object.keys(SOLO_ADMIN).every(id => !OBJETOS[id]), 'lo exclusivo del administrador no sale en cofres');
 revisar(Object.values(OBJETOS).every(o => o.precio > RAREZAS[o.rareza].repetido * 3), 'lo que devuelve un repetido queda lejos del precio');
 
 // La probabilidad que muestra Control de mercado, contra cofres sorteados de verdad, con todo prendido y con cosas apagadas.

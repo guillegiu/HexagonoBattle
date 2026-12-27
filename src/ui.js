@@ -1783,7 +1783,8 @@ export function crearUI(h) {
     sala: () => (soyAnfitrion() ? { codigo: lobby.sala.codigo, bots: lobby.sala.bots, dentro: lobby.sala.jugadores.map(j => j.usuario), invitados: lobby.sala.invitados || [] } : null),
     pintar: () => { if (enInicio) pintarCapa(); }, hexa, foto, clic: () => sonido.clic(), bloqueada: civ => civCerrada(civ), suena: (n, v) => (n === 'carta' ? sonido.carta() : n === 'aviso' ? sonido.aviso() : n === 'aviso-malo' ? sonido.aviso(true) : n === 'dados' ? sonido.dados() : n.startsWith('uno:') ? sonido.dadoUno(n.slice(4)) : sonido.suelto(n, v)),
     puesto: g => { const v = skinDe(skins, g); return v ? v.id : null; },
-    poner: (g, id) => { skinDuenio = 'yo'; guardarSkins(elegirSkin(g, id)); },
+    // guardarSkins conserva el retrato que había: cuando lo que se elige es el retrato, va directo.
+    poner: (g, id) => { skinDuenio = 'yo'; if (g === 'retrato') { ponerSkins(skinsDe({ ...skins, retrato: id })); pintarCapa(); } else guardarSkins(elegirSkin(g, id)); },
     sinSala: () => !lobby.sala && !lobby.pidiendo,
     viajarA: j => { if (j && (lobby.sala || lobby.pidiendo)) return; if (menu !== 'salas') { menu = 'salas'; avisoSala = ''; h.salas('abrir'); } jugar.visitar(j); sonido.vuelo(); pintarCapa(); },
     jugarCon: civ => { elegirCiv(civ); sonido.muestra(civ); if (menu === 'salas' && lobby.sala) h.salas('civ', { civ }); pintarCapa(); } });

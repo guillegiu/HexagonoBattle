@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CARITAS, CIVS, COLORES, LOGROS, META_MIN, META_MAX, skinsDe } from '../src/juego/consts.js';
-import { OBJETOS, COFRE, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeApagar, MINIMO, puedeCiv, tienePuerto, skinsPropios } from '../src/juego/catalogo.js';
+import { OBJETOS, SOLO_ADMIN, COFRE, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeApagar, MINIMO, puedeCiv, tienePuerto, skinsPropios } from '../src/juego/catalogo.js';
 import { TERMINOS } from '../src/juego/terminos.js';
 import { crearSocial, TABLAS_SOCIAL } from './social.mjs';
 import { hayCorreo, hayDiscord, correoDe, sitioDe, SITIO, TOPE_CORREOS, mandarCorreo, nuevoSello, quienGoogle, quienDiscord } from './registro.mjs';
@@ -179,7 +179,7 @@ function objetosDe(id) {
   const suyos = ganadosDe(id);
   if (porId(id)?.rol !== 'admin') return suyos;
   const fuera = new Set(q('SELECT objeto FROM retirados').all().map(o => o.objeto));
-  return [...new Set([...suyos, ...Object.keys(OBJETOS).filter(o => !fuera.has(o))])];
+  return [...new Set([...suyos, ...Object.keys(OBJETOS).filter(o => !fuera.has(o)), ...Object.keys(SOLO_ADMIN)])];
 }
 // Copias de más que salieron de los cofres: quedan guardadas hasta que su dueño las convierte en polvo.
 const repetidosDe = id => q('SELECT objeto, n FROM repetidos WHERE usuario = ? ORDER BY objeto').all(id).filter(r => Object.hasOwn(OBJETOS, r.objeto)).map(r => ({ objeto: r.objeto, n: r.n }));
