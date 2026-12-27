@@ -78,6 +78,15 @@ try {
   await pedir(dani, 'beto'); r = await pedir(beto, 'dani'); ok('si los dos la piden, ya son amigos', r.lazo === 'amigos', r);
   r = await pedir(beto, 'dani', 'quitar'); ok('dejar de ser amigos', r.lazo === null && r.amigos.length === 1, r);
   r = await pedir(ana, 'dani', 'aceptar'); ok('no se acepta lo que nadie pidió', r.s === 409, r);
+  // Sugerencias mientras se escribe
+  const sug = async (texto, t = ana) => { const x = await api('sugerir', { texto }, t); return x.s === 200 ? x.jugadores : x; };
+  r = await sug('be'); ok('con dos letras ya sugiere', r.length === 1 && r[0].usuario === 'beto' && r[0].lazo === 'amigos', r);
+  r = await sug('ET'); ok('por el medio y sin mirar mayúsculas', r.some(j => j.usuario === 'beto'), r);
+  r = await sug('an'); ok('no se sugiere a uno mismo', r.every(j => j.usuario !== 'ana'), r);
+  r = await sug('a'); ok('con una letra no', Array.isArray(r) && !r.length, r);
+  for (const texto of ['beto@', '%%', '__', "' OR 1=1"]) { r = await sug(texto); ok(`"${texto}" no sugiere a nadie`, Array.isArray(r) && !r.length, r); }
+  r = await sug('be'); ok('sin mail, número de cuenta ni objetos', !JSON.stringify(r).includes('@') && !('id' in r[0]) && !('skins' in r[0]), r);
+  r = await api('sugerir', { texto: 'beto' }); ok('sin sesión no se puede', r.s === 401, r);
   r = await api('jugadores', { texto: 'beto' }, ana); ok('el buscador dice quién ya es amigo', r.jugadores[0].lazo === 'amigos', r);
 
   // Salas: pedir permiso

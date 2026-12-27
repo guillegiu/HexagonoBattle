@@ -221,6 +221,7 @@ export function crearUI(h) {
   // Las mismas barras están arriba y en la tuerca. Mientras se arrastra una, la capa no se redibuja.
   let arrastrando = false, capaPendiente = false;
   raiz.addEventListener('input', ev => {
+    vestibulo.escribir(ev.target);
     const cual = ev.target.dataset.vol;
     if (!cual) return;
     (cual === 'musica' ? sonido.musica : sonido).fijar(ev.target.value / 100);
@@ -2608,7 +2609,7 @@ export function crearUI(h) {
   function guardarPortada(capa) {
     const act = document.activeElement, dentro = act && capa.contains(act) ? act : null;
     const pista = dentro && (dentro.id ? `#${dentro.id}` : dentro.dataset.a ? `[data-a="${dentro.dataset.a}"][data-v="${dentro.dataset.v}"]` : null);
-    const cursor = dentro && ['jbusca', 'jnombre'].includes(dentro.id) ? [dentro.id, dentro.value, dentro.selectionStart, dentro.selectionEnd] : null, mesa = jugar.guardar(capa);
+    const cursor = dentro && ['jbusca', 'jnombre', 'abusca', 'mbusca', 'qtexto'].includes(dentro.id) ? [dentro.id, dentro.value, dentro.selectionStart, dentro.selectionEnd] : null, mesa = jugar.guardar(capa);
     // Las pantallas de la cuenta conservan lo escrito mientras se siga en la misma.
     const de = capa.querySelector('.portada'), pagina = de && de.dataset.pag, escrito = pagina ? [...de.querySelectorAll('form input[id]')].map(x => [x.id, x.value, x.checked]) : [];
     // Lo mismo la ventana de arriba, mientras sea la misma.

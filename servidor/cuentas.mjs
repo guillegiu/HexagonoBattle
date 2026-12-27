@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CARITAS, CIVS, COLORES, LOGROS, META_MIN, META_MAX, skinsDe } from '../src/juego/consts.js';
-import { OBJETOS, SOLO_ADMIN, COFRE, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeApagar, MINIMO, puedeCiv, tienePuerto, skinsPropios } from '../src/juego/catalogo.js';
+import { OBJETOS, SOLO_ADMIN, COFRE, INVITA, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeApagar, MINIMO, puedeCiv, tienePuerto, skinsPropios } from '../src/juego/catalogo.js';
 import { TERMINOS } from '../src/juego/terminos.js';
 import { crearSocial, TABLAS_SOCIAL } from './social.mjs';
 import { hayCorreo, hayDiscord, correoDe, sitioDe, SITIO, TOPE_CORREOS, mandarCorreo, nuevoSello, quienGoogle, quienDiscord } from './registro.mjs';
@@ -63,9 +63,12 @@ const TABLAS = `
   CREATE TABLE IF NOT EXISTS vinculos (via TEXT NOT NULL, sub TEXT NOT NULL, usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, cuando INTEGER NOT NULL, PRIMARY KEY (via, sub), UNIQUE (usuario, via));
   CREATE TABLE IF NOT EXISTS enlaces (huella TEXT PRIMARY KEY, correo TEXT NOT NULL, usuario INTEGER REFERENCES usuarios(id) ON DELETE CASCADE, cuando INTEGER NOT NULL, usado INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE IF NOT EXISTS salas (codigo TEXT PRIMARY KEY, datos TEXT NOT NULL, cuando INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS invitaciones (id INTEGER PRIMARY KEY, de INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, usuario INTEGER UNIQUE REFERENCES usuarios(id) ON DELETE SET NULL, cuando INTEGER NOT NULL, pagado INTEGER NOT NULL DEFAULT 0);
+  CREATE INDEX IF NOT EXISTS invitaciones_de ON invitaciones (de);
   CREATE TABLE IF NOT EXISTS retirados (objeto TEXT PRIMARY KEY, cuando INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS catalogo (objeto TEXT PRIMARY KEY, precio INTEGER NOT NULL, repetido INTEGER NOT NULL);${TABLAS_SOCIAL}`;
 // salas: las que están abiertas, para recuperarlas si el servidor se reinicia (ver salas.mjs).
+// invitaciones: quién llegó con el link de quién, y si ya se le pagaron los cofres a quien invitó. Si el invitado borra su cuenta el renglón queda, para que no se pueda cobrar dos veces.
 // retirados: objetos que ya no vuelven, salvo que un administrador los reponga. catalogo: lo último que costó cada uno, para poder devolverlo si se borra del código.
 // vinculos: con qué cuentas de afuera entra cada uno. enlaces: los que se mandaron por correo; con usuario, es para sumarle ese correo a su cuenta.
 // Cuentas en uso: con clave, con Google o Discord, o con una sesión abierta (la de administrador local no tiene ninguna de las dos).
@@ -73,7 +76,7 @@ const LISTA = '(clave IS NOT NULL OR id IN (SELECT usuario FROM vinculos) OR id 
 // Columnas que se sumaron después: se agregan a las bases que ya existían.
 // visto: si su dueño ya lo miró en la colección. Lo que había antes de que existiera cuenta como visto.
 // obra: con qué terminó cada jugador (pueblos, ciudades, caminos, reliquias, caballeros), para contar la partida en el historial.
-const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' } };
+const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0' }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' } };
 function ponerAlDia() {
   for (const [tabla, columnas] of Object.entries(COLUMNAS)) {
     const hay = db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
@@ -147,7 +150,7 @@ const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || 
 const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
+const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), invitados: invitadosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
 
 // ---- Cofres gratis: COFRE.alta la primera vez que se entra, y después uno cada COFRE.cada días, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
 const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), proximoCofre = id => (porId(id).diacofre + COFRE.cada) * DIA + HUSO;
@@ -169,6 +172,23 @@ function sumarCofres(id) {
     if (hay > u.cofres) { q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(id); social.avisar(id, 'cofre', { n: hay }); }
   });
   return hay;
+}
+
+// ---- Invitar amigos con el link propio: el invitado queda como amigo al crear su cuenta, y al terminar su primera partida quien lo invitó recibe INVITA.cofres.
+const invitadosDe = id => { const { n, pagos } = q('SELECT COUNT(*) AS n, COALESCE(SUM(pagado), 0) AS pagos FROM invitaciones WHERE de = ?').get(id); return { n, pagos }; };
+const quienInvita = usuario => (typeof usuario === 'string' && usuario && q(`SELECT * FROM usuarios WHERE usuario = ? AND activo = 1 AND ${LISTA}`).get(usuario.toLowerCase().slice(0, 40))) || null;
+function llegoInvitado(id, invita) {
+  const de = quienInvita(invita); if (!de || de.id === id) return;
+  q('INSERT OR IGNORE INTO invitaciones (de, usuario, cuando) VALUES (?, ?, ?)').run(de.id, id, Date.now());
+  q('INSERT OR IGNORE INTO amistades (de, a, estado, cuando) VALUES (?, ?, 1, ?)').run(de.id, id, Date.now());
+  social.avisar(de.id, 'amigo', { invitado: true }, id); social.avisar(id, 'amigo', { invito: true }, de.id);
+}
+function pagarInvitacion(id) {
+  const x = q('SELECT id, de FROM invitaciones WHERE usuario = ? AND pagado = 0').get(id);
+  if (!x || invitadosDe(x.de).pagos >= INVITA.tope || !porId(x.de)?.activo) return;
+  sumarCofres(x.de);
+  q('UPDATE invitaciones SET pagado = 1 WHERE id = ?').run(x.id); q('UPDATE usuarios SET cofres = cofres + ? WHERE id = ?').run(INVITA.cofres, x.de);
+  social.avisar(x.de, 'regalo', { n: INVITA.cofres, invitado: true }, id);
 }
 
 // ---- Polvo de hextorium y objetos. En la base el polvo se llama hexans, su primer nombre. Todo cambio de saldo pasa por mover, que deja su renglón en movimientos.
@@ -279,7 +299,7 @@ export function guardarPartida({ clave, modo, r, mesa, sala = '' }) {
     filas.forEach((f, i) => { q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros, obra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros, f.obra.some(Boolean) ? f.obra.join(',') : '');
       if (f.usuario && f.abandono && modo === 'sala') { if (!f.pagado) castigar(f.usuario, clave, sala); }
-      else if (f.usuario) premiar(f.usuario, modo, { ...f, logros: f.logros ? f.logros.split(',').length : 0 }, clave);
+      else if (f.usuario) { premiar(f.usuario, modo, { ...f, logros: f.logros ? f.logros.split(',').length : 0 }, clave); if (!f.abandono) pagarInvitacion(f.usuario); }
     });
     return true;
   });
@@ -320,31 +340,31 @@ const porAlta = t => (typeof t === 'string' && t && q('SELECT * FROM usuarios WH
 const porCorreo = t => (typeof t === 'string' && t && q('SELECT * FROM enlaces WHERE huella = ? AND usado = 0 AND cuando > ?').get(huella(t), Date.now() - DURA_ENLACE)) || null;
 const conCorreo = c => q('SELECT * FROM usuarios WHERE correo = ?').get(c) || null;
 // Crea una cuenta. El usuario, con el que se la busca, sale del nombre; si está tomado lleva números.
-function nuevaCuenta(nombre, { correo = null, clave = null } = {}) {
+function nuevaCuenta(nombre, { correo = null, clave = null, invita = null } = {}) {
   const visible = limpio(nombre, 16) || 'Jugador';
   const base = visible.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14).padEnd(3, '0'), limpia = /^0*$/.test(base) ? 'jugador' : base;
   let usuario = limpia;
   while (q('SELECT 1 FROM usuarios WHERE usuario = ?').get(usuario)) usuario = `${limpia}${crypto.randomInt(10, 99999)}`;
   const id = Number(q('INSERT INTO usuarios (usuario, nombre, correo, clave, creado, visto) VALUES (?, ?, ?, ?, ?, ?)').run(usuario, visible, correo, clave, Date.now(), Date.now()).lastInsertRowid);
-  regalar();
+  regalar(); llegoInvitado(id, invita);
   return id;
 }
 // Manda un enlace. Lo que se responde es igual exista o no la cuenta, para no contarle a cualquiera quién juega.
-async function mandarEnlace(correo, tipo, usuario, { ip, origen, esLocal }) {
+async function mandarEnlace(correo, tipo, usuario, { ip, origen, esLocal }, invita = null) {
   if (!hayCorreo() && !esLocal) falla(503, 'Por ahora no se pueden mandar mails.');
   const kIp = `correo ip ${ip}`, kC = `correo a ${correo}`;
   if (frenado(kIp, 8) || frenado(kC, 3)) falla(429, 'Ya te mandamos varios. Fijate en el correo no deseado, o probá de nuevo en unos minutos.');
   if (q('SELECT COUNT(*) AS n FROM enlaces WHERE cuando > ?').get(Date.now() - DIA).n >= TOPE_CORREOS) falla(503, 'Hoy ya no podemos mandar más mails. Probá mañana.');
   anotarFallo(kIp); anotarFallo(kC);
   const t = ficha(), enlace = `${sitioDe(origen, esLocal) || SITIO}/#alta=${t}`;
-  q('INSERT INTO enlaces (huella, correo, usuario, cuando) VALUES (?, ?, ?, ?)').run(huella(t), correo, usuario, Date.now());
+  q('INSERT INTO enlaces (huella, correo, usuario, cuando, invita) VALUES (?, ?, ?, ?, ?)').run(huella(t), correo, usuario, Date.now(), invita);
   // En la computadora de desarrollo, sin correo configurado, el enlace se muestra ahí mismo.
   if (!hayCorreo()) return { enlace };
   try { await mandarCorreo(correo, tipo, enlace); } catch (e) { console.error(e.message); q('DELETE FROM enlaces WHERE huella = ?').run(huella(t)); falla(502, 'No pudimos mandar el mail. Probá de nuevo en un rato.'); }
   return {};
 }
 // Entra, o crea la cuenta, con alguien que ya comprobó Google o Discord. Con usuario, se lo suma a esa cuenta.
-function porVia(via, quien, usuario = null) {
+function porVia(via, quien, usuario = null, invita = null) {
   const ya = q('SELECT usuario FROM vinculos WHERE via = ? AND sub = ?').get(via, quien.sub);
   if (usuario) {
     if (ya && ya.usuario !== usuario) falla(409, 'Esa cuenta ya la usa otro jugador de Hextorium.');
@@ -352,7 +372,7 @@ function porVia(via, quien, usuario = null) {
     return usuario;
   }
   if (ya) return ya.usuario;
-  return junto(() => { const u = quien.correo && conCorreo(quien.correo), id = u ? u.id : nuevaCuenta(quien.nombre, { correo: quien.correo }); unir(via, quien.sub, id); return id; });
+  return junto(() => { const u = quien.correo && conCorreo(quien.correo), id = u ? u.id : nuevaCuenta(quien.nombre, { correo: quien.correo, invita }); unir(via, quien.sub, id); return id; });
 }
 const unir = (via, sub, usuario) => q('INSERT INTO vinculos (via, sub, usuario, cuando) VALUES (?, ?, ?, ?)').run(via, sub, usuario, Date.now());
 function entrarComo(id) {
@@ -413,9 +433,16 @@ const LIBRES = {
   async correo(d, con) {
     const correo = correoDe(d.correo) || falla(400, 'Ese mail no parece estar bien escrito.'), u = conCorreo(correo);
     if (u && !u.activo) return {};
-    return mandarEnlace(correo, u ? 'clave' : 'crear', null, con);
+    return mandarEnlace(correo, u ? 'clave' : 'crear', null, con, u ? null : quienInvita(d.invita)?.usuario ?? null);
   },
-  async via(d, con) { return entrarComo(porVia(d.via, await comprobar(d.via, d, con))); },
+  async via(d, con) { return entrarComo(porVia(d.via, await comprobar(d.via, d, con), null, d.invita)); },
+  // De quién es un link de invitación, para mostrarlo al crear la cuenta.
+  invita(d, { ip }) {
+    const k = `invita ip ${ip}`; if (frenado(k, 60)) falla(429, 'Probá de nuevo en unos minutos.');
+    anotarFallo(k);
+    const u = quienInvita(d.usuario) || falla(404, 'Ese link no es de nadie.'), [{ usuario, nombre, civ, color, retrato }] = conRetrato([u]);
+    return { usuario, nombre, civ, color, retrato };
+  },
   altaver(d) {
     const e = porCorreo(d.alta);
     if (!e) { const u = porAlta(d.alta); return { usuario: u.usuario, nombre: u.nombre, nueva: !u.clave }; }
@@ -436,7 +463,7 @@ const LIBRES = {
         if (!porCorreo(d.alta)) falla(404, 'Este enlace ya se usó o venció. Pedí uno nuevo.'); // se vuelve a mirar: sirve una sola vez
         const u = conCorreo(e.correo); if (u && !u.activo) falla(403, 'Esta cuenta está suspendida.');
         q('UPDATE enlaces SET usado = 1 WHERE correo = ? AND usuario IS NULL').run(e.correo);
-        if (!u) return nuevaCuenta(d.nombre, { correo: e.correo, clave: cifrada });
+        if (!u) return nuevaCuenta(d.nombre, { correo: e.correo, clave: cifrada, invita: e.invita });
         q('UPDATE usuarios SET clave = ?, nombre = ? WHERE id = ?').run(cifrada, limpio(d.nombre, 16) || u.nombre, u.id); q('DELETE FROM sesiones WHERE usuario = ?').run(u.id);
         return u.id;
       });
@@ -519,6 +546,19 @@ const PROPIOS = {
     if (!como) return { jugadores: [] };
     return { jugadores: conRetrato(q(`SELECT id, usuario, nombre, civ, color, skins, (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u
       WHERE activo = 1 AND ${LISTA} AND ${mail ? 'correo = ?' : 'substr(usuario, 1, length(?1)) = ?1'} ORDER BY length(usuario), usuario LIMIT 20`).all(como)).map(({ id, ...j }) => ({ ...j, lazo: social.lazo(yo.id, id) })) };
+  },
+  // Lo que va apareciendo mientras se escribe: el usuario o el nombre, por cualquier parte. Primero los amigos y los que empiezan así.
+  // Con un mail a medias no se sugiere a nadie: sería una forma de averiguar mails ajenos.
+  sugerir(d, { u: yo }) {
+    const texto = String(d.texto ?? '').trim().toLowerCase().slice(0, 40), k = `sugerir ${yo.id}`;
+    if (texto.length < 2 || texto.includes('@')) return { jugadores: [] };
+    if (frenado(k, 400)) falla(429, 'Buscaste muchas veces. Probá de nuevo en unos minutos.');
+    anotarFallo(k);
+    const llano = texto.normalize('NFD').replace(/[^a-z0-9._-]/g, '');
+    return { jugadores: conRetrato(q(`SELECT id, usuario, nombre, civ, color, skins FROM usuarios u
+      WHERE activo = 1 AND id <> ?1 AND ${LISTA} AND ((length(?2) > 1 AND instr(usuario, ?2) > 0) OR instr(lower(nombre), ?3) > 0)
+      ORDER BY EXISTS (SELECT 1 FROM amistades a WHERE a.estado = 1 AND ((a.de = u.id AND a.a = ?1) OR (a.a = u.id AND a.de = ?1))) DESC,
+        (substr(usuario, 1, length(?2)) = ?2 OR substr(lower(nombre), 1, length(?3)) = ?3) DESC, length(usuario), usuario LIMIT 6`).all(yo.id, llano, texto)).map(({ id, ...j }) => ({ ...j, lazo: social.lazo(yo.id, id) })) };
   },
   // ---- Tienda. Los precios y el sorteo los pone siempre el servidor.
   movimientos: (d, { u }) => ({ lista: q('SELECT hexans, saldo, motivo, detalle, cuando FROM movimientos WHERE usuario = ? ORDER BY id DESC LIMIT 30').all(u.id) }),

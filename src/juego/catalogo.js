@@ -70,6 +70,8 @@ export const SOLO_ADMIN = Object.fromEntries(['retrato:tortuga'].map(id => { con
 
 // Cofres: 5 objetos distintos entre sí. El último es raro o mejor. Si pasan TOPE cofres sin un legendario, el siguiente lo trae seguro.
 // No se pagan con polvo: al crear la cuenta se reciben alta, después llega uno gratis cada tantos días, y esos se juntan hasta guardados. Comprarlos con dinero todavía no está habilitado.
+// Lo que recibe quien trae a un amigo con su link: cofres por cada uno, y hasta cuántos amigos se pagan.
+export const INVITA = { cofres: 2, tope: 25 };
 export const COFRE = { alta: 3, cada: 7, guardados: 30, objetos: 5, tope: 15, chances: { comun: 72, raro: 18.5, epico: 8, legendario: 1.5 } };
 export const BIENVENIDA = 1500;
 // Lo que se gana jugando. Contra bots el resultado lo informa el navegador del jugador, por eso rinde menos y tiene un tope por día.

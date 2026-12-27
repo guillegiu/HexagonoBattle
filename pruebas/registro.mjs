@@ -8,7 +8,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BIENVENIDA } from '../src/juego/catalogo.js';
+import { BIENVENIDA, INVITA } from '../src/juego/catalogo.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-registro-')), PUERTO = 5392, AFUERA = 5393, CLIENTE = 'prueba.apps.googleusercontent.com', SITIO = 'https://juego.prueba.test';
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), otra = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
@@ -98,6 +98,26 @@ try {
   r = await api('jugadores', { texto: ' Dante@Prueba.test ' }, ana2); ok('se lo encuentra con su mail completo, sin devolverlo', r.jugadores.length === 1 && r.jugadores[0].usuario === 'dante' && !JSON.stringify(r).includes('@'), r);
   for (const texto of ['dante@', 'dante@prueba', '@prueba.test', '%@prueba.test', 'nadie@prueba.test']) { r = await api('jugadores', { texto }, ana2); ok(`"${texto}" no encuentra a nadie`, r.s === 200 && !r.jugadores.length, r); }
   for (let i = 0; i < 20; i++) r = await api('jugadores', { texto: `x${i}@prueba.test` }, ana2); ok('buscar muchos mails seguidos se frena', r.s === 429, r);
+
+  // Invitar con el link propio
+  { const cofres = async t => (await api('yo', {}, t)).yo.cofres, avisos = async t => (await api('avisos', {}, t)).lista;
+    const res = (puntos = 10) => ({ meta: 10, turnos: 5, segundos: 100, jugadores: [{ puntos, civ: 'roma', color: 'rojo', gano: true, logros: [] }, { puntos: 4, civ: 'china', color: 'verde', gano: false, logros: [] }] });
+    r = await api('invita', { usuario: 'ANA' }); ok('el link dice quién invita, y nada más', r.usuario === 'ana' && r.nombre === 'Ána' && Object.keys(r).sort().join() === 'civ,color,nombre,retrato,s,usuario', r);
+    for (const usuario of ['fantasma', '', null, { a: 1 }]) { r = await api('invita', { usuario }); ok(`link de ${JSON.stringify(usuario)}`, r.s === 404, r); }
+    const habia = await cofres(ana2);
+    await api('correo', { correo: 'fede@prueba.test', invita: 'ana' }); r = await api('alta', { alta: enlace()[2], nombre: 'Fede', clave }); const fede = r.token;
+    r = await api('amigos', {}, fede); ok('por mail: el invitado queda como amigo, aunque abra el enlace en otro lado', r.amigos.map(x => x.usuario).join() === 'ana', r);
+    r = await avisos(ana2); ok('y a quien invitó le avisa', r[0].tipo === 'amigo' && r[0].invitado && r[0].de.usuario === 'fede', r[0]);
+    r = await api('yo', {}, ana2); ok('todavía sin cofres', r.yo.cofres === habia && r.yo.invitados.n === 1 && r.yo.invitados.pagos === 0, r.yo.invitados);
+    await api('partida', { clave: 'invitado-mal', r: res(3) }, fede); ok('un resultado inválido no paga', await cofres(ana2) === habia);
+    await api('partida', { clave: 'invitado-1', r: res() }, fede); r = await api('yo', {}, ana2); ok('al terminar su primera partida llegan los 2', r.yo.cofres === habia + INVITA.cofres && r.yo.invitados.pagos === 1, r.yo.cofres);
+    r = await avisos(ana2); ok('con su aviso', r[0].tipo === 'regalo' && r[0].n === INVITA.cofres && r[0].de.usuario === 'fede', r[0]);
+    await api('partida', { clave: 'invitado-2', r: res() }, fede); ok('la segunda ya no paga', await cofres(ana2) === habia + INVITA.cofres);
+    r = await g({ sub: '50', email: 'gabi@gmail.com', given_name: 'Gabi' }); ok('sin link no hay amigos', !(await api('amigos', {}, r.token)).amigos.length);
+    r = await api('via', { via: 'google', credencial: firmar({ nonce: sello, sub: '51', email: 'hugo@gmail.com', given_name: 'Hugo' }), invita: 'ana' }); const hugo = r.token; ok('con Google también cuenta', (await api('amigos', {}, hugo)).amigos[0].usuario === 'ana');
+    r = await api('via', { via: 'google', credencial: firmar({ nonce: sello, sub: '50', email: 'gabi@gmail.com' }), invita: 'ana' }); ok('una cuenta que ya existía no', (await api('yo', {}, ana2)).yo.invitados.n === 2, r);
+    r = await api('via', { via: 'google', credencial: firmar({ nonce: sello, sub: '52', email: 'ines@gmail.com', given_name: 'Ines' }), invita: { x: 1 } }); ok('un link roto no impide crear la cuenta', r.s === 200, r);
+    r = await api('borrar', { confirma: 'borrar' }, hugo); r = (await api('yo', {}, ana2)).yo; ok('si el invitado borra su cuenta el renglón queda', r.invitados.n === 2, r.invitados); }
 } catch (e) { mal++; console.log(e); }
 srv.kill(); afuera.close(); await new Promise(r => setTimeout(r, 300));
 fs.rmSync(dir, { recursive: true, force: true });
