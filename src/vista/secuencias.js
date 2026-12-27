@@ -9,7 +9,7 @@ export const FASES = {
   mesa: [['El gato mira', 6], ['Tira un dado', 6], ['Maúlla', 7], ['Tira el café', 13]],
   lava: [['Tiembla el fondo', 7], ['Crece el volcán', 9], ['Humo y relámpagos', 8], ['La erupción', 15]],
   hielo: [['Cruje el hielo', 7], ['Una sombra abajo', 9], ['Asoma la aleta', 10], ['Salta la ballena', 13]],
-  tortuga: [['Se despierta', 7], ['Su grito', 7], ['Echa a volar', 9], ['Otro sueño', 12]],
+  tortuga: [['Las suyas se van', 11], ['Despierta sola', 10], ['Las busca', 11], ['Vuelve a su hogar', 16]],
   nubes: [['Se nubla', 7], ['Caen rayos', 8], ['Un rugido lejano', 9], ['El dragón de tormenta', 16]],
   abismo: [['Se apagan las luces', 6], ['Un llamado del fondo', 9], ['Una luz en lo oscuro', 10], ['El tentáculo', 16]],
   dunas: [['Algo suena a lo lejos', 7], ['Algo bajo la arena', 9], ['Tormenta de arena', 9], ['El gusano gigante', 14]],
@@ -17,7 +17,7 @@ export const FASES = {
   pantano: [['Burbujas', 7], ['Un gruñido del fondo', 8], ['Se levanta el hongo gigante', 10], ['Lluvia de esporas', 14]],
   neon: [['Fallas', 7], ['Se corta la luz', 6], ['El virus', 10], ['Reinicio', 12]],
 };
-export const TITULOS = { espacio: 'El agujero negro', mesa: 'El gato', lava: 'El gran volcán', hielo: 'La ballena', tortuga: 'El despertar de la tortuga', nubes: 'El dragón de tormenta', abismo: 'El pez y el tentáculo', dunas: 'El gusano gigante', flor: 'La abeja reina', pantano: 'El hongo gigante', neon: 'El virus' };
+export const TITULOS = { espacio: 'El agujero negro', mesa: 'El gato', lava: 'El gran volcán', hielo: 'La ballena', tortuga: 'La tortuga vuelve a su hogar', nubes: 'El dragón de tormenta', abismo: 'El pez y el tentáculo', dunas: 'El gusano gigante', flor: 'La abeja reina', pantano: 'El hongo gigante', neon: 'El virus' };
 export const HISTORIAS = { espacio, mesa, lava, hielo, tortuga, nubes, abismo, dunas, flor, pantano, neon };
 // Lugar que cada secuencia necesita libre: x, z y radio. Lo demás del mapa se acomoda alrededor.
-export const LUGAR = { espacio: [0, -16, 8.5], lava: [0, -15, 7.5], hielo: [0, -13, 6.6], abismo: [0, -18.4, 7.5], dunas: [0, -14.5, 6.6], pantano: [0, -12.8, 6.4], nubes: null };
+export const LUGAR = { espacio: [0, -16, 8.5], lava: [0, -19.5, 12.4], hielo: [0, -13, 6.6], abismo: [0, -18.4, 7.5], dunas: [0, -14.5, 6.6], pantano: [0, -12.8, 6.4], nubes: null };

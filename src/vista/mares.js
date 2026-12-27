@@ -599,7 +599,7 @@ function vidaNeon(k) {
 // ---------- Los mares
 
 export const MARES = [
-  { id: 'flor', nombre: 'La gran flor', nota: 'La isla está en el corazón de una flor gigante, sobre un lago de miel rodeado de estambres. Los pétalos se abren alrededor con gotas de rocío y una vaquita de San Antonio pasea. En un costado hay un panal vacío: cuando llegan las abejas y su reina, el campo de abajo se llena de flores y mariposas. En los puertos, abejas de carga.',
+  { id: 'flor', nombre: 'La gran flor', nota: 'La isla está en el corazón de una flor gigante, sobre un lago de miel rodeado de estambres. Los pétalos se abren alrededor con gotas de rocío y una vaquita de San Antonio pasea. Al lado crece un árbol viejo y florecido, con un panal a medio hacer colgado de una rama: cuando llegan las abejas y su reina, el campo de abajo se llena de flores y mariposas. En los puertos, abejas de carga.',
     cielo: 0xa9dcf0, niebla: [44, 80], nivel: -7.5, sol: [0xfff2d0, 2.7], hemi: [0xe8f6ff, 0x9ac06a, 1.4], costa: 0xf6dfa0, nave: naveAbeja, estela: null, vista: [0.2, 0.68, 0.72, 29, [0.12, 0.7]], vida: vidaFlor,
     pinta: `float a = f4(p * 0.16), b = f4(p * 1.1 + 5.0); vec3 c = mix(vec3(0.25, 0.5, 0.17), vec3(0.52, 0.74, 0.28), smoothstep(0.25, 0.75, a)); c *= 0.82 + b * 0.36; c += vec3(0.07, 0.1, 0.02) * smoothstep(0.6, 1.0, sin(p.x * 9.0 + f4(p * 2.0) * 9.0));
       // Flores chiquitas pintadas, en manchones de color.
@@ -637,7 +637,7 @@ export const MARES = [
       for (int i = 0; i < 2; i++) { float z = i == 0 ? 2.4 : 1.1; vec2 q = p * z + float(i) * 31.0, g = floor(q); float e = h(g); vec2 o = 0.5 + 0.3 * vec2(h(g + 5.0) - 0.5, h(g + 9.0) - 0.5);
         c += step(i == 0 ? 0.95 : 0.975, e) * smoothstep(i == 0 ? 0.2 : 0.13, 0.0, length(q - g - o)) * (0.65 + 0.35 * sin(uT * 1.6 + e * 900.0)) * mix(vec3(1.0), vec3(0.65, 0.8, 1.0), h(g + 2.0)); }
       return c;` },
-  { id: 'tortuga', nombre: 'La gran tortuga', nota: 'El mundo como lo imaginaban los antiguos: la isla y su mar descansan sobre el caparazón de una tortuga gigante, y el agua se derrama por el borde. Al principio duerme. Cuando despierta y nada, el sueño se llena de ballenas de luz, medusas farol y una luna de la que cuelgan estrellas, hasta que todo amanece distinto. En los puertos, barcos con alas.',
+  { id: 'tortuga', nombre: 'La gran tortuga', nota: 'El mundo como lo imaginaban los antiguos: la isla y su mar descansan sobre el caparazón de una tortuga gigante, y el agua se derrama por el borde. Mientras duerme, las otras tortugas se van sin ella. Despierta sola, las busca y llora entre ballenas de luz, medusas farol y una luna de la que cuelgan estrellas, hasta que su llamado la lleva de vuelta a su hogar. En los puertos, barcos con alas.',
     cielo: 0x4a2e78, niebla: [34, 70], nivel: -9, sol: [0xfff0d8, 2.6], hemi: [0xdcd0ff, 0x7a5a98, 1.45], costa: 0xe6d6a4, nave: barcoAlado, estela: null, etapa: 0, vista: [-0.16, 0.66, 0.74, 21.5, [-0.66, 0.42]], vida: vidaTortuga,
     pinta: `vec2 m = p + vec2(-0.913, 0.408) * uViaje * 0.3, w = m + vec2(f4(m * 0.12), f4(m * 0.12 + 7.0)) * 7.0; float a = f4(w * 0.08 + 14.0), b = f4(w * 0.1 - 5.0), d = f4(w * 0.16 + vec2(a, b) * 3.0);
       // Acuarela: violeta, rosa, durazno y turquesa que se mezclan, con ondas que salen de la tortuga.
@@ -651,7 +651,7 @@ export const MARES = [
   { id: 'lava', nombre: 'Mar de lava', nota: 'Una costra de basalto oscuro con grietas encendidas y algunos ríos de lava. Si el gran volcán entra en erupción, la colada cubre todo: un mar de lava líquida con olas espesas, burbujas que revientan y una serpiente de fuego que salta. Barcazas de hierro en los puertos.',
     cielo: 0x3a1712, niebla: [20, 46], sol: [0xffc08a, 2.3], hemi: [0xffb088, 0xff5a1a, 1.25], costa: 0x3e3431, nave: barcazaDeHierro, estela: 0xffe08a, vida: vidaLava,
     // Dónde hay lava: la orilla y unos ríos siempre; con la erupción, la colada que baja del volcán y cubre todo.
-    extra: `float colada(vec2 p){ float r = length(p), w = n(p * 0.5) * 2.0 + n(p * 1.4) * 0.7, av = uEtapa * 104.0 - length(p - vec2(0.0, -15.0)) - w * 1.6 - 2.0;
+    extra: `float colada(vec2 p){ float r = length(p), w = n(p * 0.5) * 2.0 + n(p * 1.4) * 0.7, av = uEtapa * 109.0 - length(p - vec2(0.0, -19.5)) - w * 1.6 - 2.0;
       float rio = abs(n(p * 0.15 + 3.0) + n(p * 0.42 + 8.0) * 0.32 - 0.66); return max(smoothstep(0.0, 1.6, av), max(smoothstep(7.9, 7.2, r + (w - 1.3) * 0.8), smoothstep(0.034, 0.02, rio))); }
       float costra(vec2 p){ float a = n(p * 0.55 + 30.0), b = n(p * 1.7); return smoothstep(0.25, 0.75, a) * 0.42 + b * 0.16; }`,
     alto: 'float k = smoothstep(6.4, 10.5, length(p)), m = colada(p); vec2 q = p * 0.34 + vec2(uT * 0.07, -uT * 0.05); float ola = (n(q + n(q * 0.8 - uT * 0.04) * 1.6) - 0.42) * 0.95; return k * mix(costra(p) + 0.05, ola * (0.25 + 0.75 * uEtapa), m) - 0.03;',
