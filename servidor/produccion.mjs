@@ -5,7 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { adjuntarSalas, guardarSalas, recuperarSalas } from './salas.mjs';
+import { adjuntarSalas, apagarSalas, recuperarSalas } from './salas.mjs';
 import { abrirCuentas, atenderCuentas, cerrarCuentas } from './cuentas.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -75,6 +75,6 @@ const servidor = http.createServer((req, res) => {
 abrirCuentas({ publico: true });
 recuperarSalas();
 // Al publicar, Railway apaga este servidor: se guarda lo último de cada sala.
-process.on('SIGTERM', () => { guardarSalas(); cerrarCuentas(); process.exit(0); });
+process.on('SIGTERM', () => { apagarSalas(); setTimeout(() => { cerrarCuentas(); process.exit(0); }, 700); });
 adjuntarSalas(servidor, { publico: true });
 servidor.listen(PUERTO, '0.0.0.0', () => console.log(`Hextorium en el puerto ${PUERTO}`));

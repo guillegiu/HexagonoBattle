@@ -12,7 +12,7 @@ import { OBJETOS, RAREZAS, COFRE, BIENVENIDA, PREMIOS } from '../src/juego/catal
 const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-prueba-')), PUERTO = 5391;
 const esp = ms => new Promise(r => setTimeout(r, ms));
 let registro = '', mal = 0;
-const srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, COFRES_CORTE: '1', GRACIA_ESPERA_MS: 900, GRACIA_MANDO_MS: 900, GRACIA_VACIA_MS: 2500 } });
+const srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, COFRES_CORTE: '1', GRACIA_ESPERA_MS: 900, GRACIA_MANDO_MS: 900, GRACIA_VACIA_MS: 2500, OCULTO_MS: 500 } });
 srv.stdout.on('data', d => { registro += d; }); srv.stderr.on('data', d => { registro += d; });
 const ok = (nombre, si, x = '') => { if (!si) mal++; console.log(si ? 'bien' : 'MAL ', nombre, si ? '' : JSON.stringify(x).slice(0, 400)); };
 const api = async (que, d = {}, t = null, cab = {}) => { const r = await fetch(`http://127.0.0.1:${PUERTO}/api/${que}`, { method: 'POST', body: JSON.stringify(d), headers: { ...(t ? { Authorization: `Bearer ${t}` } : {}), ...cab } }); return { s: r.status, ...await r.json() }; };
@@ -130,6 +130,13 @@ try {
   const h3 = await ws(ana); h3.en(llave(h)); await esp(60); ok('y si vuelve después, entra como invitado', h3.ult('volviste') && !h3.ult('volviste').manda, h3.m);
   const j = (civ, puntos, gano, logros = []) => ({ nombre: 'Bot', civ, color: 'rojo', puntos, gano, logros, obra: { pueblos: 3, ciudades: 2, caminos: 9, reliquias: 1, caballeros: 500 } });
   const res = { meta: 10, turnos: 50, segundos: 1500, jugadores: [j('roma', 6, false), j('china', 10, true, ['ruta']), j('maya', 7, false), j('india', 3, false)] };
+  // La partida sigue si quien la lleva pasa a otra aplicación.
+  h3.m.length = 0; b2.en({ t: 'late' }); await esp(40); ok('contesta que la conexión sigue viva', b2.m.at(-1).t === 'late', b2.m.at(-1));
+  b2.en({ t: 'oculto', si: true }); await esp(200); b2.en({ t: 'oculto', si: false }); await esp(700); ok('mirar otra aplicación un momento no cambia nada', !c2.ult('mando') && !h3.ult('mando'));
+  b2.en({ t: 'oculto', si: true }); h3.en({ t: 'oculto', si: true }); await esp(1000);
+  ok('si se queda afuera, la lleva quien tiene el juego a la vista', c2.ult('mando')?.presentes.length === 3 && !h3.ult('mando') && b2.ult('volviste')?.manda === false, [c2.m.slice(-2), b2.m.slice(-2)]);
+  c2.en({ t: 'oculto', si: true }); await esp(800); ok('con todos afuera no se pasa de mano en mano', !h3.ult('mando'));
+  b2.en({ t: 'oculto', si: false }); await esp(500); ok('la retoma el primero que vuelve', b2.ult('mando')?.antes === c2.ult('sala').tu, b2.m.slice(-2)); c2.en({ t: 'oculto', si: false }); h3.en({ t: 'oculto', si: false });
   h3.en({ t: 'resultado', r: res }); await esp(40); ok('solo quien la lleva manda el resultado', !h3.ult('premio'));
   b2.en({ t: 'resultado', r: res }); b2.en({ t: 'resultado', r: res }); await esp(100);
   r = await api('yo', {}, beto); ok('premio al ganador, una vez', r.yo.hexans === BIENVENIDA + PREMIOS.sala.ganar + PREMIOS.sala.logro && !!b2.ult('premio'), r.yo);

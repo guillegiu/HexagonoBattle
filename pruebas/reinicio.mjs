@@ -14,7 +14,8 @@ let registro = '', mal = 0, srv = null;
 const ok = (nombre, si, x = '') => { if (!si) mal++; console.log(si ? 'bien' : 'MAL ', nombre, si ? '' : JSON.stringify(x)?.slice(0, 400)); };
 async function prender(mas = {}) {
   registro = '';
-  srv = spawn(process.execPath, [path.join(RAIZ, 'servidor/produccion.mjs')], { env: { ...process.env, PORT: PUERTO, DATOS: dir, GRACIA_ESPERA_MS: 2500, GRACIA_MANDO_MS: 1500, GRACIA_VACIA_MS: 2500, ...mas } });
+  // En Windows no se puede mandar SIGTERM a otro proceso: se le pide por mensaje que se lo haga a sí mismo.
+  srv = spawn(process.execPath, ['--import', "data:text/javascript,process.on('message',()=>process.emit('SIGTERM'))", path.join(RAIZ, 'servidor/produccion.mjs')], { stdio: ['ignore', 'pipe', 'pipe', 'ipc'], env: { ...process.env, PORT: PUERTO, DATOS: dir, GRACIA_ESPERA_MS: 2500, GRACIA_MANDO_MS: 1500, GRACIA_VACIA_MS: 2500, ...mas } });
   srv.stdout.on('data', d => { registro += d; }); srv.stderr.on('data', d => { registro += d; });
   for (let i = 0; i < 80 && !registro.includes('en el puerto'); i++) await esp(50);
 }
@@ -33,9 +34,18 @@ const ws = async t => {
 const llaveDe = w => ({ t: 'volver', codigo: w.ult('sala').sala.codigo, llave: w.ult('sala').llave });
 const vuelve = async (t, llave) => { const w = await ws(t); w.en(llave); await esp(80); return w; };
 
+// Publicar un cambio que no toca al servidor no lo reinicia: la lista de railway.json tiene que nombrar todo lo que el servidor usa.
+{
+  const visto = new Set(), sigue = f => { if (visto.has(f)) return; visto.add(f); for (const [, r] of fs.readFileSync(f, 'utf8').matchAll(/^(?:import|export)[^'\n]*'(\.[^']+)'/gm)) sigue(path.resolve(path.dirname(f), r)); };
+  sigue(path.join(RAIZ, 'servidor/produccion.mjs'));
+  const lista = JSON.parse(fs.readFileSync(path.join(RAIZ, 'railway.json'), 'utf8')).build.watchPatterns, faltan = [...visto].map(f => '/' + path.relative(RAIZ, f).replaceAll('\\', '/')).filter(f => !lista.some(p => (p.endsWith('/**') ? f.startsWith(p.slice(0, -2)) : p === f)));
+  ok('railway.json nombra todo lo que usa el servidor', visto.size > 6 && !faltan.length, [visto.size, faltan]);
+}
+
 try {
   await prender();
   const clave = 'solo-para-la-prueba';
+  for (let i = 0; i < 60 && !/#alta=\S+\s/.test(registro); i++) await esp(50);
   const A = (await api('alta', { alta: registro.match(/#alta=(\S+)/)[1], clave })).token;
   const crear = async usuario => (await api('alta', { alta: (await api('invitar', { usuario }, A)).alta, clave, nombre: usuario })).token;
   const [ana, beto, caro] = [await crear('ana'), await crear('beto'), await crear('caro')];
@@ -103,6 +113,13 @@ try {
   ok('entra alguien nuevo, con un asiento distinto', new Set(h.ult('sala').sala.jugadores.map(p => p.asiento)).size === 3, h.ult('sala'));
   h.en({ t: 'iniciar' }); await esp(60); ok('y se puede empezar', !!b.ult('iniciar') && !!x.ult('iniciar'));
   h.en({ t: 'estado', e: { n: 1 } }); await esp(40);
+
+  // Publicar una versión: avisa, guarda lo último sin esperar y vuelven todos.
+  { const l2 = [h, b], ll2 = l2.map(llaveDe), cortes = []; for (const w of l2) w.on('close', c => cortes.push(c));
+    h.en({ t: 'estado', e: { n: 77 } }); await esp(30); const fin = new Promise(r => srv.on('exit', r)); srv.send('apagar'); await fin; await prender();
+    ok('al publicar avisa con su código', cortes.length === 2 && cortes.every(c => c === 1012), cortes);
+    h = await vuelve(ana, ll2[0]); b = await vuelve(beto, ll2[1]);
+    ok('y no se pierde ni la última jugada', h.ult('volviste')?.manda && b.ult('volviste')?.e.n === 77, b.m); h.en({ t: 'estado', e: { n: 78 } }); await esp(40); }
 
   // El servidor estuvo apagado demasiado tiempo.
   await reiniciar({ GUARDA_VIEJA_MS: 1 }); ok('una sala vieja ya no se retoma', !/Salas recuperadas/.test(registro) && await curso(ana) === null);

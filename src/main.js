@@ -29,6 +29,8 @@ import { crearUI } from './ui.js';
 import { crearGuia, crearPista } from './guia.js';
 import { sonido, SONIDOS_SKIN } from './sonido.js';
 import { conectar } from './red.js';
+import { mantenerDespierta } from './despierta.js';
+import { partidaBots } from './guardada.js';
 import { cuenta } from './cuenta.js';
 import * as R from './juego/reglas.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta, botContra } from './juego/bot.js';
@@ -136,6 +138,9 @@ let pidDe = new Map();
 // Si la partida todavía no empezó, el de esta pestaña se retoma solo. Con la partida en juego se queda en el inicio y se le pregunta.
 const LUGAR = 'imperios-lugar';
 let lugar = null, cortado = false, dejando = false;
+// Rastro de que esta pestaña estaba jugando: si el celular la recarga por su cuenta, se vuelve a entrar sola.
+const JUGABA = 'imperios-jugaba';
+const jugabaRecien = () => { try { return Date.now() - (Number(sessionStorage.getItem(JUGABA)) || 0) < 15 * 60000; } catch { return false; } };
 function anotarLugar(l) {
   lugar = l;
   for (const donde of ['sessionStorage', 'localStorage']) try { if (l) window[donde].setItem(LUGAR, JSON.stringify(l)); else window[donde].removeItem(LUGAR); } catch { /* sin almacenamiento */ }
@@ -150,6 +155,7 @@ const ui = crearUI({
   guia: civ => { mundo.girarSolo(false); guia.abrir(civ); },
   // l: el lugar que el servidor guardó, cuando este navegador no lo tiene.
   volver: l => {
+    if (l && l.bots) { retomarBots(); return; }
     if (l) { anotarLugar({ codigo: l.codigo, llave: l.llave, nombre: l.nombre, enJuego: true, cuando: Date.now() }); if (!red) { cortado = true; salas('abrir'); return; } }
     if (red && lugar) red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave });
   },
@@ -603,9 +609,31 @@ function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBo
   rol = 'solo';
   YO = 0;
   e = R.crearPartida({ humanos: [{ civ, nombre: 'Vos', color, skins, puerto: tienePuerto(civ, cuenta.tiene) }], bots, opciones, skinsBots });
+  claveBots = cuenta.clave();
   mundo.girarSolo(false);
   armarMapa();
   arrancar();
+}
+// Contra bots: lo jugado queda en este equipo y se sigue desde ahí.
+let claveBots = null;
+function guardarBots() {
+  if (rol !== 'solo' || !e || !cuenta.yo) return;
+  if (e.fase === 'fin') partidaBots.borrar(); else partidaBots.guardar(cuenta.yo.usuario, claveBots, e, Math.round((Date.now() - comienzo) / 1000));
+}
+function retomarBots() {
+  const g = cuenta.yo && partidaBots.leer(cuenta.yo.usuario);
+  if (!g) { ui.avisar(); return; }
+  try {
+    reiniciar();
+    rol = 'solo'; YO = 0; claveBots = g.clave;
+    mundo.girarSolo(false); ui.enJuego();
+    e = g.e; e.rng = Math.random;
+    armarMapa(); darPorVisto();
+    comienzo = Date.now() - g.segundos * 1000;
+    if (e.oferta && e.jugadores[e.oferta.de].esBot) e.oferta = null;
+    if (e.fase === 'sorteo') { refrescar(); botsSortean(); }
+    else { botsDescartan(); avanzar(); }
+  } catch (err) { console.error(err); partidaBots.borrar(); nueva(); location.reload(); }
 }
 
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
@@ -631,7 +659,7 @@ function nueva() {
   e = null;
   // Dejar de mirar no toca el lugar que uno tenga guardado en otra partida.
   if (rol === 'mira') { if (red) red.enviar({ t: 'salir' }); else clearTimeout(reintento); mirando = null; rol = 'solo'; YO = 0; ui.mirando(null); }
-  const dejo = rol !== 'solo';
+  const dejo = rol !== 'solo', deBots = !dejo && !!cuenta.yo && !!partidaBots.leer(cuenta.yo.usuario);
   if (dejo && red) red.enviar({ t: 'salir' });
   if (dejo) { anotarLugar(null); if (cortado) { clearTimeout(reintento); if (red) red.cerrar(); } }
   cortado = false;
@@ -639,15 +667,37 @@ function nueva() {
   rol = 'solo';
   sala = null;
   fondo();
-  if (dejo) ui.dejo();
+  if (dejo || deBots) ui.dejo(); else if (cuenta.yo) ui.avisar();
 }
 
 // ---- Salas.
 
+let publicando = 0;
+const reintentar = ms => { clearTimeout(reintento); reintento = setTimeout(() => salas('abrir'), ms); };
+// Al volver a la página o recuperar internet no se espera al próximo intento.
+const yaVolvio = () => { if (!document.hidden && !red && reintento) { intentos = Math.min(intentos, 1); salas('abrir'); } };
+addEventListener('online', yaVolvio); addEventListener('pageshow', yaVolvio);
+// Si quien lleva la partida se fue a otra aplicación, el servidor se la pasa a otro para que la mesa no quede congelada.
+document.addEventListener('visibilitychange', () => { if (red && rol !== 'solo') red.enviar({ t: 'oculto', si: document.hidden }); yaVolvio(); });
+mantenerDespierta(() => !!e && e.fase !== 'fin');
+setInterval(() => { try { if (rol !== 'mira' && e && e.fase !== 'fin') sessionStorage.setItem(JUGABA, Date.now()); } catch { /* sin almacenamiento */ } }, 3000);
+// El cartel de "partida en curso" cuenta unos segundos y entra solo. Tocar "Ahora no" lo cancela.
+function volverSolo() {
+  let queda = 5, visto = false, vueltas = 0;
+  const id = setInterval(() => {
+    const b = document.querySelector('[data-ventana=encurso] button[data-a=volversala]');
+    if (e || ++vueltas > 20 || (visto && !b)) return clearInterval(id);
+    if (!b) return;
+    visto = true;
+    if (queda <= 0) { clearInterval(id); b.click(); return; }
+    b.textContent = `Volver a la partida (${queda--})`;
+  }, 1000);
+}
+
 function salas(que, dato) {
   if (que === 'abrir') {
     if (!cuenta.token) return;
-    clearTimeout(reintento);
+    clearTimeout(reintento); reintento = 0;
     if (!red) ui.sala({ pausa: false });
     if (!red) red = conectar(recibir, (motivo, codigo) => {
       red = null;
@@ -658,8 +708,11 @@ function salas(que, dato) {
         // Partida terminada: queda el mapa para mirar.
         if (e && e.fase === 'fin' && (!lugar || rol === 'mira')) { if (rol !== 'mira') rol = 'solo'; sala = null; return; }
         cortado = true;
-        ui.conexion('Se cortó la conexión. Volviendo a entrar', true);
-        if (intentos++ < 90) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 4000));
+        // 1012: el servidor se reinicia porque se publicó una versión nueva.
+        if (codigo === 1012) publicando = Date.now();
+        ui.conexion(Date.now() - publicando < 60000 ? 'Estamos actualizando el juego. En unos segundos seguís donde estabas.' : 'Se cortó la conexión. Volviendo a entrar', true);
+        // La primera vez, enseguida. Después, cada pocos segundos por media hora: el lugar sigue guardado mientras dure la partida.
+        if (intentos++ < 450) reintentar(codigo === 1012 ? 3000 : intentos === 1 ? 250 : Math.min(1000 * intentos, 4000));
         else { nueva(); ui.salaAviso('No se pudo volver a la partida.'); }
         return;
       }
@@ -669,7 +722,7 @@ function salas(que, dato) {
       if (codigo === 4000) { ui.sala({ conectado: false, sala: null, pausa: true }); return; }
       ui.sala({ conectado: false, sala: null, falla: `${motivo}, intento ${intentos + 1}` });
       // En el celular la conexión se cae seguido (cambio de red, pantalla apagada): se vuelve a intentar sola.
-      if (intentos++ < 20) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 5000));
+      if (intentos++ < 20) reintentar(intentos === 1 ? 400 : Math.min(1000 * intentos, 5000));
     });
     if (cuenta.token) red.enviar({ t: 'soy', token: cuenta.token });
     if (rol === 'mira') red.enviar({ t: 'ver', usuario: mirando.usuario });
@@ -768,9 +821,15 @@ let esperando = false;
 function retomarLugar() {
   const mio = leerLugar('sessionStorage');
   lugar = mio || leerLugar('localStorage');
-  if (!cuenta.token || !lugar || enAdmin() || ui.invitacion) return;
+  if (!cuenta.token || enAdmin() || ui.invitacion) return;
+  if (!lugar && cuenta.yo && partidaBots.leer(cuenta.yo.usuario)) { if (jugabaRecien()) volverSolo(); ui.avisar(); return; }
+  if (!lugar) return;
   // Con una partida en curso, el servidor avisa y se pregunta si quiere volver. Se mira otra vez por si todavía no se había enterado del corte.
-  if (lugar.enJuego) { for (const ms of [900, 3000]) setTimeout(() => ui.avisar(), ms); return; }
+  if (lugar.enJuego) {
+    if (mio && jugabaRecien()) volverSolo();
+    for (const ms of [900, 3000]) setTimeout(() => ui.avisar(), ms);
+    return;
+  }
   if (mio) { cortado = true; ui.irASalas(); }
 }
 
@@ -1259,7 +1318,7 @@ function anotarResultado() {
     meta: R.puntosMeta(e), turnos: e.turno, segundos: Math.round((Date.now() - comienzo) / 1000),
     jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, puntos: R.puntos(e, p.id), gano: p.id === e.ganador, logros: Object.keys(duenos).filter(k => duenos[k] === p.id), obra: obraDe(p) })),
   };
-  if (rol === 'anfitrion') { if (red && !cortado) { red.enviar({ t: 'resultado', r }); anotarLugar(null); } } else cuenta.registrar(r);
+  if (rol === 'anfitrion') { if (red && !cortado) { red.enviar({ t: 'resultado', r }); anotarLugar(null); } } else cuenta.registrar(r, claveBots);
 }
 
 // Final en todas las pantallas: la cámara va a la jugada que dio la victoria, la pieza aparece y el imperio ganador conquista la isla.
@@ -1297,6 +1356,7 @@ function refrescar() {
   pintar();
   if (rol === 'anfitrion') { e.resta = reloj.fin ? reloj.fin - Date.now() : null; e.restaDesc = relojDesc.fin ? relojDesc.fin - Date.now() : null; }
   difundir({ t: 'estado', e });
+  guardarBots();
 }
 
 // ---- Reloj de turno.
@@ -1429,6 +1489,7 @@ async function lanzar() {
   const p = e.jugadores[e.actual];
   const t = R.tirarDados(e);
   if (!t) return false;
+  guardarBots();
   ocupado = true;
   mundo.marcar(e, {}, null);
   sonido.dados();

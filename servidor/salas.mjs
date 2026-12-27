@@ -17,12 +17,13 @@ const salas = new Map();
 const conectados = new Set();
 let nAsiento = 0, nPropuesta = 0;
 let puerto = 0;
-const OCIO = Number(process.env.OCIO_MS) || 10 * 60 * 1000; // sin partida y sin mover nada: se corta a los 10 minutos
-// Reconexión: a quien se le corta se le guarda el lugar. En la espera, un rato corto. En plena partida, mientras dure:
+const OCIO = Number(process.env.OCIO_MS) || 10 * 60 * 1000; // sin partida y sin mover nada: se corta a los 10 minutos. Esperando gente en una sala, a los 40
+// Reconexión: a quien se le corta se le guarda el lugar. En la espera, unos minutos: alcanza para ir a pasarle el enlace a alguien. En plena partida, mientras dure:
 // figura desconectado, y sus turnos pasan solos a los 20 segundos. Lo mismo si se fue porque quiso. Si se corta quien la lleva,
 // la partida espera un momento y después la toma otra persona.
-const GRACIA_ESPERA = Number(process.env.GRACIA_ESPERA_MS) || 45000, GRACIA_MANDO = Number(process.env.GRACIA_MANDO_MS) || 20000, GRACIA_VACIA = Number(process.env.GRACIA_VACIA_MS) || 5 * 60000;
-const GUARDA_VIEJA = Number(process.env.GUARDA_VIEJA_MS) || 30 * 60000; // si el servidor estuvo apagado más que esto, las salas ya no se retoman
+const GRACIA_ESPERA = Number(process.env.GRACIA_ESPERA_MS) || 3 * 60000, GRACIA_MANDO = Number(process.env.GRACIA_MANDO_MS) || 20000, GRACIA_VACIA = Number(process.env.GRACIA_VACIA_MS) || 30 * 60000;
+const GUARDA_VIEJA = Number(process.env.GUARDA_VIEJA_MS) || 60 * 60000; // si el servidor estuvo apagado más que esto, las salas ya no se retoman
+const OCULTO = Number(process.env.OCULTO_MS) || 10000; // quien lleva la partida se fue a otra aplicación: el celular la congela y nadie más puede jugar
 let publico = false; // en internet no se anuncian las direcciones de la red local
 
 const enviar = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
@@ -105,7 +106,7 @@ function avisarLista() {
 }
 function mandarLista() {
   listaPendiente = false;
-  const abiertas = [...salas.values()].filter(s => !s.privada && !s.prepara), lista = abiertas.map(resumen), donde = direcciones();
+  const abiertas = [...salas.values()].filter(s => !s.privada && !s.prepara && !(s.vacia && !s.enJuego)), lista = abiertas.map(resumen), donde = direcciones();
   for (const ws of conectados) {
     if (ws.sala || ws.mira) continue;
     const suyos = ws.cuenta && lista.length ? new Set(amigosDe(ws.cuenta.id)) : null;
@@ -204,6 +205,14 @@ function pasarMando(s, a) {
   avisarMiran(s);
 }
 
+// Quién sigue llevando la partida: primero alguien que la tenga a la vista.
+const quienSigue = s => { const l = presentes(s).filter(m => m.asiento !== s.anfitrion); return l.find(m => !m.oculto) || l[0]; };
+// Quien la llevaba sigue conectado, pero con el juego escondido. Pasa a ser uno más de la mesa.
+function cederMando(s, a, sigue) {
+  pasarMando(s, sigue);
+  enviar(a, { t: 'volviste', manda: false, asientos: s.asientos, e: s.ultimo, ausentes: s.miembros.filter(x => x.ausente).map(x => x.asiento), ...quienes(s), falta: 0 });
+}
+
 // Se fue porque quiso.
 function salir(ws) {
   dejarDeMirar(ws);
@@ -248,7 +257,7 @@ function ausentar(s, m) {
   const quedan = presentes(s);
   if (!quedan.length) s.vacia = Date.now();
   if (s.enJuego && m.asiento !== s.anfitrion) enviar(anfitrionDe(s), { t: 'salio', asiento: m.asiento, quiso: !!m.quiso });
-  else if (s.enJuego && m.quiso && quedan.length) { pasarMando(s, quedan[0]); avisarLista(); return; }
+  else if (s.enJuego && m.quiso && quedan.length) { pasarMando(s, quienSigue(s)); avisarLista(); return; }
   else if (s.enJuego) {
     const falta = m.quiso ? 0 : GRACIA_MANDO;
     s.espera = Date.now() + falta;
@@ -294,8 +303,9 @@ function vencerEsperas() {
       if (s.enJuego) for (const m of s.miembros) if (m.ausente && s.cayeron.has(m.asiento) && m.asiento !== s.anfitrion) enviar(anfitrionDe(s), { t: 'salio', asiento: m.asiento });
     }
     if (s.enJuego) {
-      const otro = presentes(s)[0];
+      const otro = quienSigue(s), a = anfitrionDe(s);
       if (s.espera && ya > s.espera && otro) { if (s.ultimo) pasarMando(s, otro); else cerrar(s); }
+      else if (viva(s) && s.ultimo && a && !a.ausente && a.oculto && ya - a.oculto > OCULTO && otro && !otro.oculto) cederMando(s, a, otro);
     } else for (const m of s.miembros.filter(x => x.ausente && ya - x.ausente > GRACIA_ESPERA)) salir(m);
   }
 }
@@ -312,6 +322,13 @@ export function guardarSalas() {
     s.sucia = false;
     try { guardarSala(s.codigo, JSON.stringify({ ...tomar(s, DE_SALA), invitados: [...s.invitados], negados: [...s.negados], echados: [...s.echados], cayeron: [...s.cayeron], miembros: s.miembros.map(m => tomar(m, DE_MIEMBRO)) })); } catch (err) { console.error('Sala sin guardar:', err.message); }
   }
+}
+// El servidor se apaga para dar lugar a otro: se guarda todo y se les avisa a los navegadores, que esperan un momento y vuelven solos.
+let apagando = false;
+export function apagarSalas() {
+  guardarSalas();
+  apagando = true;
+  for (const ws of conectados) try { ws.close(1012, 'reinicio'); } catch { /* ya cerrada */ }
 }
 export function recuperarSalas() {
   const ya = Date.now();
@@ -355,6 +372,10 @@ function recibir(ws, m) {
       ws.cuenta = u ? { id: u.id, usuario: u.usuario, nombre: u.nombre } : null;
       break;
     }
+    // Pasó a otra aplicación o volvió.
+    case 'oculto':
+      ws.oculto = m.si ? ws.oculto || Date.now() : null;
+      break;
     case 'volver':
       volver(ws, m);
       break;
@@ -601,21 +622,26 @@ export function adjuntarSalas(httpServer, op = {}) {
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws));
   });
   wss.on('connection', ws => {
+    if (apagando) { ws.close(1012, 'reinicio'); return; }
     const dir = httpServer.address();
     if (dir && typeof dir === 'object') puerto = dir.port;
     ws.asiento = ++nAsiento;
     ws.sala = null;
     ws.viva = true;
+    ws.oculto = null;
     ws.ultimo = Date.now();
     conectados.add(ws);
+    enviar(ws, { t: 'late' });
     if (publico) console.log(`sala+ ${ws.asiento} (${conectados.size} conectados)`);
     ws.on('pong', () => { ws.viva = true; });
     ws.on('message', datos => {
       let m;
       try { m = JSON.parse(datos.toString()); } catch { return; }
+      // El navegador pregunta si la conexión sigue viva. No cuenta como actividad.
+      if (m && m.t === 'late') { ws.viva = true; enviar(ws, { t: 'late' }); return; }
       if (m && typeof m.t === 'string') { ws.ultimo = Date.now(); recibir(ws, m); }
     });
-    ws.on('close', codigo => { conectados.delete(ws); cortar(ws); if (publico) console.log(`sala- ${ws.asiento} codigo ${codigo}`); });
+    ws.on('close', codigo => { conectados.delete(ws); if (apagando) return; cortar(ws); if (publico) console.log(`sala- ${ws.asiento} codigo ${codigo}`); });
     ws.on('error', () => {});
     avisarLista();
   });
@@ -626,7 +652,7 @@ export function adjuntarSalas(httpServer, op = {}) {
     for (const ws of conectados) {
       if (!ws.viva) { ws.terminate(); continue; }
       // Fuera de una partida, una pestaña olvidada no tiene que mantener prendido el servidor.
-      if (!(ws.sala && ws.sala.enJuego) && !ws.mira && Date.now() - ws.ultimo > OCIO) { ws.close(4000, 'inactivo'); continue; }
+      if (!(ws.sala && ws.sala.enJuego) && !ws.mira && Date.now() - ws.ultimo > OCIO * (ws.sala ? 4 : 1)) { ws.close(4000, 'inactivo'); continue; }
       ws.viva = false;
       try { ws.ping(); } catch { /* ya cerrada */ }
     }

@@ -17,6 +17,7 @@ import { RETRATOS } from './vista/retratos.js';
 import { figura } from './tesoro.js';
 import { TERMINOS } from './juego/terminos.js';
 import './social.css';
+import { partidaBots } from './guardada.js';
 import { NOMBRE_VIA, LOGO_DISCORD, sePuede, ponerGoogle, irADiscord, vuelta } from './ingreso.js';
 
 const LLAVE = 'imperios-cuenta', COLA = 'imperios-resultados';
@@ -95,12 +96,13 @@ export const cuenta = {
     try { const d = await pedir('vestir', { skins }); if (turno === vestidas) ponerYo(d.yo); } catch { /* queda puesto acá; se vuelve a mandar con el próximo cambio */ }
   },
   // Resultado de una partida contra bots.
-  registrar(r) {
+  // Con clave, la misma partida no se cuenta dos veces.
+  registrar(r, clave = cuenta.clave()) {
     if (!sesion) return;
-    const clave = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join('');
     guardar(COLA, [...leer(COLA, []), { clave, de: sesion.yo.usuario, r }].slice(-30));
     mandarCola();
   },
+  clave: () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''),
 };
 
 // ---- Pantallas
@@ -211,10 +213,14 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { ultimoToque = Date.now(); }, { passive: true, capture: true });
   async function traerAvisos() {
     if (!cuenta.yo) return;
-    let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos', { novedades: true })); } catch { return; }
+    let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos', { novedades: true })); } catch { c = curso && !curso.bots ? curso : null; }
+    if (!cuenta.yo) return;
+    // Sin una partida en sala pendiente, la que haya quedado contra bots en este equipo.
+    const b = c ? null : partidaBots.leer(cuenta.yo.usuario); if (b) c = { bots: true, llave: b.clave, nombre: 'Tu partida contra bots', con: [] };
     const cambio = !!g && JSON.stringify(g) !== JSON.stringify(presentes); if (g) presentes = g;
     if (pag === 'amigos' && !ocupado) try { amigos = await pedir('amigos'); if (pag === 'amigos') pintar(); } catch { /* queda lo que había */ }
     const otroCurso = (c && c.llave) !== (curso && curso.llave); curso = c || null;
+    if (!l) { if (otroCurso && enMenu()) pintar(); return; }
     if (curso && dejada) cursoVisto = curso.llave; dejada = false;
     const antes = avisos, nuevos = l.filter(a => !a.visto && antes && !antes.some(b => b.id === a.id)), faltan = l.filter(a => !a.visto).length;
     const igual = antes && JSON.stringify(antes) === JSON.stringify(l) && sinver === faltan;
@@ -437,7 +443,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (!preguntaCurso()) return '';
     const con = curso.con.map(esc);
     return ventana({ id: 'encurso', titulo: 'Tenés una partida en curso', clase: 'chica', cerrar: ['cuenta', 'soltar'],
-      cuerpo: `<p>${esc(curso.nombre)}${con.length ? `, con ${con.join(', ').replace(/, ([^,]*)$/, ' y $1')}` : ''}. ¿Querés volver a entrar?</p><p>Si no volvés antes de que termine, perdés <b>${castigo()}</b>.</p>`,
+      cuerpo: `<p>${esc(curso.nombre)}${con.length ? `, con ${con.join(', ').replace(/, ([^,]*)$/, ' y $1')}` : ''}. ¿Querés volver a entrar?</p><p>${curso.bots ? 'Sigue donde la dejaste.' : `Si no volvés antes de que termine, perdés <b>${castigo()}</b>.`}</p>`,
       pie: `<div>${bt('soltar', 'Ahora no', '')}<button class="avanzar" data-a="volversala">Volver a la partida</button></div>` });
   }
   // La foto en grande: el retrato, vivo y en 3D; la cara de un imperio, con su ilustración entera.

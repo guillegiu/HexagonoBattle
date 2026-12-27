@@ -1459,7 +1459,7 @@ export function crearUI(h) {
     return `<p class="sub">Lo que rodea la isla. Cambia al instante, solo en tu pantalla, y queda para las próximas partidas.</p>
       <div class="skinslista">${[null, ...MARES.filter(x => suyo(`mar:${x.id}`))].map(x => `<button class="skin${(x ? x.id : null) === puesto ? ' on' : ''}" data-a="fondo" data-v="${x ? x.id : ''}" aria-pressed="${(x ? x.id : null) === puesto}" title="${x ? x.nota : 'El de siempre.'}">${fotoSkin('mar', x)}<b>${x ? x.nombre : 'Original'}</b></button>`).join('')}</div>`;
   }
-  // Antes de irse: qué se pierde. En una sala el lugar queda guardado; contra bots la partida se termina ahí.
+  // Antes de irse: qué se pierde. En una sala el lugar queda guardado; contra bots la partida queda guardada en este equipo.
   const conGente = () => h.conOtros();
   // Lo que puede tocar quien mira: reaccionar, leer la partida y acomodar cómo la ve y la oye.
   const DE_MIRAR = ['dejarver', 'cortarespera', 'reaccionar', 'nada', 'verjug', 'fichajug', 'cerrardet', 'info', 'bono', 'verruta', 'cerrar', 'descubrecerrar', 'paseo', 'audioabrir', 'sonido', 'musica', 'gusto', 'seguirjugadas', 'calidad'];
@@ -1472,9 +1472,9 @@ export function crearUI(h) {
   // Mirando la partida de un amigo: su nombre, o null. No hay mano ni botones de juego, solo una barra para salir.
   let miro = null;
   function dejarDeMirar() { enInicio = true; detalle = null; info = null; bonoModal = null; jugAbierta = null; h.nueva(); menu = 'salas'; avisoSala = ''; pintarCapa(); h.salas('abrir'); }
-  const htmlSalir = () => ventana({ id: 'dejarpartida', titulo: conGente() ? '¿Dejar la partida?' : '¿Terminar la partida?', clase: 'chica', cerrar: ['salirpartida', 'no'],
-    cuerpo: conGente() ? `<p class="pierdes">Si no volvés antes de que termine, perdés <b>${vestibulo.castigo()}</b>.</p><p>Los demás siguen jugando y ven que abandonaste. En cada turno tuyo te esperan 20 segundos y después pasa solo. Mientras dure podés volver a entrar desde el inicio.</p>` : '<p>Esta partida no se guarda y no vas a ganar polvo por ella. Tampoco perdés del que tenés.</p>',
-    pie: `<div><button data-a="salirpartida" data-v="no">Seguir jugando</button><button class="avanzar" data-a="nueva">${conGente() ? 'Dejar la partida' : 'Terminar'}</button></div>` });
+  const htmlSalir = () => ventana({ id: 'dejarpartida', titulo: conGente() ? '¿Dejar la partida?' : '¿Salir de la partida?', clase: 'chica', cerrar: ['salirpartida', 'no'],
+    cuerpo: conGente() ? `<p class="pierdes">Si no volvés antes de que termine, perdés <b>${vestibulo.castigo()}</b>.</p><p>Los demás siguen jugando y ven que abandonaste. En cada turno tuyo te esperan 20 segundos y después pasa solo. Mientras dure podés volver a entrar desde el inicio.</p>` : '<p>Queda guardada en este equipo: podés seguirla después desde el inicio. Si empezás otra contra bots, se reemplaza.</p>',
+    pie: `<div><button data-a="salirpartida" data-v="no">Seguir jugando</button><button class="avanzar" data-a="nueva">${conGente() ? 'Dejar la partida' : 'Salir'}</button></div>` });
   // Modal de la tuerca: registro, logros, cartas, mapa, reglas y terminar la partida.
   // Lo que cada uno acomoda a su gusto durante la partida. El panel deja ver el mapa, para ir viendo cómo queda.
   const ajustesHtml = () => `<p class="tenue">${miro ? 'Estás mirando: esto cambia solo cómo ves y oís la partida.' : 'Solo cambia en tu pantalla.'} Se guarda en este dispositivo.</p>${htmlGustos(!!miro)}
