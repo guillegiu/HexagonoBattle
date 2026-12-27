@@ -2,6 +2,9 @@
 // La partida corre en un solo navegador: el de quien juega solo o el del anfitrión de la sala.
 // Los invitados mandan sus acciones al anfitrión y dibujan el estado que él les devuelve.
 
+import { FUTUROS } from './vista/futuros.js';
+import { vestirMapa } from './vista/claridad.js';
+import { gustos } from './gustos.js';
 import '@fontsource-variable/grenze-gotisch';
 import '@fontsource/alegreya-sans/400.css';
 import '@fontsource/alegreya-sans/700.css';
@@ -71,7 +74,14 @@ mundo.alNacer = (civ, tipo, dura) => { if (dura) sonido.aparicion(civ, tipo, dur
 // En el menú el mar es solo fondo: suena en la partida o si se lo llama desde Assets.
 mundo.jugando = () => !!e;
 mundo.alCataclismo = (que, pedida) => { onda.suena(); if (e || pedida) (mundo.otroMar && mundo.otroMar.planeta ? sonido.planeta : sonido.secuencia)(que); };
-mundo.oceano.alSonar = que => { onda.suena(); const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que); };
+mundo.oceano.alSonar = que => { onda.suena(); const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que, { calmo: 'bajo', hoy: 'hoy' }[mundo.oceano.modo]); };
+// Los colores y las marcas del mapa: en la partida, los que eligió cada uno; en Assets, los que se están comparando.
+let comparando = null, islaPartida = null;
+const duenio = i => { const p = e.jugadores[i]; return { nombre: p.id === YO ? 'Vos' : p.esBot ? `Bot ${e.jugadores.filter(x => x.esBot).indexOf(p) + 1}` : p.nombre, lazo: p.id === YO ? 'yo' : !p.esBot && ui.esAmigo(usuarioDe(i)) ? 'amigo' : 'otro' }; };
+mundo.alVestir = () => {
+  const viva = e && mundo.terrenos === islaPartida && e.fase !== 'fin' && !mundo.muestra && !mundo.conquista.activa;
+  vestirMapa(mundo, comparando && mundo.estado === islaClara && !mundo.muestra ? comparando : viva ? { terreno: gustos.terreno, marcas: gustos.marcas, nombres: gustos.nombres === 'si', quien: duenio } : null);
+};
 // La ruta más larga recorriéndose en el mapa. Si trae el logro, el nombre y la cantidad salen en la carta.
 mundo.alRuta = (p, n, entrega) => {
   sonido.rutaArranca(p.civ, n);
@@ -244,7 +254,10 @@ function assets(abrir) {
 }
 
 // Cambia lo que se ve en 3D dentro de Assets.
+let islaClara = null;
 function muestra(que, v) {
+  mundo.oceano.modo = { krakencalmo: 'calmo', krakenhoy: 'hoy' }[que] || null;
+  if (!['claridad', 'krakencalmo', 'krakenhoy'].includes(que)) comparando = null;
   if (que !== 'rutaponer') cortarDemoRuta();
   if (que === 'piezas') mundo.galeria();
   else if (que === 'zona') mundo.verMuestra(v);
@@ -267,6 +280,26 @@ function muestra(que, v) {
     // Hay mares que se entienden de lejos, como la tortuga: la vista se aleja, y vuelve al salir.
     if (mundo.otroMar && mundo.otroMar.vista) mundo.mirarDesde(...mundo.otroMar.vista); else if (lejos) mundo.camaraInicial();
   }
+  else if (que === 'claridad') {
+    // Siempre la misma isla, para comparar: cambia solo si se pide otra.
+    const nueva = v.nueva || !islaClara, armar = nueva || v.rehacer;
+    if (nueva) {
+      islaClara = partidaPorGanar('egipto').e;
+      // Quien mira va siempre de azul: el borde dorado de lo propio no se confunde con su color.
+      const [yo, ...J] = islaClara.jugadores, otro = J.find(p => p.color === 'azul');
+      if (otro) otro.color = yo.color;
+      yo.color = 'azul';
+    }
+    if (armar) {
+      mundo.girarSolo(false);
+      mundo.construir(islaClara, v.hex === 'skins' ? { hex: Object.fromEntries(Object.keys(TERRENOS).filter(t => FUTUROS[t] && FUTUROS[t].length).map(t => [t, FUTUROS[t][0].id])) } : null, { grande: true, semilla: 7 });
+      mundo.cambiarMar(v.mar === 'actual' ? null : v.mar);
+      if (nueva) mundo.camaraInicial();
+    }
+    // Uno propio, uno de un amigo y dos de los demás, para ver los tres bordes.
+    comparando = { terreno: v.terreno, marcas: v.marcas, nombres: v.nombres === 'si', quien: i => ({ nombre: ['Vos', 'Tu amiga', 'Otro', 'Bot 1'][i], lazo: ['yo', 'amigo', 'otro', 'otro'][i] }) };
+  }
+  else if (que === 'krakencalmo' || que === 'krakenhoy') mundo.oceano.llamar('kraken', mundo.cam, v);
   else if (que === 'fichas') mundo.galeriaFichas();
   else if (que === 'fichaisla') {
     // La misma isla para todas, así se comparan: se arma solo al entrar.
@@ -578,7 +611,7 @@ function cambiarFondo(id) {
   refrescar();
 }
 // La cámara viene paseando por el fondo del menú: al empezar se centra, como con el botón Centrar.
-function armarMapa() { comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.camaraInicial();
+function armarMapa() { ui.traerAmigos(); comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); islaPartida = mundo.terrenos; mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.camaraInicial();
   // Solo al arrancar: quien vuelve a una partida empezada encuentra el mapa armado. Lo pesado espera a que termine de formarse.
   const forma = e.fase === 'sorteo' && !e.sorteo.tiros.some(Boolean) && !calmo.matches && !document.hidden, id = partida;
   ui.formando(forma ? mundo.formar(e, () => sonido.loseta()) : null);
@@ -748,6 +781,8 @@ function alVolver(asiento) {
   if (!ocupado) refrescar(); else difundir({ t: 'estado', e });
 }
 let asientosDe = [];
+// La cuenta de quien juega en ese lugar, si está en la sala con una.
+function usuarioDe(pid) { if (mirando) return pid === mirando.lugar ? mirando.usuario : null; const j = rol !== 'solo' && sala && (sala.jugadores || []).find(x => x.asiento === asientosDe[pid]); return j ? j.usuario : null; }
 
 // Volví a la partida después de un corte o de recargar la página.
 function volviste(m) {
@@ -1522,6 +1557,9 @@ function inspeccionar(sel) {
   mundo.resaltar(e, sel);
   ui.detalle(sel);
 }
+
+// En la red local, /#claridad abre la comparación sin entrar a una cuenta. En internet no existe.
+if (import.meta.env.DEV && location.hash === '#claridad') ui.comparar();
 
 // La pantalla de carga de index.html se va cuando la portada dibujó su isla y llegaron las letras; si se entró por otro lado o tarda, a los 4 segundos.
 {

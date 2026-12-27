@@ -10,6 +10,7 @@ const M = (color, o) => {
   if (!cacheMat.has(color)) cacheMat.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true }));
   return cacheMat.get(color);
 };
+export const esCompartido = m => !!m.color && cacheMat.size > 0 && [...cacheMat.values()].includes(m);
 
 function poner(g, geo, mat, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geo, mat);

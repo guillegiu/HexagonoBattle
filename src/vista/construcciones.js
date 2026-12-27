@@ -628,6 +628,8 @@ function materialComun(m) {
   if (!comunes.has(k)) comunes.set(k, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: m.roughness, metalness: m.metalness, side: m.side }));
   return comunes.get(k);
 }
+// Los que se comparten entre construcciones, puertos y caminos.
+export const esDeConstruccion = m => [guardados, comunes].some(l => [...l.values()].includes(m));
 
 // Junta en una sola malla todo lo quieto que comparte material: mucho detalle con pocas llamadas de dibujo.
 function fundir(raiz) {

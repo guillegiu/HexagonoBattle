@@ -260,3 +260,29 @@
   #ui:is([data-disp="esquinas"], [data-disp="barra"]) #panel:not(.min) .trofeos.abierta::before { display: none; }
   #ui[data-disp="esquinas"] #panel:not(.min):has(.trofeos.abierta) .manofila { border-top-left-radius: 0; }
 }
+
+/* Assets > Mapa más claro: las variantes y los sonidos para comparar. */
+.clvars button { min-height: 44px; }
+.apanel.min .clvars, .apanel.min > .achips { margin-top: 8px; }
+.clfila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; padding: 6px 0; border-bottom: 1px solid rgba(246, 217, 138, 0.18); }
+.clfila b, .clfila small { display: block; } .clfila small { font-size: 13px; opacity: 0.8; }
+.clfila .achips button { min-height: 40px; }
+@media (max-width: 760px), (max-height: 500px) { .apanel.min .clvars { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: calc(100vw - 50px); } .apanel.min .clvars button { flex: none; } }
+/* En la compu el panel va al costado, para ver el mapa mientras se elige. */
+@media (min-width: 1000px) and (min-height: 501px) { .apanel.cllado:not(.min) { width: 390px; justify-self: end; margin-right: 12px; } }
+
+/* Ajustes personales del mapa: en la partida y en la cuenta. */
+.gustos { display: grid; gap: 14px; margin: 10px 0; }
+.gusto b, .gusto small { display: block; }
+.gusto b { font-size: 15px; }
+.gusto small { font-size: 13px; line-height: 1.4; opacity: 0.82; margin: 2px 0 7px; }
+.gusto > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.gusto button { min-height: 44px; padding: 6px 13px; font-size: 14px; }
+.gusto.sinuso { opacity: 0.5; }
+#audio .masajustes { width: 100%; min-height: 40px; margin-top: 8px; justify-content: center; }
+/* El panel va al costado o abajo, sin oscurecer, para ver el mapa cambiar. */
+#capa:has(> .infocaja.ajustando) { background: none; }
+#capa > .infocaja.ajustando { width: min(440px, calc(100vw - 12px)); justify-self: end; margin-right: 12px; max-height: calc(100dvh - 24px); }
+@media (max-width: 760px) and (orientation: portrait) { #capa > .infocaja.ajustando { justify-self: center; align-self: end; margin: 0 0 6px; max-height: 52dvh; } }
+@media (max-height: 520px) { #capa > .infocaja.ajustando { width: 54vw; } }
+@media (max-width: 760px) and (orientation: portrait) { #capa > .infocaja.ajustando .linea.fin { display: none; } }

@@ -1,5 +1,6 @@
 // Escena 3D: tablero, piezas, marcas para elegir y cámara.
 
+import { vibra } from '../gustos.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TERRENOS, CIVS, colorDe } from '../juego/consts.js';
@@ -348,6 +349,7 @@ export class Mundo {
     this.moverTurno(dt);
     if (this.ruta) this.ruta.cuadro(dt);
     this.conquista.cuadro(this.tiempo, dt);
+    if (this.alVestir) this.alVestir();
     this.oceano.cuadro(this.tiempo, dt, this.cam, !this.muestra && !this.otroMar);
     if (this.otroMar) this.otroMar.cuadro(this.tiempo);
     const pulso = 1 + Math.sin(this.tiempo * 5) * 0.14;
@@ -368,13 +370,13 @@ export class Mundo {
     this.ctl.update();
     if (this.alCuadro) this.alCuadro();
     // Con el bramido del kraken todo el mapa se mece y vibra: la vista se tuerce solo para dibujar y vuelve a su lugar.
-    const vibra = CALMO.matches ? 0 : Math.max(this.oceano.temblor, this.otroMar ? this.otroMar.temblor : 0) * 0.0055, T = this.tiempo;
-    if (vibra) {
+    const tiembla = CALMO.matches ? 0 : Math.max(this.oceano.temblor, this.otroMar ? this.otroMar.temblor : 0) * 0.0055 * (this.oceano.modo === 'hoy' ? 1 : vibra()), T = this.tiempo;
+    if (tiembla) {
       const q = this.cam.quaternion.clone();
-      this.cam.rotateX((Math.sin(T * 71) + Math.sin(T * 43)) * 0.5 * vibra);
-      this.cam.rotateY((Math.sin(T * 59 + 1) + Math.sin(T * 37)) * 0.5 * vibra);
-      this.cam.rotateZ((Math.sin(T * 47) * 0.7 + Math.sin(T * 6.5) * 2.2) * vibra);
-      this.cam.rotateX(Math.sin(T * 5.1 + 1) * 1.1 * vibra);
+      this.cam.rotateX((Math.sin(T * 71) + Math.sin(T * 43)) * 0.5 * tiembla);
+      this.cam.rotateY((Math.sin(T * 59 + 1) + Math.sin(T * 37)) * 0.5 * tiembla);
+      this.cam.rotateZ((Math.sin(T * 47) * 0.7 + Math.sin(T * 6.5) * 2.2) * tiembla);
+      this.cam.rotateX(Math.sin(T * 5.1 + 1) * 1.1 * tiembla);
       this.r.render(this.escena, this.cam);
       this.cam.quaternion.copy(q);
     } else this.r.render(this.escena, this.cam);

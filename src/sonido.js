@@ -1,5 +1,6 @@
 // Efectos de sonido hechos con Web Audio, sin archivos. Se activan con el primer clic.
 
+import { gustos } from './gustos.js';
 let ctx = null;
 let maestro = null;
 let blanco = null;
@@ -30,6 +31,8 @@ try {
   if (f >= 0 && f <= 1) efectosVol = f;
 } catch { /* sin almacenamiento */ }
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+// En los sonidos de los mapas hechos por código baja todo junto.
+let escala = 1;
 const volEfecto = v => Math.min(1, v * efectosVol);
 const volTema = v => (musicaOff ? 0 : Math.min(1, v * musicaVol / NORMAL));
 
@@ -151,7 +154,7 @@ function tono(f, t0, dur, { tipo = 'sine', vol = 0.2, hasta = null } = {}) {
   o.frequency.setValueAtTime(f, t);
   if (hasta) o.frequency.exponentialRampToValueAtTime(hasta, t + dur);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(vol * escala, t + 0.012);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g).connect(maestro);
   o.start(t);
@@ -184,7 +187,7 @@ function golpe(t0, dur, { vol = 0.25, f = 1200, q = 1, filtro = 'bandpass', hast
   if (hasta) fl.frequency.exponentialRampToValueAtTime(hasta, t + dur);
   fl.Q.value = q;
   const g = ctx.createGain();
-  g.gain.setValueAtTime(vol, t);
+  g.gain.setValueAtTime(vol * escala, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(fl).connect(g).connect(maestro);
   s.start(t, Math.random());
@@ -215,6 +218,11 @@ function oleaje() {
 const deSecuencia = new Set(['planeta-carga', 'planeta-explota']);
 function cortarPlaneta() { for (const n of deSecuencia) if (deHazana.has(n)) deHazana.get(n).pause(); }
 const con = fn => (...a) => { if (ctx && !callado) fn(...a); };
+// Las animaciones de los mapas siguen lo que cada uno eligió en sus ajustes: fuerte, bajo o sin sonido.
+// BAJOS: a cuánto quedan las grabaciones más fuertes para emparejarse con la música. Las demás bajan un poco.
+export const BAJOS = { 'mar-pez-grito': 0.22, 'mar-maullido-largo': 0.32, 'mar-maullido': 0.32, 'mar-pantano-grave': 0.33, 'mar-dragon-ruge': 0.35, 'mar-ballena-salto': 0.37, 'mar-florece': 0.38, 'mar-volcan-erupcion': 0.41, 'mar-pez-embiste': 0.41, 'mar-neon-reinicio': 0.45, 'mar-tortuga-hogar': 0.48, 'planeta-carga': 0.55, 'planeta-explota': 0.5 };
+const volMapa = (n, v) => (gustos.sonidos === 'bajo' ? v * (BAJOS[n] || 0.7) : v);
+const delGusto = fn => con((...a) => { if (gustos.sonidos === 'no') return; escala = gustos.sonidos === 'bajo' ? 0.7 : 1; try { fn(...a); } finally { escala = 1; } });
 
 // Efectos grabados de public/sonidos. Si el archivo falta, no suena nada.
 const grabados = {};
@@ -520,8 +528,8 @@ export const sonido = {
   }),
   // El planeta de los mapas del espacio: meteoritos, la rajadura y la explosión.
   // Las secuencias de los demás mapas. '@archivo:volumen' es una grabación, y '@archivo:volumen:3' puede sonar hasta tres veces encimada; el resto está hecho por código.
-  secuencia: con(que => {
-    if (que[0] === '@') { const [n, v, voces] = que.slice(1).split(':'); let clave = n; if (voces) { const L = Array.from({ length: +voces }, (_, i) => `${n}#${i}`); clave = L.find(c => tomaDe(c).paused || tomaDe(c).ended) || L[Math.floor(Math.random() * L.length)]; } deSecuencia.add(clave); bajarMusica(4, 0.35); toma(clave, +v || 0.7, voces ? 0.9 + Math.random() * 0.2 : 1); return; }
+  secuencia: delGusto(que => {
+    if (que[0] === '@') { const [n, v, voces] = que.slice(1).split(':'); let clave = n; if (voces) { const L = Array.from({ length: +voces }, (_, i) => `${n}#${i}`); clave = L.find(c => tomaDe(c).paused || tomaDe(c).ended) || L[Math.floor(Math.random() * L.length)]; } deSecuencia.add(clave); bajarMusica(4, 0.35); toma(clave, volMapa(n, +v || 0.7), voces ? 0.9 + Math.random() * 0.2 : 1); return; }
     const r = Math.random, tri = 'triangle', sie = 'sawtooth';
     ({
       // Se lleva hasta la música: queda casi muda mientras el agujero negro se traga todo.
@@ -552,7 +560,10 @@ export const sonido = {
       reinicio() { bajarMusica(3, 0.3); golpe(0, 1.6, { vol: 0.34, f: 300, q: 0.6, hasta: 3600 }); tono(65, 0, 1.6, { vol: 0.35, hasta: 34 }); [262, 392, 523, 784, 1047, 1568].forEach((f, i) => tono(f, 0.15 + i * 0.09, 1.4, { tipo: tri, vol: 0.09 })); },
     })[que]?.();
   }),
-  planeta: con(que => {
+  // Una grabación de los mapas a un volumen cualquiera, para comparar en Assets. Corta la que estaba sonando.
+  delMapa: con((nombre, vol, hoy) => { cortarPlaneta(); deSecuencia.add(nombre); bajarMusica(4, hoy ? 0.35 : 0.65); toma(nombre, vol); }),
+  callarMapa: () => cortarPlaneta(),
+  planeta: delGusto(que => {
     if (que !== 'explota') cortarPlaneta();
     const r = Math.random;
     if (que === 'silbido') { tono(1500 + r() * 500, 0, 1.4, { tipo: 'sine', vol: 0.035, hasta: 260 }); golpe(0, 1.4, { vol: 0.05, f: 2600, q: 1.2, hasta: 500 }); }
@@ -561,12 +572,22 @@ export const sonido = {
     else if (que === 'grande') { golpe(0, 2.4, { vol: 0.5, f: 520, q: 0.5, filtro: 'lowpass', hasta: 40 }); tono(74, 0, 2.2, { tipo: 'sine', vol: 0.36, hasta: 26 }); golpe(0.05, 1.1, { vol: 0.16, f: 1900, q: 0.5, hasta: 300 }); }
     else if (que === 'grieta') { for (let i = 0; i < 16; i++) golpe(i * 0.22 + r() * 0.14, 0.14, { vol: 0.1 + r() * 0.12, f: 260 + r() * 900, q: 2.6 }); tono(40, 0, 4, { tipo: 'triangle', vol: 0.13, hasta: 54 }); }
     // Crece, se corta de golpe, queda un instante de silencio y revienta.
-    else if (que === 'carga') { bajarMusica(15, 0.06); tomaDe('planeta-explota').load(); toma('planeta-carga', 0.75); }
-    else if (que === 'explota') { toma('planeta-explota', 0.94); golpe(0, 1.6, { vol: 0.5, f: 700, q: 0.4, filtro: 'lowpass', hasta: 34 }); tono(58, 0, 3.2, { tipo: 'sine', vol: 0.4, hasta: 22 }); }
+    else if (que === 'carga') { bajarMusica(15, 0.06); tomaDe('planeta-explota').load(); toma('planeta-carga', volMapa('planeta-carga', 0.75)); }
+    else if (que === 'explota') { toma('planeta-explota', volMapa('planeta-explota', 0.94)); golpe(0, 1.6, { vol: 0.5, f: 700, q: 0.4, filtro: 'lowpass', hasta: 34 }); tono(58, 0, 3.2, { tipo: 'sine', vol: 0.4, hasta: 22 }); }
   }),
   // Los momentos del kraken en el mar.
-  kraken: con(que => {
+  // El bajo es más corto, sin eco y casi no tapa la música. modo: para comparar en Assets; sin indicar, lo que eligió cada uno.
+  kraken: con((que, modo = { todo: 'hoy', bajo: 'bajo', no: 'no' }[gustos.sonidos]) => {
     const r = Math.random;
+    if (modo === 'no') return;
+    if (que === 'bramido' && modo !== 'hoy') {
+      const k = modo === 'bajo' ? 0.38 : 0.18;
+      bajarMusica(2.6, 0.65);
+      bocina(0, 2.2, 0.5 * k);
+      tono(46, 0, 2.3, { tipo: 'sine', vol: 0.3 * k, hasta: 36 });
+      golpe(0, 2.2, { vol: 0.22 * k, f: 200, q: 0.7, filtro: 'lowpass', hasta: 60 });
+      return;
+    }
     if (que === 'bramido') {
       // Bocina de crucero: larga y muy grave, y después su eco a lo lejos.
       bajarMusica(6);

@@ -1,5 +1,7 @@
 // Interfaz en HTML sobre la escena: inicio, jugadores, mano en cartas, acciones, dados, comercio y final.
 
+import { VARIANTES, TERRENO, MARCAS } from './vista/claridad.js';
+import { gustos, elegirGusto, htmlGustos } from './gustos.js';
 import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, colorDe, CARITAS, CIVS_RESERVADAS } from './juego/consts.js';
 import { puntosPuerto, puntos, totalRes, rutaMasLarga, tasa, puertosDe, cuenta, caminosDe, valeBanco, limpiarLote, puedePagar, traba } from './juego/reglas.js';
 import { REPARTO, SECUENCIA } from './juego/tablero.js';
@@ -61,7 +63,7 @@ const UTIL = {
 };
 const UTIL_X = '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="#ffe7a6" stroke-width="5" stroke-linecap="round"><path d="M11 11l18 18M29 11L11 29"/></svg>';
 const PLANO = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 4.5-8 4.5-8-4.5z"/><path d="M4 13l8 4.5 8-4.5" opacity="0.55"/></svg>`;
-const PESTANAS = [['reg', 'Registro'], ['logros', 'Logros'], ['cartas', 'Tesoros'], ['mapa', 'Mapa'], ['reglas', 'Reglas'], ['fondo', 'Fondo']];
+const PESTANAS = [['reg', 'Registro'], ['logros', 'Logros'], ['cartas', 'Tesoros'], ['mapa', 'Mapa'], ['reglas', 'Reglas'], ['ajustes', 'Ajustes'], ['fondo', 'Fondo']];
 
 // Cómo se siente cada duración de partida y cada ritmo de turno.
 const DURACION = { 8: ['Escaramuza', 'La más corta: cada punto pesa desde el arranque.'], 9: ['Campaña breve', 'Un poco más corta que la habitual.'], 10: ['Clásica', 'La de siempre: hay tiempo para expandirse y para pelear.'], 11: ['Campaña larga', 'Un punto más para dar vuelta la partida.'], 12: ['Epopeya', 'La más larga: imperios grandes y muchas ciudades.'] };
@@ -139,7 +141,7 @@ const PARLANTE = si => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" 
 const SOLAPAS = [
   ['modelos', 'Modelos', [['piezas', 'Piezas del juego'], ['futuros:hex', 'Hexágonos'], ['futuros:cons', 'Construcciones'], ['futuros:cam', 'Caminos'], ['futuros:via', 'Caminantes'], ['futuros:bloq', 'Amenazas'], ['futuros:pue', 'Puertos'], ['futuros:dados', 'Dados'], ['fichas', 'Monedas']]],
   ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['puertos', 'Puertos'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros']]],
-  ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Mercado', [['mercado', 'Control de mercado'], ['testeo', 'Testear mercado']]],
+  ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['claridad', 'Mapa más claro'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Mercado', [['mercado', 'Control de mercado'], ['testeo', 'Testear mercado']]],
   ['desestimados', 'Desestimados', [['escenas', 'Escenas'], ['marcos', 'Marcos 3D'], ['dadosviejos', 'Dados exagerados']]],
 ];
 const DISPOSICIONES = [
@@ -148,6 +150,12 @@ const DISPOSICIONES = [
   ['barra', 'Barra', 'Todo en una sola fila finita, abajo.'],
   ['lateral', 'Columna', 'Una columna a la derecha, de arriba a abajo. Deja libre todo el alto del mapa, a cambio de ancho.'],
   ['clasica', 'Clásica', 'El panel grande de antes, con la guarda del imperio. Para monitores altos.'],
+];
+// Los sonidos más fuertes de los mapas: archivo, mapa, qué es, volumen fuerte y bajo, que los deja parejos con la música.
+const FUERTES_MAPA = [
+  ['mar-pez-grito', 'Fondo del océano', 'El grito del pez', 1, 0.22], ['mar-maullido-largo', 'Mesa', 'El maullido largo', 0.95, 0.32], ['mar-pantano-grave', 'Pantano', 'El gruñido del fondo', 1, 0.33],
+  ['mar-dragon-ruge', 'Nubes', 'El rugido del dragón', 1, 0.35], ['mar-ballena-salto', 'Hielo', 'El salto de la ballena', 1, 0.37], ['mar-florece', 'Flor', 'Florece todo', 1, 0.38],
+  ['mar-volcan-erupcion', 'Lava', 'La erupción', 1, 0.41], ['mar-neon-reinicio', 'Neón', 'El reinicio', 1, 0.45], ['mar-tortuga-hogar', 'Tortuga', 'El llamado al hogar', 1, 0.48],
 ];
 const BARCO = `<svg class="barco" viewBox="0 0 40 30" aria-hidden="true"><path d="M4 20h32l-5 7H9z" fill="#7a5a3a" stroke="#2c241a" stroke-width="1.2"/><path d="M20 3v17" stroke="#2c241a" stroke-width="1.6"/><path d="M21.5 4.5c7 2 9 8 9 13h-9z" fill="#f6ecd2" stroke="#2c241a" stroke-width="1.2"/><path d="M18.5 7c-5 2-7 6-7 10.5h7z" fill="#e7d9b4" stroke="#2c241a" stroke-width="1.2"/></svg>`;
 const CORONA = `<svg class="corona" viewBox="0 0 60 36" aria-hidden="true"><path d="M5 31L2 8l14 11L30 3l14 16L58 8l-3 23z" fill="#f6d98a" stroke="#8a6a12" stroke-width="2" stroke-linejoin="round"/><circle cx="30" cy="3.5" r="3" fill="#e0483a"/><circle cx="2.5" cy="8" r="2.5" fill="#4fb0e0"/><circle cx="57.5" cy="8" r="2.5" fill="#4fb0e0"/></svg>`;
@@ -196,15 +204,15 @@ export function crearUI(h) {
   raiz.appendChild(audio);
   let audioAbierto = false;
   const pintarAudio = () => {
-    const m = sonido.musica, suena = !(m.apagada && sonido.callado);
+    const m = sonido.musica, enPartida = !!e && !enInicio, suena = !(m.apagada && sonido.callado);
     audio.classList.toggle('abierto', audioAbierto);
     audio.innerHTML = `<button class="abreaudio${audioAbierto ? ' on' : ''}" data-a="audioabrir" aria-expanded="${audioAbierto}" aria-label="Música y efectos" title="Música y efectos">${PARLANTE(suena)}</button>
       <div class="perillas"><button data-a="musica" class="${m.apagada ? '' : 'on'}" title="Prender o apagar la música"><b>Música</b><span>${m.apagada ? 'apagada' : 'prendida'}</span></button>
       ${barraVol('musica', m.volumen, m.apagada, 'Volumen de la música')}
       <div class="efe"><button data-a="sonido" class="${sonido.callado ? '' : 'on'}" title="Prender o apagar los efectos"><b>Efectos</b></button>
-      ${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</div></div>`;
+      ${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</div>${enPartida ? '<button class="masajustes" data-a="info" data-v="ajustes"><b>Más ajustes</b></button>' : ''}</div>`;
   };
-  pintarAudio();
+  setTimeout(pintarAudio);
   // Se cierra solo al tocar afuera o con Escape.
   const cerrarAudio = () => { if (audioAbierto) { audioAbierto = false; pintarAudio(); } };
   window.addEventListener('pointerdown', ev => { if (!audio.contains(ev.target)) cerrarAudio(); }, true);
@@ -240,7 +248,9 @@ export function crearUI(h) {
   let manoPrevia = {};
   let plegado = { reg: false, tir: false, mapa: true, cartas: true }, detalle = null, descarte = null;
   // Assets: pestaña abierta, panel minimizado, secciones plegadas y lo elegido en Modelos.
-  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'tortuga', mano: 'caballeros', ficha: 'todas', fichafoco: 'isla', ruta: 'china', pue: 'nuevos', pueciv: 'egipto', puemar: 'actual', nace: 'muertos', nacetipo: 'ciudad', nacemodo: 'nueva', sub: {}, prop: 'todas' };
+  const as = { pag: 'piezas', min: false, cerradas: new Set(), zona: 'todo', tipo: 'hex', mat: 'bosque', civ: 'todos', sel: null, marco: 'muertos', escena: 'muertos', mud: 'incendio', mar: 'tortuga', mano: 'caballeros', ficha: 'todas', fichafoco: 'isla', ruta: 'china', pue: 'nuevos', pueciv: 'egipto', puemar: 'actual', nace: 'muertos', nacetipo: 'ciudad', nacemodo: 'nueva', sub: {}, prop: 'todas', cl: { ver: 'mapa', terreno: 'poco', marcas: 'todo', nombres: 'si', hex: 'base', mar: 'actual' } };
+  // En pantallas chicas el panel arranca minimizado, para que se vea el mapa.
+  const abrirClaridad = () => { as.min = innerWidth < 760 || innerHeight < 500; h.muestra('claridad', { ...as.cl, nueva: true }); };
   const porImperio = () => ['cons', 'cam', 'via'].includes(as.tipo);
   const verPuerto = (desde = 1) => { if (innerWidth < innerHeight || innerHeight < 500) { as.min = true; pintarCapa(); } h.muestra('puertoisla', { civ: as.pueciv, mar: as.puemar, desde }); };
   const verFuturos = () => { as.sel = null; h.muestra(as.tipo, as.tipo === 'pue' ? as.pue : porImperio() ? as.civ : as.mat); };
@@ -591,6 +601,7 @@ export function crearUI(h) {
     if (a === 'audioabrir') { audioAbierto = !audioAbierto; sonido.clic(); pintarAudio(); audio.querySelector('.abreaudio').focus({ preventScroll: true }); }
     else if (a === 'verjug' && !chica.matches) { jugAbierta = jugAbierta === Number(v) ? null : Number(v); sonido.clic(); if (demo) pintarDemo(); else pintarJugadores(); }
     else if (a === 'dispver') { as.disp = v; sonido.clic(); pintarDemo(); pintarCapa(); }
+    else if (a === 'gusto') { const [k, x] = v.split(':'); elegirGusto(k, x); if (k === 'sonidos') sonido.callarMapa(); sonido.clic(); pintarCapa(); }
     else if (a === 'formaisla') { forma.elegir(v); sonido.clic(); pintarCapa(); }
     else if (a === 'calidad') { calidad.elegir(v); sonido.clic(); pintarCapa(); }
     else if (a === 'disp') { disp = v; guardado('imperios-panel', v); sonido.clic(); if (demo) pintarDemo(); else { ponerPantalla(); pintarPanel(); } pintarCapa(); }
@@ -707,10 +718,11 @@ export function crearUI(h) {
         else if (v === 'puertos') verPuerto();
         else if (v === 'pantalla') verDemo();
         else if (v === 'fichas') verFichas(true);
+        else if (v === 'claridad') abrirClaridad();
         else if (v === 'mercado') ferial.abrir();
         else if (v === 'testeo') probeta.abrir();
         else if (v === 'mares') h.muestra('mar', { id: as.mar, nueva: true });
-        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'puertos', 'mares', 'pantalla', 'fichas'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
+        else if (['futuros', 'conquista', 'logros', 'mudanza', 'nacer', 'puertos', 'mares', 'pantalla', 'fichas', 'claridad'].includes(habia)) { as.zona = 'todo'; h.muestra('piezas'); }
       }
       pintarCapa();
     }
@@ -743,6 +755,23 @@ export function crearUI(h) {
     else if (a === 'nacever') { sonido.clic(); verNacer(); }
     else if (a === 'mudver') { sonido.clic(); h.muestra('mudar'); }
     else if (a === 'fasever') { sonido.clic(); as.fase = +v; as.min = true; pintarCapa(); h.muestra(as.mar === 'actual' ? 'kraken' : 'fasemapa', +v); }
+    else if (a === 'clver') { as.cl.ver = v; sonido.callarMapa(); sonido.clic(); pintarCapa(); }
+    else if (a === 'clvar') { const [, , t, m] = VARIANTES.find(x => x[0] === v); Object.assign(as.cl, { terreno: t, marcas: m }); sonido.clic(); h.muestra('claridad', as.cl); pintarCapa(); }
+    else if (a === 'clterreno' || a === 'clmarcas' || a === 'clnombres') { as.cl[a.slice(2)] = v; sonido.clic(); h.muestra('claridad', as.cl); pintarCapa(); }
+    else if (a === 'clhex' || a === 'clmar') { as.cl[a.slice(2)] = v; sonido.clic(); h.muestra('claridad', { ...as.cl, rehacer: true }); pintarCapa(); }
+    else if (a === 'clotra') { sonido.clic(); h.muestra('claridad', { ...as.cl, nueva: true }); }
+    else if (a === 'clkraken') {
+      sonido.callarMapa(); as.min = innerWidth < 760 || innerHeight < 500;
+      if (as.cl.mar !== 'actual') { as.cl.mar = 'actual'; h.muestra('claridad', { ...as.cl, rehacer: true }); }
+      h.muestra(v === 'calmo' ? 'krakencalmo' : 'krakenhoy', 3); pintarCapa();
+    }
+    else if (a === 'clsuena') {
+      const [n, modo] = v.split(':'), f = FUERTES_MAPA.find(x => x[0] === n);
+      if (n === 'kraken') { sonido.callarMapa(); sonido.kraken('bramido', modo); }
+      else if (n === 'dados') sonido.dados();
+      else if (n === 'pueblo') sonido.pueblo();
+      else sonido.delMapa(n, modo === 'hoy' ? f[3] : modo === 'bajo' ? f[4] : f[4] / 2, modo === 'hoy');
+    }
     else if (a === 'fichaver') elegirFicha(v);
     else if (a === 'fichafoco') { as.fichafoco = v; sonido.clic(); verFichas(false, true); pintarCapa(); }
     else if (a === 'temaver') { as.tema = as.tema === v ? null : v; sonido.probar(`musica/${v}`, () => { as.tema = null; if (enAssets && as.pag === 'mares') pintarCapa(); }); pintarCapa(); }
@@ -754,7 +783,7 @@ export function crearUI(h) {
     else if (a === 'escenaciv') { as.escena = v; sonido.clic(); pintarCapa(); }
     else if (a === 'assets') { quitarDemo(); sonido.probar(null); sonido.musica.mares(false); as.tema = null; enAssets = v === 'si'; as.pag = 'piezas'; as.min = false; as.zona = 'todo'; sonido.clic(); h.assets(enAssets); pintarCapa(); }
     else if (a === 'probardados') h.probarDados();
-    else if (a === 'info') { if (!e || enInicio) return; info = v; salirConf = false; pintarCapa(); }
+    else if (a === 'info') { if (!e || enInicio) return; cerrarAudio(); info = v; salirConf = false; pintarCapa(); }
     else if (a === 'salirpartida') { salirConf = v === 'si'; pintarCapa(); }
     else if (a === 'construir') {
       // Con una pieza ya elegida, el mismo botón cancela la colocación.
@@ -1394,6 +1423,12 @@ export function crearUI(h) {
     cuerpo: conGente() ? `<p class="pierdes">Si no volvés antes de que termine, perdés <b>${vestibulo.castigo()}</b>.</p><p>Los demás siguen jugando y ven que abandonaste. En cada turno tuyo te esperan 20 segundos y después pasa solo. Mientras dure podés volver a entrar desde el inicio.</p>` : '<p>Esta partida no se guarda y no vas a ganar polvo por ella. Tampoco perdés del que tenés.</p>',
     pie: `<div><button data-a="salirpartida" data-v="no">Seguir jugando</button><button class="avanzar" data-a="nueva">${conGente() ? 'Dejar la partida' : 'Terminar'}</button></div>` });
   // Modal de la tuerca: registro, logros, cartas, mapa, reglas y terminar la partida.
+  // Lo que cada uno acomoda a su gusto durante la partida. El panel deja ver el mapa, para ir viendo cómo queda.
+  const ajustesHtml = () => `<p class="tenue">Solo cambia en tu pantalla. Se guarda en este dispositivo.</p>${htmlGustos()}
+      <div class="volumenes"><label><b>Música</b>${barraVol('musica', sonido.musica.volumen, sonido.musica.apagada, 'Volumen de la música')}</label><label><b>Efectos</b>${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</label></div>
+      <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button><button class="${h.centrando() ? 'on' : ''}" data-a="centrarsolo" aria-pressed="${h.centrando()}" title="Mientras juega otro la vista se aleja para ver todo el paisaje, y cuando te toca vuelve al centro. Si estás moviendo el mapa, no se mete">Alejar y centrar según el turno: ${h.centrando() ? 'sí' : 'no'}</button></div>
+      <div class="dispo" role="group" aria-label="Disposición de la pantalla"><b>Pantalla</b>${DISPOSICIONES.map(([k, n, nota]) => `<button class="${disp === k ? 'on' : ''}" data-a="disp" data-v="${k}" aria-pressed="${disp === k}" title="${nota}">${n}</button>`).join('')}</div>
+      <div class="dispo camara" role="group" aria-label="Calidad de la imagen"><b>Calidad</b>${MODOS.map(([k, n, nota]) => `<button class="${calidad.modo === k ? 'on' : ''}" data-a="calidad" data-v="${k}" aria-pressed="${calidad.modo === k}" title="${nota}">${n}</button>`).join('')}</div>`;
   function htmlInfo() {
     const color = pid => colorDe(e.jugadores[pid]);
     let cuerpo = '';
@@ -1401,19 +1436,16 @@ export function crearUI(h) {
     else if (info === 'logros') cuerpo = `<div class="logrosinfo">${bonosActivos().map(k => bonoFicha(k)).join('')}</div>`;
     else if (info === 'cartas') cuerpo = cartasInfoHtml();
     else if (info === 'mapa') cuerpo = mapaHtml();
+    else if (info === 'ajustes') cuerpo = ajustesHtml();
     else if (info === 'fondo' && puedeFondo()) cuerpo = fondoHtml();
     else cuerpo = reglasHtml();
     const salir =
       `<button class="peligro" data-a="salirpartida" data-v="si"><b>${conGente() ? 'Dejar la partida' : 'Terminar partida'}</b></button>`;
-    return `<div class="caja infocaja">
+    return `<div class="caja infocaja${info === 'ajustes' ? ' ajustando' : ''}">
       <button class="cerrarx" data-a="cerrar" title="Cerrar"><b>Cerrar</b> ×</button>
       <h2>Información</h2>
       <div class="pestanas">${PESTANAS.filter(([k]) => k !== 'fondo' || puedeFondo()).map(([k, n]) => `<button class="${info === k ? 'on' : ''}" data-a="info" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
       <div class="infocuerpo">${cuerpo}</div>
-      <div class="volumenes"><label><b>Música</b>${barraVol('musica', sonido.musica.volumen, sonido.musica.apagada, 'Volumen de la música')}</label><label><b>Efectos</b>${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</label></div>
-      <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button><button class="${h.centrando() ? 'on' : ''}" data-a="centrarsolo" aria-pressed="${h.centrando()}" title="Mientras juega otro la vista se aleja para ver todo el paisaje, y cuando te toca vuelve al centro. Si estás moviendo el mapa, no se mete">Alejar y centrar según el turno: ${h.centrando() ? 'sí' : 'no'}</button></div>
-      <div class="dispo" role="group" aria-label="Disposición de la pantalla"><b>Pantalla</b>${DISPOSICIONES.map(([k, n, nota]) => `<button class="${disp === k ? 'on' : ''}" data-a="disp" data-v="${k}" aria-pressed="${disp === k}" title="${nota}">${n}</button>`).join('')}</div>
-      <div class="dispo camara" role="group" aria-label="Calidad de la imagen"><b>Calidad</b>${MODOS.map(([k, n, nota]) => `<button class="${calidad.modo === k ? 'on' : ''}" data-a="calidad" data-v="${k}" aria-pressed="${calidad.modo === k}" title="${nota}">${n}</button>`).join('')}</div>
       <div class="linea fin"><button class="solocel${sonido.callado ? '' : ' on'}" data-a="sonido"><b>Efectos: ${sonido.callado ? 'no' : 'sí'}</b></button>${salir}</div>
     </div>`;
   }
@@ -1857,6 +1889,28 @@ export function crearUI(h) {
       return barra + panel('Monedas con los números', `${chips('fichaver', [['todas', 'Todas'], ['actual', 'La de siempre'], ...Object.keys(FICHAS).map(k => [k, FICHAS[k].material])], as.ficha)}
         ${as.ficha === 'todas' ? '' : chips('fichafoco', [['isla', 'Isla entera'], ['cerca', 'De cerca']], as.fichafoco)}
         <p class="anota">${d ? `<b>${d.material}${CIVS[as.ficha] ? `, para ${CIVS[as.ficha].nombre}` : ''}.</b> ${d.nota}` : as.ficha === 'todas' ? 'Los nueve materiales, en grande. El número va tallado y oscuro en todas, y tallado en rojo en el 6 y el 8. Los puntos de abajo se mantienen. Tocá una para verla en una isla.' : 'La ficha que se usa hoy en las partidas, para comparar sobre la misma isla.'}</p>`);
+    }
+    if (as.pag === 'claridad') {
+      const c = as.cl, cual = VARIANTES.find(x => x[2] === c.terreno && x[3] === c.marcas);
+      const partes = chips('clver', [['mapa', 'Colores y marcas'], ['sonido', 'Sonidos del mapa']], c.ver);
+      const variantes = `<div class="achips clvars">${VARIANTES.map(([k, n], i) => `<button class="${cual && cual[0] === k ? 'on' : ''}" aria-pressed="${!!cual && cual[0] === k}" data-a="clvar" data-v="${k}">${i + 1}. ${n}</button>`).join('')}</div>`;
+      if (c.ver === 'sonido') {
+        const fila = (n, titulo, sub) => `<div class="clfila"><span><b>${titulo}</b><small>${sub}</small></span><div class="achips">${[['hoy', 'Hoy'], ['bajo', 'Más bajo'], ['muybajo', 'Muy bajo']].map(([k, t]) => `<button data-a="clsuena" data-v="${n}:${k}" aria-label="${titulo}: ${t}">${t}</button>`).join('')}</div></div>`;
+        return barra + panel('Mapa más claro', `${partes}
+          <p class="anota">Tocá cada botón para comparar. "Más bajo" es la propuesta: deja a todos parejos con la música. ${sonido.callado ? '<b>Tenés los efectos apagados: prendelos para escuchar.</b>' : ''}</p>
+          <h4>Mar común</h4>${fila('kraken', 'El bramido del kraken', 'La propuesta además es más corta y sin eco')}
+          <div class="achips"><button data-a="clkraken" data-v="hoy">Ver al kraken como hoy</button><button data-a="clkraken" data-v="calmo">Verlo tranquilo: más bajo y sin temblor</button></div>
+          <h4>Los demás mapas</h4>${FUERTES_MAPA.map(([n, mapa, que]) => fila(n, que, mapa)).join('')}
+          <h4>Para tener de referencia</h4><div class="achips"><button data-a="clsuena" data-v="dados">Los dados</button><button data-a="clsuena" data-v="pueblo">Construir un pueblo</button></div>`, { clase: 'cllado', fijo: `<div class="achips clvars"><button data-a="clkraken" data-v="hoy">Kraken como hoy</button><button data-a="clkraken" data-v="calmo">Kraken tranquilo</button></div>` });
+      }
+      return barra + panel('Mapa más claro', `${partes}${variantes}
+        <p class="anota">${cual ? `<b>${cual[1]}.</b> ${cual[4]}` : '<b>Tu mezcla.</b>'} Vos sos el azul. Es siempre la misma isla, para comparar.</p>
+        <h4>Cuánto se apaga el terreno</h4>${chips('clterreno', Object.entries(TERRENO).map(([k, t]) => [k, t.nombre]), c.terreno)}
+        <h4>Marcas de dueño</h4>${chips('clmarcas', Object.entries(MARCAS), c.marcas)}
+        <h4>Nombre bajo el escudo</h4>${chips('clnombres', [['si', 'Sí'], ['no', 'No']], c.nombres)}
+        <h4>Probar en otro mapa</h4>${chips('clhex', [['base', 'Hexágonos de siempre'], ['skins', 'Hexágonos con skins']], c.hex)}
+        ${chips('clmar', [['actual', 'Mar de siempre'], ...MARES.map(x => [x.id, x.nombre])], c.mar)}
+        <div class="achips"><button data-a="clotra">Armar otra isla</button></div>`, { clase: 'cllado', fijo: variantes });
     }
     if (as.pag === 'mares') {
       const d = MARES.find(x => x.id === as.mar);
@@ -2953,6 +3007,7 @@ export function crearUI(h) {
     },
     // El nombre de un jugador, como sale en su tarjeta.
     quien: p => quienEs(p),
+    esAmigo: usuario => vestibulo.esAmigo(usuario), traerAmigos: () => vestibulo.traerAmigos(),
     // Logro conseguido: cartel grande en el centro, para todos. Si era de quien mira, antes se ve su lámina quemarse.
     // p en null: nadie lo tiene ahora. demora: lo que tarda en verse la ruta marcada en el mapa. muestra: la partida de ejemplo, cuando se ve desde Assets.
     logro(clave, p, antes = null, demora = 0, muestra = null) {
@@ -2983,6 +3038,8 @@ export function crearUI(h) {
     },
     entibiar,
     // El panel de Assets se achica para dejar ver el mapa, y vuelve cuando la muestra termina.
+    // Abre Assets directo en la comparación de colores. Solo se usa en desarrollo, para mirarla desde otros equipos de la red.
+    comparar() { enAssets = true; as.pag = 'claridad'; h.assets(true); abrirClaridad(); pintarCapa(); },
     despejarMuestra(si = true) { if (enAssets && as.min !== si) { as.min = si; pintarCapa(); } },
     // Desde Assets: la lámina de un logro quemándose, sin partida.
     verQuema(k, civ) {

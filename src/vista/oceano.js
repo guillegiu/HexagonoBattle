@@ -273,9 +273,9 @@ export class Oceano {
     return this.puertos.some(p => [1, 2.6, 4.2].some(d => Math.hypot(p.x + p.nx * d - x, p.z + p.nz * d - z) < 2));
   }
 
-  // cap: qué parte de la historia del kraken; sin indicar, la que sigue.
+  // cap: qué parte de la historia del kraken; sin indicar, la que sigue. Cada parte pasa una sola vez por partida, como en los demás mapas.
   llega(cual, cam, cap) {
-    if (cual === 'kraken' && cap === undefined) { cap = this.capitulo; this.capitulo = (cap + 1) % HISTORIA.length; }
+    if (cual === 'kraken' && cap === undefined) cap = this.capitulo++;
     // Entero es lo más grande que sale del agua: pide más lugar para que no lo corte el borde.
     const p = this.lugar(cam, cap === 3 ? 0.2 : cap === 2 ? 0.11 : 0.06), lado = Math.random() < 0.5 ? 1 : -1;
     // Nada en círculo alrededor de la isla: rumbo es hacia dónde mira.
@@ -414,7 +414,7 @@ export class Oceano {
     boca.position.y = -1.2 + sale * 1.3 + Math.sin(t * 1.6) * 0.05;
     // Bramido: la boca abierta de par en par y temblando, y todo el mapa que se mueve mientras dura.
     const ruge = entero ? tramo(T, BRAMIDO - 0.1, BRAMIDO + 0.5) * (1 - tramo(T, BRAMIDO + BRAMA - 0.7, BRAMIDO + BRAMA + 0.3)) : 0;
-    this.temblor = ruge;
+    this.temblor = this.modo === 'calmo' ? 0 : ruge;
     boca.scale.setScalar(1 + ruge * 0.1 + Math.sin(t * 43) * 0.025 * ruge);
     // Apenas inclinada hacia quien juega, para que se vean la garganta y los dientes.
     boca.rotation.set(0.2 + Math.sin(t * 1.1) * 0.05 + ruge * 0.15, Math.sin(t * 0.5) * 0.3, Math.sin(t * 1.3) * 0.05 + Math.sin(t * 37) * 0.04 * ruge);
@@ -541,7 +541,7 @@ export class Oceano {
     if (!this.visita) {
       this.falta -= dt;
       if (this.falta > 0) return;
-      if (!this.bolsa.length) this.bolsa = ['ballena', 'delfines', 'kraken', 'delfines'];
+      if (!this.bolsa.length) this.bolsa = this.capitulo < HISTORIA.length ? ['ballena', 'delfines', 'kraken', 'delfines'] : ['ballena', 'delfines', 'delfines'];
       this.llega(this.bolsa.shift(), cam);
     }
     const v = this.visita;

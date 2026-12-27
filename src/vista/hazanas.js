@@ -1,6 +1,7 @@
 // El Mayor Ejército y el Mayor Puerto: escenas sobre el mapa que terminan dejando la carta del logro en la pantalla.
 // La marcha y la gran ola están en las partidas, con una versión de cada imperio (huestes.js); el resto son propuestas de Assets. Cada una se arma y se quita entera, con la misma forma que el recorrido de rutas.js.
 
+import { vibra } from '../gustos.js';
 import * as THREE from 'three';
 import { M, poner, caja, cil, cono } from './modelos.js';
 import { mat, luz, oro, en, talud, bola, barra } from './construcciones.js';
@@ -98,7 +99,7 @@ function tablado(mundo, e, { civ, color, clave, suena, pid, antes, colorAntes, e
     });
     chispas.instanceMatrix.needsUpdate = true;
     temblor *= Math.exp(-dt * 7);
-    if (temblor > 0.2) cam.setViewOffset(1000 * cam.aspect, 1000, (Math.random() - 0.5) * temblor * 2, (Math.random() - 0.5) * temblor * 2, 1000 * cam.aspect, 1000);
+    if (temblor > 0.2) cam.setViewOffset(1000 * cam.aspect, 1000, (Math.random() - 0.5) * temblor * 2 * vibra(), (Math.random() - 0.5) * temblor * 2 * vibra(), 1000 * cam.aspect, 1000);
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
   };
   S.quitar = () => {

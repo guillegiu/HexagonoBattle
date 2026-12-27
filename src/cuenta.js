@@ -9,6 +9,7 @@ import { icono } from './iconos.js';
 import { PREMIOS, OBJETOS } from './juego/catalogo.js';
 import { hay3d } from './vista/estante.js';
 import { FORMAS, forma as formaIsla } from './forma.js';
+import { htmlGustos } from './gustos.js';
 import { crearTienda, describir, retratoObjeto, mostrarPolvo, copiarObjeto } from './tienda.js';
 import { repetirEscaparate } from './vista/escaparate.js';
 import { skinDe } from './vista/skins.js';
@@ -576,7 +577,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   // Un dibujo chico de cada forma: la isla y dónde quedan los botones.
   const CROQUIS = { columna: '<path d="M80 8h30v10H80zM80 22h30v10H80zM80 36h30v10H80zM80 50h30v10H80z"/>', puertas: '<path d="M10 52h22v10H10zM36 52h22v10H36zM62 52h22v10H62zM88 52h22v10H88z"/>', hexagonos: '<path d="M88 5l7 4v8l-7 4-7-4V9zM97 19l7 4v8l-7 4-7-4v-8zM88 33l7 4v8l-7 4-7-4v-8zM97 47l7 4v8l-7 4-7-4v-8z"/>' };
   function ajustePantalla() {
-    return `<section><h3>Los botones de Tu isla</h3><div class="formasisla" role="group" aria-label="Los botones de Tu isla">${FORMAS.map(([k, n, nota]) => { const on = k === formaIsla.isla; return `<button data-a="formaisla" data-v="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><svg viewBox="0 0 120 70" aria-hidden="true"><path class="mar" d="M0 0h120v70H0z"/><path class="tierra" d="${k === 'puertas' ? 'M60 7l19 10v19L60 46 41 36V17z' : 'M40 12l21 12v23L40 59 19 47V24z'}"/><g class="botones">${CROQUIS[k]}</g></svg><b>${n}</b><small>${nota}</small></button>`; }).join('')}</div><p class="nota">Se guarda en este dispositivo: podés elegir una para la compu y otra para el celular.</p></section>`;
+    return `<section><h3>Los botones de Tu isla</h3><div class="formasisla" role="group" aria-label="Los botones de Tu isla">${FORMAS.map(([k, n, nota]) => { const on = k === formaIsla.isla; return `<button data-a="formaisla" data-v="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><svg viewBox="0 0 120 70" aria-hidden="true"><path class="mar" d="M0 0h120v70H0z"/><path class="tierra" d="${k === 'puertas' ? 'M60 7l19 10v19L60 46 41 36V17z' : 'M40 12l21 12v23L40 59 19 47V24z'}"/><g class="botones">${CROQUIS[k]}</g></svg><b>${n}</b><small>${nota}</small></button>`; }).join('')}</div><p class="nota">Se guarda en este dispositivo: podés elegir una para la compu y otra para el celular.</p></section>
+      <section><h3>El mapa en las partidas</h3>${htmlGustos()}<p class="nota">También se cambia durante la partida, en Información, Ajustes.</p></section>`;
   }
   function ajusteAcceso() {
     const yo = cuenta.yo, conClave = yo.conclave !== false, van = yo.vias || [], hay = v => (opc && opc[v]) || van.includes(v);
@@ -644,6 +646,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     tirita: () => (curso && !preguntaCurso() ? `<button class="tirita" data-a="volversala"><b>Tenés una partida en curso</b><span>${esc(curso.nombre)}</span><u>Volver a entrar</u></button>` : ''),
     // Algo que no se pudo hacer con un amigo: se dice en su lista.
     decir(texto) { if (!cuenta.yo) return; if (!otro && pag !== 'amigos') ir('amigos'); error = texto; pintar(); },
+    esAmigo: usuario => !!usuario && !!amigos && amigos.amigos.some(j => j.usuario === usuario),
+    traerAmigos() { if (cuenta.yo && !amigos) pedir('amigos').then(d => { amigos = d; }, () => {}); },
     avisar: traerAvisos, htmlSumar, get nuevos() { return tienda.nuevos; },
     // Se abre la ventana para sumar gente a la mesa.
     async sumar() { hallados = null; limpiar(); try { amigos = await pedir('amigos'); } catch (e) { amigos = amigos || { amigos: [], recibidas: [], enviadas: [] }; error = e.message; } pintar(); },

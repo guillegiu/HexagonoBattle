@@ -1,6 +1,7 @@
 // La Mayor Ruta Comercial, recorrida sobre el mapa: una criatura de cada imperio pasa por todos los caminos que
 // contaron y los va prendiendo fuego. Cuando se gana el logro, además vuela hasta la pantalla y lo deja ahí. No toca las piezas: se arma y se quita entera.
 
+import { vibra } from '../gustos.js';
 import * as THREE from 'three';
 import { M, poner, cil, cono } from './modelos.js';
 import { mat, luz, oro, en, talud, bola, barra } from './construcciones.js';
@@ -322,7 +323,7 @@ export function recorrerRuta(mundo, e, { civ, color, camino, espera = 0, entrega
     if (entrega && t >= fin && t - dt < fin) temblor = 9;
     // El temblor va en el encuadre y no en la cámara, así no molesta a quien la esté moviendo.
     temblor *= Math.exp(-dt * 8);
-    if (temblor > 0.2) cam.setViewOffset(1000 * cam.aspect, 1000, (Math.random() - 0.5) * temblor * 2, (Math.random() - 0.5) * temblor * 2, 1000 * cam.aspect, 1000);
+    if (temblor > 0.2) cam.setViewOffset(1000 * cam.aspect, 1000, (Math.random() - 0.5) * temblor * 2 * vibra(), (Math.random() - 0.5) * temblor * 2 * vibra(), 1000 * cam.aspect, 1000);
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
 
     const seVa = entrega ? (tv > 0.7 + SALE ? 0 : 1) : 1 - tramo(t, fin - 0.6, fin + 0.2), talla = Math.max(0.001, Math.min(1, t / 0.35) * seVa);
