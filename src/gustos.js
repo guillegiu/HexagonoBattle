@@ -17,4 +17,5 @@ export function elegirGusto(k, v) {
 }
 // Cuánto se mueve la vista: 1 es completa.
 export const vibra = () => ({ toda: 1, poca: 0.35, no: 0 })[gustos.vibra];
-export const htmlGustos = () => `<div class="gustos">${Object.entries(GUSTOS).map(([k, g]) => `<div class="gusto${k === 'nombres' && !['escudo', 'todo'].includes(gustos.marcas) ? ' sinuso' : ''}" role="group" aria-label="${g.nombre}"><b>${g.nombre}</b><small>${g.nota}</small><div>${g.lista.map(([v, n]) => `<button class="${gustos[k] === v ? 'on' : ''}" data-a="gusto" data-v="${k}:${v}" aria-pressed="${gustos[k] === v}">${n}</button>`).join('')}</div></div>`).join('')}</div>`;
+// soloMira: quien mira no tiene construcciones propias.
+export const htmlGustos = (soloMira = false) => `<div class="gustos">${Object.entries(GUSTOS).map(([k, g]) => `<div class="gusto${k === 'nombres' && !['escudo', 'todo'].includes(gustos.marcas) ? ' sinuso' : ''}" role="group" aria-label="${g.nombre}"><b>${g.nombre}</b><small>${soloMira && k === 'marcas' ? 'La casa es un pueblo y la estrella, una ciudad. Celeste: de tus amigos. Claro: de los demás.' : g.nota}</small><div>${g.lista.map(([v, n]) => `<button class="${gustos[k] === v ? 'on' : ''}" data-a="gusto" data-v="${k}:${v}" aria-pressed="${gustos[k] === v}">${n}</button>`).join('')}</div></div>`).join('')}</div>`;

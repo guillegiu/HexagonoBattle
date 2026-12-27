@@ -95,3 +95,22 @@
 #ui:has(.velo.lateral) :is(#audio, #completa) { display: none !important; }
 #mirando { width: max-content; }
 @media (max-width: 520px) { #mirando { width: calc(100vw - 24px); } .portada.tapa.casa > header { gap: 6px; padding-left: 10px; } .portada.casa .irtienda.irtienda { font-size: 20px; } .portada.casa .irtienda .monto { margin-right: 0; } }
+
+/* Quien mira reacciona desde su barra. En el celular las caritas van arriba, a lo ancho. */
+#mirando .reacciona { display: flex; gap: 4px; transition: opacity 0.2s; } #mirando .reacciona[inert] { opacity: 0.45; }
+#mirando .reacciona button { width: 46px; min-height: 46px; padding: 4px; background: rgba(255, 255, 255, 0.09); border-radius: 6px; } #mirando .reacciona button:hover { background: rgba(255, 255, 255, 0.22); }
+:is(#mirando .reacciona, #gradas) .carita svg { display: block; width: 100%; height: 100%; overflow: visible; fill: #3a2209; }
+@media (max-width: 620px) { #mirando { flex-wrap: wrap; justify-content: space-between; width: calc(100vw - 24px); } #mirando .reacciona { order: -1; flex: 1 0 100%; justify-content: space-between; } #mirando .reacciona button { flex: 1; max-width: 58px; } #mirando p { flex: 1; } }
+#ui.mirando #ayudaboton { display: none; }
+/* Quiénes miran, y sus caritas. */
+#gradas { position: absolute; z-index: 18; top: 66px; right: 12px; display: grid; justify-items: end; gap: 6px; pointer-events: none; }
+#gradas > button { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 13px; border: 1px solid #8a7446; border-radius: 20px; background: rgba(28, 22, 14, 0.9); color: #f6d98a; font: 700 17px/1 var(--texto); pointer-events: auto; } #gradas > button[hidden] { display: none; } #gradas svg { width: 20px; height: 20px; flex: none; }
+#gradas > div { display: grid; justify-items: end; gap: 6px; } #gradas p { display: flex; align-items: center; gap: 8px; margin: 0; padding: 5px 13px 5px 6px; border-radius: 24px; background: rgba(28, 20, 12, 0.94); color: var(--papel); font: 400 16px/1.1 var(--texto); animation: reacciona 0.35s cubic-bezier(0.2, 1.5, 0.4, 1); } #gradas p .carita { display: block; width: 38px; height: 38px; } #gradas p > svg { width: 16px; height: 16px; opacity: 0.6; }
+#gradas p b { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes reacciona { from { transform: scale(0.5); opacity: 0; } } @media (prefers-reduced-motion: reduce) { #gradas p { animation: none; } }
+@media (max-width: 840px), (max-height: 520px) { #gradas { top: calc(96px + env(safe-area-inset-top)); right: auto; left: calc(6px + env(safe-area-inset-left)); justify-items: start; } #gradas > div { justify-items: start; } }
+#ui:is(.en-inicio, .cine, .contando) #gradas { display: none; }
+.mirones ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; } .mirones li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 6px 4px 14px; background: rgba(255, 255, 255, 0.06); border-radius: 6px; } .mirones li b { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 18px; } .mirones li svg { width: 20px; height: 20px; color: #f6d98a; } .mirones li button { min-height: 44px; padding: 6px 18px; }
+/* Sin el botón de ayuda, los de al lado ocupan su lugar. */
+@media (min-width: 841px) and (min-height: 521px) { #ui.mirando :is(#completa, #cinematica) { translate: 52px 0; } }
+@media (max-width: 840px) and (min-height: 521px) { #ui.mirando :is(#completa, #cinematica) { translate: 0 -50px; } }

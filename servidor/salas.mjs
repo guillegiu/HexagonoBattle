@@ -7,7 +7,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { parseEnv } from 'node:util';
-import { opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
+import { CARITAS, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
 import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, castigarMesa, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe, amigosDe, guardarSala, olvidarSala, salasGuardadas } from './cuentas.mjs';
 import { civLibre } from '../src/juego/catalogo.js';
 
@@ -39,10 +39,27 @@ export function velar(e) {
     ultimoRobo: e.ultimoRobo ? { ...e.ultimoRobo, recurso: null } : e.ultimoRobo, oferta: e.oferta ? { ...e.oferta, oculta: undefined } : e.oferta };
 }
 const aLosQueMiran = (s, m) => { for (const x of s.miran) enviar(x, m); };
-function dejarDeMirar(ws, texto = null) {
+function dejarDeMirar(ws, texto = null, echado = false) {
   const s = ws.mira; if (!s) return;
   ws.mira = null; s.miran.delete(ws);
-  if (texto) enviar(ws, { t: 'nover', texto });
+  if (texto) enviar(ws, { t: 'nover', texto, echado });
+  avisarMiran(s);
+}
+// Los que juegan ven quiénes miran, una vez cada persona. Solo quien administra la sala los puede sacar.
+function avisarMiran(s) {
+  const gente = new Map();
+  for (const w of s.miran) if (!gente.has(w.cuenta.id)) gente.set(w.cuenta.id, { id: w.asiento, nombre: nombreDe(w) });
+  for (const x of s.miembros) enviar(x, { t: 'mirones', lista: [...gente.values()], manda: x.asiento === s.anfitrion });
+}
+// Una carita de alguien que mira: la ven todos, sin entrar en el estado de la partida.
+const PAUSA_REACCION = 1200;
+let nReaccion = 0;
+function reaccionar(ws, m) {
+  const s = ws.mira, ya = Date.now();
+  if (!s || !ws.cuenta || !Object.hasOwn(CARITAS, String(m.cara)) || ya - (ws.reacciono || 0) < PAUSA_REACCION) return;
+  ws.reacciono = ya;
+  const skins = skinsPara(ws, m.skins), msg = { t: 'reaccion', n: ++nReaccion, nombre: nombreDe(ws), cara: m.cara, skin: (skins && skins[m.cara]) || null };
+  for (const x of [...s.miembros, ...s.miran]) enviar(x, msg);
 }
 function mirar(ws, usuario) {
   const no = texto => enviar(ws, { t: 'nover', texto });
@@ -55,12 +72,14 @@ function mirar(ws, usuario) {
   if (!va) return no(`${texto(u.nombre, 16)} no está en una partida ahora.`);
   const { s, m } = va;
   if (s.miembros.some(x => x.cuenta && x.cuenta.id === ws.cuenta.id)) return no('Esa partida es tuya: volvé a entrar desde el inicio.');
+  if (s.echados.has(ws.cuenta.id)) return no('El admin de la sala no te deja mirar esta partida.');
   if (ws.mira !== s && s.miran.size >= MAX_MIRAN) return no('Ya hay mucha gente mirando esa partida.');
   dejarDeMirar(ws);
   ws.mira = s; s.miran.add(ws);
-  enviar(ws, { t: 'mirando', usuario, nombre: s.nombre, amigo: m.jugador, lugar: s.asientos.indexOf(m.asiento), e: velar(s.ultimo) });
+  enviar(ws, { t: 'mirando', usuario, nombre: s.nombre, amigo: m.jugador, lugar: s.asientos.indexOf(m.asiento), admin: s.asientos.indexOf(s.anfitrion), e: velar(s.ultimo) });
   // Los que juegan se enteran, una sola vez por persona.
   if (!s.vieron.has(ws.cuenta.id)) { s.vieron.add(ws.cuenta.id); for (const x of s.miembros) enviar(x, { t: 'miran', nombre: nombreDe(ws) }); }
+  avisarMiran(s);
 }
 
 function direcciones() {
@@ -182,6 +201,7 @@ function pasarMando(s, a) {
   for (const m of s.miembros) if (m !== a) enviar(m, { t: 'sigue', nombre: a.jugador });
   aLosQueMiran(s, { t: 'sigue' });
   avisarSala(s);
+  avisarMiran(s);
 }
 
 // Se fue porque quiso.
@@ -254,6 +274,7 @@ function volver(ws, m) {
   marcarMesa(s, ws.asiento, false);
   const manda = ws.asiento === s.anfitrion;
   avisarSala(s);
+  if (s.miran.size) avisarMiran(s);
   if (s.enJuego) {
     enviar(ws, { t: 'volviste', manda, asientos: s.asientos, e: s.ultimo, ausentes: s.miembros.filter(x => x.ausente).map(x => x.asiento), ...quienes(s), falta: s.espera && !manda ? Math.max(1, s.espera - Date.now()) : 0 });
     if (manda) { s.espera = null; for (const x of s.miembros) if (x !== ws) enviar(x, { t: 'sigue' }); aLosQueMiran(s, { t: 'sigue' }); }
@@ -289,7 +310,7 @@ export function guardarSalas() {
   for (const s of salas.values()) {
     if (!s.sucia || (s.enJuego && !s.mesa)) continue;
     s.sucia = false;
-    try { guardarSala(s.codigo, JSON.stringify({ ...tomar(s, DE_SALA), invitados: [...s.invitados], negados: [...s.negados], cayeron: [...s.cayeron], miembros: s.miembros.map(m => tomar(m, DE_MIEMBRO)) })); } catch (err) { console.error('Sala sin guardar:', err.message); }
+    try { guardarSala(s.codigo, JSON.stringify({ ...tomar(s, DE_SALA), invitados: [...s.invitados], negados: [...s.negados], echados: [...s.echados], cayeron: [...s.cayeron], miembros: s.miembros.map(m => tomar(m, DE_MIEMBRO)) })); } catch (err) { console.error('Sala sin guardar:', err.message); }
   }
 }
 export function recuperarSalas() {
@@ -300,7 +321,7 @@ export function recuperarSalas() {
     let d = null;
     try { d = JSON.parse(f.datos); } catch { /* ilegible: se descarta */ }
     if (!d || !Array.isArray(d.miembros) || !d.miembros.length || ya - f.cuando > GUARDA_VIEJA) { olvidar(f); continue; }
-    const s = { ...tomar(d, DE_SALA), piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(d.invitados), negados: new Set(d.negados), cayeron: new Set(d.cayeron), vacia: ya, tregua: ya + GRACIA_MANDO, espera: d.enJuego ? ya + GRACIA_MANDO : null, sucia: true };
+    const s = { ...tomar(d, DE_SALA), piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(d.invitados), negados: new Set(d.negados), echados: new Set(d.echados), cayeron: new Set(d.cayeron), vacia: ya, tregua: ya + GRACIA_MANDO, espera: d.enJuego ? ya + GRACIA_MANDO : null, sucia: true };
     s.miembros = d.miembros.map(m => {
       if (!m.ausente) s.cayeron.add(m.asiento);
       return { ...m, ausente: s.enJuego && m.ausente ? m.ausente : ya, readyState: 3, sala: s };
@@ -349,6 +370,17 @@ function recibir(ws, m) {
     case 'ver':
       mirar(ws, m.usuario);
       break;
+    case 'reaccion':
+      reaccionar(ws, m);
+      break;
+    // El admin saca a alguien que está mirando. No puede volver a mirar esa partida.
+    case 'echar': {
+      const w = soyAnfitrion && [...s.miran].find(x => x.asiento === m.id);
+      if (!w) return;
+      s.echados.add(w.cuenta.id); s.sucia = true;
+      for (const x of [...s.miran]) if (x.cuenta.id === w.cuenta.id) dejarDeMirar(x, 'El admin de la sala te sacó de la partida.', true);
+      break;
+    }
     case 'crear': {
       if (s || ws.pide || ws.mira) return;
       if (!ws.cuenta) return enviar(ws, { t: 'error', texto: SIN_CUENTA });
@@ -356,7 +388,7 @@ function recibir(ws, m) {
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
       ws.jugador = nombreDe(ws) || 'Anfitrión';
       vestir(ws, m);
-      const sala = { piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(), negados: new Set(), cayeron: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true,
+      const sala = { piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(), negados: new Set(), echados: new Set(), cayeron: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true,
         // Mientras el anfitrión la prepara no está en la lista ni entra nadie.
         prepara: m.prepara === true };
       ws.color = colorLibre(sala, ws, m.color);

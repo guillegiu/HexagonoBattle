@@ -593,6 +593,8 @@ export function crearUI(h) {
     const b = ev.target.closest('[data-a]');
     if (!b || b.disabled) return;
     const a = b.dataset.a, v = b.dataset.v;
+    // Quien mira la partida de otro solo observa: responden nada más que estos botones.
+    if (miro && !enInicio && !DE_MIRAR.includes(a)) return;
     if (a !== 'carta') aviso = '';
     if (['civ', 'info', 'ayuda', 'cerrar', 'comercio', 'desc', 'construir', 'bono', 'salirpartida'].includes(a)) sonido.clic();
     if ((a === 'civ' || a === 'civsala') && civCerrada(v)) return;
@@ -685,6 +687,8 @@ export function crearUI(h) {
     else if (a === 'dejarsala') { sonido.clic(); h.dejar(); }
     else if (a === 'vermesa') { sonido.clic(); h.mirar(v); }
     else if (a === 'dejarver') { sonido.clic(); dejarDeMirar(); }
+    else if (a === 'reaccionar') { sonido.clic(); h.reaccionar(v, misSkins()); const f = b.parentElement; f.inert = true; setTimeout(() => { f.inert = false; }, 1300); }
+    else if (a === 'echar') { sonido.clic(); h.echar(Number(v)); }
     else if (a === 'cortarespera') { sonido.clic(); if (miro) { dejarDeMirar(); return; } if (!e) h.nueva(); else { salirConf = true; pintarCapa(); } }
     else if (a === 'salirsala') { ventanaSala = null; h.salas('salir', {}); lobby.sala = null; pintarCapa(); }
     else if (a === 'civsala') { if (lobby.sala) { sonido.muestra(v); civElegida = v; h.salas('civ', { civ: v }); } else { sonido.clic(); elegirCiv(v); pintarCapa(); } }
@@ -979,7 +983,7 @@ export function crearUI(h) {
         <h3>${b.nombre}</h3>
         <p>${b.texto}</p>
         <p class="quien">${d ? `${cara(d, 'cara chica')} ${b.masc ? 'Lo' : 'La'} tiene <b>${d.id === YO ? 'vos' : quienEs(d)}</b> con ${valorBono(clave, d)}.` : `Todavía no ${b.masc ? 'lo' : 'la'} tiene nadie. El que más lleva tiene ${lider}.`}</p>
-        <p class="tenue">Vos llevás ${valorBono(clave, yo)}; hace falta un mínimo de ${b.min}.</p>
+        <p class="tenue">${miro ? 'Hace' : `Vos llevás ${valorBono(clave, yo)}; hace`} falta un mínimo de ${b.min}.</p>
       </div>
     </div>`;
   }
@@ -1436,6 +1440,14 @@ export function crearUI(h) {
   }
   // Antes de irse: qué se pierde. En una sala el lugar queda guardado; contra bots la partida se termina ahí.
   const conGente = () => h.conOtros();
+  // Lo que puede tocar quien mira: reaccionar, leer la partida y acomodar cómo la ve y la oye.
+  const DE_MIRAR = ['dejarver', 'cortarespera', 'reaccionar', 'nada', 'verjug', 'fichajug', 'cerrardet', 'info', 'bono', 'verruta', 'cerrar', 'descubrecerrar', 'paseo', 'audioabrir', 'sonido', 'musica', 'gusto', 'seguirjugadas', 'calidad'];
+  const PARA_MIRAR = ['reg', 'logros', 'mapa', 'reglas', 'ajustes'];
+  // Quiénes miran esta partida. La lista la ven todos los que juegan; sacarlos, solo el admin.
+  let mirones = [], mandoSala = false;
+  const OJO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const gradas = document.createElement('div'); gradas.id = 'gradas'; gradas.innerHTML = '<button data-a="info" data-v="mirones" hidden></button><div role="status"></div>'; raiz.append(gradas);
+  const mironesHtml = () => `<div class="mirones"><p class="tenue">Ven el mapa y lo que está a la vista de todos. No ven los recursos ni los tesoros de nadie.${mandoSala ? ' Si sacás a alguien, no puede volver a mirar esta partida.' : ''}</p>${mirones.length ? `<ul>${mirones.map(x => `<li>${OJO}<b>${x.nombre}</b>${mandoSala ? `<button data-a="echar" data-v="${x.id}">Sacar</button>` : ''}</li>`).join('')}</ul>` : '<p>No hay nadie mirando ahora.</p>'}</div>`;
   // Mirando la partida de un amigo: su nombre, o null. No hay mano ni botones de juego, solo una barra para salir.
   let miro = null;
   function dejarDeMirar() { enInicio = true; detalle = null; info = null; bonoModal = null; jugAbierta = null; h.nueva(); menu = 'salas'; avisoSala = ''; pintarCapa(); h.salas('abrir'); }
@@ -1444,27 +1456,29 @@ export function crearUI(h) {
     pie: `<div><button data-a="salirpartida" data-v="no">Seguir jugando</button><button class="avanzar" data-a="nueva">${conGente() ? 'Dejar la partida' : 'Terminar'}</button></div>` });
   // Modal de la tuerca: registro, logros, cartas, mapa, reglas y terminar la partida.
   // Lo que cada uno acomoda a su gusto durante la partida. El panel deja ver el mapa, para ir viendo cómo queda.
-  const ajustesHtml = () => `<p class="tenue">Solo cambia en tu pantalla. Se guarda en este dispositivo.</p>${htmlGustos()}
+  const ajustesHtml = () => `<p class="tenue">${miro ? 'Estás mirando: esto cambia solo cómo ves y oís la partida.' : 'Solo cambia en tu pantalla.'} Se guarda en este dispositivo.</p>${htmlGustos(!!miro)}
       <div class="volumenes"><label><b>Música</b>${barraVol('musica', sonido.musica.volumen, sonido.musica.apagada, 'Volumen de la música')}</label><label><b>Efectos</b>${barraVol('efectos', sonido.volumen, sonido.callado, 'Volumen de los efectos')}</label></div>
-      <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button><button class="${h.centrando() ? 'on' : ''}" data-a="centrarsolo" aria-pressed="${h.centrando()}" title="Mientras juega otro la vista se aleja para ver todo el paisaje, y cuando te toca vuelve al centro. Si estás moviendo el mapa, no se mete">Alejar y centrar según el turno: ${h.centrando() ? 'sí' : 'no'}</button></div>
-      <div class="dispo" role="group" aria-label="Disposición de la pantalla"><b>Pantalla</b>${DISPOSICIONES.map(([k, n, nota]) => `<button class="${disp === k ? 'on' : ''}" data-a="disp" data-v="${k}" aria-pressed="${disp === k}" title="${nota}">${n}</button>`).join('')}</div>
+      <div class="dispo camara"><b>Cámara</b><button class="${h.siguiendo() ? 'on' : ''}" data-a="seguirjugadas" aria-pressed="${h.siguiendo()}" title="La vista va hasta donde alguien construye o se mueven los bandidos, y después vuelve a donde estaba">Ir a cada jugada: ${h.siguiendo() ? 'sí' : 'no'}</button>${miro ? '' : `<button class="${h.centrando() ? 'on' : ''}" data-a="centrarsolo" aria-pressed="${h.centrando()}" title="Mientras juega otro la vista se aleja para ver todo el paisaje, y cuando te toca vuelve al centro. Si estás moviendo el mapa, no se mete">Alejar y centrar según el turno: ${h.centrando() ? 'sí' : 'no'}</button>`}</div>
+      ${miro ? '' : `<div class="dispo" role="group" aria-label="Disposición de la pantalla"><b>Pantalla</b>${DISPOSICIONES.map(([k, n, nota]) => `<button class="${disp === k ? 'on' : ''}" data-a="disp" data-v="${k}" aria-pressed="${disp === k}" title="${nota}">${n}</button>`).join('')}</div>`}
       <div class="dispo camara" role="group" aria-label="Calidad de la imagen"><b>Calidad</b>${MODOS.map(([k, n, nota]) => `<button class="${calidad.modo === k ? 'on' : ''}" data-a="calidad" data-v="${k}" aria-pressed="${calidad.modo === k}" title="${nota}">${n}</button>`).join('')}</div>`;
   function htmlInfo() {
     const color = pid => colorDe(e.jugadores[pid]);
     let cuerpo = '';
-    if (info === 'reg') cuerpo = `<div class="lineas" id="lineas">${e.registro.slice(-80).map(l => `<p style="--c:${color(l.pid)}">${l.texto}</p>`).join('') || '<p class="tenue">Todavía no pasó nada.</p>'}</div>`;
+    if (info === 'mirones' ? miro || !conGente() : miro && !PARA_MIRAR.includes(info)) info = 'reg';
+    if (info === 'mirones') cuerpo = mironesHtml();
+    else if (info === 'reg') cuerpo = `<div class="lineas" id="lineas">${e.registro.slice(-80).map(l => `<p style="--c:${color(l.pid)}">${l.texto}</p>`).join('') || '<p class="tenue">Todavía no pasó nada.</p>'}</div>`;
     else if (info === 'logros') cuerpo = `<div class="logrosinfo">${bonosActivos().map(k => bonoFicha(k)).join('')}</div>`;
     else if (info === 'cartas') cuerpo = cartasInfoHtml();
     else if (info === 'mapa') cuerpo = mapaHtml();
     else if (info === 'ajustes') cuerpo = ajustesHtml();
     else if (info === 'fondo' && puedeFondo()) cuerpo = fondoHtml();
     else cuerpo = reglasHtml();
-    const salir =
-      `<button class="peligro" data-a="salirpartida" data-v="si"><b>${conGente() ? 'Dejar la partida' : 'Terminar partida'}</b></button>`;
+    const salir = miro ? '<button data-a="dejarver"><b>Dejar de mirar</b></button>'
+      : `<button class="peligro" data-a="salirpartida" data-v="si"><b>${conGente() ? 'Dejar la partida' : 'Terminar partida'}</b></button>`;
     return `<div class="caja infocaja${info === 'ajustes' ? ' ajustando' : ''}">
       <button class="cerrarx" data-a="cerrar" title="Cerrar"><b>Cerrar</b> ×</button>
       <h2>Información</h2>
-      <div class="pestanas">${PESTANAS.filter(([k]) => k !== 'fondo' || puedeFondo()).map(([k, n]) => `<button class="${info === k ? 'on' : ''}" data-a="info" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
+      <div class="pestanas">${[...PESTANAS, ...(mirones.length || info === 'mirones' ? [['mirones', `Miran (${mirones.length})`]] : [])].filter(([k]) => (miro ? PARA_MIRAR.includes(k) : k !== 'fondo' || puedeFondo())).map(([k, n]) => `<button class="${info === k ? 'on' : ''}" data-a="info" data-v="${k}"><b>${n}</b></button>`).join('')}</div>
       <div class="infocuerpo">${cuerpo}</div>
       <div class="linea fin"><button class="solocel${sonido.callado ? '' : ' on'}" data-a="sonido"><b>Efectos: ${sonido.callado ? 'no' : 'sí'}</b></button>${salir}</div>
     </div>`;
@@ -2769,7 +2783,21 @@ export function crearUI(h) {
       miro = nombre; raiz.classList.toggle('mirando', !!nombre);
       let el = $('mirando'); if (!nombre) { if (el) el.remove(); return; }
       if (!el) { el = document.createElement('div'); el.id = 'mirando'; raiz.append(el); }
-      el.innerHTML = `<p role="status"><span>Estás mirando la partida de</span> <b>${nombre}</b></p><button data-a="dejarver">Dejar de mirar</button>`;
+      el.innerHTML = `<p role="status"><span>Estás mirando la partida de</span> <b>${nombre}</b></p><div class="reacciona" role="group" aria-label="Reaccionar">${Object.keys(CARITAS).map(k => `<button data-a="reaccionar" data-v="${k}" title="${CARITAS[k]}">${caraDe({ skins: misSkins() }, k)}</button>`).join('')}</div><button data-a="dejarver">Dejar de mirar</button>`;
+    },
+    mirones(lista, manda = false) {
+      mirones = lista; mandoSala = manda;
+      const b = gradas.firstElementChild; b.hidden = !lista.length; b.innerHTML = `${OJO}<b>${lista.length}</b>`; b.title = `${lista.length === 1 ? 'Está mirando' : 'Están mirando'}: ${lista.map(x => x.nombre).join(', ')}`; b.setAttribute('aria-label', b.title);
+      if (info && e && !enInicio) pintarCapa();
+    },
+    // La carita de alguien que mira, unos segundos y con su nombre.
+    reaccion(m) {
+      if (enInicio) return;
+      const q = gradas.lastElementChild, x = document.createElement('p');
+      x.innerHTML = `${caraDe({ skins: m.skin ? { [m.cara]: m.skin } : null }, m.cara)}<b>${m.nombre}</b>${OJO}`;
+      q.append(x); while (q.children.length > 3) q.firstElementChild.remove();
+      if (!miro) sonido.clic();
+      setTimeout(() => x.remove(), 5000);
     },
     // Acaba de dejar una partida con otros: se ofrece volver sin tapar la pantalla.
     dejo: () => vestibulo.dejo(),

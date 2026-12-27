@@ -117,10 +117,12 @@ let visto = null;
 
 // Sala: rol 'solo' (contra bots), 'anfitrion', 'invitado' o 'mira' (la partida de un amigo, sin jugar).
 // Quien mira no ocupa un lugar: es el -1, un asiento de nadie que se agrega a cada estado sin entrar en la lista de jugadores.
-let mirando = null; // { usuario, amigo, lugar }
+let mirando = null; // { usuario, amigo, lugar, admin }
 function sentarAlQueMira(d) {
   const p = d.jugadores[mirando.lugar] || d.jugadores[0];
-  d.jugadores[-1] = { ...p, id: -1, nombre: 'Quien mira', esBot: false, ausente: undefined, res: Object.fromEntries(Object.keys(p.res).map(k => [k, 0])), cartas: [], usadas: {}, jugadas: 0, exploradores: 0 };
+  // El mapa se ve con el aspecto de quien administra la sala.
+  const admin = d.jugadores[mirando.admin] || p;
+  d.jugadores[-1] = { ...p, skins: admin.skins, id: -1, nombre: 'Quien mira', esBot: false, ausente: undefined, res: Object.fromEntries(Object.keys(p.res).map(k => [k, 0])), cartas: [], usadas: {}, jugadas: 0, exploradores: 0 };
 }
 const recibe = () => rol === 'invitado' || rol === 'mira';
 let rol = 'solo';
@@ -163,6 +165,9 @@ const ui = crearUI({
   banco: (da, recibe) => pedir({ t: 'banco', da, recibe }),
   oferta: (da, recibe) => pedir({ t: 'oferta', da, recibe }),
   gesto: (tipo, r) => pedir({ t: 'gesto', tipo, r }),
+  // Quien mira manda una carita; el admin saca a quien mira.
+  reaccionar: (cara, skins) => { if (rol === 'mira' && red && !cortado) red.enviar({ t: 'reaccion', cara, skins }); },
+  echar: id => { if (rol === 'anfitrion' && red && !cortado) red.enviar({ t: 'echar', id }); },
   responder: si => pedir({ t: 'responder', si }),
   contraoferta: (da, recibe) => pedir({ t: 'contra', da, recibe }),
   armando: () => pedir({ t: 'armando' }),
@@ -581,6 +586,7 @@ function reiniciar() {
   mundo.victoria.cortar();
   ui.victoria(null);
   ui.limpiar();
+  ui.mirones([]);
   pistaCursor.quitar();
   pistaDada = false;
   roboVisto = 0;
@@ -704,11 +710,13 @@ function recibir(m) {
   else if (m.t === 'mirando') empezarAMirar(m);
   else if (m.t === 'nover') {
     // Si la partida ya había terminado, queda el mapa para mirar.
-    if (rol === 'mira' && e && e.fase === 'fin') return;
+    if (rol === 'mira' && e && e.fase === 'fin' && !m.echado) return;
     if (rol === 'mira') ui.dejarDeMirar();
     ui.nota(m.texto);
     red.enviar({ t: 'listar' });
   }
+  else if (m.t === 'mirones') { if (rol !== 'solo') ui.mirones(m.lista, m.manda); }
+  else if (m.t === 'reaccion') { if (e) ui.reaccion(m); }
   else if (m.t === 'miran') { if (e) ui.cartel(`<b class="oro">${m.nombre}</b> está mirando la partida`, 4200); }
   else if (m.t === 'novuelve') {
     const jugaba = rol !== 'solo' || (lugar && lugar.enJuego), dejo = dejando;
@@ -829,7 +837,7 @@ function tomarMando(m) {
 // Entro a mirar la partida de un amigo, o vuelvo después de un corte.
 function empezarAMirar(m) {
   if (rol !== 'mira') { if (e) return; reiniciar(); mundo.girarSolo(false); ui.enJuego(); }
-  mirando = { usuario: m.usuario, amigo: m.amigo, lugar: Math.max(0, m.lugar) };
+  mirando = { usuario: m.usuario, amigo: m.amigo, lugar: Math.max(0, m.lugar), admin: m.admin };
   rol = 'mira'; YO = -1; cortado = false; esperando = false;
   ui.conexion(null); ui.mirando(m.amigo);
   recibirEstado(m.e);
