@@ -38,4 +38,4 @@
 }
 @media (max-height: 520px) { .galardon { width: min(92vw, 84vh); } .galardon .titulo h2 { font-size: 30px; } }
 @media (prefers-reduced-motion: reduce) { .galardon .rayos, .galardon .fogonazo, .galardon .brillo { display: none; animation: none; } .galardon .placa, .galardon .lam, .galardon h2, .galardon .sello, .galardon .relevo { animation: none !important; } .galardon .sello { transform: rotate(8deg); } }
-.entibia { position: fixed; inset: 0; z-index: 0; display: grid; place-items: center; overflow: hidden; opacity: 0.01; pointer-events: none; }
+.entibia { position: fixed; inset: 0; z-index: 0; display: grid; place-items: center; overflow: hidden; opacity: 0.01; pointer-events: none; transform: scale(0.25); }

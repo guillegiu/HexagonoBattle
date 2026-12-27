@@ -63,7 +63,7 @@ export function crearDorsos() {
 // casa: lo que da partir() en portadas.js. sitios: los lugares de la isla, que no llevan mar.
 export function crearOla(casa, sitios) {
   const foto = new THREE.CanvasTexture(casa.foto); foto.colorSpace = THREE.NoColorSpace; foto.generateMipmaps = false; foto.minFilter = THREE.LinearFilter;
-  const { x: ox, z: oz } = casa.toque, q = new THREE.Vector4(), g = new THREE.Group(), mar = [], hechos = [], tapa = new Set(sitios.map(([x, z]) => `${x.toFixed(1)},${z.toFixed(1)}`)), Y = -0.1, AN = 28;
+  const { x: ox, z: oz } = casa.toque, q = new THREE.Vector4(), g = new THREE.Group(), mar = [], hechos = [], pegadas = [], tapa = new Set(sitios.map(([x, z]) => `${x.toFixed(1)},${z.toFixed(1)}`)), Y = -0.1, AN = 28;
   let lejos = 1;
   for (let f = -AN; f <= AN; f++) for (let s = Math.max(-AN, -f - AN); s <= Math.min(AN, -f + AN); s++) {
     const x = Math.sqrt(3) * (f + s / 2), z = 1.5 * s; q.set(x, Y, z, 1).applyMatrix4(casa.vp); if (q.w < 0.5) continue;
@@ -111,9 +111,14 @@ export function crearOla(casa, sitios) {
               q = desde * p; gl_Position = projectionMatrix * modelViewMatrix * p;
             }`,
           fragmentShader: 'uniform sampler2D foto; varying vec4 q; void main() { gl_FragColor = vec4(texture2D(foto, q.xy / q.w * 0.5 + 0.5).rgb, 1.); }' });
-        hechos.push(m.material);
+        hechos.push(m.material); pegadas.push(m);
       });
       return c;
+    },
+    // La portada siguió moviéndose desde que se armó: se pega la foto de ahora. Las casillas ya tienen que estar como en esa foto.
+    actualizar(c) {
+      foto.image = c.foto; foto.needsUpdate = true; agua.material.uniforms.vp.value.copy(c.vp);
+      g.updateMatrixWorld(true); for (const m of pegadas) m.material.uniforms.desde.value.multiplyMatrices(c.vp, m.matrixWorld);
     },
     quitar() { g.removeFromParent(); base.dispose(); geo.dispose(); agua.material.dispose(); for (const m of hechos) m.dispose(); foto.dispose(); },
   };

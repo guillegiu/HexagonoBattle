@@ -61,7 +61,7 @@ export class Mundo {
     this.cont = cont;
     this.r = new THREE.WebGLRenderer({ antialias: true });
     this.r.shadowMap.enabled = true;
-    this.r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.r.shadowMap.type = THREE.PCFShadowMap;
     calidad.seguir(this.r);
     cont.appendChild(this.r.domElement);
 
@@ -325,11 +325,19 @@ export class Mundo {
     return this.dados.lanzar(vals, tema);
   }
 
+  // El mapa recién armado se prepara entero antes de mostrarse, sin trabar la página. Hasta que está, no se dibuja.
+  alistar() {
+    const mio = this.alistando = {};
+    if (this.alVestir) this.alVestir();
+    return Promise.race([this.r.compileAsync(this.escena, this.cam).catch(() => {}), new Promise(ok => setTimeout(ok, 1800))]).then(() => { if (this.alistando === mio) this.alistando = null; });
+  }
+
   cuadro(ms) {
     calidad.medir(ms);
     // Con la portada o la página de Tesoros delante el mapa no se ve: espera quieto. Detrás del cofre de una partida se ve, pero alcanza con la mitad de los cuadros.
     const cofre = document.getElementById('cofreabre');
     if (cofre ? !cofre.classList.contains('sobremapa') || (this.salteo = !this.salteo) : document.querySelector('#capa > .portada') || document.getElementById('tesoprop')) return;
+    if (this.alistando) return;
     calidad.sombras(this.r);
     const dt = Math.min(this.reloj.getDelta(), 0.05);
     this.tiempo = (this.tiempo || 0) + dt;

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { casilla } from './objetos3d.js';
 import { crearDado } from './dadostema.js';
+import { calidad } from './calidad.js';
 
 export const mate = (color, o) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...o });
 export const oro = () => mate(0xe0a93c, { metalness: 0.5, roughness: 0.4 });
@@ -100,11 +101,18 @@ export const PORTADAS = [
 const CLAVE = 'imperios-portada', FOV = 30;
 export const portadaElegida = () => { let x = null; try { x = localStorage.getItem(CLAVE); } catch { /* sin almacenamiento */ } return PORTADAS.some(p => p.id === x) ? x : 'isla'; };
 
+function igualar(copia, o) {
+  copia.position.copy(o.position); copia.quaternion.copy(o.quaternion); copia.scale.copy(o.scale); copia.visible = o.visible;
+  if (o.isInstancedMesh) { copia.instanceMatrix.array.set(o.instanceMatrix.array); copia.instanceMatrix.needsUpdate = true; }
+  o.children.forEach((h, i) => igualar(copia.children[i], h));
+  return copia;
+}
+
 // donde(ancho, alto): el lugar libre de la página, en fracciones { x, y, w, h }. tapada(): si conviene dejar de dibujar.
 function crearVista(donde, tapada) {
   const lienzo = document.createElement('canvas'); lienzo.setAttribute('aria-hidden', 'true');
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
-  r.setPixelRatio(Math.min(devicePixelRatio, 1.5)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.autoUpdate = false;
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; calidad.seguir(r);
   const cam = new THREE.PerspectiveCamera(FOV, 1, 0.5, 200), calmo = matchMedia('(prefers-reduced-motion: reduce)');
   let el = null, def = null, escena = null, vivos = [], pose = null, pide = 0, t = 0, antes = 0, W = 0, H = 0;
   function soltar() {
@@ -143,10 +151,11 @@ function crearVista(donde, tapada) {
     },
     calmar() { golpe.r = -1; },
     // Lo que se ve justo ahora, para que la escena que sigue arranque idéntica: la foto, desde dónde se miraba y las casillas.
-    partir() {
+    // Con lo que dio la vez anterior, lo pone al día sin volver a armarlo.
+    partir(previa) {
       if (!escena || !W || def.id !== 'isla' || golpe.r < 0) return null;
       dibujar(0); escena.updateMatrixWorld(); const f = document.createElement('canvas'); f.width = lienzo.width; f.height = lienzo.height; f.getContext('2d').drawImage(lienzo, 0, 0);
-      return { foto: f, pose, vp: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), toque: { x: golpe.x, z: golpe.z }, casillas: escena.children.filter(o => o.userData.celda).map(o => o.clone()) };
+      return { foto: f, pose, vp: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), toque: { x: golpe.x, z: golpe.z }, casillas: escena.children.filter(o => o.userData.celda).map((o, i) => (previa ? igualar(previa.casillas[i], o) : o.clone())) };
     }, poner(marco, id) {
     el = marco; if (lienzo.parentNode !== el) el.prepend(lienzo);
     if (!def || def.id !== id) { soltar(); def = PORTADAS.find(p => p.id === id); escena = new THREE.Scene(); def.armar(escena, vivos); t = 3; r.shadowMap.needsUpdate = true; for (const f of vivos) f(t, 0.02); dibujar(0); el.classList.add('lista'); }
@@ -163,7 +172,7 @@ export function ponerPortada(el) {
 // El paso de la portada a tu isla: ver viajar() en ui.js y la ola en losetas.js.
 export const tocar = (x, y) => { if (vista) vista.tocar(x, y); };
 export const calmar = () => { if (vista) vista.calmar(); };
-export const partir = () => (vista ? vista.partir() : null);
+export const partir = previa => (vista ? vista.partir(previa) : null);
 // La página de Assets: se mira cada una y se prueba en la portada de este navegador.
 export function montarPortadas(el, clic) {
   viendo = viendo || portadaElegida();

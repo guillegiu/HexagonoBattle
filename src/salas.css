@@ -36,8 +36,9 @@ ul.gente { display: block; } .gente, .puestos { list-style: none; margin: 0; pad
 #cuentainicio p { margin: 0; font: 600 clamp(24px, 4vw, 34px)/1.1 var(--titulo); text-shadow: 0 2px 10px #000; } #cuentainicio b { font: 700 clamp(130px, 30vmin, 240px)/1 var(--titulo); color: var(--oro); text-shadow: 0 6px 30px rgba(0, 0, 0, 0.8); animation: cuentaCae 1s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
 /* Con el mapa formándose detrás, la cuenta va arriba y casi sin velo. */
 #ui.formando #cuentainicio { align-content: start; padding-top: calc(9dvh + env(safe-area-inset-top)); background: linear-gradient(rgba(12, 9, 6, 0.66), rgba(12, 9, 6, 0) 42%); } #ui.formando #cuentainicio p { font-size: clamp(20px, 3vw, 28px); } #ui.formando #cuentainicio b { font-size: clamp(64px, 13vmin, 110px); }
-#ui.contando.formando :is(#jugadores, #lateral, #panel, #avisos) { opacity: 0; }
-#ui.contando :is(#sorteo, #capa) { visibility: hidden; }
+/* Casi invisibles y no ocultos: así ya están dibujados cuando termina la cuenta, y aparecen sin tirón. */
+#ui.contando.formando :is(#jugadores, #lateral, #panel, #avisos) { opacity: 0.01; }
+#ui.contando :is(#sorteo, #capa) { opacity: 0.01; pointer-events: none; }
 @keyframes cuentaEntra { from { opacity: 0; } } @keyframes cuentaCae { 0% { transform: scale(1.7); opacity: 0; } 25%, 72% { transform: none; opacity: 1; } 100% { transform: scale(0.82); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #cuentainicio, #cuentainicio b { animation: none; } }
 .conquitar { position: relative; display: grid; min-width: 0; } .portada .quitarle { position: absolute; top: -13px; right: -9px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none; border: 0; } .quitarle svg { width: 26px; height: 26px; box-sizing: border-box; padding: 5px; border-radius: 50%; background: #2a1d0e; border: 2px solid var(--papel); color: var(--papel); } .portada .quitarle:hover { background: none; } .quitarle:hover svg, .quitarle:focus-visible svg { background: #b3331d; }

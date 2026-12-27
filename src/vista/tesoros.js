@@ -221,7 +221,7 @@ let r = null, esc, cam, sitio, contra, ocupado = false;
 function motor() {
   if (r) return;
   r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  r.setPixelRatio(1); r.setSize(LADO, LADO, false);
+  r.debug.checkShaderErrors = false; r.setPixelRatio(1); r.setSize(LADO, LADO, false);
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
   esc = new THREE.Scene();
   const e = new THREE.Scene(); e.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 p; void main(){ float y = normalize(p).y; gl_FragColor = vec4(mix(vec3(.16,.12,.09), mix(vec3(.62,.6,.6), vec3(.5,.62,.8), max(y,0.)), smoothstep(-.25,.15,y)), 1.); }' })));
@@ -244,9 +244,12 @@ const volcar = l => { const x = l.getContext('2d'); x.clearRect(0, 0, l.width, l
 // Prepara los materiales de una pieza antes de dibujarla, sin trabar la página.
 async function listar(o) { motor(); if (!o.lista) o.lista = r.compileAsync(o.g, cam, esc); await o.lista; await libre(); }
 
+// Deja listo el dibujante de las fotos mientras la pantalla está quieta: crearlo traba un momento.
+export function calentar() { motor(); r.render(esc, cam); }
+
 // Retratos: cada pieza se dibuja una sola vez, de a una para no trabar la página.
 const retratos = new Map(), cola = []; let atendiendo = false;
-function libre() { return new Promise(si => { const q = () => (ocupado ? setTimeout(q, 200) : si()); q(); }); }
+function libre() { return new Promise(si => { const q = () => (ocupado || document.querySelector('#ui.contando, #ui.llegando') ? setTimeout(q, 200) : si()); q(); }); }
 // "sirve" dice si todavía hace falta: lo que ya no está a la vista se saltea.
 export function retrato(tipo, civ, color = CIVS[civ].color, sirve = () => true) {
   const k = `${tipo}|${civ}|${color}`, hecho = retratos.get(k);
@@ -259,12 +262,15 @@ async function atender() {
     const p = cola.shift(); if (!p.sirve()) { p.si(null); continue; }
     try {
       if (!retratos.has(p.k)) {
+        // Mientras algo se está moviendo en grande, las fotos esperan.
+        await libre();
         const o = await pieza(p.tipo, p.civ, p.color); await listar(o);
         const c = document.createElement('canvas'); c.width = c.height = 320; dibujar(o, 0.6, o.frente); volcar(c); retratos.set(p.k, c);
       }
       p.si(retratos.get(p.k));
     } catch (err) { p.no(err); }
-    await new Promise(si => setTimeout(si, 0));
+    // Una foto por vez y con aire entre medio, para que el mapa siga fluido.
+    await new Promise(si => setTimeout(si, 220));
   }
   atendiendo = false;
 }

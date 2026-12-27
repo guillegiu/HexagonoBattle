@@ -308,3 +308,6 @@
 .conteo .mas small { color: #ffb48c; } .conteo .menos small { color: #a5d6ff; }
 @media (max-width: 760px) { .infocuerpo .conconteo { grid-template-columns: minmax(0, 1fr); } }
 .infocaja .pestanas button { white-space: nowrap; }
+
+/* En un celular, desenfocar lo que hay detrás de cada panel se rehace en cada cuadro del mapa y lo frena. Los fondos ya son casi opacos. */
+@media (pointer: coarse) { #ui *, #ui { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }

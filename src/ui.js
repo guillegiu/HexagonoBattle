@@ -335,6 +335,8 @@ export function crearUI(h) {
   let tibia = false;
   function entibiar(est) {
     if (tibia) return;
+    // Con la cuenta del comienzo en pantalla se notaría el tirón.
+    if (raiz.classList.contains('contando')) { setTimeout(() => { if (e && !enInicio) entibiar(e); }, 700); return; }
     tibia = true;
     const el = document.createElement('div'), [x, y] = est.jugadores;
     el.className = 'entibia'; el.setAttribute('aria-hidden', 'true');
@@ -2477,7 +2479,8 @@ export function crearUI(h) {
   let portadas = null;
   function ponerEscenaPortada(p) {
     p.prepend(escena);
-    (portadas = portadas || import('./vista/portadas.js')).then(m => m.ponerPortada(escena), err => { portadas = null; console.error(err); });
+    (portadas = portadas || import('./vista/portadas.js')).then(m => { m.ponerPortada(escena); // Lo que hace falta al tocar Jugar se baja antes, con la portada ya a la vista.
+      setTimeout(() => import('./vista/mesa3d.js').catch(() => {}), 1500); }, err => { portadas = null; console.error(err); });
   }
   // De la portada a tu isla: un golpe de agua sale del botón mientras se prepara, y atrás una ola da vuelta la tierra y el mar hasta dejar lo tuyo.
   let viajando = false, llegada = null;
@@ -2741,19 +2744,22 @@ export function crearUI(h) {
       let el = $('cuentainicio'); if (el) el.remove();
       el = document.createElement('div'); el.id = 'cuentainicio'; el.setAttribute('role', 'status'); el.innerHTML = '<p>La partida empieza en</p><b></b>';
       raiz.append(el); raiz.classList.add('contando');
+      const tapa = si => { for (const id of ['sorteo', 'capa']) { const x = $(id); if (x) x.inert = si; } };
+      tapa(true);
       for (const n of [3, 2, 1]) {
         const b = document.createElement('b'); b.textContent = n; el.lastElementChild.replaceWith(b);
         sonido.tic(n === 1);
         await new Promise(ok => setTimeout(ok, 1000));
-        if (mia !== cuentaInicio || enInicio) { if (mia === cuentaInicio) { el.remove(); raiz.classList.remove('contando'); } return; }
+        if (mia !== cuentaInicio || enInicio) { if (mia === cuentaInicio) { el.remove(); raiz.classList.remove('contando'); tapa(false); } return; }
       }
       el.style.visibility = 'hidden';
       if (formado) await Promise.race([formado, new Promise(ok => setTimeout(ok, 4000))]);
       if (mia !== cuentaInicio) return;
-      el.remove(); raiz.classList.remove('contando');
+      el.remove(); raiz.classList.remove('contando'); tapa(false);
     },
     // El mapa se está formando: la cuenta se corre para dejarlo ver.
-    formando(promesa) { requestAnimationFrame(() => requestAnimationFrame(() => soltarIsla())); formado = promesa; raiz.classList.toggle('formando', !!promesa); },
+    // listo: cuando el mapa ya se puede dibujar. Hasta entonces queda la foto de la isla.
+    formando(promesa, listo = null) { Promise.resolve(listo).then(() => requestAnimationFrame(() => requestAnimationFrame(() => soltarIsla()))); formado = promesa; raiz.classList.toggle('formando', !!promesa); },
     // Los skins elegidos para los bots (null sin /admin).
     skinsBots: misSkinsBots,
     avisar: () => vestibulo.avisar(),

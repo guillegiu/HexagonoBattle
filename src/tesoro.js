@@ -22,13 +22,23 @@ const traer = () => (modulo = modulo || import('./vista/tesoros.js').catch(err =
 
 // ---------- Figuras quietas: una foto de cada pieza, compartida por toda la interfaz.
 const NADA = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+// Las fotos quedan guardadas en este equipo, así se dibujan una sola vez. Al cambiar los modelos hay que subir FOTOS_DE. Si no se puede guardar, se dibujan de nuevo.
+const FOTOS_DE = 1;
+let deposito = null;
+const abrirDeposito = () => (deposito = deposito || new Promise((si, no) => {
+  const p = indexedDB.open('hextorium-fotos', FOTOS_DE);
+  p.onupgradeneeded = () => { const b = p.result; for (const n of [...b.objectStoreNames]) b.deleteObjectStore(n); b.createObjectStore('fotos'); };
+  p.onsuccess = () => si(p.result); p.onerror = () => no(p.error); p.onblocked = () => no(new Error('ocupado'));
+}));
+const sacada = k => Promise.race([abrirDeposito().then(b => new Promise((si, no) => { const p = b.transaction('fotos').objectStore('fotos').get(k); p.onsuccess = () => si(p.result || null); p.onerror = () => no(p.error); })), new Promise(si => setTimeout(si, 1500, null))]).catch(() => null);
+const guardar = (k, b) => abrirDeposito().then(d => { d.transaction('fotos', 'readwrite').objectStore('fotos').put(b, k); }).catch(() => {});
 const fotos = new Map();   // clave -> dirección de la foto, o null mientras se dibuja
 const poner = (k, url) => { for (const im of document.querySelectorAll('img[data-fig]')) if (im.dataset.fig === k && !im.classList.contains('lista')) { im.src = url; im.classList.add('lista'); } };
 function pedir(tipo, civ, color) {
   const k = `${tipo}|${civ}|${color}`;
   if (fotos.has(k)) return;
   fotos.set(k, null);
-  traer().then(m => m.retrato(tipo, civ, color)).then(c => new Promise((si, no) => c.toBlob(b => (b ? si(b) : no(new Error('sin foto'))), 'image/png'))).then(b => {
+  sacada(k).then(ya => ya || traer().then(m => m.retrato(tipo, civ, color)).then(c => new Promise((si, no) => c.toBlob(b => (b ? si(b) : no(new Error('sin foto'))), 'image/png'))).then(b => { guardar(k, b); return b; })).then(b => {
     const url = URL.createObjectURL(b); fotos.set(k, url); poner(k, url); setTimeout(poner, 1500, k, url);
   }, err => { console.error(err); setTimeout(() => { if (!fotos.get(k)) fotos.delete(k); }, 20000); });
 }

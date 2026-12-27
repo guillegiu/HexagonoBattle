@@ -614,7 +614,7 @@ function cambiarFondo(id) {
 function armarMapa() { ui.traerAmigos(); comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); islaPartida = mundo.terrenos; mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.camaraInicial();
   // Solo al arrancar: quien vuelve a una partida empezada encuentra el mapa armado. Lo pesado espera a que termine de formarse.
   const forma = e.fase === 'sorteo' && !e.sorteo.tiros.some(Boolean) && !calmo.matches && !document.hidden, id = partida;
-  ui.formando(forma ? mundo.formar(e, () => sonido.loseta()) : null);
+  ui.formando(forma ? mundo.formar(e, () => sonido.loseta()) : null, forma ? Promise.all([mundo.alistar(), import('./vista/tesoros.js').then(m => m.calentar()).catch(() => {})]) : null);
   setTimeout(() => { if (!e || id !== partida) return; mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); ui.entibiar(e); }, forma ? 3200 : 1200);
 }
 
