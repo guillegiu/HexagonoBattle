@@ -3,7 +3,7 @@
 // se usa el servidor de Railway. VITE_SALAS permite apuntar a otro al construir.
 const RAILWAY = 'wss://juego-production-1467fbc5.up.railway.app';
 const SERVIDOR = import.meta.env.VITE_SALAS
-  || (/\.vercel\.app$/.test(location.hostname) ? RAILWAY : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
+  || (/(\.vercel\.app|^(www\.)?hextorium\.com)$/.test(location.hostname) ? RAILWAY : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
 
 // Las cuentas se atienden en el mismo servidor que las salas.
 export const API = SERVIDOR.replace(/^ws/, 'http');

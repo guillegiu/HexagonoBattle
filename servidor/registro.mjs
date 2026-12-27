@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 
 const E = process.env;
-const SITIOS = (E.SITIOS || 'https://hextorium.vercel.app,https://jugar-hexarium.vercel.app,https://hexagonobattle.vercel.app').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
+const SITIOS = (E.SITIOS || 'https://hextorium.com,https://www.hextorium.com,https://hextorium.vercel.app,https://jugar-hexarium.vercel.app,https://hexagonobattle.vercel.app').split(',').map(s => s.trim().replace(/\/$/, '')).filter(Boolean);
 import { armarCorreo } from './correo.mjs';
 export const TOPE_CORREOS = Number(E.CORREO_TOPE) || 80;
 
