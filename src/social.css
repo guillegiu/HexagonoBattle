@@ -119,8 +119,14 @@
 @media (min-width: 841px) and (min-height: 521px) { #ui.mirando :is(#completa, #cinematica) { translate: 52px 0; } }
 @media (max-width: 840px) and (min-height: 521px) { #ui.mirando :is(#completa, #cinematica) { translate: 0 -50px; } }
 /* El link propio para invitar, los amigos en el perfil y el cartel de quien te invitó. */
-.salon .milink { padding: 16px 18px; background: rgba(239, 189, 82, 0.13); border-radius: 4px; } .milink h3 { margin: 0 0 4px; } .milink p { margin: 0 0 12px; } .milink > div { display: flex; flex-wrap: wrap; gap: 10px; } .milink small { display: block; margin-top: 10px; font-size: 16px; }
-.salon .milink input { flex: 1 1 240px; min-width: 0; min-height: 46px; margin: 0; box-sizing: border-box; border: 0; border-radius: 3px; padding: 8px 12px; font: 400 17px var(--texto); color: #2a1d0e; background: var(--papel); text-overflow: ellipsis; } .milink button { flex: none; min-height: 46px; }
 .misamigos h3 .enlace { margin-left: auto; }
 .teinvita { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; } .teinvita .hexa { --t: 52px; flex: none; } .teinvita p { margin: 0; font-size: 18px; line-height: 1.3; }
-@media (max-width: 520px) { .milink > div button { flex: 1; } }
+
+.salon .milink { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); margin: 14px 0 26px; border-radius: 5px; overflow: hidden; background: #4a1c12; }
+.salon .reparto { max-width: none; list-style: none; margin: 0; padding: 22px 16px; display: flex; justify-content: center; align-items: center; gap: 12px; background: radial-gradient(circle at 50% 42%, #b8741f, #7a3a16 74%); } .reparto li { flex: 0 1 210px; display: grid; justify-items: center; min-width: 0; text-align: center; }
+.reparto .pila { display: flex; justify-content: center; height: 104px; } .reparto .pila > * { width: 104px; height: 104px; object-fit: contain; flex: none; filter: drop-shadow(0 6px 6px rgba(30, 10, 2, 0.45)); } .reparto .pila > * + * { margin-left: -58px; }
+.reparto b { font: 700 28px/1.05 var(--titulo); } .reparto small { font-size: 17px; }
+.invitadice { align-self: center; padding: 22px 28px; } .salon .invitadice h3 { display: block; margin: 0 0 6px; font-size: 30px; text-wrap: balance; } .invitadice p { margin: 0 0 14px; font-size: 18px; line-height: 1.35; } .invitadice > .avanzar { width: 100%; margin-top: 10px; justify-content: center; } .invitadice small { display: block; margin-top: 12px; font-size: 16px; }
+.copialink { display: flex; border-radius: 4px; overflow: hidden; background: var(--papel); } .salon .copialink input { flex: 1; min-width: 0; min-height: 46px; margin: 0; border: 0; padding: 8px 12px; font: 400 17px var(--texto); color: #2a1d0e; background: none; text-overflow: ellipsis; } .salon .copialink button { flex: none; min-height: 46px; margin: 0; padding: 0 18px; border: 0; border-radius: 0; font: 700 17px var(--texto); color: #2a1a05; background: #dcc58c; } .salon .copialink button:hover { background: var(--oro); }
+@media (max-width: 840px) { .salon .milink { grid-template-columns: minmax(0, 1fr); } .salon .reparto { padding: 16px 10px 18px; } .invitadice { padding: 16px 18px 20px; } .salon .invitadice h3 { font-size: 26px; } }
+@media (max-width: 520px) { .reparto .pila, .reparto .pila > * { height: 78px; } .reparto .pila > * { width: 78px; } .reparto .pila > * + * { margin-left: -46px; } .reparto b { font-size: 24px; } }

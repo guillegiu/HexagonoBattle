@@ -181,7 +181,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   const limpiar = () => { error = ''; aviso = ''; };
   const bt = (v, texto, clase = 'enlace', extra = '') => `<button class="${clase}" data-a="cuenta" data-v="${v}" ${extra}>${texto}</button>`;
   const mensajes = () => (error ? `<p class="avisosala" role="alert">${esc(error)}</p>` : '') + (aviso ? `<p class="avisobien" role="status">${esc(aviso)}</p>` : '');
-  const tienda = crearTienda({ yo: () => cuenta.yo, puesto, bt, ocupado: () => ocupado, mensajes, vistos: l => pedir('vistos', { objetos: l }).catch(() => { /* queda como nuevo para la próxima */ }) });
+  const tienda = crearTienda({ yo: () => cuenta.yo, puesto, bt, ocupado: () => ocupado, mensajes, invitar: () => htmlLink(), vistos: l => pedir('vistos', { objetos: l }).catch(() => { /* queda como nuevo para la próxima */ }) });
   async function hacer(fn) {
     if (ocupado) return;
     ocupado = true; limpiar(); pintar();
@@ -193,6 +193,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const esta = pag;
     try {
       if (esta === 'perfil') { const [d, a] = await Promise.all([pedir('perfil'), pedir('amigos').catch(() => amigos)]); est = d.est; amigos = a; ponerYo(d.yo); }
+      else if (esta === 'tienda') ponerYo((await pedir('yo')).yo);
       else if (esta === 'historial') hist = await pedir('historial');
       else if (esta === 'amigos') amigos = await pedir('amigos');
       else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true, novedades: true })).lista; sinver = 0; }
@@ -265,9 +266,10 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     document.getElementById('ui').append(el);
     setTimeout(() => el.remove(), 12000);
   }
-  const caraAviso = a => (a.tipo === 'cofre' || a.tipo === 'regalo' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono(a.tipo === 'novedad' ? 'avisos' : 'coleccion')}</span>`);
+  const caraAviso = a => (a.cual === 'invita' || a.tipo === 'cofre' || a.tipo === 'regalo' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono(a.tipo === 'novedad' ? 'avisos' : 'coleccion')}</span>`);
   // Lo nuevo del juego que se les cuenta a todos. La lista de cuáles se mandaron está en el servidor.
-  const NOVEDADES = { dados: '<b>Nuevo:</b> mirá cuántas veces salió cada número en tu partida y si es lo que se espera. En la partida, tocá la tuerca y después <b>Mapa y dados</b>.' };
+  const NOVEDADES = { dados: '<b>Nuevo:</b> mirá cuántas veces salió cada número en tu partida y si es lo que se espera. En la partida, tocá la tuerca y después <b>Mapa y dados</b>.',
+    invita: `<b>Nuevo:</b> invitá amigos con tu link y ganan los dos. Tu amigo recibe <b>${INVITA.llega} cofres extra</b> al crear su cuenta, y vos <b>${INVITA.cofres} cofres</b> cuando termina su primera partida.` };
   function textoAviso(a) {
     if (a.tipo === 'novedad') return NOVEDADES[a.cual] || 'Hay novedades en el juego.';
     const de = a.de ? `<b>${esc(a.de.nombre)}</b>` : '';
@@ -284,6 +286,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     return '';
   }
   function botonesAviso(a, dice = true) {
+    if (a.cual === 'invita') return bt('milink', 'Ver mi link', 'borde');
     if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
     if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
     if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '';
@@ -380,6 +383,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     }),
     irentrar: () => { alta = null; invitado = null; ir(null); },
     reintentar: () => { limpiar(); pintar(); traer(); },
+    // La tienda, parada en el link para invitar.
+    milink: () => { ir('tienda'); requestAnimationFrame(() => document.querySelector('.milink')?.scrollIntoView({ block: 'center' })); },
     // Manda el link propio con lo que tenga el teléfono: WhatsApp, mensajes y demás.
     compartir: async () => { try { await navigator.share({ title: 'Hextorium', text: 'Jugá conmigo a Hextorium: fundá pueblos, abrí caminos y quedate con la isla.', url: miLink() }); } catch { /* se arrepintió */ } },
     async copiar(v, b) {
@@ -481,23 +486,28 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   }
   // El link propio: quien crea su cuenta con él queda como amigo, y al terminar su primera partida deja los cofres.
   const miLink = () => `${import.meta.env.DEV ? location.origin : 'https://hextorium.com'}/?amigo=${cuenta.yo.usuario}`;
-  function htmlLink(id) {
-    const { n = 0, pagos = 0 } = cuenta.yo.invitados || {}, lleno = pagos >= INVITA.tope;
-    return `<section class="entera milink"><h3>${lleno ? 'Invitá a tus amigos' : `Invitá a un amigo y ganá ${INVITA.cofres} cofres`}</h3>
-      <p>${lleno ? `Ya ganaste los cofres por ${INVITA.tope} amigos, que es el máximo. Tu link sigue sirviendo: quien entre con él recibe ${INVITA.llega} cofres extra y queda como amigo.` : `Pasale tu link. Quien entra con él recibe ${INVITA.llega} cofres extra al crear su cuenta. Los tuyos llegan cuando termina su primera partida.`}</p>
-      <div><input id="${id}" readonly value="${esc(miLink())}" aria-label="Tu link para invitar">${bt(`copiar:${id}`, 'Copiar', navigator.share ? 'borde' : 'avanzar')}${navigator.share ? bt('compartir', 'Compartir', 'avanzar') : ''}</div>
-      ${n ? `<small role="status">${veces(n, 'amigo se sumó', 'amigos se sumaron')} con tu link${pagos ? `. Ganaste ${veces(pagos * INVITA.cofres, 'cofre', 'cofres')}` : ''}${n > pagos && !lleno ? `. ${n - pagos === 1 ? 'Falta que uno termine' : `Falta que ${n - pagos} terminen`} su primera partida` : ''}.</small>` : ''}</section>`;
+  // Va en la tienda, debajo del cofre. Desde el perfil, Amigos y el aviso se llega con "milink".
+  function htmlLink() {
+    const { n = 0, pagos = 0 } = cuenta.yo.invitados || {}, lleno = pagos >= INVITA.tope, faltan = n - pagos;
+    const premio = (k, quien) => `<li><span class="pila" aria-hidden="true">${figura('cofre', 'reino', '#27406b').repeat(k)}</span><b>${veces(k, 'cofre', 'cofres')}</b><small>${quien}</small></li>`;
+    return `<section class="milink"><ul class="reparto">${lleno ? '' : premio(INVITA.cofres, 'para vos')}${premio(INVITA.llega, 'para tu amigo')}</ul>
+      <div class="invitadice"><h3>${lleno ? 'Seguí invitando amigos' : 'Invitá a un amigo y ganan los dos'}</h3>
+      <p>${lleno ? `Ya ganaste los cofres por ${INVITA.tope} amigos, que es el máximo. Tu link sigue regalando cofres a quien lo use.` : 'Los suyos le llegan al crear su cuenta con tu link. Los tuyos, cuando termina su primera partida.'}</p>
+      <div class="copialink"><input id="tlink" readonly value="${esc(miLink())}" aria-label="Tu link para invitar">${bt('copiar:tlink', 'Copiar', navigator.share ? '' : 'avanzar')}</div>
+      ${navigator.share ? bt('compartir', `${icono('compartir')}<span>Compartir mi link</span>`, 'avanzar conicono') : ''}
+      ${n ? `<small role="status">${veces(n, 'amigo se sumó', 'amigos se sumaron')}${pagos ? ` y ganaste ${veces(pagos * INVITA.cofres, 'cofre', 'cofres')}` : ''}.${faltan && !lleno ? ` ${faltan === 1 ? 'Falta que uno termine' : `Falta que ${faltan} terminen`} su primera partida.` : ''}</small>` : ''}</div></section>`;
   }
+  const irALink = () => (cuenta.yo.invitados && cuenta.yo.invitados.pagos >= INVITA.tope ? 'Invitá con tu link' : `Invitá con tu link y ganá ${INVITA.cofres} cofres`);
   // Los amigos, a mano en el perfil: primero los que están, con su botón para invitarlos a jugar.
   const EN_PERFIL = 6;
   function htmlMisAmigos() {
     const l = amigos && amigos.amigos, piden = amigos ? amigos.recibidas.length : 0;
     return `<section class="entera misamigos"><h3>Tus amigos${l && l.length ? `<span>${l.length}</span>` : ''}${bt('amigos', piden ? veces(piden, 'solicitud', 'solicitudes') : l && l.length > EN_PERFIL ? 'Ver todos' : 'Agregar')}</h3>${!l ? (error ? '<p class="tenue">No se pudieron traer.</p>' : '<div class="ruedita"></div>')
-      : l.length ? `<ul class="personas">${l.slice(0, EN_PERFIL).map(j => persona(j, punto(j.estado), botonMirar(j.usuario, j.estado) + botonInvitar(j.usuario, j.estado, true))).join('')}</ul>` : '<p class="tenue">Todavía no agregaste a nadie. Buscalos por su usuario o pasales tu link.</p>'}</section>`;
+      : l.length ? `<ul class="personas">${l.slice(0, EN_PERFIL).map(j => persona(j, punto(j.estado), botonMirar(j.usuario, j.estado) + botonInvitar(j.usuario, j.estado, true))).join('')}</ul>` : '<p class="tenue">Todavía no agregaste a nadie. Buscalos por su usuario o pasales tu link.</p>'}<p class="acciones">${bt('milink', irALink())}</p></section>`;
   }
   function htmlPerfil() {
     const yo = cuenta.yo;
-    return `<section class="mifoto">${botonFoto(yo, true)}<div><h3>${esc(yo.nombre)}</h3><p>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</p><p class="acciones">${bt('foto', 'Ver en grande')}${bt('ajustes', 'Cambiar retrato')}</p></div></section>${htmlMisAmigos()}${htmlLink('plink')}${htmlIsla(yo, true)}${est ? htmlCifras(est) : cargando('tus partidas')}`;
+    return `<section class="mifoto">${botonFoto(yo, true)}<div><h3>${esc(yo.nombre)}</h3><p>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</p><p class="acciones">${bt('foto', 'Ver en grande')}${bt('ajustes', 'Cambiar retrato')}</p></div></section>${htmlMisAmigos()}${htmlIsla(yo, true)}${est ? htmlCifras(est) : cargando('tus partidas')}`;
   }
   // Sirve para el perfil propio y para el de otro.
   function htmlCifras(est, propio = true) {
@@ -598,7 +608,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const { amigos: l, recibidas: r, enviadas: e } = amigos;
     return `${r.length ? `<section class="recibidas"><h3>Quieren ser tus amigos<span>${r.length}</span></h3><ul class="personas">${r.map(j => persona(j, `<small>${esc(j.usuario)}</small>`, botonesLazo(j.usuario, 'recibida', true))).join('')}</ul></section>` : ''}${busca}
       <section><h3>Tus amigos<span>${l.length || ''}</span></h3>${l.length ? `<ul class="personas">${l.map(j => persona(j, punto(j.estado), botonMirar(j.usuario, j.estado) + botonInvitar(j.usuario, j.estado, true))).join('')}</ul>` : '<p class="tenue">Todavía no agregaste a nadie. Buscá a alguien por su usuario o su mail, o abrí el perfil de quien jugó con vos desde el historial.</p>'}</section>
-      ${e.length ? `<section><h3>Solicitudes enviadas</h3><ul class="personas">${e.map(j => persona(j, '<small>Falta que responda</small>', bt(`amistad:quitar:${j.usuario}`, 'Cancelar', 'enlace', nada()))).join('')}</ul></section>` : ''}${htmlLink('alink')}`;
+      ${e.length ? `<section><h3>Solicitudes enviadas</h3><ul class="personas">${e.map(j => persona(j, '<small>Falta que responda</small>', bt(`amistad:quitar:${j.usuario}`, 'Cancelar', 'enlace', nada()))).join('')}</ul></section>` : ''}<p class="acciones">${bt('milink', irALink())}</p>`;
   }
   function htmlAvisos() {
     if (!avisos) return cargando('tus avisos');

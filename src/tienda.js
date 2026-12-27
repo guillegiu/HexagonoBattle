@@ -75,7 +75,7 @@ export function mostrarPolvo(n, foto) {
   return true;
 }
 // yo(): los datos de la cuenta. puesto(grupo): qué variante lleva. bt: botón de la cuenta. ocupado(): hay un pedido en curso.
-export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
+export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos }) {
   let estante = 'civ', mirando = null, parte = '', oyendo = false, hoja = null, movidas = null;
   const tiene = id => !!LIBRES[id] || yo().objetos.includes(id);
   // Apagado por un administrador: quien no lo tiene ni lo ve; quien lo tiene lo ve bloqueado por ahora.
@@ -112,6 +112,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, vistos }) {
         <ul class="suerte">${Object.entries(RAREZAS).map(([k, r]) => `<li class="${k}"><b class="sellorareza ${k}">${r.nombre}</b><span>${COFRE.chances[k].toLocaleString('es-AR')} %</span></li>`).join('')}</ul>
         <p class="compra"><button class="avanzar" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>
         <p class="acciones">${bt('cofres', n ? `Ir a tus cofres, ${n === 1 ? 'tenés 1' : `tenés ${n}`}` : 'Ir a tus cofres')}${bt('hoja:chances', 'Cómo funciona')}</p></div></section>
+      ${invitar()}
       <section class="ganar"><h3>Cómo se consigue el polvo de hextorium</h3><ul class="renglones">
         <li><span>Ganar con amigos</span><b>${polvo(PREMIOS.sala.ganar)}</b></li><li><span>Terminar con amigos</span><b>${polvo(PREMIOS.sala.terminar)}</b></li>
         <li><span>Ganar contra bots</span><b>${polvo(PREMIOS.bots.ganar)}</b></li><li><span>Terminar contra bots</span><b>${polvo(PREMIOS.bots.terminar)}</b></li></ul>
