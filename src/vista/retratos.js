@@ -9,7 +9,6 @@ import { invento, monopolio } from './tesoros.js';
 import { gallina, cerdo, llama, pinguino, zorro, ovejaZombi, calabaza } from './futuros.js';
 import { BLOQUEOS, crearBloqueoNuevo, arana, goblin } from './bloqueos.js';
 import { cuerpoAbeja, batir, vaquita, gato } from './mares-nuevos.js';
-import { cabezaTortuga } from './mares.js';
 import { crearBallena, crearDelfin } from './oceano.js';
 import { tropa } from './huestes.js';
 import { VIAJEROS } from './viajeros.js';
@@ -33,24 +32,6 @@ const girado = (o, giro) => { const g = new THREE.Group(); o.rotation.y = giro; 
 const pueblo = (civ, giro = 0.5) => () => { const c = crearConstruccion(civ, 1, CIVS[civ].color); return { g: girado(c, giro), vivos: [t => c.userData.animar(t)] }; };
 const obra = (civ, giro = 0.45) => () => { const o = new THREE.Group(), vivos = []; OBRAS[civ](o, M(CIVS[civ].color), vivos); return { g: girado(o, giro), vivos }; };
 const PUEBLO = { alto: 0.55, k: 1.7, y: 0.42 }, OBRA = { alto: 0.3, k: 1.02 };
-
-// La gran tortuga del mapa: la misma cabeza, con el cuello y el borde del caparazón asomando atrás.
-const granTortuga = () => {
-  const q = new THREE.Group(), piel = M(0x5f8f6a), placa = M(0x9a6a34), filo = M(0xc89a52), { cab, parpados } = cabezaTortuga(q, 0, 0);
-  const pieza = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); q.add(m); return m; };
-  for (const [x, y, r] of [[-0.7, -0.35, 1.3], [-1.6, -0.75, 1.45], [-2.6, -1.1, 1.6]]) pieza(new THREE.IcosahedronGeometry(r, 2), piel, x, y, 0).scale.y = 0.88;
-  const lomo = pieza(new THREE.SphereGeometry(3, 32, 16), M(0x6e4a2a), -3.9, -0.9, 0); lomo.scale.set(0.75, 1, 1);
-  // Las placas, en dos filas sobre el arco que se ve de frente.
-  for (const [n, alto, l] of [[7, 0.45, 0.62], [6, 0.95, 0.5]]) for (let i = 0; i < n; i++) {
-    const an = (i / (n - 1) - 0.5) * 2.7, dir = new THREE.Vector3(Math.sin(alto) * 0.75, Math.cos(an) * Math.cos(alto), Math.sin(an) * Math.cos(alto)), giro = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dir.x / 0.5625, dir.y, dir.z).normalize());
-    for (const [k, sube, mt] of [[1, 0, filo], [0.8, 0.08, placa]]) { const p = pieza(new THREE.CylinderGeometry(l * k * 0.88, l * k, 0.2, 6), mt, -3.9 + dir.x * (3 + sube), -0.9 + dir.y * (3 + sube), dir.z * (3 + sube)); p.quaternion.copy(giro); }
-  }
-  const o = alFrente(q, [t => {
-    cab.rotation.set(0, Math.sin(t * 0.45) * 0.16, Math.sin(t * 0.6) * 0.06, 'YXZ'); cab.position.y = Math.sin(t * 0.6) * 0.06;
-    const g = Math.max(0, 1 - Math.abs((t % 5.5) - 0.2) * 7); for (const [p, l] of parpados) p.rotation.x = l * (-1.15 + g * 2);
-  }], 0.42);
-  return { ...o, solo: cab };
-};
 
 const LISTA = [
   // Comunes: la granja y el campo
@@ -112,10 +93,10 @@ const LISTA = [
   ['ent', 'Ent', 'Un árbol muy viejo que decidió caminar.', 0x4a9a6a, viajero('elfos', 'ent'), { y: 0.62, k: 1.3 }],
   ['anubis', 'Guardia de Anubis', 'Pesa los corazones de Anukar.', 0xc89a3a, viajero('egipto', 'anubis'), { y: 0.56, k: 1.9 }],
   ['parca', 'La Parca', 'Al final, siempre llega.', 0x4a3a78, viajero('muertos', 'parca'), { y: 0.64, k: 1.45 }],
-  // Solo del administrador: no sale en cofres ni se crea (SOLO_ADMIN, en catalogo.js)
-  ['tortuga', 'La gran tortuga', 'Lleva el mundo sobre el caparazón.', 0x7a58b8, granTortuga, { y: 0.52, k: 1.35, alto: 0.12 }],
 ];
 export const RETRATOS = LISTA.map(([id, nombre, nota, fondo]) => ({ id: id.replace('-', ''), nombre, nota, fondo }));
+// Solo del administrador (SOLO_ADMIN, en catalogo.js). No es una figura suelta: es un mapa entero, encuadrado en su criatura (retratoMapa, en escenarios.js).
+RETRATOS.push({ id: 'tortuga', nombre: 'La gran tortuga', nota: 'Lleva el mundo sobre el caparazón.', fondo: 0x7a58b8, mapa: 'tortuga' });
 
 // La figura centrada en su foco, de tamaño parecido para todas. y: a qué altura mira el retrato (0 a 1). k: cuánto se acerca. alto: ángulo de la cámara.
 export function crearRetrato(id) {

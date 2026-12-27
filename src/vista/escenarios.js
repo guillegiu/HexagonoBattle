@@ -3,7 +3,7 @@
 // o: { r: dibujante, color, sonido }. Los sonidos solo se usan cuando la parte tiene algo que se mueve.
 import * as THREE from 'three';
 import { CARITAS, CIVS, TERRENOS } from '../juego/consts.js';
-import { OBJETOS, SOLO_ADMIN } from '../juego/catalogo.js';
+import { OBJETOS } from '../juego/catalogo.js';
 import { crearAdornos, crearBarco, crearCaminante, crearPuerto, FICHA_Z } from './piezas.js';
 import { crearConstruccion } from './construcciones.js';
 import { crearCaminoNuevo } from './caminos.js';
@@ -46,10 +46,10 @@ function base() {
 
 // ---- Salón: un pedestal con la luz de la rareza, para lo que se mira de a uno.
 function salon(id, { suelo = -1.25, ancho = 1.15 } = {}) {
-  const b = base(), e = b.escena, c = SOLO_ADMIN[id] ? 0x9a7ae0 : LUZ[(OBJETOS[id] || { rareza: id.startsWith('cofre:') ? 'legendario' : 'comun' }).rareza];
+  const b = base(), e = b.escena, c = LUZ[(OBJETOS[id] || { rareza: id.startsWith('cofre:') ? 'legendario' : 'comun' }).rareza];
   cielo(e, mezcla(c, 0x0e0a10, 0.84), mezcla(c, 0x1c120c, 0.72), 0.75);
-  luces(e, { sol: 0xfff0d6, fuerza: 3.3, de: [3.5, 7, 5.5], hemi: [mezcla(c, 0xffffff, SOLO_ADMIN[id] ? 0.95 : 0.72), 0x5a4632, 1.55], lado: 3.4 });
-  const contra = new THREE.DirectionalLight(c, SOLO_ADMIN[id] ? 0.9 : 2.2); contra.position.set(-4, 3.5, -5); e.add(contra);
+  luces(e, { sol: 0xfff0d6, fuerza: 3.3, de: [3.5, 7, 5.5], hemi: [mezcla(c, 0xffffff, 0.72), 0x5a4632, 1.55], lado: 3.4 });
+  const contra = new THREE.DirectionalLight(c, 2.2); contra.position.set(-4, 3.5, -5); e.add(contra);
   const piedra = mate(0x4a3a30), g = grupo(e, 0, suelo, 0);
   malla(g, new THREE.CylinderGeometry(ancho * 1.02, ancho * 1.16, 0.3, 6), piedra, 0, -0.15); malla(g, new THREE.CylinderGeometry(ancho * 1.06, ancho * 1.06, 0.07, 6), oro(), 0, -0.07); malla(g, new THREE.CylinderGeometry(ancho * 1.3, ancho * 1.5, 0.3, 6), mate(0x33271f), 0, -0.48);
   malla(g, new THREE.CylinderGeometry(ancho * 1.34, ancho * 1.34, 0.05, 6), oro(), 0, -0.34);
@@ -58,8 +58,6 @@ function salon(id, { suelo = -1.25, ancho = 1.15 } = {}) {
   const l = document.createElement('canvas'), x = l.getContext('2d'); l.width = l.height = 256;
   const q = x.createRadialGradient(128, 128, 0, 128, 128, 128); for (const [p, a] of [[0, 0.85], [0.3, 0.42], [0.65, 0.12], [1, 0]]) q.addColorStop(p, `rgba(255,255,255,${a})`); x.fillStyle = q; x.fillRect(0, 0, 256, 256);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(l), color: new THREE.Color(c).multiplyScalar(0.42), depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(6); halo.renderOrder = -1; e.add(halo);
-  // Lo exclusivo conserva sus colores: el halo queda atrás de verdad.
-  if (SOLO_ADMIN[id]) { halo.material.depthTest = true; halo.position.set(0, 0, -3); halo.scale.setScalar(8); }
   const m = grupo(e, 0, suelo, 0); motas(m, b.v, 46, 2.6, 4, c, 0.075);
   return { ...b, suelo };
 }
@@ -169,7 +167,8 @@ function puerto(civ, color, parte, { r, sonido }) {
 
 // ---- Mapas: el mar de verdad, con su historia, sobre un mundo sin partida.
 const FORMA = lugares(2);
-function mapa(id) {
+// etapa: cuántos momentos de su historia ya pasaron.
+function mapa(id, etapa = 0) {
   const d = MARES.find(x => x.id === id), b = base(), e = b.escena, isl = grupo(e), playa = new THREE.Color();
   e.background = new THREE.Color(d.cielo); e.fog = new THREE.Fog(d.cielo, ...d.niebla);
   const sol = new THREE.DirectionalLight(d.sol[0], d.sol[1]); sol.position.set(-7, 14, 6); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -0.001; Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 40 });
@@ -179,6 +178,7 @@ function mapa(id) {
   const mar = ponerMar(mundo, id), s = mar.secuencia; mar.alcance(...d.niebla);
   isl.traverse(m => { if (m.isMesh && m.geometry.type === 'CylinderGeometry' && m.geometry.parameters.radiusBottom === 1.2) m.material.color.copy(playa); });
   b.v.push(t => mar.cuadro(t));
+  if (s && etapa) s.dejar(etapa);
   if (s) for (let i = 0; i < 2; i++) mar.cuadro(2 + i * 0.05);
   const vista = d.vista || [0, 0.62, 0.78, 24], v = new THREE.Vector3(...vista.slice(0, 3));
   const enc = { mira: [0, 0, 0], lejos: vista[3] * 0.92, alto: Math.atan2(v.y, Math.hypot(v.x, v.z)), giro: Math.atan2(v.x, v.z), vaiven: 0.35, fov: 42 };
@@ -268,7 +268,11 @@ async function cofre(id) {
   b.v.push(t => { for (const { p, q, o, a } of P) { const w = a + t * 0.32; p.position.set(Math.cos(w) * 1.95, 0.75 + Math.sin(w * 2 + a) * 0.18 - Math.sin(w) * 0.55, Math.sin(w) * 1.3); q.rotation.y = o.vaiven ? Math.sin(t * 0.8 + a) * 0.4 : t * 0.6 + a; for (const f of o.vivos) f(t); } });
   return { ...cerrar(b, { mira: [0, 0.15, 0], radio: 2.45, alto: 0.2, giro: 0, vaiven: 0.12 }), quitar() { for (const o of [c, ...L]) o.quitar(); b.quitar(); } };
 }
+// Un retrato que es un mapa: la escena de verdad, sin pedestal, con la cámara puesta en la cara.
+const ENCUADRE = { tortuga: { etapa: 4, cerca: { mira: [-9.45, -0.4, 3.6], lejos: 9.2, alto: 0.2, giro: -0.62, vaiven: 0.12, fov: 30 }, entera: { mira: [-6.4, -0.6, 2.8], lejos: 21, alto: 0.24, giro: -0.62, vaiven: 0.4, fov: 38 } } };
+export function retratoMapa(v, cual) { const m = mapa(RETRATOS.find(x => x.id === v).mapa, ENCUADRE[v].etapa); m.enc = ENCUADRE[v][cual]; return m; }
 function figura(id, v) {
+  if (ENCUADRE[v]) return retratoMapa(v, 'entera');
   const b = salon(id, { suelo: -1, ancho: 1.25 }), o = crearRetrato(v), k = Math.min(1, 2.1 / o.altura); o.g.scale.setScalar(k); o.g.position.y = b.suelo; b.escena.add(o.g); b.v.push(...o.vivos);
   return cerrar(b, { mira: [0, b.suelo + o.altura * k * 0.5, 0], radio: Math.max(1.12, o.altura * k * 0.62), alto: 0.16, giro: 0, vaiven: 0.45 });
 }
@@ -296,6 +300,7 @@ export async function armarChica(id) {
   const [que, v] = id.split(':');
   if (que === 'mar') { const m = mapa(v); m.enc.lejos *= 0.86; return m; }
   if (que === 'retrato') {
+    if (ENCUADRE[v]) return retratoMapa(v, 'cerca');
     const b = base(), e = b.escena, o = crearRetrato(v), f = RETRATOS.find(x => x.id === v).fondo;
     e.background = new THREE.Color(mezcla(f, 0xffffff, 0.12)); luces(e, { sol: 0xfff0d6, fuerza: 2.7, de: [2.5, 4, 4], hemi: [0xffffff, 0x8a7a66, 1.6], lado: 2 }); e.children.find(x => x.isDirectionalLight).castShadow = false; e.add(o.g); b.v.push(...o.vivos);
     return cerrar(b, { mira: [0, o.foco, 0], radio: 1.22 / o.k, alto: o.alto, giro: 0, vaiven: 0.45, fov: 24 });

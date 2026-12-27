@@ -359,20 +359,6 @@ function sueno(k) {
     const x = u + q[0] * b.s, z = b.z + q[2] * b.s; o.position.set(x * -0.913 - z * 0.408, b.y + q[1] * b.s, x * 0.408 - z * 0.913); o.scale.set(s, s * 0.78, s);
   }));
 }
-// La cabeza de la gran tortuga, mirando hacia +x. La usan el mapa y su retrato.
-export function cabezaTortuga(q, x, y) {
-  const piel = M(0x5f8f6a), oscura = M(0x3f6a52), panza = M(0xd8c890);
-  const cab = suelto(q, x, y, 0), parpados = [];
-  const craneo = poner(cab, new THREE.IcosahedronGeometry(1.5, 2), piel, 0.9, 0.2, 0); craneo.scale.set(1.25, 0.86, 0.95);
-  const pico = poner(cab, new THREE.IcosahedronGeometry(1, 2), panza, 2.25, -0.12, 0); pico.scale.set(0.95, 0.66, 0.86); const quijada = suelto(cab, 0.9, -0.5, 0), mand = poner(quijada, new THREE.IcosahedronGeometry(1, 1), oscura, 0.95, -0.12, 0); mand.scale.set(1.1, 0.36, 0.8);
-  for (const l of [1, -1]) {
-    bola(cab, 0.46, M(0xf8f2dc), 1.55, 0.52, l * 1.02); bola(cab, 0.33, M(0x2a1a10), 1.7, 0.55, l * 1.24); bola(cab, 0.1, luz(0xffffff, 1.2), 1.86, 0.72, l * 1.45); bola(cab, 0.07, M(0x3a2a1a), 3.05, 0.14, l * 0.26);
-    const p = suelto(cab, 1.55, 0.52, l * 1.02); poner(p, new THREE.SphereGeometry(0.5, 12, 6, 0, TAU, 0, Math.PI / 2), oscura); parpados.push([p, l]);
-    for (let i = 0; i < 7; i++) bola(cab, 0.16 + sr(i) * 0.14, oscura, 0.9 - i * 0.24, 1.2 - i * 0.05 - sr(i, 2) * 0.12, l * (0.18 + sr(i, 3) * 0.7), 0.4);
-  }
-  fundir(cab);
-  return { cab, parpados, quijada };
-}
 // La gran tortuga que lleva el mundo encima: un disco de agua sobre el caparazón, que se derrama por el borde.
 function vidaTortuga(todo) {
   const k = { ...todo, g: en(todo.g, 0, 0, 0, 0.86) };
@@ -389,8 +375,16 @@ function vidaTortuga(todo) {
   }
   // Cuello y cabeza: mira al frente y cada tanto se da vuelta a ver la isla.
   for (const [x, y, r] of [[9.2, -1.7, 1.55], [10.3, -1.45, 1.4], [11.3, -1.1, 1.3]]) bola(q, r, piel, x, y, 0, 0.88);
-  const { cab, parpados, quijada } = cabezaTortuga(q, 12, -0.75);
+  const cab = suelto(q, 12, -0.75, 0), parpados = [];
+  const craneo = poner(cab, new THREE.IcosahedronGeometry(1.5, 2), piel, 0.9, 0.2, 0); craneo.scale.set(1.25, 0.86, 0.95);
+  const pico = poner(cab, new THREE.IcosahedronGeometry(1, 2), panza, 2.25, -0.12, 0); pico.scale.set(0.95, 0.66, 0.86); const quijada = suelto(cab, 0.9, -0.5, 0), mand = poner(quijada, new THREE.IcosahedronGeometry(1, 1), oscura, 0.95, -0.12, 0); mand.scale.set(1.1, 0.36, 0.8);
   k.tortuga = todo.tortuga = { q, cab, parpados, quijada, aletas: [], piel };
+  for (const l of [1, -1]) {
+    bola(cab, 0.46, M(0xf8f2dc), 1.55, 0.52, l * 1.02); bola(cab, 0.33, M(0x2a1a10), 1.7, 0.55, l * 1.24); bola(cab, 0.1, luz(0xffffff, 1.2), 1.86, 0.72, l * 1.45); bola(cab, 0.07, M(0x3a2a1a), 3.05, 0.14, l * 0.26);
+    const p = suelto(cab, 1.55, 0.52, l * 1.02); poner(p, new THREE.SphereGeometry(0.5, 12, 6, 0, TAU, 0, Math.PI / 2), oscura); parpados.push([p, l]);
+    for (let i = 0; i < 7; i++) bola(cab, 0.16 + sr(i) * 0.14, oscura, 0.9 - i * 0.24, 1.2 - i * 0.05 - sr(i, 2) * 0.12, l * (0.18 + sr(i, 3) * 0.7), 0.4);
+  }
+  fundir(cab);
   k.vivos.push(t => {
     const c = (t % 26) / 26, mira = Math.min(1, Math.max(0, (c - 0.5) * 9)) * Math.min(1, Math.max(0, (0.88 - c) * 9)), giro = mira * mira * (3 - 2 * mira);
     cab.rotation.set(0, Math.sin(t * 0.35) * 0.1 - giro * 0.75, Math.sin(t * 0.5) * 0.05 + giro * 0.12, 'YXZ'); cab.position.y = -0.75 + Math.sin(t * 0.5) * 0.12;

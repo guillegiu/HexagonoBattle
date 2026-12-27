@@ -2,6 +2,9 @@
 // Dibujo de 100x100: la cara va centrada en (50, 58). Cada imperio pone lo que va detrás, su cara y lo que va delante.
 import { CARITAS } from './juego/consts.js';
 
+// Expresiones de prueba: se ven solo en Assets. Para que entren al juego hay que pasarlas a CARITAS, y ahí suman un objeto por imperio.
+export const CARITAS_PRUEBA = { pide: 'Pidiendo', sonrie: 'Sonriendo', guino: 'Guiñando' };
+
 const T = '#3a2209';
 const linea = (d, w = 4, c = T) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const forma = (d, c, w = 2.4) => `<path d="${d}" fill="${c}" stroke="${T}" stroke-width="${w}" stroke-linejoin="round"/>`;
@@ -20,19 +23,30 @@ const ojos = {
   confundido: iris => `<ellipse cx="38" cy="57" rx="8.500" ry="9.500" fill="#fff" stroke="${T}" stroke-width="2"/>${bola(39.5, 56, 4.2, iris, 0)}${linea('M27 41c4-4 11-5 16-2', 4)}<ellipse cx="62" cy="59" rx="7" ry="5" fill="#fff" stroke="${T}" stroke-width="2"/>${bola(63, 59, 3.4, iris, 0)}${linea('M55 52l15 1', 4)}`,
   // Párpados caídos y ojeras.
   cansado: iris => espejo(`<ellipse cx="38" cy="59" rx="7.500" ry="6.500" fill="#fff" stroke="${T}" stroke-width="2"/>${bola(38, 61.5, 3.6, iris, 0)}<path d="M30 60a8 8 0 0 1 16 0z" fill="#d98f3c" stroke="${T}" stroke-width="2.4" stroke-linejoin="round"/>${linea('M32 69c3 2.500 8 2.500 11 0', 2.2, '#a5602a')}${linea('M28 48l14-2', 3.6)}`),
+  // Ojos enormes y brillosos, con las cejas en súplica.
+  pide: iris => espejo(`<ellipse cx="37.500" cy="57" rx="9.500" ry="10" fill="#fff" stroke="${T}" stroke-width="2"/>${bola(38, 57.5, 7.6, iris, 0)}${bola(35, 54, 3, '#fff', 0)}${bola(41, 61, 1.700, '#fff', 0)}${linea('M27 46l14-7', 4)}`),
+  sonrie: iris => espejo(`<ellipse cx="38" cy="57" rx="7" ry="8" fill="#fff" stroke="${T}" stroke-width="2"/>${bola(38.5, 57.5, 5, iris, 0)}${bola(36.500, 55, 1.900, '#fff', 0)}${linea('M29 45c4-4 10-4 14-1', 3.6)}`),
+  guino: iris => `<ellipse cx="38" cy="57" rx="7" ry="8" fill="#fff" stroke="${T}" stroke-width="2"/>${bola(39.5, 57.5, 5, iris, 0)}${bola(37.500, 55, 1.900, '#fff', 0)}${linea('M28 43c4-5 11-5 15-2', 3.6)}${linea('M54 58c4-6 12-6 16 1', 4.6)}`,
 };
+const SONRISA = `${forma('M35 68c10 4 20 4 30 0-1 11-7 16-15 16s-14-5-15-16z', '#6b1f16', 2.6)}<path d="M37 70c9 3 17 3 26 0l-1 4.500c-8 2-16 2-24 0z" fill="#fff"/>`;
 const bocas = {
   enojo: () => `<rect x="37" y="71" width="26" height="9.500" rx="4" fill="#fff" stroke="${T}" stroke-width="2.6"/>${linea('M43.500 71.500v8.500M50 71.500v8.500M56.500 71.500v8.500M38 75.800h24', 1.5)}`,
   risa: () => `${forma('M32 65h36c0 13-8 20-18 20s-18-7-18-20z', '#6b1f16')}<path d="M34.500 66.500h31v4.500h-31z" fill="#fff"/><path d="M40 80c4-6 16-6 20 0-3 2.600-6 3.700-10 3.700S43 82.600 40 80z" fill="#f0563f"/>`,
   triste: () => linea('M38 80c5-8 19-8 24 0', 4.4),
   confundido: () => linea('M37 77c4-5 8-5 12-1s9 3 13-2', 4.4),
+  pide: () => linea('M45 75c3-3 7-3 10 0', 4),
+  sonrie: () => SONRISA,
+  guino: () => linea('M37 73c6 7 18 8 27-3', 4.4) + linea('M62 67l4 4', 3.2),
   cansado: () => `<ellipse cx="50" cy="78" rx="7" ry="5.500" fill="#6b1f16" stroke="${T}" stroke-width="2.6"/>`,
 };
 const llanto = { enojo: '', risa: gota(20, 62, '#4fb4f0', 0.85) + gota(80, 62, '#4fb4f0', 0.85), triste: gota(66, 74), cansado: gota(74, 47, '#4fb4f0', 0.9), confundido: '' };
+// Las manos juntas de quien pide, en el color de su piel.
+const manos = c => `<g class="manos">${espejo(forma('M50 79c-3 0-4 2-5 5l-3 9-6 5 6 7h8z', c, 2.6) + forma('M36 97l7 8-4 4-8-8z', '#c9502a', 2.2))}${linea('M50 81v24', 2)}</g>`;
+const MANO = { orcos: '#86b83e', muertos: '#efe8d2', elfos: '#ffe0b8' };
 // La pregunta va adelante de todo, para que no la tape ningún tocado.
 const PREGUNTA = `<g class="duda">${linea('M77 12c1-8 15-8 15 1 0 6-7 6-7 12', 8)}${bola(85, 34, 4.6, T, 0)}${linea('M77 12c1-8 15-8 15 1 0 6-7 6-7 12', 4, '#ffffff')}${bola(85, 34, 2.8, '#ffffff', 0)}</g>`;
 
-const persona = (piel, iris, cara = OVALO) => x => `${forma(cara, piel[x === 'enojo' ? 1 : 0], 3)}${x === 'enojo' ? '' : `<ellipse cx="29" cy="69" rx="4.500" ry="3" fill="#f0703a" opacity="0.45"/><ellipse cx="71" cy="69" rx="4.500" ry="3" fill="#f0703a" opacity="0.45"/>`}${ojos[x](iris)}${bocas[x]()}${llanto[x]}`;
+const persona = (piel, iris, cara = OVALO) => x => `${forma(cara, piel[x === 'enojo' ? 1 : 0], 3)}${x === 'enojo' ? '' : `<ellipse cx="29" cy="69" rx="4.500" ry="3" fill="#f0703a" opacity="0.45"/><ellipse cx="71" cy="69" rx="4.500" ry="3" fill="#f0703a" opacity="0.45"/>`}${ojos[x](iris)}${bocas[x]()}${llanto[x] || ''}`;
 const HUMANA = ['#ffcf3a', '#f27a3c'];
 
 const DIBUJOS = {
@@ -93,7 +107,7 @@ const DIBUJOS = {
       + espejo(forma('M25 52C15 46 7 46 1 50c4 9 12 15 24 15z', '#6f9e33', 2.6) + linea('M20 57c-4-3-8-4-12-4', 2, '#4a6d1f')),
     cara: x => forma('M50 29c19 0 29 11 29 27 0 6-2 10 0 15 0 12-14 18-29 18s-29-6-29-18c2-5 0-9 0-15 0-16 10-27 29-27z', x === 'enojo' ? '#a3a52f' : '#86b83e', 3)
       + ojos[x](x === 'enojo' ? '#d3241a' : '#5a2a08') + linea('M46 66l2 2M54 66l-2 2', 2.6, '#4a6d1f') + bocas[x]()
-      + espejo(forma(x === 'risa' ? 'M35 83c-3-5-3-11 0-16 3 4 5 9 5 14z' : 'M34 80c-3-4-3-10-1-14 4 3 6 8 6 12z', '#fff6da', 2.2)) + llanto[x],
+      + espejo(forma(x === 'risa' ? 'M35 83c-3-5-3-11 0-16 3 4 5 9 5 14z' : 'M34 80c-3-4-3-10-1-14 4 3 6 8 6 12z', '#fff6da', 2.2)) + (llanto[x] || ''),
     delante: () => forma('M21 47c0-14 12-21 29-21s29 7 29 21c-8-5-18-7-29-7s-21 2-29 7z', '#5a4636', 2.8)
       + espejo(forma('M29 34C16 34 8 25 9 10c6 8 14 11 25 12z', '#f3e6c4', 2.6) + linea('M20 29l4-5M14 23l4-3', 1.8, '#a8946a') + bola(32, 39, 1.900, '#c8ccd0', 1.2))
       + forma('M50 27l5 6-5 9-5-9z', '#c8ccd0', 2),
@@ -105,12 +119,13 @@ const DIBUJOS = {
       const c = x === 'enojo' ? '#f0d2b8' : '#efe8d2', f = x === 'enojo' ? '#ff5a2a' : '#3ff0a0';
       const hueco = (alto, s = '') => espejo(`<ellipse cx="38" cy="56" rx="8.500" ry="${alto}" fill="#17131f" stroke="${T}" stroke-width="2"/>${s}`);
       const llama = `<path class="fuego" d="M38 47c5 5 6 8 5 12a5 5 0 0 1-10 0c0-3 3-5 5-12z" fill="${f}"/><circle cx="38" cy="59" r="2" fill="#fff"/>`;
-      const ojo = { enojo: hueco(8, llama) + espejo(linea('M27 44l18 8', 5)), risa: espejo(linea('M29 58c3-10 15-10 18 0', 5.500, '#17131f') + linea('M32 56c3-5 9-5 12 0', 1.8, f)), confundido: `<ellipse cx="38" cy="55" rx="8.500" ry="10" fill="#17131f" stroke="${T}" stroke-width="2"/>${bola(39, 55, 4.400, f, 0)}<ellipse cx="62" cy="58" rx="8" ry="5" fill="#17131f" stroke="${T}" stroke-width="2"/>${bola(62, 58, 3, f, 0)}${linea('M28 41c4-4 11-5 16-2', 4)}${linea('M55 50l15 1', 4)}`, cansado: hueco(8.500, `${bola(38, 60, 3.400, f, 0)}<path d="M29 57a9 8.500 0 0 1 18 0z" fill="${c}" stroke="${T}" stroke-width="2.2"/>`), triste: hueco(9.500, `${bola(38, 58, 4.600, f, 0)}${bola(36.500, 56, 1.600, '#fff', 0)}`) + espejo(linea('M27 46l14-6', 4)) }[x];
+      const vivo = `${bola(38, 57, 4.800, f, 0)}${bola(36.300, 55, 1.700, '#fff', 0)}`;
+      const ojo = { pide: hueco(10.500, `${bola(38, 57, 6.800, f, 0)}${bola(35.500, 54, 2.600, '#fff', 0)}${bola(40.500, 60.500, 1.500, '#fff', 0)}`) + espejo(linea('M27 45l14-7', 4)), sonrie: hueco(9, vivo) + espejo(linea('M29 43c4-4 10-4 14-1', 3.6)), guino: `<ellipse cx="38" cy="56" rx="8.500" ry="9" fill="#17131f" stroke="${T}" stroke-width="2"/>${vivo}${linea('M28 42c4-5 11-5 15-2', 3.6)}${linea('M53 58c4-7 14-7 18 1', 5.500, '#17131f')}`, enojo: hueco(8, llama) + espejo(linea('M27 44l18 8', 5)), risa: espejo(linea('M29 58c3-10 15-10 18 0', 5.500, '#17131f') + linea('M32 56c3-5 9-5 12 0', 1.8, f)), confundido: `<ellipse cx="38" cy="55" rx="8.500" ry="10" fill="#17131f" stroke="${T}" stroke-width="2"/>${bola(39, 55, 4.400, f, 0)}<ellipse cx="62" cy="58" rx="8" ry="5" fill="#17131f" stroke="${T}" stroke-width="2"/>${bola(62, 58, 3, f, 0)}${linea('M28 41c4-4 11-5 16-2', 4)}${linea('M55 50l15 1', 4)}`, cansado: hueco(8.500, `${bola(38, 60, 3.400, f, 0)}<path d="M29 57a9 8.500 0 0 1 18 0z" fill="${c}" stroke="${T}" stroke-width="2.2"/>`), triste: hueco(9.500, `${bola(38, 58, 4.600, f, 0)}${bola(36.500, 56, 1.600, '#fff', 0)}`) + espejo(linea('M27 46l14-6', 4)) }[x];
       const dientes = y => `<rect x="37" y="${y}" width="26" height="9" rx="2" fill="#fffaea" stroke="${T}" stroke-width="2.2"/>${linea(`M42.200 ${y}v9M47.400 ${y}v9M52.600 ${y}v9M57.800 ${y}v9`, 1.6)}`;
       // Al reírse se le cae la mandíbula.
-      const boca = { enojo: dientes(74) + linea('M37 78.500h26', 1.8), risa: `<path d="M36 74h28v13H36z" fill="#17131f"/>${dientes(70)}<g class="mandibula">${forma('M32 82h36l-3 13c-9 4-21 4-30 0z', c, 2.6)}${linea('M41 82v5M47 82v5M53 82v5M59 82v5', 1.6)}</g>`, confundido: linea('M37 79c4-5 8-5 12-1s9 3 13-2', 4), cansado: `<ellipse cx="50" cy="79" rx="7" ry="6" fill="#17131f"/>`, triste: linea('M37 81c6-7 20-7 26 0', 4) + linea('M42 75.500l1 5M50 73.500v5M58 75.500l-1 5', 1.8) }[x];
+      const boca = { pide: linea('M44 78c4-4 8-4 12 0', 4), sonrie: `${forma('M34 72c10 4 22 4 32 0-1 12-7 17-16 17s-15-5-16-17z', '#fffaea', 2.6)}${linea('M36 80c9 3 19 3 28 0M42 75v12M50 76v12M58 75v12', 1.6)}`, guino: linea('M36 77c7 7 19 8 28-3', 4) + linea('M43 78v5M50 80v5M57 78v5', 1.8), enojo: dientes(74) + linea('M37 78.500h26', 1.8), risa: `<path d="M36 74h28v13H36z" fill="#17131f"/>${dientes(70)}<g class="mandibula">${forma('M32 82h36l-3 13c-9 4-21 4-30 0z', c, 2.6)}${linea('M41 82v5M47 82v5M53 82v5M59 82v5', 1.6)}</g>`, confundido: linea('M37 79c4-5 8-5 12-1s9 3 13-2', 4), cansado: `<ellipse cx="50" cy="79" rx="7" ry="6" fill="#17131f"/>`, triste: linea('M37 81c6-7 20-7 26 0', 4) + linea('M42 75.500l1 5M50 73.500v5M58 75.500l-1 5', 1.8) }[x];
       return forma(x === 'risa' ? 'M50 28c18 0 28 11 28 27 0 9-4 14-10 17v8H32v-8c-6-3-10-8-10-17 0-16 10-27 28-27z' : 'M50 28c18 0 28 11 28 27 0 9-4 14-10 17v14c-5 4-10 5-18 5s-13-1-18-5V72c-6-3-10-8-10-17 0-16 10-27 28-27z', c, 3)
-        + ojo + forma('M50 63l-3.500 6h7z', '#17131f', 0) + boca + linea('M68 36l-4 5 4 4', 2) + { enojo: '', risa: gota(17, 60, '#3ff0a0', 0.8) + gota(83, 60, '#3ff0a0', 0.8), triste: gota(68, 75, '#3ff0a0'), confundido: '', cansado: gota(74, 48, '#3ff0a0', 0.9) }[x];
+        + ojo + forma('M50 63l-3.500 6h7z', '#17131f', 0) + boca + linea('M68 36l-4 5 4 4', 2) + ({ enojo: '', risa: gota(17, 60, '#3ff0a0', 0.8) + gota(83, 60, '#3ff0a0', 0.8), triste: gota(68, 75, '#3ff0a0'), confundido: '', cansado: gota(74, 48, '#3ff0a0', 0.9) }[x] || '');
     },
     delante: () => forma('M23 38l-4-22 12 8 7-14 12 12 12-12 7 14 12-8-4 22c-8-5-17-7-27-7s-19 2-27 7z', '#a8813c', 2.8) + linea('M26 33c7-4 15-6 24-6s17 2 24 6', 2, '#5e4420')
       + bola(50, 28, 3.800, '#3ff0a0', 1.8) + bola(35, 30, 2.4, '#3ff0a0', 1.4) + bola(65, 30, 2.4, '#3ff0a0', 1.4),
@@ -118,7 +133,7 @@ const DIBUJOS = {
   // Pelo largo, tiara de hojas y orejas que acompañan el ánimo.
   elfos: {
     tras: x => forma('M50 9C27 9 15 25 15 48c0 18-3 30-7 40 8 5 17 5 24 1h36c7 4 16 4 24-1-4-10-7-22-7-40C85 25 73 9 50 9z', '#f4e3a0', 3) + espejo(linea('M20 60c0 10-2 18-4 25M27 72c0 6-1 11-2 15', 2, '#c9ae5a'))
-      + espejo(`<g transform="rotate(${{ enojo: 26, risa: 6, triste: -20, confundido: 14, cansado: -26 }[x]} 25 60)">${forma('M27 51C18 47 6 40-2 30c0 16 8 30 27 38z', x === 'enojo' ? '#f59a72' : '#ffe0b8', 2.6)}${linea('M22 58C15 54 9 48 5 42', 2, '#d98a68')}</g>`),
+      + espejo(`<g transform="rotate(${{ enojo: 26, risa: 6, triste: -20, confundido: 14, cansado: -26, pide: -16, sonrie: 8, guino: 12 }[x]} 25 60)">${forma('M27 51C18 47 6 40-2 30c0 16 8 30 27 38z', x === 'enojo' ? '#f59a72' : '#ffe0b8', 2.6)}${linea('M22 58C15 54 9 48 5 42', 2, '#d98a68')}</g>`),
     cara: persona(['#ffe0b8', '#f59a72'], '#1f8a5a', 'M50 30c18 0 27 12 27 27 0 15-13 32-27 32S23 72 23 57c0-15 9-27 27-27z'),
     delante: () => forma('M21 50C20 27 33 14 50 14s30 13 29 36c-5-9-14-16-27-19-9 4-22 8-31 19z', '#f4e3a0', 2.8) + linea('M50 15c-1 6 0 11 2 16M36 21c-4 5-7 11-8 18M66 21c4 5 6 11 7 18', 1.900, '#c9ae5a')
       + linea('M23 44c8-9 17-13 27-13s19 4 27 13', 3.600) + linea('M23 44c8-9 17-13 27-13s19 4 27 13', 1.800, '#dff3ea')
@@ -129,5 +144,5 @@ const DIBUJOS = {
 export const IMPERIOS_CARITAS = Object.keys(DIBUJOS);
 export function caritaDe(civ, x) {
   const d = DIBUJOS[civ];
-  return `<span class="carita ${x} propia"><svg viewBox="-3 -3 106 106" role="img" aria-label="${CARITAS[x]}">${d.tras(x)}${d.cara(x)}${d.delante(x)}${x === 'confundido' ? PREGUNTA : ''}</svg></span>`;
+  return `<span class="carita ${x} propia"><svg viewBox="-3 -3 106 106" role="img" aria-label="${CARITAS[x] || CARITAS_PRUEBA[x]}">${d.tras(x)}${d.cara(x)}${d.delante(x)}${x === 'confundido' ? PREGUNTA : x === 'pide' ? manos(MANO[civ] || HUMANA[0]) : ''}</svg></span>`;
 }

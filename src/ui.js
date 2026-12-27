@@ -36,7 +36,7 @@ import { calidad, MODOS } from './vista/calidad.js';
 import { crearJugar } from './entradas.js';
 import { forma } from './forma.js';
 import { describir } from './tienda.js';
-import { caritaDe, IMPERIOS_CARITAS } from './caritas.js';
+import { caritaDe, CARITAS_PRUEBA, IMPERIOS_CARITAS } from './caritas.js';
 import { CORREDORES } from './vista/rutas.js';
 import { HAZANAS } from './vista/hazanas.js';
 import { HUESTES, MAREAS } from './vista/huestes.js';
@@ -1081,8 +1081,14 @@ export function crearUI(h) {
     triste: ['#ffcf3a', '<path d="M14 24l11-5M50 24l-11-5" class="trazo"/><circle cx="22" cy="31" r="4.5"/><circle cx="42" cy="31" r="4.5"/><path d="M22 50c4-7 16-7 20 0" class="trazo"/><path class="gota" d="M44 37c-4 6-5 8-5 11a5 5 0 0 0 10 0c0-3-1-5-5-11z" fill="#4fb4f0"/>'],
     confundido: ['#ffcf3a', '<path d="M13 19c3-4 9-5 13-2M39 23l12 1" class="trazo"/><circle cx="21" cy="31" r="5.500"/><circle cx="44" cy="32" r="3.400"/><path d="M20 47c4-5 8-5 12-1s9 3 13-2" class="trazo"/><g class="duda"><path d="M49 6c1-7 13-7 13 1 0 5-6 5-6 10" fill="none" stroke="#3a2209" stroke-width="7" stroke-linecap="round"/><circle cx="56" cy="25" r="4"/><path d="M49 6c1-7 13-7 13 1 0 5-6 5-6 10" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/><circle cx="56" cy="25" r="2.300" fill="#fff"/></g>'],
     cansado: ['#f0c25a', '<path d="M13 24l12-2M51 24l-12-2M14 32h14M36 32h14" class="trazo"/><path d="M16 33a5 5 0 0 0 10 0zM38 33a5 5 0 0 0 10 0z"/><path d="M15 42c3 2 8 2 11 0M38 42c3 2 8 2 11 0" class="trazo" style="stroke-width:2;opacity:.55"/><ellipse cx="32" cy="50" rx="6" ry="4.500"/><path class="gota" d="M54 10c-4 6-5 8-5 11a5 5 0 0 0 10 0c0-3-1-5-5-11z" fill="#4fb4f0"/>'],
+    // De prueba, solo en Assets.
+    pide: ['#ffcf3a', '<path d="M13 21l12-6M51 21l-12-6" class="trazo"/><circle cx="21" cy="31" r="7.500"/><circle cx="43" cy="31" r="7.500"/><g fill="#fff"><circle cx="18.500" cy="28" r="2.800"/><circle cx="40.500" cy="28" r="2.800"/><circle cx="24" cy="34" r="1.500"/><circle cx="46" cy="34" r="1.500"/></g><path d="M28 45c2-2 6-2 8 0" class="trazo" style="stroke-width:3"/><g class="manos"><path d="M32 47c-2 0-3 1-4 4l-2 6-5 4 5 5h12l5-5-5-4-2-6c-1-3-2-4-4-4z" fill="#f5a83a" stroke="#3a2209" stroke-width="2" stroke-linejoin="round"/><path d="M32 49v17" class="trazo" style="stroke-width:1.600"/></g>'],
+    sonrie: ['#ffcf3a', '<path d="M15 20c3-4 8-4 11-1M49 20c-3-4-8-4-11-1" class="trazo" style="stroke-width:3"/><ellipse cx="21.500" cy="29" rx="4" ry="5.500"/><ellipse cx="42.500" cy="29" rx="4" ry="5.500"/><g fill="#fff"><circle cx="20" cy="27" r="1.600"/><circle cx="41" cy="27" r="1.600"/></g><path d="M16 39c10 4 22 4 32 0-1 10-7 15-16 15s-15-5-16-15z"/><path d="M18.500 41c9 3 18 3 27 0l-1.200 4.500c-8 2-16.500 2-24.600 0z" fill="#fff"/><circle cx="12" cy="38" r="3.500" fill="#f0703a" opacity=".5"/><circle cx="52" cy="38" r="3.500" fill="#f0703a" opacity=".5"/>'],
+    guino: ['#ffcf3a', '<path d="M14 19c3-5 9-5 12-2" class="trazo" style="stroke-width:3"/><ellipse cx="21.500" cy="29" rx="4" ry="5.500"/><circle cx="20" cy="27" r="1.600" fill="#fff"/><path d="M37 30c3-5 10-5 13 1M18 42c7 8 20 8 28-3M44 36l4 4" class="trazo"/>'],
   };
-  const carita = k => `<span class="carita ${k}"><svg viewBox="0 0 64 64" role="img" aria-label="${CARITAS[k]}"><circle cx="32" cy="32" r="29" fill="${RASGOS[k][0]}" stroke="#4a2c0c" stroke-width="3"/>${RASGOS[k][1]}</svg></span>`;
+  // Pedir que muevan la amenaza: un encapuchado y la flecha de salida.
+  const MUEVE = '<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M4 37c0-9 3-12 5-17C10 9 14 3 19 3s9 6 10 17c2 5 5 8 5 17z" fill="#5a2a3a" stroke="#2c140c" stroke-width="2.400" stroke-linejoin="round"/><path d="M12 20c0-6 3-10 7-10s7 4 7 10c-2 5-4 7-7 7s-5-2-7-7z" fill="#1c1014"/><path d="M14.500 18l4 2.200M23.500 18l-4 2.200" stroke="#ff8a3a" stroke-width="2.600" stroke-linecap="round"/><path d="M32 21h7v-6l8 9-8 9v-6h-7z" fill="#f6d98a" stroke="#2c140c" stroke-width="2" stroke-linejoin="round"/></svg>';
+  const carita = k => `<span class="carita ${k}"><svg viewBox="0 0 64 64" role="img" aria-label="${CARITAS[k] || CARITAS_PRUEBA[k]}"><circle cx="32" cy="32" r="29" fill="${RASGOS[k][0]}" stroke="#4a2c0c" stroke-width="3"/>${RASGOS[k][1]}</svg></span>`;
   // Mensajes rápidos ("quiero" / "doy" un recurso, o una carita): un globo al lado de la tarjeta de quien lo manda, por unos segundos.
   const GLOBO_DURA = 6000;
   const globos = {};
@@ -1118,7 +1124,7 @@ export function crearUI(h) {
     if (!g || Date.now() >= g.hasta) return '';
     const nuevo = g.nuevo;
     g.nuevo = false;
-    const dentro = g.tipo === 'cara' ? caraDe(p, g.r) : `${icono(g.r)}<span><em>${g.tipo === 'quiero' ? 'Quiero' : 'Doy'}</em> <i>${RES_INFO[g.r].nombre.toLowerCase()}</i></span>`;
+    const dentro = g.tipo === 'cara' ? caraDe(p, g.r) : g.tipo === 'mueve' ? `<span class="icomueve">${MUEVE}</span><span><em>Mové la amenaza</em></span>` : `${icono(g.r)}<span><em>${g.tipo === 'quiero' ? 'Quiero' : 'Doy'}</em> <i>${RES_INFO[g.r].nombre.toLowerCase()}</i></span>`;
     return `<div class="globoancla" style="--c:${colorDe(p)}"><div class="globo ${g.tipo === 'cara' ? 'concarita' : g.tipo}${nuevo ? ' nuevo' : ''}">${dentro}</div></div>`;
   }
   // Aviso de que te toca colocar algo en el mapa: entra grande y queda latiendo arriba mientras dure.
@@ -1742,6 +1748,7 @@ export function crearUI(h) {
       </div>`;
     const esquina = `${ofertaChica}${repisa || conteo ? `<div class="trofeos${repisaMin || !repisa ? ' cerrada"' : ' abierta" data-a="repisa" title="Tocá el fondo para esconder tus logros"'}>${conteo}${repisa}</div>` : ''}${gestosAbierto ? `<div class="gestos" data-a="nada">
           ${[['quiero', 'Quiero'], ['doy', 'Doy']].map(([t, n]) => `<div><span>${n}</span>${RES.map(r => `<button data-a="gesto" data-v="${t}:${r}" title="${n} ${RES_INFO[r].nombre.toLowerCase()}">${icono(r)}<small>${RES_INFO[r].nombre}</small></button>`).join('')}</div>`).join('')}
+          <div class="mueve"><span>Pedir</span><button data-a="gesto" data-v="mueve:amenaza" title="Pedile a la mesa que mueva la amenaza"><span class="icomueve">${MUEVE}</span><b>Mové la amenaza</b></button></div>
           <div class="caras"><span>Caritas</span>${Object.keys(CARITAS).map(k => `<button data-a="gesto" data-v="cara:${k}" title="${CARITAS[k]}">${caraDe(yo, k)}</button>`).join('')}</div>
         </div>` : ''}${costos && !gestosAbierto && !recMenu ? tablaCostos : ''}${flota ? barraUtiles() : `<div class="esquina">
         <button data-a="gestos" class="${gestosAbierto ? 'on' : ''}" title="Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una carita. Aparece al lado de tu tarjeta."><b>Avisar</b></button>
@@ -1919,10 +1926,13 @@ export function crearUI(h) {
         ${as.conq ? `<div class="achips"><button data-a="conqver" data-v="si">Ver de nuevo</button><button data-a="conqver" data-v="no">Ver la isla antes</button></div>` : ''}`);
     }
     if (as.pag === 'caritas') {
-      const caras = Object.keys(CARITAS), fila = (nombre, cual, color) => `<section class="ficaritas" style="--c:${color}"><h4>${nombre}</h4>
-          <div class="grandes">${caras.map(k => `<figure>${cual(k)}<figcaption>${CARITAS[k]}</figcaption></figure>`).join('')}</div>
+      const lista = { ...CARITAS, ...CARITAS_PRUEBA }, fila = (nombre, cual, color, caras = Object.keys(CARITAS)) => `<section class="ficaritas" style="--c:${color}"><h4>${nombre}</h4>
+          <div class="grandes">${caras.map(k => `<figure>${cual(k)}<figcaption>${lista[k]}</figcaption></figure>`).join('')}</div>
           <div class="chicas" title="Así de grandes se ven en la partida">${caras.map(cual).join('')}</div></section>`;
-      return barra + panel('Caritas de cada imperio', `<p class="anota">Las de "Avisar", con la cara de cada imperio. Abajo de cada una, el tamaño del menú de la partida. Las básicas son de todos; las de cada imperio se consiguen.</p>
+      const nuevas = Object.keys(CARITAS_PRUEBA);
+      return barra + panel('Caritas de cada imperio', `<h3>De prueba</h3><p class="anota">Todavía no están en el juego: son para elegir cuáles se quedan.</p>
+        <div class="muestracaritas deprueba">${fila('Para todos', carita, '#c9a85a', nuevas)}${IMPERIOS_CARITAS.map(c => fila(CIVS[c].nombre, k => caritaDe(c, k), CIVS[c].color, nuevas)).join('')}</div>
+        <h3>Las del juego</h3><p class="anota">Las de "Avisar", con la cara de cada imperio. Abajo de cada una, el tamaño del menú de la partida. Las básicas son de todos; las de cada imperio se consiguen.</p>
         <div class="muestracaritas">${fila('Actuales, iguales para todos', carita, '#c9a85a')}${IMPERIOS_CARITAS.map(c => fila(CIVS[c].nombre, k => caritaDe(c, k), CIVS[c].color)).join('')}</div>`, { clase: 'alto' });
     }
     if (as.pag === 'pantalla') {
