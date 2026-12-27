@@ -1836,7 +1836,9 @@ export function crearUI(h) {
     $('ayudajuego').innerHTML = si ? htmlAyuda(e && !enInicio ? metaJ() : META) : '';
     (si ? $('ayudajuego').querySelector('.cerrarx') : $('ayudaboton')).focus({ preventScroll: true });
   };
-  function htmlInicio() { return vestibulo.afuera ? vestibulo.htmlAcceso() : htmlMenu() + (ofrecer && !vestibulo.abierta && !vestibulo.frena ? htmlBienvenida() : '') + vestibulo.html(); }
+  // El recorrido se ofrece solo a quien nunca jugó: ni en este navegador, ni con esta cuenta en otro.
+  const novato = () => ofrecer && miCuenta.yo && !miCuenta.yo.jugo && !vestibulo.curso;
+  function htmlInicio() { return vestibulo.afuera ? vestibulo.htmlAcceso() : htmlMenu() + (novato() && !vestibulo.abierta && !vestibulo.frena ? htmlBienvenida() : '') + vestibulo.html(); }
   // La portada del juego: no es de ningún imperio. Se elige con quién jugar, y recién ahí el imperio.
   function htmlCasa() {
     const ir = (k, n, a = 'cuenta', v = k, t = '', n2 = 0, que = '') => `<button data-a="${a}" data-v="${v}" ${t ? `title="${t}"` : ''}>${dibujo(k)}<span>${n}</span>${n2 ? `<em title="${que}">${n2}</em>` : ''}</button>`;

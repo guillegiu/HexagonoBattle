@@ -171,6 +171,7 @@ try {
   q.en({ t: 'resultado', r: res }); await esp(100);
   ok('quien no volvió pierde polvo; el resto cobra', await saldo(ana) === antesA - PREMIOS.sala.abandono && await saldo(beto) > antesB, [antesA, await saldo(ana), antesB, await saldo(beto)]);
   r = await api('avisos', {}, ana); ok('y le llega el aviso, sin partida en curso', r.curso === null && r.lista[0].tipo === 'abandono' && r.lista[0].polvo === PREMIOS.sala.abandono && r.lista[0].sala === 'Sala de Ana', r);
+  ok('la cuenta sabe si ya jugó', (await api('yo', {}, ana)).yo.jugo === true && (await api('yo', {}, A)).yo.jugo === false, [(await api('yo', {}, ana)).yo.jugo, (await api('yo', {}, caro)).yo.jugo, (await api('historial', {}, caro)).lista?.length, (await api('yo', {}, A)).yo?.jugo]);
   r = await api('historial', {}, ana); ok('el historial lo cuenta', r.lista[0].polvo === -PREMIOS.sala.abandono && r.lista[0].jugadores.some(x => x.abandono), r.lista[0]);
   // Se van todos: la sala se cierra sola y pierden los dos, una vez.
   const p3 = await ws(ana), q3 = await ws(beto); p3.en({ t: 'crear', aprobar: false }); await esp(60); q3.en({ t: 'unirse', codigo: p3.ult('sala').sala.codigo }); await esp(50); p3.en({ t: 'iniciar' }); await esp(40); p3.en({ t: 'estado', e: { n: 9 } }); await esp(40);
