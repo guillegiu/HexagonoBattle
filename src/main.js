@@ -105,7 +105,14 @@ let finLocal = null, venciendo = false;
 // Lo que está abierto en la ficha de la derecha: { clase, id } o null.
 let visto = null;
 
-// Sala: rol 'solo' (contra bots), 'anfitrion' o 'invitado'.
+// Sala: rol 'solo' (contra bots), 'anfitrion', 'invitado' o 'mira' (la partida de un amigo, sin jugar).
+// Quien mira no ocupa un lugar: es el -1, un asiento de nadie que se agrega a cada estado sin entrar en la lista de jugadores.
+let mirando = null; // { usuario, amigo, lugar }
+function sentarAlQueMira(d) {
+  const p = d.jugadores[mirando.lugar] || d.jugadores[0];
+  d.jugadores[-1] = { ...p, id: -1, nombre: 'Quien mira', esBot: false, ausente: undefined, res: Object.fromEntries(Object.keys(p.res).map(k => [k, 0])), cartas: [], usadas: {}, jugadas: 0, exploradores: 0 };
+}
+const recibe = () => rol === 'invitado' || rol === 'mira';
 let rol = 'solo';
 let red = null;
 let sala = null;
@@ -136,6 +143,8 @@ const ui = crearUI({
   // Deja el lugar guardado: vuelve un instante solo para avisar que se va.
   dejar: () => { if (red && lugar) { dejando = true; red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave }); red.enviar({ t: 'salir' }); } anotarLugar(null); ui.sala({ vuelta: null }); },
   conOtros: () => rol !== 'solo',
+  // La partida de un amigo.
+  mirar(usuario) { if (e || rol !== 'solo') return; if (!red) salas('abrir'); if (red) red.enviar({ t: 'ver', usuario }); },
   empezar, nueva, assets, muestra, probarDados, inspeccionar, salas,
   tirar: () => pedir({ t: 'tirar' }),
   sorteo: () => pedir({ t: 'sorteo' }),
@@ -178,7 +187,7 @@ const ui = crearUI({
   carta: () => pedir({ t: 'carta' }),
   jugar: (tipo, opcion) => pedir({ t: 'jugar', tipo, opcion }).then(ok => { if (ok) { modo = tipo === 'carreteras' ? 'camino' : null; pintar(); } }),
   descartar: sel => pedir({ t: 'descartar', sel }),
-  refrescar: () => { if (!e) return; if (rol === 'invitado') pintar(); else refrescar(); },
+  refrescar: () => { if (!e) return; if (recibe()) pintar(); else refrescar(); },
 });
 // Lo que pasa en el mapa fuera de la vista se avisa con unas ondas en el borde de la pantalla.
 const onda = crearOnda(document.getElementById('ui'), mundo);
@@ -563,7 +572,7 @@ function empezar(civ, bots, opciones = null, color = null, skins = null, skinsBo
 function cambiarFondo(id) {
   if (!e) return;
   mundo.cambiarMar(id);
-  if (rol === 'invitado') return;
+  if (recibe()) return;
   const yo = e.jugadores[YO];
   yo.skins = skinsDe({ ...(yo.skins || {}), mar: id });
   refrescar();
@@ -579,6 +588,8 @@ function armarMapa() { comienzo = Date.now(); sonido.inicio(); avisados.clear();
 function nueva() {
   reiniciar();
   e = null;
+  // Dejar de mirar no toca el lugar que uno tenga guardado en otra partida.
+  if (rol === 'mira') { if (red) red.enviar({ t: 'salir' }); else clearTimeout(reintento); mirando = null; rol = 'solo'; YO = 0; ui.mirando(null); }
   const dejo = rol !== 'solo';
   if (dejo && red) red.enviar({ t: 'salir' });
   if (dejo) { anotarLugar(null); if (cortado) { clearTimeout(reintento); if (red) red.cerrar(); } }
@@ -604,11 +615,11 @@ function salas(que, dato) {
       if (codigo === 4001) { lugar = null; try { sessionStorage.removeItem(LUGAR); } catch { /* sin almacenamiento */ } if (rol !== 'solo') { rol = 'solo'; nueva(); } sala = null; ui.sala({ conectado: false, sala: null, pausa: true }); ui.salaAviso('Seguís jugando en otra pestaña.'); return; }
       if (rol !== 'solo') {
         // Partida terminada: queda el mapa para mirar.
-        if (e && e.fase === 'fin' && !lugar) { rol = 'solo'; sala = null; return; }
+        if (e && e.fase === 'fin' && (!lugar || rol === 'mira')) { if (rol !== 'mira') rol = 'solo'; sala = null; return; }
         cortado = true;
         ui.conexion('Se cortó la conexión. Volviendo a entrar', true);
         if (intentos++ < 90) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 4000));
-        else { ui.salaAviso('No se pudo volver a la partida.'); nueva(); }
+        else { nueva(); ui.salaAviso('No se pudo volver a la partida.'); }
         return;
       }
       if (sala) cortado = true;
@@ -620,7 +631,8 @@ function salas(que, dato) {
       if (intentos++ < 20) reintento = setTimeout(() => salas('abrir'), Math.min(1000 * intentos, 5000));
     });
     if (cuenta.token) red.enviar({ t: 'soy', token: cuenta.token });
-    if (cortado && lugar) red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave });
+    if (rol === 'mira') red.enviar({ t: 'ver', usuario: mirando.usuario });
+    else if (cortado && lugar) red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave });
     else {
       red.enviar({ t: 'listar' });
       if (ui.invitacion) red.enviar({ t: 'mirar', codigo: ui.invitacion });
@@ -633,7 +645,7 @@ function salas(que, dato) {
   if (!red) return;
   // Retira el pedido para entrar a una sala, sin perder el lugar guardado en otra.
   if (que === 'retirar') { red.enviar({ t: 'salir' }); ui.sala({ pidiendo: null }); return; }
-  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins, impone: dato.impone, privada: dato.privada, aprobar: dato.aprobar, prepara: true });
+  if (que === 'crear') red.enviar({ t: 'crear', nombre: dato.sala, jugador: dato.jugador, civ: dato.civ, color: dato.color, op: dato.op, skins: dato.skins, impone: dato.impone, privada: dato.privada, aprobar: dato.aprobar });
   else if (que === 'unirse') red.enviar({ t: 'unirse', codigo: dato.codigo, jugador: dato.jugador, civ: dato.civ, color: dato.color, skins: dato.skins });
   else red.enviar({ t: que, ...dato });
 }
@@ -656,6 +668,15 @@ function recibir(m) {
     if (lugar && m.codigo === lugar.codigo && !sala) { if (m.sala) ui.sala({ vuelta: { ...lugar, enJuego: m.sala.enJuego } }); else { anotarLugar(null); ui.sala({ vuelta: null }); } }
     ui.sala({ mirada: m });
   }
+  else if (m.t === 'mirando') empezarAMirar(m);
+  else if (m.t === 'nover') {
+    // Si la partida ya había terminado, queda el mapa para mirar.
+    if (rol === 'mira' && e && e.fase === 'fin') return;
+    if (rol === 'mira') ui.dejarDeMirar();
+    ui.nota(m.texto);
+    red.enviar({ t: 'listar' });
+  }
+  else if (m.t === 'miran') { if (e) ui.cartel(`<b class="oro">${m.nombre}</b> está mirando la partida`, 4200); }
   else if (m.t === 'novuelve') {
     const jugaba = rol !== 'solo' || (lugar && lugar.enJuego), dejo = dejando;
     dejando = false; cortado = false; anotarLugar(null); ui.sala({ vuelta: null });
@@ -694,7 +715,7 @@ function recibir(m) {
 
 // Al dejar la página se corta enseguida, así los demás no esperan a que el servidor se dé cuenta.
 // Cerrar la página con una partida en juego: el navegador pregunta, con su propio cartel.
-addEventListener('beforeunload', ev => { if (rol !== 'solo' && e && e.fase !== 'fin') ev.preventDefault(); });
+addEventListener('beforeunload', ev => { if (!['solo', 'mira'].includes(rol) && e && e.fase !== 'fin') ev.preventDefault(); });
 addEventListener('pagehide', () => { if (red) red.cerrar(); });
 
 function soltarPedidos() { for (const ok of pendientes.values()) ok(null); pendientes.clear(); }
@@ -770,6 +791,15 @@ function tomarMando(m) {
   else { botsDescartan(); avanzar(); }
 }
 
+// Entro a mirar la partida de un amigo, o vuelvo después de un corte.
+function empezarAMirar(m) {
+  if (rol !== 'mira') { if (e) return; reiniciar(); mundo.girarSolo(false); ui.enJuego(); }
+  mirando = { usuario: m.usuario, amigo: m.amigo, lugar: Math.max(0, m.lugar) };
+  rol = 'mira'; YO = -1; cortado = false; esperando = false;
+  ui.conexion(null); ui.mirando(m.amigo);
+  recibirEstado(m.e);
+}
+
 function iniciarSala(m) {
   reiniciar();
   asientosDe = m.asientos; esperando = false;
@@ -795,8 +825,9 @@ function iniciarSala(m) {
 
 // Invitado: llega el estado nuevo desde el anfitrión.
 function recibirEstado(nuevo) {
-  if (rol !== 'invitado') return;
+  if (!recibe()) return;
   if (esperando) { esperando = false; ui.conexion(null); }
+  if (rol === 'mira') sentarAlQueMira(nuevo);
   const antes = e;
   const primero = !e;
   e = nuevo;
@@ -815,7 +846,7 @@ function recibirEstado(nuevo) {
 }
 
 function recibirEvento(m) {
-  if (rol !== 'invitado' || !e) return;
+  if (!recibe() || !e) return;
   if (m.ev === 'son') sonido[m.n]();
   else if (m.ev === 'destacar') { if (mundo.destacarCasillas(m.ids)) sonarSkin('bandidos'); }
   else if (m.ev === 'dados') {
@@ -852,6 +883,7 @@ function son(n) {
 // Pide una acción del jugador de este navegador. Devuelve una promesa con el resultado.
 function pedir(a) {
   if (!e) return Promise.resolve(null);
+  if (rol === 'mira') return Promise.resolve(null);
   if (rol !== 'invitado') return Promise.resolve(aplicar(YO, a));
   if (!red || cortado || esperando) return Promise.resolve(null);
   return new Promise(ok => {
@@ -1007,7 +1039,7 @@ function pista() {
   return 'Construí, comprá o usá un tesoro, comerciá o terminá el turno.';
 }
 
-const finDesc = () => (rol === 'invitado' ? finDescLocal : relojDesc.fin);
+const finDesc = () => (recibe() ? finDescLocal : relojDesc.fin);
 function contexto() {
   const mio = e.actual === YO && !ocupado && e.fase !== 'sorteo';
   const principal = mio && e.fase === 'principal';
@@ -1015,7 +1047,7 @@ function contexto() {
   for (const t of TIPOS) puede[t] = principal && R.puedeConstruir(e, YO, t);
   return {
     yo: YO, mio, cine, puede, modo, tiro, pista: pista(),
-    reloj: e.descartes && e.descartes[YO] ? finDesc() : rol === 'invitado' ? finLocal : reloj.fin,
+    reloj: e.descartes && e.descartes[YO] ? finDesc() : recibe() ? finLocal : reloj.fin,
     jugables: principal || puede.tirar ? R.cartasJugables(e, YO) : [],
     elegirVictima: mio && e.fase === 'robar' ? e.victimas : null,
     descartar: !ocupado && e.fase !== 'fin' ? (e.descartes || {})[YO] || 0 : 0,
@@ -1087,7 +1119,7 @@ function pintar() {
   avisarAusentes();
   cinematica.revisar(e, YO);
   // Una vez por partida, al salir del sorteo, el cursor recuerda cómo se mueve la vista.
-  if (!pistaDada && e.fase === 'preparacion') {
+  if (!pistaDada && e.fase === 'preparacion' && rol !== 'mira') {
     pistaDada = true;
     const mia = partida, cartel = document.getElementById('sorteo');
     const ver = () => { if (mia !== partida) return; if (cartel.className) setTimeout(ver, 300); else pistaCursor.mostrar(); };
@@ -1156,6 +1188,7 @@ function obraDe(p) {
 // Resultado final para el historial. En una sala lo manda el anfitrión para todos; contra bots, cada uno el suyo.
 let comienzo = 0;
 function anotarResultado() {
+  if (rol === 'mira') return;
   if (rol === 'invitado') { anotarLugar(null); return; }
   const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto };
   const r = {

@@ -3,7 +3,7 @@
 // Los dados los ven todos cuando tira. Acá está el catálogo y el taller que saca las fotos.
 
 import * as THREE from 'three';
-import { CARITAS, TERRENOS, CIVS } from '../juego/consts.js';
+import { CARITAS, COLORES, TERRENOS, CIVS } from '../juego/consts.js';
 import { crearAdornos, crearBloqueo } from './piezas.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
 import { BLOQUEOS, crearBloqueoNuevo } from './bloqueos.js';
@@ -13,6 +13,12 @@ import { FICHAS, crearFicha, letraLista } from './fichas.js';
 import { IMPERIOS_CARITAS } from '../caritas.js';
 import { RETRATOS } from './retratos.js';
 import { PUERTOS_EPICOS, maquetaPuerto } from './puertos.js';
+import { crearConstruccion } from './construcciones.js';
+import { crearCaminoNuevo } from './caminos.js';
+import { crearBarco } from './piezas.js';
+import { OBRAS } from './reliquias.js';
+import { tropa } from './huestes.js';
+import { M } from './modelos.js';
 
 // Grupos que se pueden personalizar, en el orden en que se muestran. id null = el original.
 export const GRUPOS = [
@@ -60,6 +66,14 @@ function sacarMar(v) {
   } };
 }
 
+// Las piezas de cada imperio, para mostrarlo entero. La clave es pieza:imperio~color.
+const PIEZAS = {
+  pueblo: (g, civ, color) => g.add(crearConstruccion(civ, 1, color)), ciudad: (g, civ, color) => g.add(crearConstruccion(civ, 2, color)),
+  camino: (g, civ, color) => { const c = crearCaminoNuevo(civ, color, true); c.rotation.y = 0.5; g.add(c); },
+  gente: (g, civ, color) => { const s = tropa(civ).crear(M(color)); s.gesto(0); s.grupo.rotation.y = -Math.PI / 2 + 0.35; g.add(s.grupo); },
+  obra: (g, civ, color) => { const v = []; OBRAS[civ](g, M(color), v); for (const f of v) f(0, 0); },
+  barco: (g, civ, color) => { const b = crearBarco(civ, color); b.rotation.y = 0.6; g.add(b); },
+};
 function sacar(clave) {
   if (!r) {
     r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -77,7 +91,7 @@ function sacar(clave) {
     luces = { sol, hemi };
     cam = new THREE.PerspectiveCamera(30, ANCHO / ALTURA, 0.1, 20);
   }
-  const [que, id] = clave.split(':'), v = lista(que).find(x => x.id === id) || null, mar = que === 'mar' ? sacarMar(v) : null, g = mar ? mar.g : new THREE.Group();
+  const [que, resto] = clave.split(':'), [id, tono] = resto.split('~'), color = CIVS[id] && (tono ? COLORES[tono] : CIVS[id]).color, v = lista(que).find(x => x.id === id) || null, mar = que === 'mar' ? sacarMar(v) : null, g = mar ? mar.g : new THREE.Group();
   if (que === 'dado') {
     const d = crearDado(v ? v.id : 'clasico');
     d.rotation.set(0.35, -0.6, 0);
@@ -99,8 +113,14 @@ function sacar(clave) {
       f.position.x = x; f.rotation.x = 0.25; g.add(f);
     });
     cam.position.set(0, 1.75, 1.05); cam.lookAt(0, 0, 0.02);
+  } else if (PIEZAS[que]) {
+    // Cada una con su tamaño: se la lleva al mismo alto y se la centra.
+    const q = new THREE.Group(); PIEZAS[que](q, id, color);
+    const b = new THREE.Box3().setFromObject(q), s = b.getSize(new THREE.Vector3()), m = b.getCenter(new THREE.Vector3()), k = Math.min(1.8 / s.y, 2.35 / Math.hypot(s.x, s.z));
+    q.position.set(-m.x * k, -m.y * k, -m.z * k); q.scale.setScalar(k); q.traverse(x => { if (x.isMesh) x.castShadow = x.receiveShadow = true; }); g.add(q);
+    cam.position.set(1.1, 1.75, 3.3); cam.lookAt(0, 0, 0);
   } else if (que === 'puerto') {
-    const m = maquetaPuerto(id, CIVS[id].color); m.userData.animar(1); g.add(m);
+    const m = maquetaPuerto(id, color); m.userData.animar(1); g.add(m);
     cam.position.set(0, 1.7, 2.6); cam.lookAt(0, 0.08, 0);
   } else if (!mar) {
     const terreno = que === 'bandidos' ? 'pradera' : que;

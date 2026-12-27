@@ -503,7 +503,7 @@ const PROPIOS = {
   // El perfil de otro jugador: lo que se puede mostrar, sin saldo ni datos de acceso.
   ficha(d, { u: yo }) {
     const u = q('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1 AND ' + LISTA).get(String(d.usuario ?? '').slice(0, 40)) || falla(404, 'No encontramos a ese jugador.');
-    return { jugador: { ...publica(u), rol: undefined, skins: skinsDeCuenta(u), objetos: ganadosDe(u.id).length }, lazo: social.lazo(yo.id, u.id), est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
+    return { jugador: { ...publica(u), rol: undefined, skins: skinsDeCuenta(u), objetos: ganadosDe(u.id).length }, lazo: social.lazo(yo.id, u.id), estado: social.lazo(yo.id, u.id) === 'amigos' ? social.estadoDe(u.id) : null, est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
   },
   // Por usuario (como empieza) o por mail, que tiene que estar entero: así nadie puede ir adivinando mails. El mail nunca se devuelve.
   jugadores(d, { u: yo }) {

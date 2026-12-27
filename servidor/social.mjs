@@ -70,7 +70,7 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
     },
   };
   return {
-    conectar(x) { salas = x; }, marcar(id) { vistos.set(id, Date.now()); }, quien, lazo, avisar,
+    conectar(x) { salas = x; }, marcar(id) { vistos.set(id, Date.now()); }, quien, lazo, avisar, estadoDe,
     PROPIOS: {
       amigos,
       amistad(d, { u }) {
@@ -89,7 +89,10 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
           return { id: f.id, tipo: f.tipo, cuando: f.cuando, visto: !!f.visto, de, ...datos, ...(f.tipo === 'sala' ? { vale: Date.now() - f.cuando < DURA_SALA && salas.hay(datos.codigo) } : {}) };
         });
         if (d.leer === true) q('UPDATE avisos SET visto = 1 WHERE usuario = ? AND visto = 0').run(u.id);
-        return { lista, curso: salas.curso(u.id) };
+        // Para el botón de Amigos: cuántos están ahora y cuántas solicitudes esperan respuesta.
+        const suyos = q('SELECT CASE WHEN de = ?1 THEN a ELSE de END AS id FROM amistades JOIN usuarios u ON u.id = CASE WHEN de = ?1 THEN a ELSE de END AND u.activo = 1 WHERE estado = 1 AND (de = ?1 OR a = ?1)').all(u.id);
+        const piden = q('SELECT COUNT(*) AS n FROM amistades JOIN usuarios u ON u.id = de AND u.activo = 1 WHERE estado = 0 AND a = ?').get(u.id).n;
+        return { lista, curso: salas.curso(u.id), gente: { estan: suyos.filter(x => estadoDe(x.id)).length, piden } };
       },
     },
   };

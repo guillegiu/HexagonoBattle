@@ -158,6 +158,25 @@ try {
   const e = crearPartida({ humanos: b.ult('iniciar').humanos, bots: b.ult('iniciar').bots, opciones: b.ult('iniciar').op });
   ok('la partida es de 4', e.jugadores.length === 4, e.jugadores.length);
   ok('la partida arranca con imperios repetidos y colores distintos', e.jugadores.filter(j => j.civ === 'maya').length >= 2 && new Set(e.jugadores.map(j => j.color)).size === e.jugadores.length, e.jugadores.map(j => [j.civ, j.color]));
+  // Mirar la partida de un amigo
+  { const w = await ws(caro), x = await ws(A), cod = sala(h).codigo, ve = () => w.ult('mirando');
+    w.en({ t: 'ver', usuario: 'ana' }); await esp(60); ok('sin estado todavía no hay qué mirar', !ve() && !!w.ult('nover'), w.m);
+    const en = crearPartida({ humanos: b.ult('iniciar').humanos, bots: b.ult('iniciar').bots, opciones: b.ult('iniciar').op }), k = Object.keys(en.jugadores[0].res);
+    en.jugadores[0].res[k[1]] = 3; en.jugadores[0].res[k[2]] = 2; en.jugadores[0].cartas = [{ tipo: 'monumento', turno: 1 }]; en.ultimoRobo = { n: 1, ladron: 0, victima: 1, recurso: k[1] }; en.oferta = { de: 0, n: 1, resp: {}, oculta: { 1: true } }; en.fase = 'principal';
+    const tapado = m => { const s = JSON.stringify(m.e), p = m.e.jugadores[0]; return p.res[k[0]] === 5 && !p.res[k[1]] && p.cartas.length === 1 && !s.includes('"monumento"') && !s.includes('"explorador"') && m.e.ultimoRobo.recurso === null && !m.e.oferta.oculta && m.e.mazo.length === en.mazo.length && m.e.mazo.every(q => q === null); };
+    h.en({ t: 'estado', e: en }); await esp(80);
+    x.en({ t: 'ver', usuario: 'ana' }); await esp(60); ok('quien no es amigo no mira', !x.ult('mirando') && /tus amigos/.test(x.ult('nover')?.texto), x.m);
+    ok('caro es parte de la partida: no la mira', !ve());
+    await api('amistad', { usuario: 'ana', que: 'pedir' }, A); await api('amistad', { usuario: 'admin', que: 'aceptar' }, ana); const adm = (await api('yo', {}, A)).yo.usuario; await api('amistad', { usuario: adm, que: 'aceptar' }, ana);
+    x.en({ t: 'ver', usuario: 'ana' }); await esp(80); const m = x.ult('mirando'); ok('un amigo mira, con lo oculto tapado', !!m && m.lugar >= 0 && tapado(m), x.m.slice(-3));
+    ok('los que juegan se enteran', !!h.ult('miran')?.nombre && !!b.ult('miran'), h.m.slice(-3));
+    h.en({ t: 'estado', e: en }); h.en({ t: 'ev', ev: 'son', n: 'pueblo' }); await esp(80); ok('le llega lo que va pasando, siempre tapado', tapado(x.ult('estado')) && x.ult('ev')?.n === 'pueblo' && b.ult('estado').e.jugadores[0].res[k[1]] === 3, x.m.slice(-2));
+    const n = b.m.length, nh = h.m.length; x.en({ t: 'accion', id: 1, a: { t: 'terminar' } }); x.en({ t: 'estado', e: { fase: 'fin' } }); x.en({ t: 'resultado', r: {} }); x.en({ t: 'unirse', codigo: cod }); await esp(80); ok('mirar no deja tocar nada', b.m.length === n && h.m.length === nh, h.m.slice(nh));
+    x.en({ t: 'salir' }); await esp(40); const cuantos = x.m.filter(q => q.t === 'estado').length; h.en({ t: 'estado', e: en }); await esp(60); ok('al irse deja de recibirla', x.m.filter(q => q.t === 'estado').length === cuantos);
+    const avisados = h.m.filter(q => q.t === 'miran').length; x.en({ t: 'ver', usuario: 'ana' }); await esp(60); ok('si vuelve no se avisa otra vez', h.m.filter(q => q.t === 'miran').length === avisados && x.ult('mirando'));
+    r = await api('avisos', {}, ana); ok('cuántos amigos están y cuántos esperan', r.gente.estan >= 2 && Number.isInteger(r.gente.piden), r.gente);
+    r = await api('ficha', { usuario: 'ana' }, A); ok('la ficha dice que un amigo está jugando', r.estado === 'partida', r.estado); r = await api('ficha', { usuario: 'beto' }, A); ok('de quien no es amigo no se dice', r.estado === null, r.estado);
+    w.close(); x.close(); await esp(40); await api('amistad', { usuario: 'ana', que: 'quitar' }, A); }
   // Quien espera y se va, o la sala que se cierra
   const g = await ws(dani), h2 = await ws(A); h2.en({ t: 'crear' }); await esp(60); const otra = sala(h2).codigo;
   g.en({ t: 'unirse', codigo: otra }); await esp(50); g.en({ t: 'salir' }); await esp(50); ok('retira su pedido', !sala(h2).piden.length);
