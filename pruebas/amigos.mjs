@@ -184,6 +184,17 @@ try {
   const g2 = await ws(dani); g2.en({ t: 'unirse', codigo: otra }); await esp(50); const b2 = await ws(beto); h2.en({ t: 'aprobar', si: false }); await esp(40); b2.en({ t: 'unirse', codigo: otra }); await esp(50); h2.en({ t: 'iniciar' }); await esp(60); ok('si empieza la partida, se le avisa', /empezó/.test(g2.ult('negado')?.texto), g2.m);
   for (const w of [h, b, c, d, h2, g2, b2]) w.close();
 
+  // Novedades del juego: una vez, a quien entró hace poco
+  { const nov = async (t, x = { novedades: true }) => (await api('avisos', x, t)).lista.filter(a => a.tipo === 'novedad');
+    ok('una base nueva no avisa novedades viejas', !(await nov(ana)).length);
+    base(q => { q.exec('DELETE FROM novedades'); q.exec("UPDATE usuarios SET visto = 1000 WHERE usuario = 'caro'"); });
+    await apagar(); await prender();
+    const una = await nov(ana); ok('novedad avisada', una.length === 1 && una[0].cual === 'dados' && !una[0].visto, una);
+    ok('no a quien hace mucho que no entra', !(await nov(caro)).length);
+    ok('una página vieja no la recibe ni la da por leída', !(await nov(ana, { leer: true })).length && !(await nov(ana))[0].visto);
+    await apagar(); await prender(); ok('no se repite al reiniciar', (await nov(ana)).length === 1);
+    await nov(ana, { leer: true, novedades: true }); ok('y se lee', (await nov(ana))[0].visto); }
+
   // Objetos retirados
   const O = 'ficha:roma', precio = OBJETOS[O].precio, rep = RAREZAS[OBJETOS[O].rareza].repetido;
   await api('comprar', { objeto: O }, ana); await api('comprar', { objeto: O }, beto); await api('vestir', { skins: { ficha: 'roma' } }, ana);

@@ -103,6 +103,7 @@ export function abrirCuentas({ publico = false, carpeta = null } = {}) {
   primerAdmin();
   regalar();
   revisarCatalogo();
+  social.contarNovedades();
   return true;
 }
 export function guardarSala(codigo, datos) { if (db) q('INSERT OR REPLACE INTO salas (codigo, datos, cuando) VALUES (?, ?, ?)').run(codigo, datos, Date.now()); }

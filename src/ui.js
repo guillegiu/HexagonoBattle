@@ -5,6 +5,7 @@ import { gustos, elegirGusto, htmlGustos } from './gustos.js';
 import { RES, RES_INFO, CIVS, CARTAS, TERRENOS, META, RUTA_MIN, EJERCITO_MIN, LIMITE_MANO, TASA_BANCO, PRODUCE_NIVEL, LIMITES, RECURSOS_INVENTO, costoDe, PUERTO_MIN, LOGROS, LOGROS_MIN, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, colorDe, CARITAS, CIVS_RESERVADAS } from './juego/consts.js';
 import { puntosPuerto, puntos, totalRes, rutaMasLarga, tasa, puertosDe, cuenta, caminosDe, valeBanco, limpiarLote, puedePagar, traba } from './juego/reglas.js';
 import { REPARTO, SECUENCIA } from './juego/tablero.js';
+import { resumenDados } from './juego/conteo.js';
 import { sonido, SONIDOS_SKIN, SONIDOS_PROPUESTOS, NACER_PROPUESTOS } from './sonido.js';
 import { fuente, sinImagen } from './laminas.js';
 import { vitrina } from './vista/vitrina.js';
@@ -63,7 +64,7 @@ const UTIL = {
 };
 const UTIL_X = '<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="#ffe7a6" stroke-width="5" stroke-linecap="round"><path d="M11 11l18 18M29 11L11 29"/></svg>';
 const PLANO = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 4.5-8 4.5-8-4.5z"/><path d="M4 13l8 4.5 8-4.5" opacity="0.55"/></svg>`;
-const PESTANAS = [['reg', 'Registro'], ['logros', 'Logros'], ['cartas', 'Tesoros'], ['mapa', 'Mapa'], ['reglas', 'Reglas'], ['ajustes', 'Ajustes'], ['fondo', 'Fondo']];
+const PESTANAS = [['reg', 'Registro'], ['logros', 'Logros'], ['cartas', 'Tesoros'], ['mapa', 'Mapa y dados'], ['reglas', 'Reglas'], ['ajustes', 'Ajustes'], ['fondo', 'Fondo']];
 
 // Cómo se siente cada duración de partida y cada ritmo de turno.
 const DURACION = { 8: ['Escaramuza', 'La más corta: cada punto pesa desde el arranque.'], 9: ['Campaña breve', 'Un poco más corta que la habitual.'], 10: ['Clásica', 'La de siempre: hay tiempo para expandirse y para pelear.'], 11: ['Campaña larga', 'Un punto más para dar vuelta la partida.'], 12: ['Epopeya', 'La más larga: imperios grandes y muchas ciudades.'] };
@@ -1330,6 +1331,23 @@ export function crearUI(h) {
       </div>`;
   }
 
+  // Cuántas veces salió cada número y cuántas se esperaban con las tiradas que van. La raya marca lo esperado.
+  function dadosHtml() {
+    const { total, filas, veredicto, rareza, faltan } = resumenDados(e), coma = x => x.toFixed(1).replace('.', ',');
+    const tope = Math.max(3, ...filas.map(f => Math.max(f.salio, f.espera))) * 1.06, cien = rareza === null ? '' : rareza < 1 ? 'menos de 1' : Math.round(rareza);
+    const [titulo, dice] = {
+      pocas: total ? ['Todavía son pocas tiradas', `Con ${faltan} más ya se puede decir si los números vienen parejos.`] : ['Todavía no se tiraron los dados', 'Acá vas a ver cuántas veces sale cada número.'],
+      normal: ['Los números vienen como se espera', `De cada 100 partidas con dados justos, ${cien} salen igual o más desparejas que esta.`],
+      algo: ['Vienen algo desparejos, pero es normal', `De cada 100 partidas con dados justos, ${cien} salen igual o más desparejas que esta.`],
+      raro: ['Es una racha poco común', `De cada 100 partidas con dados justos, ${rareza < 1 ? '' : 'solo '}${cien} ${cien === 1 || rareza < 1 ? 'sale' : 'salen'} así de despareja${cien === 1 || rareza < 1 ? '' : 's'}. Pasa cada tanto: no quiere decir que los dados estén mal.`],
+    }[veredicto];
+    return `<section class="conteo" aria-label="Los números que salieron"><h3>Los números que salieron<span>${total} ${total === 1 ? 'tirada' : 'tiradas'}</span></h3>
+      <div class="comovienen ${veredicto}"><b>${titulo}</b><p>${dice}</p></div>
+      <table><thead><tr><th>Número</th><th><i class="marcaesp"></i>Lo esperado</th><th>Salió</th><th>Debería</th></tr></thead><tbody>${filas.map(f => `<tr class="${f.lado > 0 ? 'mas' : f.lado < 0 ? 'menos' : ''}"><th scope="row" class="${f.n === 6 || f.n === 8 ? 'f' : ''}" title="Sale ${f.de36} de cada 36 tiradas">${f.n}</th>
+        <td><div class="barrasale"><i style="width:${f.salio / tope * 100}%"></i><u style="left:${f.espera / tope * 100}%"></u></div></td><td><b>${f.salio}</b>${f.lado ? `<small>${f.lado > 0 ? 'de más' : 'de menos'}</small>` : ''}</td><td>${coma(f.espera)}</td></tr>`).join('')}</tbody></table>
+      <p class="tenue">Cada 36 tiradas se espera que el 7 salga 6 veces, el 6 y el 8 salgan 5, y el 2 y el 12 una sola. No se cuenta el sorteo del comienzo.</p></section>`;
+  }
+
   // Plano del panal con el orden en que se repartieron los números.
   function mapaHtml() {
     const K = 23;
@@ -1345,11 +1363,11 @@ export function crearUI(h) {
     }).join('');
     const camino = e.casillas.map(c => `${c.x * K},${c.z * K}`).join(' ');
     const cuantos = Object.entries(REPARTO).map(([t, n]) => `${n} ${TERRENOS[t].nombre.toLowerCase()}`).join(', ');
-    return `<div class="cuerpo">
+    return `<div class="cuerpo conconteo">${dadosHtml()}<section><h3>Cómo se armó el mapa</h3>
       <svg class="plano" viewBox="-112 -98 224 196">${hexes}<polyline points="${camino}" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1.3" stroke-dasharray="3 3"/></svg>
       <p class="tenue">El mapa es siempre un panal de 19 casillas: ${cuantos}. Dónde cae cada terreno se sortea en cada partida.</p>
       <p class="tenue">Los números se reparten en un orden fijo (${SECUENCIA.join(', ')}) recorriendo el panal en espiral, de afuera hacia adentro: la línea punteada y el número chico de cada casilla muestran el recorrido de esta partida. El desierto no lleva número y se saltea.</p>
-    </div>`;
+    </section></div>`;
   }
 
   function estadoCarta(tipo, g) {

@@ -181,7 +181,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       if (esta === 'perfil') est = (await pedir('perfil')).est;
       else if (esta === 'historial') hist = await pedir('historial');
       else if (esta === 'amigos') amigos = await pedir('amigos');
-      else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true })).lista; sinver = 0; }
+      else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true, novedades: true })).lista; sinver = 0; }
       else if (esta === 'ajustes') { if (ajuste !== 'cuenta') return; sesiones = (await pedir('sesiones')).n; }
       else if (esta === 'accesos') gente = (await pedir('usuarios')).usuarios;
       else if (esta === 'alta' && !invitado) invitado = await pedir('altaver', { alta });
@@ -211,7 +211,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { ultimoToque = Date.now(); }, { passive: true, capture: true });
   async function traerAvisos() {
     if (!cuenta.yo) return;
-    let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos')); } catch { return; }
+    let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos', { novedades: true })); } catch { return; }
     const cambio = !!g && JSON.stringify(g) !== JSON.stringify(presentes); if (g) presentes = g;
     if (pag === 'amigos' && !ocupado) try { amigos = await pedir('amigos'); if (pag === 'amigos') pintar(); } catch { /* queda lo que había */ }
     const otroCurso = (c && c.llave) !== (curso && curso.llave); curso = c || null;
@@ -220,7 +220,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const igual = antes && JSON.stringify(antes) === JSON.stringify(l) && sinver === faltan;
     avisos = l; sinver = faltan;
     // Al entrar, el cofre del día se muestra aunque no haya llegado recién.
-    const cofre = !antes && l.find(a => a.tipo === 'cofre' && !a.visto); if (cofre) nuevos.push(cofre);
+    // Una novedad del juego, también.
+    if (!antes) for (const t of ['novedad', 'cofre']) { const a = l.find(x => x.tipo === t && !x.visto); if (a) nuevos.push(a); }
     if (igual) { if ((otroCurso || cambio) && enMenu()) pintar(); return; }
     if (nuevos.some(a => ['retiro', 'cofre', 'regalo', 'abandono'].includes(a.tipo))) try { ponerYo((await pedir('yo')).yo); } catch { /* se verá al volver a entrar */ }
     if (nuevos.some(a => a.tipo === 'amistad' || a.tipo === 'amigo') && amigos) try { amigos = await pedir('amigos'); } catch { /* queda lo que había */ }
@@ -245,8 +246,11 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     document.getElementById('ui').append(el);
     setTimeout(() => el.remove(), 12000);
   }
-  const caraAviso = a => (a.tipo === 'cofre' || a.tipo === 'regalo' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono('coleccion')}</span>`);
+  const caraAviso = a => (a.tipo === 'cofre' || a.tipo === 'regalo' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono(a.tipo === 'novedad' ? 'avisos' : 'coleccion')}</span>`);
+  // Lo nuevo del juego que se les cuenta a todos. La lista de cuáles se mandaron está en el servidor.
+  const NOVEDADES = { dados: '<b>Nuevo:</b> mirá cuántas veces salió cada número en tu partida y si es lo que se espera. En la partida, tocá la tuerca y después <b>Mapa y dados</b>.' };
   function textoAviso(a) {
+    if (a.tipo === 'novedad') return NOVEDADES[a.cual] || 'Hay novedades en el juego.';
     const de = a.de ? `<b>${esc(a.de.nombre)}</b>` : '';
     if (a.tipo === 'amistad') return `${de} te mandó una solicitud de amistad.`;
     if (a.tipo === 'amigo') return `${de} aceptó tu solicitud. Ya son amigos.`;

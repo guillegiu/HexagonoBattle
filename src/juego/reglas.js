@@ -1,5 +1,6 @@
 // Reglas y estado de la partida. No sabe nada de pantalla ni de bots.
 
+import { anotarSalida } from './conteo.js';
 import {
   RES, RES_INFO, CIVS, TERRENOS, CARTAS, LIMITES, PUNTOS_NIVEL, PRODUCE_NIVEL,
   COLORES, COLOR_DE_CIV, META, RUTA_MIN, EJERCITO_MIN, PUERTO_MIN, opcionesDe, skinsDe, LIMITE_MANO, TASA_BANCO, TASA_GENERAL, TASA_PUERTO,
@@ -212,6 +213,7 @@ export function tirarDados(e) {
   const b = 1 + Math.floor(e.rng() * 6);
   e.dados = [a, b];
   const suma = a + b;
+  anotarSalida(e, suma);
   e.tiradas.push({ pid: e.actual, a, b });
   if (e.tiradas.length > 300) e.tiradas.shift();
   const ganancias = e.jugadores.map(() => ceroRes());
