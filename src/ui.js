@@ -1894,7 +1894,7 @@ export function crearUI(h) {
     yo: () => { const j = lobby.sala && lobby.sala.jugadores.find(x => x.asiento === lobby.tu); return { nombre: leerNombre(), ...(j ? { civ: j.civ, color: j.color } : preferido()), retrato: (misSkins() || {}).retrato || null }; },
     resta: restaListos,
     frena: () => (lobby.sala.propuesta ? 'Falta que contesten el cambio que propusiste.' : sinProponer() ? 'Proponé o descartá los cambios antes de empezar.' : ''),
-    cambio: htmlCambio, pedido: p => vestibulo.pedido(p), invitada: () => salaInvitada, curso: () => (vestibulo.curso ? { ...vestibulo.curso, enJuego: true } : lobby.vuelta), castigo: () => vestibulo.castigo(), ocupada: () => vestibulo.ocupada(),
+    cambio: htmlCambio, pedido: p => vestibulo.pedido(p), invitada: () => salaInvitada, curso: () => (vestibulo.curso ? { ...vestibulo.curso, enJuego: true, cierra: true } : lobby.vuelta), castigo: () => vestibulo.castigo(), ocupada: () => vestibulo.ocupada(),
     aviso: () => ({ texto: avisoSala, bien: avisoBien }), avisoReglas: () => avisoReglas, boton: () => vestibulo.boton(), enlace: enlaceSala, mirar: codigo => h.salas('mirar', { codigo }),
     nace: (civ, dura) => sonido.aparicion(civ, 'aldea', dura), loseta: () => sonido.loseta(), llegada: () => llegada, carita: (que, id) => (id ? caritaDe(id, que) : carita(que)), cerrado: civCerrada, oculto: k => miCuenta.apagado(`civ:${k}`) && !miCuenta.esSuyo(`civ:${k}`), suyo,
     opciones: () => opciones, impone: () => impone.si, nueva: () => { avisoSala = avisoReglas = ''; opciones = opcionesDe({ logros: opciones.logros }); },

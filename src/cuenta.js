@@ -151,8 +151,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   // La foto de alguien, en grande: { quien, nombre, propia }.
   let grande = null;
   // La partida que dejó y todavía se juega: { codigo, llave, nombre, con }. cursoVisto: ya se le preguntó por esa. dejada: la acaba de dejar, no hace falta preguntarle.
+  // directo: la pregunta se abrió desde el cartel del menú, así que al decir que no se vuelve ahí.
   // forzada: se quiso entrar a otra con esa pendiente. rindo: se le pregunta si la abandona del todo.
-  let curso = null, cursoVisto = null, dejada = false, forzada = false, rindo = false;
+  let curso = null, cursoVisto = null, dejada = false, forzada = false, rindo = false, directo = false;
   const preguntaCurso = () => !!curso && (forzada || cursoVisto !== curso.llave) && !!cuenta.yo && cuenta.yo.terminos !== false && (forzada || sinSala());
   const castigo = () => { const n = Math.min(PREMIOS.sala.abandono, cuenta.yo ? cuenta.yo.hexans : 0); return n ? `${n} de polvo de hextorium` : 'el polvo que ibas a ganar'; };
   // Sin sesión: 'entrar', 'crear', 'clave' (la olvidó) o 'enviado'. mandado: { correo, enlace } del último mail.
@@ -354,9 +355,10 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     viajar: () => { const j = otro && otro.d ? { ...otro.d.jugador, estado: otro.d.estado } : null; ir(null); viajarA(j); },
     foto: () => { const j = otro && otro.d ? otro.d.jugador : null, u = j || cuenta.yo; grande = { quien: rostro(u), nombre: u.nombre, color: u.color, propia: !j }; pintar(); },
     retratar: () => { grande = null; ir('ajustes'); },
-    rendirse: () => { rindo = true; pintar(); },
-    rendido: () => { const c = curso; rindo = forzada = false; curso = null; abandonar(c); pintar(); },
-    soltar: () => { limpiar(); if (rindo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = false; } else if (terminos) terminos = false; else if (grande) grande = null; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
+    rendirse: () => { rindo = true; directo = false; pintar(); },
+    cerrarcurso: () => { if (!curso) return; forzada = rindo = directo = true; pintar(); },
+    rendido: () => { const c = curso; rindo = forzada = directo = false; curso = null; abandonar(c); pintar(); },
+    soltar: () => { limpiar(); if (rindo && !directo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = rindo = directo = false; } else if (terminos) terminos = false; else if (grande) grande = null; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
     // Tienda y colección.
     estante: v => { tienda.estante(v); pintar(); },
     retratos: () => ir('coleccion', 'retrato'),
