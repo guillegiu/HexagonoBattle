@@ -2,9 +2,6 @@
 // Dibujo de 100x100: la cara va centrada en (50, 58). Cada imperio pone lo que va detrás, su cara y lo que va delante.
 import { CARITAS } from './juego/consts.js';
 
-// Expresiones de prueba: se ven solo en Assets. Para que entren al juego hay que pasarlas a CARITAS, y ahí suman un objeto por imperio.
-export const CARITAS_PRUEBA = { pide: 'Pidiendo', sonrie: 'Sonriendo', guino: 'Guiñando' };
-
 const T = '#3a2209';
 const linea = (d, w = 4, c = T) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const forma = (d, c, w = 2.4) => `<path d="${d}" fill="${c}" stroke="${T}" stroke-width="${w}" stroke-linejoin="round"/>`;
@@ -144,5 +141,5 @@ const DIBUJOS = {
 export const IMPERIOS_CARITAS = Object.keys(DIBUJOS);
 export function caritaDe(civ, x) {
   const d = DIBUJOS[civ];
-  return `<span class="carita ${x} propia"><svg viewBox="-3 -3 106 106" role="img" aria-label="${CARITAS[x] || CARITAS_PRUEBA[x]}">${d.tras(x)}${d.cara(x)}${d.delante(x)}${x === 'confundido' ? PREGUNTA : x === 'pide' ? manos(MANO[civ] || HUMANA[0]) : ''}</svg></span>`;
+  return `<span class="carita ${x} propia"><svg viewBox="-3 -3 106 106" role="img" aria-label="${CARITAS[x]}">${d.tras(x)}${d.cara(x)}${d.delante(x)}${x === 'confundido' ? PREGUNTA : x === 'pide' ? manos(MANO[civ] || HUMANA[0]) : ''}</svg></span>`;
 }

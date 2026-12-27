@@ -174,14 +174,14 @@ function sumarCofres(id) {
   return hay;
 }
 
-// ---- Invitar amigos con el link propio: el invitado queda como amigo al crear su cuenta, y al terminar su primera partida quien lo invitó recibe INVITA.cofres.
+// ---- Invitar amigos con el link propio: el invitado queda como amigo al crear su cuenta y recibe INVITA.llega cofres; al terminar su primera partida quien lo invitó recibe INVITA.cofres.
 const invitadosDe = id => { const { n, pagos } = q('SELECT COUNT(*) AS n, COALESCE(SUM(pagado), 0) AS pagos FROM invitaciones WHERE de = ?').get(id); return { n, pagos }; };
 const quienInvita = usuario => (typeof usuario === 'string' && usuario && q(`SELECT * FROM usuarios WHERE usuario = ? AND activo = 1 AND ${LISTA}`).get(usuario.toLowerCase().slice(0, 40))) || null;
 function llegoInvitado(id, invita) {
   const de = quienInvita(invita); if (!de || de.id === id) return;
   q('INSERT OR IGNORE INTO invitaciones (de, usuario, cuando) VALUES (?, ?, ?)').run(de.id, id, Date.now());
   q('INSERT OR IGNORE INTO amistades (de, a, estado, cuando) VALUES (?, ?, 1, ?)').run(de.id, id, Date.now());
-  social.avisar(de.id, 'amigo', { invitado: true }, id); social.avisar(id, 'amigo', { invito: true }, de.id);
+  social.avisar(de.id, 'amigo', { invitado: true }, id); q('UPDATE usuarios SET cofres = cofres + ? WHERE id = ?').run(INVITA.llega, id); social.avisar(id, 'amigo', { invito: true, n: INVITA.llega }, de.id);
 }
 function pagarInvitacion(id) {
   const x = q('SELECT id, de FROM invitaciones WHERE usuario = ? AND pagado = 0').get(id);

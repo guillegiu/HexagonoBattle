@@ -273,7 +273,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const de = a.de ? `<b>${esc(a.de.nombre)}</b>` : '';
     if (a.tipo === 'amistad') return `${de} te mandó una solicitud de amistad.`;
     if (a.tipo === 'amigo' && a.invitado) return `${de} creó su cuenta con tu link. Ya son amigos, y cuando termine su primera partida te llegan ${INVITA.cofres} cofres.`;
-    if (a.tipo === 'amigo' && a.invito) return `Llegaste con el link de ${de}. Ya son amigos.`;
+    if (a.tipo === 'amigo' && a.invito) return `Llegaste con el link de ${de}. Ya son amigos${a.n ? ` y te regalamos <b>${veces(a.n, 'cofre', 'cofres')} extra</b>` : ''}.`;
     if (a.tipo === 'regalo' && a.invitado) return `${de} terminó su primera partida. Por tu invitación te llegaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
     if (a.tipo === 'amigo') return `${de} aceptó tu solicitud. Ya son amigos.`;
     if (a.tipo === 'sala') return `${de} te invitó a su sala, <b>${esc(a.sala)}</b>.`;
@@ -398,7 +398,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
 
   // Google dibuja su botón en #congoogle, después de pintar (ver "despues").
   const vias = (sobre) => (opc && (opc.google || opc.discord) ? `<div class="vias"><p>${sobre}</p>${opc.google ? '<div id="congoogle"></div>' : ''}${opc.discord ? `<button class="condiscord" data-a="cuenta" data-v="discord" ${ocupado ? 'disabled' : ''}>${LOGO_DISCORD}<span>Continuar con Discord</span></button>` : ''}</div>` : '');
-  const cartelInvita = () => (anfitrion ? `<div class="teinvita" style="--c:${COLORES[anfitrion.color].color}">${hexa(rostro(anfitrion))}<p><b>${esc(anfitrion.nombre)}</b> te invita a jugar. Al crear tu cuenta quedan como amigos.</p></div>` : '');
+  const cartelInvita = () => (anfitrion ? `<div class="teinvita" style="--c:${COLORES[anfitrion.color].color}">${hexa(rostro(anfitrion))}<p><b>${esc(anfitrion.nombre)}</b> te invita a jugar. Al crear tu cuenta quedan como amigos y recibís ${INVITA.llega} cofres extra.</p></div>` : '');
   const grandeEnviar = (id, texto, espera) => `<button class="avanzar grande" type="submit" form="${id}" ${ocupado ? 'disabled' : ''}>${ocupado ? espera : texto}</button>`;
   const LEMA = 'Fundá pueblos, abrí caminos y quedate con la isla.';
   function htmlEntrar() {
@@ -484,7 +484,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   function htmlLink(id) {
     const { n = 0, pagos = 0 } = cuenta.yo.invitados || {}, lleno = pagos >= INVITA.tope;
     return `<section class="entera milink"><h3>${lleno ? 'Invitá a tus amigos' : `Invitá a un amigo y ganá ${INVITA.cofres} cofres`}</h3>
-      <p>${lleno ? `Ya ganaste los cofres por ${INVITA.tope} amigos, que es el máximo. Tu link sigue sirviendo para que te agreguen.` : 'Pasale tu link. Los cofres te llegan cuando crea su cuenta y termina su primera partida.'}</p>
+      <p>${lleno ? `Ya ganaste los cofres por ${INVITA.tope} amigos, que es el máximo. Tu link sigue sirviendo: quien entre con él recibe ${INVITA.llega} cofres extra y queda como amigo.` : `Pasale tu link. Quien entra con él recibe ${INVITA.llega} cofres extra al crear su cuenta. Los tuyos llegan cuando termina su primera partida.`}</p>
       <div><input id="${id}" readonly value="${esc(miLink())}" aria-label="Tu link para invitar">${bt(`copiar:${id}`, 'Copiar', navigator.share ? 'borde' : 'avanzar')}${navigator.share ? bt('compartir', 'Compartir', 'avanzar') : ''}</div>
       ${n ? `<small role="status">${veces(n, 'amigo se sumó', 'amigos se sumaron')} con tu link${pagos ? `. Ganaste ${veces(pagos * INVITA.cofres, 'cofre', 'cofres')}` : ''}${n > pagos && !lleno ? `. ${n - pagos === 1 ? 'Falta que uno termine' : `Falta que ${n - pagos} terminen`} su primera partida` : ''}.</small>` : ''}</section>`;
   }

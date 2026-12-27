@@ -8,7 +8,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BIENVENIDA, INVITA } from '../src/juego/catalogo.js';
+import { BIENVENIDA, COFRE, INVITA } from '../src/juego/catalogo.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-registro-')), PUERTO = 5392, AFUERA = 5393, CLIENTE = 'prueba.apps.googleusercontent.com', SITIO = 'https://juego.prueba.test';
 const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), otra = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
@@ -107,13 +107,14 @@ try {
     const habia = await cofres(ana2);
     await api('correo', { correo: 'fede@prueba.test', invita: 'ana' }); r = await api('alta', { alta: enlace()[2], nombre: 'Fede', clave }); const fede = r.token;
     r = await api('amigos', {}, fede); ok('por mail: el invitado queda como amigo, aunque abra el enlace en otro lado', r.amigos.map(x => x.usuario).join() === 'ana', r);
+    r = await cofres(fede); const suyo = (await avisos(fede)).find(x => x.tipo === 'amigo'); ok('la persona invitada arranca con los de bienvenida y los del link', r === COFRE.alta + INVITA.llega && suyo.invito && suyo.n === INVITA.llega, [r, suyo]); ok('una sola vez', await cofres(fede) === r);
     r = await avisos(ana2); ok('y a quien invitó le avisa', r[0].tipo === 'amigo' && r[0].invitado && r[0].de.usuario === 'fede', r[0]);
     r = await api('yo', {}, ana2); ok('todavía sin cofres', r.yo.cofres === habia && r.yo.invitados.n === 1 && r.yo.invitados.pagos === 0, r.yo.invitados);
     await api('partida', { clave: 'invitado-mal', r: res(3) }, fede); ok('un resultado inválido no paga', await cofres(ana2) === habia);
     await api('partida', { clave: 'invitado-1', r: res() }, fede); r = await api('yo', {}, ana2); ok('al terminar su primera partida llegan los 2', r.yo.cofres === habia + INVITA.cofres && r.yo.invitados.pagos === 1, r.yo.cofres);
     r = await avisos(ana2); ok('con su aviso', r[0].tipo === 'regalo' && r[0].n === INVITA.cofres && r[0].de.usuario === 'fede', r[0]);
     await api('partida', { clave: 'invitado-2', r: res() }, fede); ok('la segunda ya no paga', await cofres(ana2) === habia + INVITA.cofres);
-    r = await g({ sub: '50', email: 'gabi@gmail.com', given_name: 'Gabi' }); ok('sin link no hay amigos', !(await api('amigos', {}, r.token)).amigos.length);
+    r = await g({ sub: '50', email: 'gabi@gmail.com', given_name: 'Gabi' }); ok('sin link no hay amigos ni cofres extra', !(await api('amigos', {}, r.token)).amigos.length && r.yo.cofres === COFRE.alta, r.yo.cofres);
     r = await api('via', { via: 'google', credencial: firmar({ nonce: sello, sub: '51', email: 'hugo@gmail.com', given_name: 'Hugo' }), invita: 'ana' }); const hugo = r.token; ok('con Google también cuenta', (await api('amigos', {}, hugo)).amigos[0].usuario === 'ana');
     r = await api('via', { via: 'google', credencial: firmar({ nonce: sello, sub: '50', email: 'gabi@gmail.com' }), invita: 'ana' }); ok('una cuenta que ya existía no', (await api('yo', {}, ana2)).yo.invitados.n === 2, r);
     r = await api('via', { via: 'google', credencial: firmar({ nonce: sello, sub: '52', email: 'ines@gmail.com', given_name: 'Ines' }), invita: { x: 1 } }); ok('un link roto no impide crear la cuenta', r.s === 200, r);

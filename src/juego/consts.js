@@ -46,7 +46,7 @@ export const CARTAS = {
 export const CAMINOS_CARRETERAS = 2;
 export const RECURSOS_INVENTO = 2;
 // Caritas que se pueden mandar a la mesa desde "Avisar". Las básicas son de todos; las de cada imperio, objetos del catálogo. El dibujo está en ui.js.
-export const CARITAS = { enojo: 'Enojado', risa: 'Muerto de risa', triste: 'Triste', confundido: 'Confundido', cansado: 'Cansado' };
+export const CARITAS = { enojo: 'Enojado', risa: 'Muerto de risa', triste: 'Triste', confundido: 'Confundido', cansado: 'Cansado', pide: 'Pidiendo', sonrie: 'Sonriendo', guino: 'Guiñando' };
 
 // Colores de jugador: se eligen aparte del imperio. Los cinco primeros son los de siempre de cada imperio.
 export const COLORES = {
