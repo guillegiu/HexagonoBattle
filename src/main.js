@@ -1522,3 +1522,13 @@ function inspeccionar(sel) {
   mundo.resaltar(e, sel);
   ui.detalle(sel);
 }
+
+// La pantalla de carga de index.html se va cuando la portada dibujó su isla y llegaron las letras; si se entró por otro lado o tarda, a los 4 segundos.
+{
+  const carga = document.getElementById('carga'), tope = performance.now() + 4000;
+  const mirar = () => {
+    if ((!document.querySelector('.portada .lista') || document.fonts.status !== 'loaded') && performance.now() < tope) { setTimeout(mirar, 80); return; }
+    carga.classList.add('fuera'); setTimeout(() => carga.remove(), 500);
+  };
+  if (carga) mirar();
+}

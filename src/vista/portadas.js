@@ -122,6 +122,8 @@ function crearVista(donde, tapada) {
     }
     const l = donde(w, h), a = 0.5 + (def.giro ? t * def.giro : Math.sin(t * 0.09) * 0.22), d = def.radio / Math.tan(FOV * Math.PI / 360) / Math.min(l.h, l.w * w / h), alto = def.alto + Math.sin(t * 0.13) * 0.03, mira = def.mira;
     pose = { a, d, alto, mira, fov: FOV, x: l.x * w, y: l.y * h };
+    // En un celular se mira de más lejos: la niebla se corre lo mismo, si no tapa la isla.
+    if (escena.fog) { const n = escena.fog, u = n.base || (n.base = [n.near, n.far]), mas = Math.max(0, d - 24); n.near = u[0] + mas; n.far = u[1] + mas; }
     cam.aspect = w / h; cam.position.set(Math.sin(a) * Math.cos(alto) * d, mira + Math.sin(alto) * d, Math.cos(a) * Math.cos(alto) * d); cam.lookAt(0, mira, 0);
     cam.setViewOffset(w, h, (0.5 - l.x) * w, (0.5 - l.y) * h, w, h); r.render(escena, cam);
   }
