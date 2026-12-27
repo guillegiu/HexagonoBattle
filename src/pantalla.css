@@ -283,7 +283,7 @@
 /* El panel va al costado o abajo, sin oscurecer, para ver el mapa cambiar. */
 #capa:has(> .infocaja.ajustando) { background: none; }
 #capa > .infocaja.ajustando { width: min(440px, calc(100vw - 12px)); justify-self: end; margin-right: 12px; max-height: calc(100dvh - 24px); }
-@media (max-width: 760px) and (orientation: portrait) { #capa > .infocaja.ajustando { justify-self: center; align-self: end; margin: 0 0 6px; max-height: 52dvh; } }
+@media (max-width: 760px) and (orientation: portrait) { #capa > .infocaja.ajustando { justify-self: center; align-self: end; margin: 0 0 6px; max-height: 60dvh; } #capa > .infocaja.ajustando > h2 { display: none; } #capa > .infocaja.ajustando .pestanas { margin-top: 44px; } }
 @media (max-height: 520px) { #capa > .infocaja.ajustando { width: 54vw; } }
 @media (max-width: 760px) and (orientation: portrait) { #capa > .infocaja.ajustando .linea.fin { display: none; } }
 
@@ -311,3 +311,6 @@
 
 /* En un celular, desenfocar lo que hay detrás de cada panel se rehace en cada cuadro del mapa y lo frena. Los fondos ya son casi opacos. */
 @media (pointer: coarse) { #ui *, #ui { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+@media (max-width: 360px) { .infocaja .pestanas.pestanas { gap: 4px; } .infocaja .pestanas.pestanas button { padding: 8px 4px; font-size: 13px; } }
+/* La pista para mover la vista no tapa una ventana abierta. */
+#ui:has(#capa.visible) #pistacursor { visibility: hidden; }

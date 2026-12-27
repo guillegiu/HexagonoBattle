@@ -1382,8 +1382,9 @@ button.chico .candado { margin-left: 5px; vertical-align: -2px; }
   #lateral .bloque { overflow: hidden; }
   #lateral .detalle > .vista3d { max-height: 19dvh; object-fit: cover; }
   .pestanas button { padding: 8px 11px; }
-  .infocaja .pestanas { flex-wrap: nowrap; gap: 4px; margin: 10px 0 8px; }
-  .infocaja .pestanas button { flex: 1 1 auto; padding: 8px 4px; font-size: 12.5px; }
+  /* En dos filas: en una sola no entran todas y las últimas quedaban fuera de la pantalla. */
+  .infocaja .pestanas { flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+  .infocaja .pestanas button { flex: 1 1 auto; min-height: 44px; padding: 8px 6px; font-size: 14.5px; }
   .logrosinfo .logroficha { grid-template-columns: 104px 1fr; gap: 10px; }
   .logrosinfo .logroficha .lam { aspect-ratio: 3 / 4; }
   .logrosinfo .logroficha .lamina em { top: 5px; right: 5px; font-size: 11px; padding: 1px 6px; }
