@@ -1303,6 +1303,14 @@ export class Mundo {
     this.ponerNiebla();
   }
 
+  // En qué etapa de su historia está el mapa. Al entrar a la partida (o al cambiar de mar) lo anterior ya pasó: el mapa aparece como quedó.
+  // Cada etapa nueva se ve una sola vez; si se juntaron varias sin mirar, solo la última.
+  etapaMapa(n, recien = false) {
+    const s = this.otroMar && this.otroMar.secuencia, o = this.oceano;
+    if (s) { if (recien || s !== this.secVista) s.dejar(n); else if (n - s.dano > 1 && s.fase < 0) s.dejar(n - 1); s.hasta = n; }
+    if (s || recien) o.capitulo = n; else if (n - o.capitulo > 1) o.capitulo = n - 1;
+    o.hasta = n; this.secVista = s;
+  }
   // Muestra una fase de la secuencia del mapa. Si donde pasa no se ve en la pantalla, la vista gira hasta encontrarlo.
   verFase(i) {
     const s = this.otroMar && this.otroMar.secuencia;

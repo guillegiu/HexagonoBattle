@@ -212,14 +212,14 @@ export class Oceano {
     this.visita = null;
     this.falta = 7;
     this.bolsa = [];
-    this.capitulo = 0;
+    this.capitulo = this.hasta = 0;
   }
 
   // Partida nueva: la historia del kraken arranca desde el chorro.
   empezar() {
     this.irse();
     this.bolsa = [];
-    this.capitulo = 0;
+    this.capitulo = this.hasta = 0;
   }
 
   nuevaOla(o) {
@@ -540,9 +540,13 @@ export class Oceano {
     }
     if (!this.visita) {
       this.falta -= dt;
-      if (this.falta > 0) return;
-      if (!this.bolsa.length) this.bolsa = this.capitulo < HISTORIA.length ? ['ballena', 'delfines', 'kraken', 'delfines'] : ['ballena', 'delfines', 'delfines'];
-      this.llega(this.bolsa.shift(), cam);
+      // El kraken no viene por tiempo: sale cuando la partida llega a la etapa que sigue. Entre medio pasan ballenas y delfines.
+      if (this.capitulo < this.hasta) this.llega('kraken', cam);
+      else {
+        if (this.falta > 0) return;
+        if (!this.bolsa.length) this.bolsa = ['ballena', 'delfines', 'delfines'];
+        this.llega(this.bolsa.shift(), cam);
+      }
     }
     const v = this.visita;
     v.t += dt;

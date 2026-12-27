@@ -274,7 +274,7 @@ export function crearUI(h) {
     pintarCapa();
   }
   let victimaSel = null, saqueo = null, desdeRobo = null, enAssets = false, assetsVar = 'a', repisaMin = true;
-  let firmaRepisa = '', repisaVista = '', ofertaMin = false, cancionDe = null;
+  let firmaRepisa = '', repisaVista = '', repisaSabida = false, ofertaMin = false, cancionDe = null;
   let confirmar = null, turnoLogro = 0, formado = null;
   // Modales del juego: información (tuerca), construir y la ficha de un logro.
   let info = null, salirConf = false, construir = false, bonoModal = null;
@@ -587,6 +587,21 @@ export function crearUI(h) {
     if (antes.recMenu && recMenu === antes.recMenu && !en('.recmenu')) { recMenu = null; pintarPanel(); }
     if (antes.gestosAbierto && gestosAbierto && !en('.gestos, [data-a="gestos"]')) { gestosAbierto = false; pintarPanel(); }
   });
+  // La jugada viaja hasta quien lleva la partida: mientras tanto el botón ya se ve apretado.
+  const enviando = b => { if (!b) return; b.classList.add('enviando'); setTimeout(() => b.classList.remove('enviando'), 1500); };
+  // Si la pantalla se redibuja mientras se aprieta un botón, el navegador pierde el clic: el botón apretado ya no existe.
+  // Se lo pasa al mismo botón recién dibujado, salvo que el navegador lo haya mandado igual.
+  let apretado = null;
+  addEventListener('pointerdown', ev => { const b = ev.isPrimary && ev.button === 0 && ev.target.closest && ev.target.closest('#ui [data-a]'); apretado = b && b.dataset.a !== 'plano' ? { b, a: b.dataset.a, v: b.dataset.v, x: ev.clientX, y: ev.clientY } : null; }, true);
+  addEventListener('pointercancel', () => { apretado = null; }, true);
+  addEventListener('click', ev => { const q = apretado && ev.target.closest && ev.target.closest('[data-a]'); if (q && q.dataset.a === apretado.a && q.dataset.v === apretado.v) apretado.listo = true; }, true);
+  addEventListener('pointerup', ev => {
+    const p = apretado; if (!p || p.b.isConnected || Math.hypot(ev.clientX - p.x, ev.clientY - p.y) > 14) return;
+    const n = document.elementFromPoint(ev.clientX, ev.clientY), igual = x => x && x.dataset.a === p.a && x.dataset.v === p.v && !x.disabled;
+    if (!igual(n && n.closest('[data-a]'))) return;
+    p.b = n.closest('[data-a]');
+    setTimeout(() => { if (p.listo) return; const m = document.elementFromPoint(p.x, p.y), q = m && m.closest('[data-a]'); if (igual(q)) q.click(); }, 40);
+  }, true);
   raiz.addEventListener('submit', ev => { ev.preventDefault(); if (ev.target.dataset.forma === 'nombresala') { const nombre = $('nombresala').value.trim(); ventanaSala = null; sonido.clic(); if (nombre) h.salas('nombre', { nombre }); pintarCapa(); } else if (ev.target.dataset.forma) vestibulo.enviar(ev.target); });
   raiz.addEventListener('click', async ev => {
     sonido.activar();
@@ -812,8 +827,8 @@ export function crearUI(h) {
     else if (a === 'modo') { construir = false; h.modo(v); pintarCapa(); }
     else if (a === 'terminar') {
       const queda = [...pendientesDeTurno(), ...(puedeComerciar() ? ['comerciar'] : [])];
-      if (queda.length) { confirmar = queda; sonido.clic(); pintarCapa(); } else h.terminar();
-    } else if (a === 'terminarsi') { confirmar = null; h.terminar(); }
+      if (queda.length) { confirmar = queda; sonido.clic(); pintarCapa(); } else { enviando(b); h.terminar(); }
+    } else if (a === 'terminarsi') { confirmar = null; pintarCapa(); enviando($('panel').querySelector('[data-a=terminar]')); h.terminar(); }
     else if (a === 'centrarsolo') { h.centrarSolo(); sonido.clic(); pintarCapa(); }
     else if (a === 'seguirjugadas') { h.seguir(); sonido.clic(); pintarCapa(); }
     else if (a === 'centrar') { sonido.clic(); h.centrar(); }
@@ -862,7 +877,7 @@ export function crearUI(h) {
       if (!chica.matches) try { localStorage.setItem('imperios-memo', memo ? 'si' : 'no'); } catch { /* sin almacenamiento */ }
       pintarMemo(); pintarPanel();
     }
-    else if (a === 'responder') { sonido.clic(); h.responder(v === 'si'); }
+    else if (a === 'responder') { sonido.clic(); enviando(b); h.responder(v === 'si'); }
     else if (a === 'carta') {
       if (aLaVista !== null) return;
       aLaVista = e.jugadores[YO].cartas.length;
@@ -1664,7 +1679,7 @@ export function crearUI(h) {
 
   let tesorosDe = null;
   function pintarPanel() {
-    if (e && !enInicio && tesorosDe !== e.jugadores[YO].civ + colorDe(e.jugadores[YO])) { tesorosDe = e.jugadores[YO].civ + colorDe(e.jugadores[YO]); prepararTesoros(e.jugadores[YO].civ, colorDe(e.jugadores[YO])); }
+    if (e && !enInicio && tesorosDe !== e.jugadores[YO].civ + colorDe(e.jugadores[YO])) { tesorosDe = e.jugadores[YO].civ + colorDe(e.jugadores[YO]); prepararTesoros(e.jugadores[YO].civ, colorDe(e.jugadores[YO])); const mesa = e; setTimeout(() => { if (e === mesa || !enInicio) for (const p of mesa.jugadores) if (p.id !== YO) figura('cofre', p.civ, colorDe(p)); }, 6000); }
     pintarCentro();
     if (demo || ctx.modo || e.fase === 'fin') recMenu = null;
     const nadaMas = demo ? (gira ? gira.fin : as.demover === 'fin') : sinAcciones();
@@ -1679,7 +1694,8 @@ export function crearUI(h) {
     const nRepisa = bonosActivos().filter(k => duenoBono(k) === YO).length;
     // La solapa arranca cerrada. Si hay algo nuevo adentro, llama la atención hasta que se abre.
     firmaRepisa = `${bonosActivos().filter(k => duenoBono(k) === YO).join()}`;
-    if (!repisaMin) repisaVista = firmaRepisa;
+    if (!repisaMin || repisaSabida) repisaVista = firmaRepisa;
+    repisaSabida = false;
     const repisaNueva = repisaMin && firmaRepisa !== repisaVista;
     const repisa = !nRepisa ? '' : repisaMin
       ? `<button class="repisaboton${repisaNueva ? ' nuevo' : ''}" data-a="repisa" title="${repisaNueva ? 'Tenés algo nuevo: tocá para verlo' : 'Mostrar tus logros'}"><b>Logros (${nRepisa}) ▴</b>${repisaNueva ? '<em>nuevo</em>' : ''}</button>`
@@ -2860,6 +2876,8 @@ export function crearUI(h) {
     faltaEscena: () => momentos.falta(),
     enCola: () => momentos.enCola(),
     // Al arrancar otra partida no queda nada de la anterior.
+    // Se entró a una partida empezada: los logros que ya tenía no son nuevos.
+    darPorVisto() { repisaSabida = true; },
     limpiar() { momentos.limpiar(); colaLogros.length = 0; turnoLogro++; $('logro').className = ''; $('logro').innerHTML = ''; $('avisos').innerHTML = ''; $('centro').innerHTML = ''; recMenu = null; desdeRobo = null; jugAbierta = null; },
     // La pantalla de una partida para el tutorial, con el estado que le pasen. ve: qué se muestra abierto. Sin estado, se saca. Es solo para mirar.
     gira(estado, ve = {}) {
@@ -2897,6 +2915,14 @@ export function crearUI(h) {
       this.cartel(`<span class="pj" style="--c:${colorDe(a)}">${nombreDe(a)}</span>
         <div class="via"><div class="ida">${fila(c.da)}<i class="fl da">⟶</i></div><div class="vuelta"><i class="fl recibe">⟵</i>${fila(c.recibe)}</div></div>
         ${b ? `<span class="pj" style="--c:${colorDe(b)}">${nombreDe(b)}</span>` : `<span class="pj banco">${BARCO}${porPuerto ? 'Puerto' : 'Banco'}</span>`}`, 4200, 'trato');
+    },
+    // Un rival compró un tesoro: se avisa quién y cuántos guarda, sin decir qué salió.
+    compra(pid) {
+      if (enInicio || !e || e.fase === 'fin') return;
+      const p = e.jugadores[pid], n = p.cartas.length;
+      this.cartel(`<span class="cofrecito">${arteTes('cofre', p)}</span><span><span class="pj" style="--c:${colorDe(p)}">${quienEs(p)}</span> compró un <b class="oro">tesoro</b>${n > 1 ? `<small>Tiene ${n} guardados</small>` : ''}</span>`, 4200, 'compra');
+      const t = document.querySelector(`#jugadores .jug[data-v="${pid}"]`);
+      if (t) { t.classList.add('compro'); setTimeout(() => t.classList.remove('compro'), 1800); }
     },
     // Descarte por un 7: cartel para todos y las cartas que salen volando de la tarjeta del jugador.
     descarte(p, sel, orden = 0) {

@@ -106,7 +106,7 @@ export function planetaCondenado(k, x, y, z, r) {
   // ---------- La historia
   // dano: cuántas fases ya pasaron. fase: la que se está viendo, o -1.
   const S = { fase: -1, dano: 0, T: 0, temblor: 0, luz: 0, calor: 0, posicion: g.position, alSonar: () => {}, pedida: false }, base = g.position.clone();
-  let cr = 0, voladores = [], hechos = new Set(), falta = 40, roto = 0;
+  let cr = 0, voladores = [], hechos = new Set(), roto = 0;
   const direccion = i => V.set(az(i, 4) - 0.5, az(i, 5) - 0.5, az(i, 6) - 0.5).multiplyScalar(1.5).add(FRENTE).normalize().clone();
   const marcar = (dir, radio, calor) => { giro.updateMatrixWorld(); const l = dir.clone().applyQuaternion(giro.getWorldQuaternion(O.quaternion).invert()), i = cr++ % CRATERES; u.uCr.value[i].set(l.x, l.y, l.z, radio); u.uCalor.value[i] = calor; return l; };
   const hit = (f, i) => ({ dir: f === 2 ? FRENTE.clone().add(V.set(0.1, 0.1, 0)).normalize() : direccion(f * 20 + i), g: GOLPES[f][i] });
@@ -124,10 +124,11 @@ export function planetaCondenado(k, x, y, z, r) {
     voladores = (GOLPES[f] || []).map((_, i) => { const h = hit(f, i), vuelo = f === 2 ? 2.6 : 1.5, desde = f === 2 ? new THREE.Vector3(17, 9, -7) : h.dir.clone().multiplyScalar(5).add(new THREE.Vector3(3 + az(i, 8) * 7, 6 + az(i, 9) * 4, (az(i, 10) - 0.6) * 9)); return { ...h, desde, vuelo, pego: false }; });
   }
   S.ver = f => { S.pedida = true; ver(f); };
+  S.hasta = 0; S.dejar = dejar;
 
   S.cuadro = (t, dt, sola) => {
-    // En la partida avanza sola, una fase cada tanto; en Assets, cuando se la pide.
-    if (S.fase < 0 && sola && !S.pedida && S.dano < 4) { falta -= dt; if (falta <= 0) { falta = 80 + Math.random() * 30; const f = S.dano; ver(f); } }
+    // En la partida avanza con los puntos y los turnos (avanzarMapa en reglas.js); en Assets, cuando se la pide.
+    if (S.fase < 0 && sola && !S.pedida && S.dano < S.hasta) ver(S.dano);
     const f = S.fase, T = S.T += dt, calmo = CALMO.matches;
     if (f >= 0 && T > FASES_PLANETA[f][1]) { S.dano = f + 1; S.fase = -1; S.temblor = 0; }
 

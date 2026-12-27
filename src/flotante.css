@@ -116,3 +116,41 @@ html #ui[data-disp="flotante"][data-disp][data-disp] #panel {
   #ui[data-disp="flotante"][data-disp][data-disp] #panel :is(.gestos, .costos) { left: 6px; bottom: calc(100% + 6px); }
 }
 @media (prefers-reduced-motion: reduce) { #panel .finturno.toca b { animation: none; } #panel .hexboton { transition: none; } }
+
+/* Caballeros y logros: dos fichas iguales, una al lado de la otra. Si se abre Avisar o Costos, dejan el lugar. */
+#ui[data-disp="flotante"][data-disp][data-disp] #panel .trofeos.cerrada :is(.ejercito, .repisaboton) { display: flex; align-items: center; gap: 7px; height: 38px; min-height: 0; padding: 0 12px; border: 1px solid #6b5a3c; border-radius: 10px; background: var(--fondo); color: #f4ecd8; font: 700 15px/1 var(--texto); box-shadow: none; animation: none; }
+#ui[data-disp="flotante"][data-disp][data-disp] #panel .trofeos.cerrada { align-items: center; overflow: visible; }
+#ui[data-disp="flotante"][data-disp][data-disp] #panel .trofeos.cerrada :is(.tuyo, .repisaboton.nuevo) { border-color: #f6d98a; }
+#ui[data-disp="flotante"][data-disp][data-disp] #panel .trofeos.cerrada .repisaboton em { padding: 3px 7px; border-radius: 6px; background: #f6d98a; color: #2a1a05; font: 700 13px/1 var(--texto); text-transform: none; letter-spacing: 0; }
+#ui[data-disp="flotante"][data-disp][data-disp] #panel:has(> .gestos, > .costos) .trofeos { display: none; }
+#ui .enviando { opacity: 0.55 !important; pointer-events: none !important; }
+@media (max-width: 840px), (max-height: 520px) {
+  #ui[data-disp="flotante"][data-disp][data-disp] #panel .trofeos { left: 6px; }
+  #ui[data-disp="flotante"][data-disp][data-disp] #panel .trofeos.cerrada :is(.ejercito, .repisaboton) { height: 42px; }
+  /* Abiertos: una lista que se lee, en vez de fotos chicas con el nombre encima. */
+  #ui[data-disp="flotante"][data-disp][data-disp] #panel .trofeos.abierta { display: grid; gap: 6px; padding: 8px; overflow: visible; }
+  #panel .trofeos.abierta .ejercito { display: none; }
+  #ui #panel .trofeos.abierta .trofeo { display: flex; align-items: center; gap: 10px; width: 228px; height: 48px; padding: 0 12px 0 0; border-width: 1px; border-radius: 8px; box-shadow: none; }
+  #ui #panel .trofeos.abierta .trofeo .lam { flex: none; width: 62px; height: 100%; aspect-ratio: auto; }
+  #ui #panel .trofeos.abierta .trofeo span { position: static; flex: 1; align-items: center; padding: 0; background: none; font: 700 15px/1.1 var(--texto); }
+  #ui #panel .trofeos.abierta .trofeo span b { font-size: 16px; }
+  #ui #panel .trofeos.abierta .repisaboton { height: 40px; justify-self: stretch; font-size: 16px; }
+  /* Las insignias de cada jugador cuelgan de su tarjeta: adentro tapaban el nombre y las cartas. */
+  #ui #jugadores .jug .stock .insig { left: 5px; right: auto; bottom: -17px; gap: 3px; } #ui #jugadores .insignia { width: 23px; height: 23px; animation: none; }
+  #ui #jugadores .jug:has(#reloj) .insig { display: inline-flex; }
+}
+@media (max-width: 840px), (max-height: 520px) {
+  #ui #jugadores .jug:has(.insignia) { overflow: visible; }
+  #ui[data-disp="flotante"] #panel .trofeos .ejercito.tuyo .falta { display: none; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #ui[data-disp="flotante"][data-disp][data-disp] #panel .trofeos.abierta { display: flex; align-items: stretch; }
+  #ui #panel .trofeos.abierta .trofeo { width: 172px; gap: 8px; padding-right: 8px; } #ui #panel .trofeos.abierta .trofeo .lam { width: 46px; }
+  #ui #panel .trofeos.abierta .repisaboton { width: 44px; height: auto; }
+}
+
+/* Un rival compró un tesoro. */
+.aviso.compra { padding: 6px 18px 6px 8px; font-size: 17px; } .aviso.compra small { display: block; margin-top: 4px; font-size: 14px; opacity: 0.85; }
+.cofrecito { position: relative; flex: none; width: 54px; height: 54px; border-radius: 8px; overflow: hidden; animation: cofrecito 0.7s cubic-bezier(0.3, 1.6, 0.5, 1); } .cofrecito > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.jug.compro { box-shadow: 0 0 0 2px #f6d98a, 0 0 18px 4px rgba(246, 217, 138, 0.7); }
+@keyframes cofrecito { from { transform: translateY(-16px) scale(0.6); } } @media (prefers-reduced-motion: reduce) { .cofrecito { animation: none; } }

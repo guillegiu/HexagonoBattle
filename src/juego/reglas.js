@@ -470,6 +470,8 @@ export function comprarCarta(e, pid) {
   for (const [r, n] of Object.entries(costoDe(p.civ, 'carta'))) p.res[r] -= n;
   const tipo = e.mazo.pop();
   p.cartas.push({ tipo, turno: e.turno });
+  // Para avisarle a la mesa: quién compró, nunca qué le tocó.
+  e.ultimaCompra = { n: (e.ultimaCompra ? e.ultimaCompra.n : 0) + 1, pid };
   anotar(e, pid, `${p.nombre} compra un tesoro.`);
   verificarFin(e, { carta: tipo });
   return tipo;
@@ -642,6 +644,17 @@ function verificarFin(e, causa) {
   }
 }
 
+// La historia del mapa (el volcán, el kraken, la tortuga...) tiene cuatro etapas y acompaña a la partida: cada una llega cuando
+// quien va primero junta esta parte de los puntos, y nunca antes de dos rondas y media desde la anterior. Va en el estado, así
+// todos ven lo mismo y quien se reconecta la encuentra donde estaba.
+const PASOS_MAPA = [0.3, 0.4, 0.6, 0.7], RONDAS_MAPA = 2.5;
+function avanzarMapa(e) {
+  const m = e.mapa || (e.mapa = { etapa: 0, turno: e.turno });
+  if (m.etapa >= PASOS_MAPA.length || e.turno - m.turno < RONDAS_MAPA * e.jugadores.length) return;
+  const lider = Math.max(...e.jugadores.map(p => puntos(e, p.id, false)));
+  if (lider >= Math.ceil(PASOS_MAPA[m.etapa] * puntosMeta(e))) { m.etapa++; m.turno = e.turno; }
+}
+
 export function terminarTurno(e) {
   if (e.fase !== 'principal') return false;
   e.actual = (e.actual + 1) % e.jugadores.length;
@@ -652,5 +665,6 @@ export function terminarTurno(e) {
   e.oferta = null;
   // Quien empieza el turno pudo heredar la ruta porque a otro se la cortaron.
   verificarFin(e, { logro: e.granRuta === e.actual ? 'ruta' : null });
+  if (e.fase !== 'fin') avanzarMapa(e);
   return true;
 }
