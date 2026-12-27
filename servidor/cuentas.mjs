@@ -232,14 +232,16 @@ function premiar(id, modo, fila, clave) {
   return premio;
 }
 // Dejó una partida con otras personas y no volvió: pierde polvo, sin quedar debajo de cero, y le llega el aviso.
-function castigar(id, clave, sala) {
+function castigar(id, clave, sala, quiso = false) {
   const u = porId(id); if (!u) return;
   const polvo = Math.min(PREMIOS.sala.abandono, u.hexans);
   if (polvo) mover(id, -polvo, 'abandono', clave);
-  social.avisar(id, 'abandono', { polvo, sala });
+  social.avisar(id, 'abandono', quiso ? { polvo, sala, quiso } : { polvo, sala });
 }
+// La abandonó del todo antes de que terminara: paga en el momento, y el resultado final no le vuelve a cobrar.
+export function cobrarAbandono({ clave, usuario, sala }) { if (db) junto(() => castigar(usuario, clave, sala, true)); }
 // La partida se cerró sin resultado porque se fueron todos.
-export function castigarMesa({ clave, mesa, sala }) { if (db) junto(() => { for (const m of mesa) if (m.usuario && m.abandono) castigar(m.usuario, clave, sala); }); }
+export function castigarMesa({ clave, mesa, sala }) { if (db) junto(() => { for (const m of mesa) if (m.usuario && m.abandono && !m.pagado) castigar(m.usuario, clave, sala); }); }
 function skinsDeCuenta(u) { try { return skinsDe(skinsPropios(skinsDe(JSON.parse(u.skins || 'null')), tieneObjeto(u.id))); } catch { return null; } }
 // Para las salas: qué puede usar esa cuenta.
 export const armarioDe = id => { const tiene = tieneObjeto(id); return { civ: c => puedeCiv(c, tiene), puerto: c => tienePuerto(c, tiene), skins: s => skinsDe(skinsPropios(skinsDe(s), tiene)) }; };
@@ -267,7 +269,7 @@ export function guardarPartida({ clave, modo, r, mesa, sala = '' }) {
     puntos: entero(j && j.puntos, 0, 30), civ: j && Object.hasOwn(CIVS, j.civ) ? j.civ : null, color: j && Object.hasOwn(COLORES, j.color) ? j.color : null, gano: !!(j && j.gano),
     logros: LOGROS.filter(k => j && Array.isArray(j.logros) && j.logros.includes(k)).join(','),
     obra: OBRA.map(k => entero(j && j.obra && j.obra[k], 0, 99) ?? 0),
-    nombre: mesa[i] ? mesa[i].nombre : limpio(j && j.nombre, 24) || 'Bot', usuario: (mesa[i] && mesa[i].usuario) || null, bot: !mesa[i], abandono: !!(mesa[i] && mesa[i].abandono),
+    nombre: mesa[i] ? mesa[i].nombre : limpio(j && j.nombre, 24) || 'Bot', usuario: (mesa[i] && mesa[i].usuario) || null, bot: !mesa[i], abandono: !!(mesa[i] && mesa[i].abandono), pagado: !!(mesa[i] && mesa[i].pagado),
   }));
   for (const f of filas) if (f.usuario && !porId(f.usuario)) f.usuario = null; // borró su cuenta mientras jugaba
   if (filas.some(f => f.puntos === null || !f.civ) || filas.filter(f => f.gano).length !== 1 || filas.find(f => f.gano).puntos < meta) return false;
@@ -276,7 +278,7 @@ export function guardarPartida({ clave, modo, r, mesa, sala = '' }) {
     if (!p.changes) return true; // ya estaba: el mismo resultado mandado dos veces
     filas.forEach((f, i) => { q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros, obra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros, f.obra.some(Boolean) ? f.obra.join(',') : '');
-      if (f.usuario && f.abandono && modo === 'sala') castigar(f.usuario, clave, sala);
+      if (f.usuario && f.abandono && modo === 'sala') { if (!f.pagado) castigar(f.usuario, clave, sala); }
       else if (f.usuario) premiar(f.usuario, modo, { ...f, logros: f.logros ? f.logros.split(',').length : 0 }, clave);
     });
     return true;

@@ -7,7 +7,7 @@ import { WebSocket } from 'ws';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { OBJETOS, RAREZAS, COFRE, BIENVENIDA } from '../src/juego/catalogo.js';
+import { PREMIOS, OBJETOS, RAREZAS, COFRE, BIENVENIDA } from '../src/juego/catalogo.js';
 import { crearPartida } from '../src/juego/reglas.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-amigos-')), PUERTO = 5394;
@@ -188,7 +188,7 @@ try {
   const g = await ws(dani), h2 = await ws(A); h2.en({ t: 'crear' }); await esp(60); const otra = sala(h2).codigo;
   g.en({ t: 'unirse', codigo: otra }); await esp(50); g.en({ t: 'salir' }); await esp(50); ok('retira su pedido', !sala(h2).piden.length);
   g.en({ t: 'unirse', codigo: otra }); await esp(50); g.close(); await esp(60); ok('si se corta, el pedido se va', !sala(h2).piden.length);
-  const g2 = await ws(dani); g2.en({ t: 'unirse', codigo: otra }); await esp(50); const b2 = await ws(beto); h2.en({ t: 'aprobar', si: false }); await esp(40); b2.en({ t: 'unirse', codigo: otra }); await esp(50); h2.en({ t: 'iniciar' }); await esp(60); ok('si empieza la partida, se le avisa', /empezó/.test(g2.ult('negado')?.texto), g2.m);
+  const g2 = await ws(dani); g2.en({ t: 'unirse', codigo: otra }); await esp(50); const deja = b.ult('sala'); b.en({ t: 'salir' }); await esp(40); b.en({ t: 'abandonar', codigo: deja.sala.codigo, llave: deja.llave }); await esp(40); const b2 = await ws(beto); h2.en({ t: 'aprobar', si: false }); await esp(40); b2.en({ t: 'unirse', codigo: otra }); await esp(50); h2.en({ t: 'iniciar' }); await esp(60); ok('si empieza la partida, se le avisa', /empezó/.test(g2.ult('negado')?.texto), g2.m);
   for (const w of [h, b, c, d, h2, g2, b2]) w.close();
 
   // Novedades del juego: una vez, a quien entró hace poco
@@ -210,7 +210,7 @@ try {
   r = await api('retirar', { objeto: O, si: true }, A); ok('retirar', r.retirados.join() === O && !r.duenios[O], r);
   await api('retirar', { objeto: O, si: true }, A);
   r = await api('yo', {}, ana); ok('devuelve el 100 %, una sola vez', r.yo.hexans === BIENVENIDA && !r.yo.objetos.includes(O) && !r.yo.skins?.ficha, r.yo);
-  r = await api('yo', {}, beto); ok('y las copias a su valor', r.yo.hexans === BIENVENIDA + 2 * rep && !r.yo.repetidos.length, [r.yo.hexans, rep, precio]);
+  r = await api('yo', {}, beto); ok('y las copias a su valor (menos lo que pagó por abandonar)', r.yo.hexans === BIENVENIDA - PREMIOS.sala.abandono + 2 * rep && !r.yo.repetidos.length, [r.yo.hexans, rep, precio]);
   l = await avisos(ana); ok('con su aviso', l[0].tipo === 'retiro' && l[0].objeto === O && l[0].polvo === precio, l);
   r = await api('comprar', { objeto: O }, ana); ok('no se puede crear', r.s === 409, r);
   r = await api('mercado', { objeto: O, si: true }, A); ok('no se prende como si estuviera apagado', r.s === 409, r);

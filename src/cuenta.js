@@ -127,7 +127,7 @@ const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1
 // puesto(grupo): variante que se lleva puesta. poner(grupo, variante): se la pone. jugarCon(civ): la elige para jugar.
 // viajarA(jugador): abre su isla, o la propia con null.
 // enMenu(): si se está en el menú, donde se pueden mostrar avisos. sala(): la sala propia, si se la lleva, para invitar gente: { codigo, bots, dentro, invitados } o null.
-export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon, sinSala, viajarA }) {
+export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon, sinSala, viajarA, abandonar }) {
   // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'coleccion', 'cofres', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
   // detalle: la partida del historial que está abierta.
   let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, regala = null, enlace = null, invitado = null;
@@ -145,8 +145,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   // La foto de alguien, en grande: { quien, nombre, propia }.
   let grande = null;
   // La partida que dejó y todavía se juega: { codigo, llave, nombre, con }. cursoVisto: ya se le preguntó por esa. dejada: la acaba de dejar, no hace falta preguntarle.
-  let curso = null, cursoVisto = null, dejada = false;
-  const preguntaCurso = () => !!curso && cursoVisto !== curso.llave && !!cuenta.yo && cuenta.yo.terminos !== false && sinSala();
+  // forzada: se quiso entrar a otra con esa pendiente. rindo: se le pregunta si la abandona del todo.
+  let curso = null, cursoVisto = null, dejada = false, forzada = false, rindo = false;
+  const preguntaCurso = () => !!curso && (forzada || cursoVisto !== curso.llave) && !!cuenta.yo && cuenta.yo.terminos !== false && (forzada || sinSala());
   const castigo = () => { const n = Math.min(PREMIOS.sala.abandono, cuenta.yo ? cuenta.yo.hexans : 0); return n ? `${n} de polvo de hextorium` : 'el polvo que ibas a ganar'; };
   // Sin sesión: 'entrar', 'crear', 'clave' (la olvidó) o 'enviado'. mandado: { correo, enlace } del último mail.
   let modo = 'entrar', mandado = null;
@@ -216,10 +217,10 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos', { novedades: true })); } catch { c = curso && !curso.bots ? curso : null; }
     if (!cuenta.yo) return;
     // Sin una partida en sala pendiente, la que haya quedado contra bots en este equipo.
-    const b = c ? null : partidaBots.leer(cuenta.yo.usuario); if (b) c = { bots: true, llave: b.clave, nombre: 'Tu partida contra bots', con: [] };
+    const b = c ? null : partidaBots.leer(cuenta.yo.usuario); if (b) c = { bots: true, llave: b.clave, nombre: 'Tu partida contra bots', con: [], horas: partidaBots.horas(b) };
     const cambio = !!g && JSON.stringify(g) !== JSON.stringify(presentes); if (g) presentes = g;
     if (pag === 'amigos' && !ocupado) try { amigos = await pedir('amigos'); if (pag === 'amigos') pintar(); } catch { /* queda lo que había */ }
-    const otroCurso = (c && c.llave) !== (curso && curso.llave); curso = c || null;
+    const otroCurso = (c && c.llave) !== (curso && curso.llave); curso = c || null; if (otroCurso) forzada = rindo = false;
     if (!l) { if (otroCurso && enMenu()) pintar(); return; }
     if (curso && dejada) cursoVisto = curso.llave; dejada = false;
     const antes = avisos, nuevos = l.filter(a => !a.visto && antes && !antes.some(b => b.id === a.id)), faltan = l.filter(a => !a.visto).length;
@@ -261,7 +262,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'amistad') return `${de} te mandó una solicitud de amistad.`;
     if (a.tipo === 'amigo') return `${de} aceptó tu solicitud. Ya son amigos.`;
     if (a.tipo === 'sala') return `${de} te invitó a su sala, <b>${esc(a.sala)}</b>.`;
-    if (a.tipo === 'abandono') return `Te desconectaste de una partida${a.sala ? ` en <b>${esc(a.sala)}</b>` : ''} y terminó sin vos. ${a.polvo ? `Perdiste ${polvo(a.polvo)}.` : 'No ganaste polvo por ella.'}`;
+    if (a.tipo === 'abandono') return `${a.quiso ? 'Abandonaste' : 'Te desconectaste de'} una partida${a.sala ? ` en <b>${esc(a.sala)}</b>` : ''}${a.quiso ? '' : ' y terminó sin vos'}. ${a.polvo ? `Perdiste ${polvo(a.polvo)}.` : 'No ganaste polvo por ella.'}`;
     if (a.tipo === 'cofre') return a.n > 1 ? `Tenés <b>${a.n} cofres gratis</b> para abrir.` : 'Llegó tu <b>cofre gratis</b> de la semana.';
     if (a.tipo === 'regalo') return `Te regalaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
     if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
@@ -339,7 +340,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     viajar: () => { const j = otro && otro.d ? { ...otro.d.jugador, estado: otro.d.estado } : null; ir(null); viajarA(j); },
     foto: () => { const j = otro && otro.d ? otro.d.jugador : null, u = j || cuenta.yo; grande = { quien: rostro(u), nombre: u.nombre, color: u.color, propia: !j }; pintar(); },
     retratar: () => { grande = null; ir('ajustes'); },
-    soltar: () => { limpiar(); if (preguntaCurso()) cursoVisto = curso.llave; else if (terminos) terminos = false; else if (grande) grande = null; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
+    rendirse: () => { rindo = true; pintar(); },
+    rendido: () => { const c = curso; rindo = forzada = false; curso = null; abandonar(c); pintar(); },
+    soltar: () => { limpiar(); if (rindo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = false; } else if (terminos) terminos = false; else if (grande) grande = null; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
     // Tienda y colección.
     estante: v => { tienda.estante(v); pintar(); },
     retratos: () => ir('coleccion', 'retrato'),
@@ -441,9 +444,12 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   const botonFoto = (u, propia) => `<button class="verfoto" data-a="cuenta" data-v="foto" style="--c:${COLORES[u.color].color}" title="Ver la foto en grande" aria-label="${propia ? 'Ver tu foto en grande' : `Ver la foto de ${esc(u.nombre)} en grande`}">${hexa(rostro(u))}</button>`;
   function htmlCurso() {
     if (!preguntaCurso()) return '';
+    if (rindo) return ventana({ id: 'rindo', titulo: curso.bots ? '¿Cerrar la partida?' : '¿Abandonar la partida?', clase: 'chica', cerrar: ['cuenta', 'soltar'],
+      cuerpo: curso.bots ? '<p>Se borra lo que jugaste. No perdés puntos ni polvo.</p>' : `<p class="pierdes">Perdés <b>${castigo()}</b> ahora y ya no podés volver a entrar.</p><p>Los demás siguen jugando sin vos.</p>`,
+      pie: `<div>${bt('soltar', 'No, conservarla', '')}${bt('rendido', curso.bots ? 'Cerrar la partida' : 'Abandonar', 'avanzar')}</div>` });
     const con = curso.con.map(esc);
     return ventana({ id: 'encurso', titulo: 'Tenés una partida en curso', clase: 'chica', cerrar: ['cuenta', 'soltar'],
-      cuerpo: `<p>${esc(curso.nombre)}${con.length ? `, con ${con.join(', ').replace(/, ([^,]*)$/, ' y $1')}` : ''}. ¿Querés volver a entrar?</p><p>${curso.bots ? 'Sigue donde la dejaste.' : `Si no volvés antes de que termine, perdés <b>${castigo()}</b>.`}</p>`,
+      cuerpo: `<p>${esc(curso.nombre)}${con.length ? `, con ${con.join(', ').replace(/, ([^,]*)$/, ' y $1')}` : ''}. ${forzada ? 'Antes de empezar otra, volvé a esta o dejala del todo.' : '¿Querés volver a entrar?'}</p><p>${curso.bots ? `Sigue donde la dejaste${curso.horas ? ` y se cierra sola en ${curso.horas === 1 ? 'una hora' : `${curso.horas} horas`}` : ''}. No perdés polvo.` : `Si no volvés antes de que termine, perdés <b>${castigo()}</b>.`}</p>${bt('rendirse', curso.bots ? 'Cerrar esa partida' : 'Abandonar la partida', 'enlace')}`,
       pie: `<div>${bt('soltar', 'Ahora no', '')}<button class="avanzar" data-a="volversala">Volver a la partida</button></div>` });
   }
   // La foto en grande: el retrato, vivo y en 3D; la cara de un imperio, con su ilustración entera.
@@ -650,7 +656,11 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Todavía no aceptó los términos: nada se puede usar hasta que responda.
     get frena() { return !!cuenta.yo && cuenta.yo.terminos === false; },
     encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
-    get curso() { return curso; }, castigo, mirado() { if (curso) cursoVisto = curso.llave; curso = null; },
+    get curso() { return curso; }, castigo, mirado() { if (curso) cursoVisto = curso.llave; curso = null; forzada = rindo = false; },
+    // Quiere entrar a otra partida con una pendiente. Devuelve si hay que frenarlo. La que quedó contra bots solo frena a otra contra bots.
+    ocupada(conBots = false) { if (!curso || (curso.bots && !conBots)) return false; forzada = true; clic(); pintar(); return true; },
+    // El servidor dijo que hay una y acá no se sabía.
+    async ocupado() { await traerAvisos(); this.ocupada(); },
     dejo() { dejada = true; setTimeout(traerAvisos, 900); },
     // Ya se le preguntó y dijo que no: queda a mano en el inicio.
     tirita: () => (curso && !preguntaCurso() ? `<button class="tirita" data-a="volversala"><b>Tenés una partida en curso</b><span>${esc(curso.nombre)}</span><u>Volver a entrar</u></button>` : ''),

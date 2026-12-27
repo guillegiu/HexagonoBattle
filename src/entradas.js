@@ -257,11 +257,11 @@ export function crearJugar(o) {
   // El volcán del mapa de lava es lo que más tarda: se va calculando mientras se mira la lista de mapas.
   const adelantar = () => { if (elige === 'mar' && mesa && o.suyo('mar:lava')) import('./vista/volcan.js').then(m => m.prepararVolcan()).catch(() => {}); };
   const HACE = {
-    abrir(v) { modal = v; elige = viendo = null; mirada = null; if (v === 'crear') { o.nueva(); idea = { nombre: '', entra: 'permiso' }; } },
+    abrir(v) { if (v === 'crear' && o.ocupada()) return; modal = v; elige = viendo = null; mirada = null; if (v === 'crear') { o.nueva(); idea = { nombre: '', entra: 'permiso' }; } },
     cerrar() { modal = null; mirada = null; }, lista() { mirada = null; }, mirar(v) { mirada = v; },
     limpiar() { busca = ''; filtro = {}; pedida = null; },
     codigo(v) { pedida = mirada = v; o.mirar(v); },
-    entra(v) { idea.entra = v; }, crear() { o.crear(idea); }, ver(v) { viendo = v; },
+    entra(v) { idea.entra = v; }, crear() { if (!o.ocupada()) o.crear(idea); }, ver(v) { viendo = v; },
     volver() { visita = null; },
     elegir(v) { elige = v || null; viendo = null; o.propias(); adelantar(); }, grupo(v) { elige = v; viendo = null; adelantar(); },
   };

@@ -29,12 +29,16 @@ export function crearCompleta(raiz) {
   const primero = ev => { if (!activa() && !boton.contains(ev.target)) entrar().then(soltar, () => {}); };
   const soltar = () => removeEventListener('click', primero, true);
 
+  // En pantalla completa el navegador se queda con el Escape para salir: se lo pasa al juego, así también cierra lo que esté abierto o pregunta si dejar la partida.
+  let conBoton = false, ultimoEsc = 0;
+  addEventListener('keydown', ev => { if (ev.key === 'Escape') ultimoEsc = Date.now(); }, true);
+  const pasarEsc = () => setTimeout(() => { if (!conBoton && !document.hidden && document.hasFocus() && matchMedia('(hover: hover)').matches && Date.now() - ultimoEsc > 400) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); conBoton = false; }, 60);
   boton.addEventListener('click', async () => {
     soltar();
     if (!pedir) { avisar('Este navegador no permite pantalla completa. En iPhone: tocá Compartir, después "Agregar a inicio", y abrí el juego desde ese ícono.'); return; }
-    try { if (activa()) { await dejar.call(document); guardar('si'); } else { await entrar(); guardar('no'); } } catch { avisar('El navegador no dejó pasar a pantalla completa.'); }
+    try { if (activa()) { conBoton = true; await dejar.call(document); guardar('si'); } else { await entrar(); guardar('no'); } } catch { avisar('El navegador no dejó pasar a pantalla completa.'); }
   });
-  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { soltar(); pintar(); });
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { soltar(); pintar(); if (!activa()) pasarEsc(); });
   if (pedir && leer() !== 'si') addEventListener('click', primero, true);
   pintar();
 }

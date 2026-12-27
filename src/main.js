@@ -162,6 +162,13 @@ const ui = crearUI({
   },
   // Deja el lugar guardado: vuelve un instante solo para avisar que se va.
   dejar: () => { if (red && lugar) { dejando = true; red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave }); red.enviar({ t: 'salir' }); } anotarLugar(null); ui.sala({ vuelta: null }); },
+  // Deja del todo una partida que quedó a medias: ya no se puede volver a ella.
+  abandonar(c) {
+    if (c.bots) { partidaBots.borrar(); ui.avisar(); return; }
+    anotarLugar(null); ui.sala({ vuelta: null });
+    if (!red) salas('abrir');
+    if (red) red.enviar({ t: 'abandonar', codigo: c.codigo, llave: c.llave });
+  },
   conOtros: () => rol !== 'solo',
   // La partida de un amigo.
   mirar(usuario) { if (e || rol !== 'solo') return; if (!red) salas('abrir'); if (red) red.enviar({ t: 'ver', usuario }); },
@@ -234,7 +241,7 @@ if (enAdmin()) pantallaAdmin();
 // Sin sesión no hay salas: al cerrarla fuera de una partida, se corta la conexión. Al entrar se retoma el lugar que hubiera quedado.
 let conCuenta = !!cuenta.token;
 cuenta.empezar(() => {
-  if (red) red.enviar({ t: 'soy', token: cuenta.token, confirma: true });
+  if (red) red.enviar({ t: 'soy', token: cuenta.token, confirma: true, siente: true });
   const entra = !conCuenta && !!cuenta.token, sale = conCuenta && !cuenta.token;
   conCuenta = !!cuenta.token;
   if (sale && rol === 'solo') { if (sala && red) red.enviar({ t: 'salir' }); sala = null; if (red) red.cerrar(); }
@@ -714,7 +721,7 @@ function salas(que, dato) {
       // En el celular la conexión se cae seguido (cambio de red, pantalla apagada): se vuelve a intentar sola.
       if (intentos++ < 20) reintentar(intentos === 1 ? 400 : Math.min(1000 * intentos, 5000));
     });
-    if (cuenta.token) red.enviar({ t: 'soy', token: cuenta.token, confirma: true });
+    if (cuenta.token) red.enviar({ t: 'soy', token: cuenta.token, confirma: true, siente: true });
     if (rol === 'mira') red.enviar({ t: 'ver', usuario: mirando.usuario });
     else if (cortado && lugar) red.enviar({ t: 'volver', codigo: lugar.codigo, llave: lugar.llave });
     else {
@@ -778,13 +785,16 @@ function recibir(m) {
   else if (m.t === 'sigue') { soltarPedidos(); esperando = false; ui.conexion(null); }
   else if (m.t === 'volvio') alVolver(m.asiento);
   else if (m.t === 'premio') cuenta.cobrar();
-  else if (m.t === 'error') ui.salaAviso(m.texto);
+  else if (m.t === 'error') { ui.salaAviso(m.texto); if (m.ocupado) ui.ocupado(); }
+  else if (m.t === 'abandonada') ui.avisar();
+  else if (m.t === 'dormida') { bosteza = true; ui.conexion('¿Siguen ahí? Hace rato que nadie juega. Tocá la pantalla para seguir.', false, Date.now() + m.falta, true); }
+  else if (m.t === 'despierta') { bosteza = false; if (!esperando && !cortado) ui.conexion(null); }
   else if (m.t === 'cerrada') {
     sala = null; dejando = false; anotarLugar(null);
     // Con la partida terminada, cada uno se queda mirando el mapa todo lo que quiera.
     if (e && e.fase === 'fin') rol = 'solo';
     else if (e && rol !== 'solo') {
-      rol = 'solo'; ui.salaAviso('El anfitrión cerró la sala.'); nueva(); }
+      rol = 'solo'; ui.salaAviso(m.texto || 'El anfitrión cerró la sala.'); nueva(); }
     red.enviar({ t: 'listar' });
   } else if (m.t === 'iniciar') iniciarSala(m);
   else if (m.t === 'estado') recibirEstado(m.e);
@@ -799,6 +809,13 @@ function recibir(m) {
     if (ok) ok(m.v);
   } else if (m.t === 'salio') alIrse(m.asiento, m.quiso);
 }
+
+// Jugando con otros se le avisa al servidor que hay alguien de este lado, cada medio minuto como mucho: si nadie toca nada, la partida se cierra sola.
+let bosteza = false, tocado = 0;
+for (const que of ['pointerdown', 'pointermove', 'keydown', 'wheel']) addEventListener(que, () => {
+  if (!red || cortado || !e || e.fase === 'fin' || !['anfitrion', 'invitado'].includes(rol) || (!bosteza && Date.now() - tocado < 30000)) return;
+  tocado = Date.now(); bosteza = false; red.enviar({ t: 'activo' });
+}, { passive: true, capture: true });
 
 // Al dejar la página se corta enseguida, así los demás no esperan a que el servidor se dé cuenta.
 // Cerrar la página con una partida en juego: el navegador pregunta, con su propio cartel.

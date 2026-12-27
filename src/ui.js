@@ -567,10 +567,29 @@ export function crearUI(h) {
   };
   const victimaActual = () => (ctx.elegirVictima && ctx.elegirVictima.length === 1 ? ctx.elegirVictima[0] : victimaSel);
 
+  function cerrarCapa() {
+    if (comercio && e && e.oferta && e.oferta.de === YO) h.cancelarOferta();
+    // Lo de arriba se cierra primero: la ficha de un logro puede estar abierta sobre la información.
+    if (bonoModal) bonoModal = null;
+    else { comercio = null; ayuda = false; elegirRecurso = null; confirmar = null; info = null; construir = false; salirConf = false; }
+    pintarCapa();
+  }
+  // Lo que ya se cierra solo con Escape (la vista de cine, el volumen) se mira antes de que se cierre.
+  let escAjeno = false;
+  addEventListener('keydown', ev => { if (ev.key === 'Escape') escAjeno = audioAbierto || raiz.matches('.cinematica, .cine, .en-guia') || !!document.getElementById('cofreabre'); }, true);
+  // Escape en plena partida: primero cierra lo que esté abierto; sin nada abierto, pregunta si dejar la partida.
+  function escaparEnPartida() {
+    if (escAjeno || e.fase === 'fin' || ctx.cine) return;
+    if (comercio || elegirRecurso || confirmar || bonoModal || construir || info) { sonido.clic(); cerrarCapa(); return; }
+    if (ctx.modo) { h.modo(ctx.modo); return; }
+    if (gestosAbierto || utiles) { gestosAbierto = utiles = false; sonido.clic(); pintarPanel(); return; }
+    salirConf = true; sonido.clic(); pintarCapa();
+  }
   addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && salirConf && !enInicio) { salirConf = false; pintarCapa(); return; }
     if (ev.key === 'Escape' && $('ayudajuego').innerHTML) { verAyuda(false); return; }
     if (ev.key === 'Escape' && e && !enInicio && !$('capa').classList.contains('visible') && (detalle || jugAbierta !== null || recMenu)) { if (recMenu) { recMenu = null; pintarPanel(); return; } jugAbierta = null; if (detalle) h.inspeccionar(null); else pintarJugadores(); return; }
+    if (ev.key === 'Escape' && e && !enInicio && ctx) { escaparEnPartida(); return; }
     if (ev.key === 'Escape' && enInicio && !enAssets && !enGuia && (vestibulo.hayEncima || vestibulo.abierta)) { vestibulo.volver(); return; }
     if (ev.key === 'Escape' && enInicio && enAssets && as.pag === 'mercado' && ferial.encima()) { ferial.tocar('no'); return; }
     if (ev.key === 'Escape' && enInicio && !enAssets && ventanaSala) { ventanaSala = null; avisoSala = ''; sonido.clic(); pintarCapa(); return; }
@@ -663,7 +682,7 @@ export function crearUI(h) {
       if (menu === 'salas' && lobby.sala) h.salas('color', { color: v }); else pintarCapa();
     }
     else if (a === 'cuenta') { vestibulo.tocar(v, b); }
-    else if (a === 'empezar') { ({ civ: civElegida, color: colorElegido } = preferido()); empezarSolo(opciones); }
+    else if (a === 'empezar') { if (vestibulo.ocupada(true)) return; ({ civ: civElegida, color: colorElegido } = preferido()); empezarSolo(opciones); }
     else if (a === 'menu' && v === 'jugar') viajar(b);
     else if (a === 'menu') {
       menu = v; avisoSala = ''; avisoReglas = ''; sonido.clic();
@@ -682,6 +701,7 @@ export function crearUI(h) {
     else if (a === 'invitar') { sonido.clic(); b.disabled = true; h.salas('invitar', { usuario: v }); }
     // Desde la lista de amigos: arma una sala privada y, apenas existe, lo invita. Entra cuando acepta.
     else if (a === 'invitarnueva') {
+      if (vestibulo.ocupada()) return;
       sonido.clic(); if (lobby.sala || lobby.pidiendo) return;
       vestibulo.cerrar(); enAssets = false; avisoSala = ''; ventanaSala = null; menu = 'salas'; convidado = { usuario: v, cuando: Date.now() };
       h.salas('abrir'); h.salas('crear', { jugador: leerNombre(), sala: '', privada: true, aprobar: true, ...preferido(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si });
@@ -690,13 +710,14 @@ export function crearUI(h) {
     else if (a === 'retirarpedido') { sonido.clic(); h.salas('retirar'); }
     // Desde un aviso: a la sala de quien invitó.
     else if (a === 'entrarsala') {
+      if (vestibulo.ocupada()) return;
       sonido.clic(); vestibulo.cerrar(); enAssets = false; avisoSala = lobby.sala ? 'Para entrar a otra sala, primero salí de esta.' : ''; ventanaSala = null; menu = 'salas';
       if (!lobby.sala) { h.salas('abrir'); h.salas('unirse', { codigo: v, jugador: leerNombre(), ...preferido(), skins: misSkins() }); }
       pintarCapa();
     }
     else if (a === 'compartir') { sonido.clic(); try { await navigator.share({ title: 'Hextorium', text: `Te invito a jugar a Hextorium. El código de la sala es ${lobby.sala.codigo}.`, url: enlaceSala(lobby.sala.codigo) }); } catch { /* se arrepintió */ } }
-    else if (a === 'unirse') { avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), ...preferido(), skins: misSkins() }); }
-    else if (a === 'volversala') { sonido.clic(); avisoSala = ''; vestibulo.cerrar(); ventanaSala = null; menu = 'salas'; h.volver(vestibulo.curso); vestibulo.mirado(); pintarCapa(); }
+    else if (a === 'unirse') { if (vestibulo.ocupada()) return; avisoSala = ''; h.salas('unirse', { codigo: v, jugador: leerNombre(), ...preferido(), skins: misSkins() }); }
+    else if (a === 'volversala') { sonido.clic(); avisoSala = ''; vestibulo.cerrar(); ventanaSala = null; menu = 'salas'; if (lobby.sala) { h.salas('salir', {}); lobby.sala = null; } h.volver(vestibulo.curso); vestibulo.mirado(); pintarCapa(); }
     else if (a === 'dejarsala') { sonido.clic(); h.dejar(); }
     else if (a === 'vermesa') { sonido.clic(); h.mirar(v); }
     else if (a === 'dejarver') { sonido.clic(); dejarDeMirar(); }
@@ -711,7 +732,7 @@ export function crearUI(h) {
     // Con alguien más se juega en la sala; solo, la misma mesa se juega contra bots en este navegador.
     else if (a === 'iniciarsala' && conAlguien()) { avisoSala = ''; h.salas('iniciar', {}); }
     else if (a === 'iniciarsala') {
-      const s = lobby.sala, yo = s && s.jugadores[0]; if (!yo || !soyAnfitrion()) return;
+      const s = lobby.sala, yo = s && s.jugadores[0]; if (!yo || !soyAnfitrion() || vestibulo.ocupada(true)) return;
       civElegida = yo.civ; colorElegido = yo.color;
       h.salas('salir', {}); lobby.sala = null;
       empezarSolo(s.op);
@@ -929,13 +950,7 @@ export function crearUI(h) {
       if (a === 'recbanco') { comercio.da[x] = tasa(e, YO, x); comercio.rec[y] = 1; } else comercio[x][y] = 1;
       recMenu = null; sonido.clic(); pintarPanel(); pintarCapa();
     }
-    else if (a === 'cerrar') {
-      if (comercio && e && e.oferta && e.oferta.de === YO) h.cancelarOferta();
-      // Lo de arriba se cierra primero: la ficha de un logro puede estar abierta sobre la información.
-      if (bonoModal) bonoModal = null;
-      else { comercio = null; ayuda = false; elegirRecurso = null; confirmar = null; info = null; construir = false; salirConf = false; }
-      pintarCapa();
-    }
+    else if (a === 'cerrar') cerrarCapa();
     else if (a === 'ayuda') { info = 'reglas'; pintarCapa(); }
     else if (a === 'banco') {
       const hecho = await h.banco(pagoBanco(comercio) || limpiarLote(comercio.da), limpiarLote(comercio.rec));
@@ -1021,9 +1036,10 @@ export function crearUI(h) {
   const relojMio = () => e && e.fase !== 'fin' && (e.descartes && e.descartes[YO] ? true : e.fase === 'descartar' ? false
     : e.fase === 'sorteo' ? !(e.sorteo && e.sorteo.tiros[YO]) : e.actual === YO);
   // Le toca a alguien que no está: todos ven cuánto falta para que la partida siga sin esa persona.
+  const seCierra = ms => (ms > 0 ? `Se cierra en <b>${Math.ceil(ms / 1000)} s</b>.` : 'Cerrando.');
   const siNoVuelve = ms => (ms > 0 ? `Si no vuelve en <b>${Math.ceil(ms / 1000)} s</b>, la partida sigue.` : 'La partida sigue.');
   function pintarEspera(falta) {
-    const cuenta = document.querySelector('#conexion [data-hasta]'); if (cuenta) cuenta.innerHTML = siNoVuelve(cuenta.dataset.hasta - Date.now());
+    const cuenta = document.querySelector('#conexion [data-hasta]'); if (cuenta) cuenta.innerHTML = (cuenta.dataset.cierra ? seCierra : siNoVuelve)(cuenta.dataset.hasta - Date.now());
     const p = e && !enInicio && !['fin', 'sorteo', 'descartar'].includes(e.fase) && e.jugadores[e.actual], si = !!p && !!p.ausente && p.id !== YO && falta > 0 && !$('conexion');
     let el = $('esperavuelta'); const clave = si ? `${e.turno}:${e.prep ? e.prep.idx : ''}:${p.id}` : '';
     if (el && el.dataset.de !== clave) { el.remove(); el = null; }
@@ -1463,7 +1479,7 @@ export function crearUI(h) {
   // Antes de irse: qué se pierde. En una sala el lugar queda guardado; contra bots la partida queda guardada en este equipo.
   const conGente = () => h.conOtros();
   // Lo que puede tocar quien mira: reaccionar, leer la partida y acomodar cómo la ve y la oye.
-  const DE_MIRAR = ['dejarver', 'cortarespera', 'reaccionar', 'nada', 'verjug', 'fichajug', 'cerrardet', 'info', 'bono', 'verruta', 'cerrar', 'descubrecerrar', 'paseo', 'audioabrir', 'sonido', 'musica', 'gusto', 'seguirjugadas', 'calidad'];
+  const DE_MIRAR = ['dejarver', 'salirpartida', 'cortarespera', 'reaccionar', 'nada', 'verjug', 'fichajug', 'cerrardet', 'info', 'bono', 'verruta', 'cerrar', 'descubrecerrar', 'paseo', 'audioabrir', 'sonido', 'musica', 'gusto', 'seguirjugadas', 'calidad'];
   const PARA_MIRAR = ['reg', 'logros', 'mapa', 'reglas', 'ajustes'];
   // Quiénes miran esta partida. La lista la ven todos los que juegan; sacarlos, solo el admin.
   let mirones = [], mandoSala = false;
@@ -1472,10 +1488,11 @@ export function crearUI(h) {
   const mironesHtml = () => `<div class="mirones"><p class="tenue">Ven el mapa y lo que está a la vista de todos. No ven los recursos ni los tesoros de nadie.${mandoSala ? ' Si sacás a alguien, no puede volver a mirar esta partida.' : ''}</p>${mirones.length ? `<ul>${mirones.map(x => `<li>${OJO}<b>${x.nombre}</b>${mandoSala ? `<button data-a="echar" data-v="${x.id}">Sacar</button>` : ''}</li>`).join('')}</ul>` : '<p>No hay nadie mirando ahora.</p>'}</div>`;
   // Mirando la partida de un amigo: su nombre, o null. No hay mano ni botones de juego, solo una barra para salir.
   let miro = null;
-  function dejarDeMirar() { enInicio = true; detalle = null; info = null; bonoModal = null; jugAbierta = null; h.nueva(); menu = 'salas'; avisoSala = ''; pintarCapa(); h.salas('abrir'); }
-  const htmlSalir = () => ventana({ id: 'dejarpartida', titulo: conGente() ? '¿Dejar la partida?' : '¿Salir de la partida?', clase: 'chica', cerrar: ['salirpartida', 'no'],
-    cuerpo: conGente() ? `<p class="pierdes">Si no volvés antes de que termine, perdés <b>${vestibulo.castigo()}</b>.</p><p>Los demás siguen jugando y ven que abandonaste. En cada turno tuyo te esperan 20 segundos y después pasa solo. Mientras dure podés volver a entrar desde el inicio.</p>` : '<p>Queda guardada en este equipo: podés seguirla después desde el inicio. Si empezás otra contra bots, se reemplaza.</p>',
-    pie: `<div><button data-a="salirpartida" data-v="no">Seguir jugando</button><button class="avanzar" data-a="nueva">${conGente() ? 'Dejar la partida' : 'Salir'}</button></div>` });
+  function dejarDeMirar() { enInicio = true; detalle = null; info = null; bonoModal = null; jugAbierta = null; salirConf = false; h.nueva(); menu = 'salas'; avisoSala = ''; pintarCapa(); h.salas('abrir'); }
+  const htmlSalir = () => miro ? ventana({ id: 'dejarpartida', titulo: '¿Dejar de mirar?', clase: 'chica', cerrar: ['salirpartida', 'no'], cuerpo: '<p>Volvés a tu isla. La partida sigue sin cambios.</p>',
+    pie: '<div><button data-a="salirpartida" data-v="no">Seguir mirando</button><button class="avanzar" data-a="dejarver">Dejar de mirar</button></div>' }) : ventana({ id: 'dejarpartida', titulo: '¿Dejar la partida?', clase: 'chica', cerrar: ['salirpartida', 'no'],
+    cuerpo: conGente() ? `<p class="pierdes">Si no volvés antes de que termine, perdés <b>${vestibulo.castigo()}</b>.</p><p>Los demás siguen jugando y ven que abandonaste. En cada turno tuyo te esperan 20 segundos y después pasa solo. Mientras dure podés volver a entrar desde el inicio.</p>` : '<p>No perdés puntos ni polvo.</p><p>Queda guardada en este equipo por 24 horas: podés seguirla desde el inicio. Pasado ese tiempo se cierra sola.</p>',
+    pie: `<div><button data-a="salirpartida" data-v="no">Seguir jugando</button><button class="avanzar" data-a="nueva">Dejar la partida</button></div>` });
   // El panel de la tuerca: al costado en una computadora, abajo en un celular. El mapa y los dados quedan siempre a la vista.
   const trazo = d => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
   const LOMO = {
@@ -1808,6 +1825,7 @@ export function crearUI(h) {
     poner: (g, id) => { skinDuenio = 'yo'; if (g === 'retrato') { ponerSkins(skinsDe({ ...skins, retrato: id })); pintarCapa(); } else guardarSkins(elegirSkin(g, id)); },
     sinSala: () => !lobby.sala && !lobby.pidiendo,
     viajarA: j => { if (j && (lobby.sala || lobby.pidiendo)) return; if (menu !== 'salas') { menu = 'salas'; avisoSala = ''; h.salas('abrir'); } jugar.visitar(j); sonido.vuelo(); pintarCapa(); },
+    abandonar: c => h.abandonar(c),
     jugarCon: civ => { elegirCiv(civ); sonido.muestra(civ); if (menu === 'salas' && lobby.sala) h.salas('civ', { civ }); pintarCapa(); } });
 
   // La cara de un bot: un autómata de bronce, del mundo del juego.
@@ -1873,7 +1891,7 @@ export function crearUI(h) {
     yo: () => { const j = lobby.sala && lobby.sala.jugadores.find(x => x.asiento === lobby.tu); return { nombre: leerNombre(), ...(j ? { civ: j.civ, color: j.color } : preferido()), retrato: (misSkins() || {}).retrato || null }; },
     resta: restaListos,
     frena: () => (lobby.sala.propuesta ? 'Falta que contesten el cambio que propusiste.' : sinProponer() ? 'Proponé o descartá los cambios antes de empezar.' : ''),
-    cambio: htmlCambio, pedido: p => vestibulo.pedido(p), invitada: () => salaInvitada, curso: () => (vestibulo.curso ? { ...vestibulo.curso, enJuego: true } : lobby.vuelta), castigo: () => vestibulo.castigo(),
+    cambio: htmlCambio, pedido: p => vestibulo.pedido(p), invitada: () => salaInvitada, curso: () => (vestibulo.curso ? { ...vestibulo.curso, enJuego: true } : lobby.vuelta), castigo: () => vestibulo.castigo(), ocupada: () => vestibulo.ocupada(),
     aviso: () => ({ texto: avisoSala, bien: avisoBien }), avisoReglas: () => avisoReglas, boton: () => vestibulo.boton(), enlace: enlaceSala, mirar: codigo => h.salas('mirar', { codigo }),
     nace: (civ, dura) => sonido.aparicion(civ, 'aldea', dura), loseta: () => sonido.loseta(), llegada: () => llegada, carita: (que, id) => (id ? caritaDe(id, que) : carita(que)), cerrado: civCerrada, oculto: k => miCuenta.apagado(`civ:${k}`) && !miCuenta.esSuyo(`civ:${k}`), suyo,
     opciones: () => opciones, impone: () => impone.si, nueva: () => { avisoSala = avisoReglas = ''; opciones = opcionesDe({ logros: opciones.logros }); },
@@ -2746,12 +2764,12 @@ export function crearUI(h) {
       if (enInicio && !enAssets) { pintarCapa(); }
     },
     // Aviso de conexión: quién se cortó o que se está volviendo a entrar. Sin texto se va. salir: ofrece dejar la partida.
-    // hasta: cuándo se deja de esperar a quien se cortó. Se ve la cuenta regresiva.
-    conexion(texto, salir = false, hasta = 0) {
+    // hasta: cuándo se deja de esperar a quien se cortó, o con cierra, cuándo se cierra la partida. Se ve la cuenta regresiva.
+    conexion(texto, salir = false, hasta = 0, cierra = false) {
       let el = $('conexion');
       if (!texto) { if (el) el.remove(); return; }
       if (!el) { el = document.createElement('div'); el.id = 'conexion'; el.setAttribute('role', 'status'); raiz.append(el); }
-      el.innerHTML = `<i class="ruedita"></i><span>${texto}${hasta ? ` <span data-hasta="${hasta}"></span>` : ''}</span>${salir ? '<button data-a="cortarespera">Salir de la partida</button>' : ''}`;
+      el.innerHTML = `<i class="ruedita"></i><span>${texto}${hasta ? ` <span data-hasta="${hasta}"${cierra ? ' data-cierra="si"' : ''}></span>` : ''}</span>${salir ? '<button data-a="cortarespera">Salir de la partida</button>' : ''}`;
     },
     // Polvo ganado al terminar.
     premio(n) {
@@ -2790,6 +2808,7 @@ export function crearUI(h) {
       this.salaAviso(texto + (!si && conAlguien() ? ' Si querés jugar con otras condiciones, podés salir y crear otra sala.' : ''), si);
     },
     get invitacion() { return salaInvitada; },
+    ocupado() { vestibulo.ocupado(); },
     irASalas() { menu = 'salas'; pintarCapa(); h.salas('abrir'); },
     salaAviso(texto, bien = false) {
       avisoSala = texto; avisoBien = bien; if (!enInicio) return;
