@@ -48,6 +48,12 @@ export const ESTANTES = [
   ['dado', 'Dados', o => o.grupo === 'dado'], ['bandidos', 'Amenazas', o => o.grupo === 'bandidos'], ['ficha', 'Fichas', o => o.grupo === 'ficha'], ['puerto', 'Puertos', o => o.grupo === 'puerto'], ['caritas', 'Reacciones', o => !!CARITAS[o.grupo]], ['retrato', 'Retratos', o => o.grupo === 'retrato'],
 ];
 const ORDEN = ['civ', 'mar', ...HEX, 'dado', 'bandidos', 'ficha', 'puerto', 'retrato', ...Object.keys(CARITAS)];
+// Un pack por cada imperio reservado, con todo lo suyo. Por ahora solo se muestran: no se pueden comprar.
+const PACKS = [
+  ['muertos', 'Torres de hueso, fuego verde y un ejército que no descansa.', ['esqueleto', 'parca']],
+  ['elfos', 'Casas en los árboles, arqueros que no fallan y luces en el bosque.', ['elfo', 'ent']],
+  ['orcos', 'Colmillos, hogueras y un hacha que parte los dados.', ['orco', 'goblin']],
+].map(([civ, lema, caras]) => ({ civ, lema, dados: [`dado:${civ}`, `dado:${civ}grabado`, `ficha:${civ}`], caritas: Object.keys(CARITAS).map(c => `${c}:${civ}`), retratos: [...caras, `pueblo${civ}`, `obra${civ}`].map(r => `retrato:${r}`) }));
 const VALE = { legendario: 0, epico: 1, raro: 2, comun: 3 };
 const fecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
@@ -112,12 +118,25 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
         <ul class="suerte">${Object.entries(RAREZAS).map(([k, r]) => `<li class="${k}"><b class="sellorareza ${k}">${r.nombre}</b><span>${COFRE.chances[k].toLocaleString('es-AR')} %</span></li>`).join('')}</ul>
         <p class="compra"><button class="avanzar" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>
         <p class="acciones">${bt('cofres', n ? `Ir a tus cofres, ${n === 1 ? 'tenés 1' : `tenés ${n}`}` : 'Ir a tus cofres')}${bt('hoja:chances', 'Cómo funciona')}</p></div></section>
+      ${htmlPacks()}
       ${invitar()}
       <section class="ganar"><h3>Cómo se consigue el polvo de hextorium</h3><ul class="renglones">
         <li><span>Ganar con amigos</span><b>${polvo(PREMIOS.sala.ganar)}</b></li><li><span>Terminar con amigos</span><b>${polvo(PREMIOS.sala.terminar)}</b></li>
         <li><span>Ganar contra bots</span><b>${polvo(PREMIOS.bots.ganar)}</b></li><li><span>Terminar contra bots</span><b>${polvo(PREMIOS.bots.terminar)}</b></li></ul>
         <p class="tenue">Cada logro que tengas al final suma un poco más. Contra bots se ganan hasta ${PREMIOS.bots.dia} por día, y con amigos hasta ${PREMIOS.sala.dia.toLocaleString('es-AR')}. Los objetos repetidos también se convierten en polvo. Con el polvo creás lo que quieras desde tu colección.</p>
         <p class="acciones">${bt('hoja:movidas', 'Tus movimientos')}${bt('leer', 'Términos y condiciones')}</p></section>`;
+  }
+  function htmlPacks() {
+    const pieza = id => { const d = describir(id); return `<li><button data-a="cuenta" data-v="objeto:${id}" title="${d.nombre}" aria-label="Ver ${d.nombre}, ${d.tipo.toLowerCase()}">${fotoObjeto(id)}${d.grupo === 'retrato' ? '' : `<small>${d.nombre}</small>`}</button></li>`; };
+    return `<section class="packs"><h3>Packs de imperio</h3><p>Un imperio completo con todo lo suyo, sin sorteo: sabés qué trae antes de comprarlo. Solo cambia cómo se ve, no da ventajas.</p><div>${PACKS.map(p => {
+      const n = CIVS[p.civ].nombre, dados = p.dados.filter(seVe), caritas = p.caritas.filter(seVe), retratos = p.retratos.filter(seVe);
+      return `<article class="pack" style="--c:${CIVS[p.civ].color}"><button class="packfoto" data-a="cuenta" data-v="objeto:civ:${p.civ}" aria-label="Ver el imperio de ${n} en 3D"><img src="/facciones/pack/${p.civ}.webp" width="820" height="470" alt="" loading="lazy"><span>Ver el imperio</span></button>
+        <div class="packdice"><h4>Pack de ${n}</h4><p>${p.lema}</p>
+        <h5>El imperio</h5><p>Pueblos, ciudades, caminos, su gente, su gran obra, su puerto y su música.</p>
+        ${dados.length ? `<h5>Dados y fichas</h5><ul class="packdados">${dados.map(pieza).join('')}</ul>` : ''}
+        ${caritas.length ? `<h5>${caritas.length} reacciones</h5><ul class="packcaras">${caritas.map(c => `<li>${caritaDe(p.civ, c.split(':')[0])}</li>`).join('')}</ul>` : ''}
+        ${retratos.length ? `<h5>${retratos.length} retratos</h5><ul class="packretratos">${retratos.map(pieza).join('')}</ul>` : ''}
+        <button class="avanzar" disabled>No disponible</button></div></article>`; }).join('')}</div></section>`;
   }
   // Los cofres guardados, juntos en el piso. Cada uno se abre tocándolo.
   const MONTON = 40;
