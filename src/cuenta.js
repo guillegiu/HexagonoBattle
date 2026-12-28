@@ -307,7 +307,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   const caraAviso = a => (a.cual === 'invita' || a.tipo === 'cofre' || a.tipo === 'regalo' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono(a.tipo === 'novedad' ? 'avisos' : a.tipo === 'abandono' ? 'historial' : 'coleccion')}</span>`);
   // Lo nuevo del juego que se les cuenta a todos. La lista de cuáles se mandaron está en el servidor.
   const NOVEDADES = { dados: '<b>Nuevo:</b> mirá cuántas veces salió cada número en tu partida y si es lo que se espera. En la partida, tocá la tuerca y después <b>Mapa y dados</b>.',
-    invita: `<b>Nuevo:</b> invitá amigos con tu link y ganan los dos. Tu amigo recibe <b>${INVITA.llega} cofres extra</b> al crear su cuenta, y vos <b>${INVITA.cofres} cofres</b> cuando termina su primera partida.` };
+    invita: `<b>Nuevo:</b> invitá amigos con tu link y ganan los dos. Tu amigo recibe <b>${INVITA.llega} cofres extra</b> al crear su cuenta, y vos <b>${INVITA.cofres} cofres</b> cuando termina su primera partida.`,
+    detres: '<b>Nuevo:</b> ahora también se juega <b>de a 3</b>, con amigos o contra bots. El mapa y las reglas son los mismos. Se elige al crear la sala.' };
   function textoAviso(a) {
     if (a.tipo === 'novedad') return NOVEDADES[a.cual] || 'Hay novedades en el juego.';
     const de = a.de ? `<b>${esc(a.de.nombre)}</b>` : '';
@@ -332,6 +333,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   }
   function botonesAviso(a, dice = true) {
     if (a.cual === 'invita') return bt('milink', 'Ver mi link', 'borde');
+    if (a.cual === 'detres') return '<button class="borde" data-a="crearsala">Crear sala</button>';
     if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
     if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
     if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '';

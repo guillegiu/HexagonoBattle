@@ -7,7 +7,7 @@ export const TABLAS_SOCIAL = `
   CREATE INDEX IF NOT EXISTS avisos_usuario ON avisos (usuario, id);
   CREATE TABLE IF NOT EXISTS novedades (cual TEXT PRIMARY KEY, cuando INTEGER NOT NULL);`;
 // Lo nuevo del juego que se les avisa, una sola vez, a quienes entraron en los últimos 30 días. El texto está en src/cuenta.js.
-const NOVEDADES = ['dados', 'invita'], RECIENTE = 30 * 24 * 3600 * 1000;
+const NOVEDADES = ['dados', 'invita', 'detres'], RECIENTE = 30 * 24 * 3600 * 1000;
 // amistades, estado. 0: pedida. 1: son amigos. 2: no la quiso; quien la pidió la sigue viendo como enviada. 3: igual, pero además la retiró; si la repite vuelve a 2, sin molestar a nadie.
 const PEDIDA = 0, AMIGOS = 1, NO = 2, RETIRADA = 3;
 const MAX_AVISOS = 40, DURA_SALA = 30 * 60 * 1000, EN_LINEA = 60 * 1000;

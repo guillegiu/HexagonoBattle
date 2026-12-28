@@ -233,12 +233,12 @@ try {
     ok('una base nueva no avisa novedades viejas', !(await nov(ana)).length);
     base(q => { q.exec('DELETE FROM novedades'); q.exec("UPDATE usuarios SET visto = 1000 WHERE usuario = 'caro'"); });
     await apagar(); await prender();
-    const una = await nov(ana); ok('novedad avisada', una.map(a => a.cual).sort().join() === 'dados,invita' && !una.some(a => a.visto), una);
+    const una = await nov(ana); ok('novedad avisada', una.map(a => a.cual).sort().join() === 'dados,detres,invita' && !una.some(a => a.visto), una);
     ok('no a quien hace mucho que no entra', !(await nov(caro)).length);
     ok('una página vieja no la recibe ni la da por leída', !(await nov(ana, { leer: true })).length && !(await nov(ana))[0].visto);
-    await apagar(); await prender(); ok('no se repite al reiniciar', (await nov(ana)).length === 2);
+    await apagar(); await prender(); ok('no se repite al reiniciar', (await nov(ana)).length === 3);
     await nov(ana, { leer: true, novedades: true }); ok('y se lee', (await nov(ana)).every(a => a.visto));
-    base(q => q.exec("DELETE FROM novedades WHERE cual = 'invita'")); await apagar(); await prender(); ok('una nueva no repite las anteriores', (await nov(ana)).map(a => a.cual).sort().join() === 'dados,invita,invita'); }
+    base(q => q.exec("DELETE FROM novedades WHERE cual = 'invita'")); await apagar(); await prender(); ok('una nueva no repite las anteriores', (await nov(ana)).map(a => a.cual).sort().join() === 'dados,detres,invita,invita'); }
 
   // Objetos retirados
   const O = 'ficha:roma', precio = OBJETOS[O].precio, rep = RAREZAS[OBJETOS[O].rareza].repetido;

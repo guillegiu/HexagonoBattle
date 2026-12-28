@@ -714,6 +714,12 @@ export function crearUI(h) {
     }
     else if (a === 'retirarpedido') { sonido.clic(); h.salas('retirar'); }
     // Desde un aviso: a la sala de quien invitó.
+    // Desde un aviso: va derecho a crear una sala. Si ya está en una, vuelve a esa.
+    else if (a === 'crearsala') {
+      if (vestibulo.ocupada()) return;
+      vestibulo.cerrar(); enAssets = false; avisoSala = ''; ventanaSala = null; menu = 'salas';
+      if (lobby.sala) { sonido.clic(); pintarCapa(); } else { h.salas('abrir'); jugar.visitar(null); jugar.tocar('abrir:crear'); }
+    }
     else if (a === 'entrarsala') {
       if (vestibulo.ocupada()) return;
       sonido.clic(); vestibulo.cerrar(); enAssets = false; avisoSala = lobby.sala ? 'Para entrar a otra sala, primero salí de esta.' : ''; ventanaSala = null; menu = 'salas';
