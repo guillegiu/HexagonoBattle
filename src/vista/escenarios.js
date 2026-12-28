@@ -62,12 +62,12 @@ function salon(id, { suelo = -1.25, ancho = 1.15 } = {}) {
   return { ...b, suelo };
 }
 // ---- Paisaje: la isla o un pedazo, con mar, cielo y nubes.
-function paisaje({ arriba = 0x3f86c4, abajo = 0xffd9a8, mar = 0x2a86a6, lado = 4.4, sol = 0xffdcae, nubesR = [5, 8], nivel = -0.12 } = {}) {
+function paisaje({ arriba = 0x3f86c4, abajo = 0xffd9a8, mar = 0x2a86a6, lado = 4.4, sol = 0xffdcae, nubesR = [5, 8], nivel = -0.12, cuantas = 6 } = {}) {
   const b = base(), e = b.escena;
   cielo(e, arriba, abajo, 0.45); e.fog = new THREE.Fog(abajo, 16, 48);
   luces(e, { sol, fuerza: 3.4, de: [-5, 8, 5], hemi: [0xd4e8ff, 0x8a6a4a, 1.5], lado });
   agua(e, b.v, mar, 90, 70, nivel, 0.05);
-  nubes(e, b.v, 6, { radio: nubesR, alto: [2.2, 3.4], talla: 0.45, color: 0xfff4e6 });
+  if (cuantas) nubes(e, b.v, cuantas, { radio: nubesR, alto: [2.2, 3.4], talla: 0.45, color: 0xfff4e6 });
   return b;
 }
 const cerrar = (b, enc, mas = {}) => ({ escena: b.escena, enc, quitar: b.quitar, cuadro: (t, dt) => { for (const f of b.v) f(t, dt); }, ...mas });
@@ -268,6 +268,37 @@ async function cofre(id) {
   b.v.push(t => { for (const { p, q, o, a } of P) { const w = a + t * 0.32; p.position.set(Math.cos(w) * 1.95, 0.75 + Math.sin(w * 2 + a) * 0.18 - Math.sin(w) * 0.55, Math.sin(w) * 1.3); q.rotation.y = o.vaiven ? Math.sin(t * 0.8 + a) * 0.4 : t * 0.6 + a; for (const f of o.vivos) f(t); } });
   return { ...cerrar(b, { mira: [0, 0.15, 0], radio: 2.45, alto: 0.2, giro: 0, vaiven: 0.12 }), quitar() { for (const o of [c, ...L]) o.quitar(); b.quitar(); } };
 }
+// Un pack de imperio: su tierra con sus construcciones, y en el aire los dados, las fichas, las caritas y los retratos que trae.
+// ancho: repartido a lo largo, para el cartel de la tienda; si no, en ronda, para la vitrina.
+const AIRE = {
+  muertos: { arriba: 0x14262c, abajo: 0x5f9a78, mar: 0x1c4a48, sol: 0xd8ffd8 }, elfos: { arriba: 0x2f7f8c, abajo: 0xffe3a6, mar: 0x2b8a8e, sol: 0xfff0c0 }, orcos: { arriba: 0x5a2c30, abajo: 0xffab62, mar: 0x3a5a66, sol: 0xffc890 },
+};
+const CARAS = { muertos: ['esqueleto', 'parca'], elfos: ['elfo', 'ent'], orcos: ['orco', 'goblin'] };
+async function pack(civ, ancho) {
+  const color = CIVS[civ].color, b = paisaje({ ...AIRE[civ], lado: 5.5, cuantas: 0 }), e = b.escena;
+  // Las casillas de adelante quedan libres para lo construido; las de atrás llevan su bosque y su montaña.
+  FORMA.forEach(([x, z], i) => { const llano = z > -1 && Math.abs(x) < 3, c = casilla(llano ? 'pradera' : ['bosque', 'montana', 'campos', 'bosque', 'barrial'][i % 5], null, llano ? new THREE.Group() : null); c.position.set(x, 0, z); sombras(c); e.add(vivo(b, c)); });
+  const parar = (o, x, z, alto, giro = 0) => { const c = new THREE.Box3().setFromObject(o), s = c.getSize(new THREE.Vector3()), m = c.getCenter(new THREE.Vector3()), k = alto / s.y, w = grupo(e, x, ALTO, z), q = grupo(w); q.add(o); o.position.sub(new THREE.Vector3(m.x, c.min.y, m.z)); q.scale.setScalar(k); w.rotation.y = giro; sombras(w); return o; };
+  const obra = new THREE.Group(), v = []; OBRAS[civ](obra, M(color), v); for (const f of v) f(0, 0); b.v.push(...v); parar(obra, 0, -0.75, 2.3);
+  for (const [n, x, z, alto, giro] of [[2, -1.75, 0.15, 1.35, 0.35], [2, 1.75, 0.15, 1.35, -0.35], [1, -0.85, 1.05, 0.72, 0.2], [1, 0.95, 1.05, 0.72, -0.2]]) vivo(b, parar(crearConstruccion(civ, n, color), x, z, alto, giro));
+  const s = tropa(civ).crear(M(color)); s.gesto(0); parar(s.grupo, 0.05, 1.75, 0.85, -Math.PI / 2 + 0.1); b.v.push(t => s.gesto(t * 0.22));
+  const L = ancho ? [
+    [`dado:${civ}`, -2.62, 1.95, 0.9, 0.8], [`dado:${civ}grabado`, 2.6, 2.0, 0.9, 0.72], [`ficha:${civ}`, 1.42, 2.95, 0.3, 0.62],
+    [`retrato:${CARAS[civ][0]}`, -1.42, 2.85, 0.3, 0.6], [`retrato:${CARAS[civ][1]}`, 2.85, 3.0, 0, 0.56],
+    [`risa:${civ}`, -2.75, 3.05, 0.3, 0.4], [`enojo:${civ}`, 3.0, 0.95, 1.2, 0.38], [`guino:${civ}`, -2.95, 0.85, 1.2, 0.38],
+  ] : [
+    [`dado:${civ}`, -1.75, 2.35, 1.1, 0.72], [`dado:${civ}grabado`, 1.75, 2.3, 1.1, 0.64], [`ficha:${civ}`, 0, 3.35, 0.2, 0.62],
+    [`retrato:${CARAS[civ][0]}`, -1.22, 3.4, 0, 0.58], [`retrato:${CARAS[civ][1]}`, 1.25, 3.4, 0, 0.58],
+    [`risa:${civ}`, -2.25, 3.15, 0, 0.38], [`enojo:${civ}`, 2.28, 3.15, 0, 0.38], [`guino:${civ}`, -1.7, 0.75, 2.1, 0.32],
+  ];
+  const van = await Promise.all(L.filter(([id]) => !fuera.includes(id)).map(async ([id, x, y, z, k]) => ({ o: await objeto3d(id), id, x, y, z, k })));
+  van.forEach(({ o, id, x, y, z, k }, i) => {
+    const p = grupo(e, x, y, z), q = grupo(p); q.add(o.g); q.rotation.x = id.startsWith('dado') ? o.tilt * 0.35 : 0; p.scale.setScalar(k); sombras(p);
+    if (CARITAS[id.split(':')[0]]) o.g.traverse(m => { if (m.isMesh) m.castShadow = false; });
+    b.v.push(t => { p.position.y = y + Math.sin(t * 1.1 + i * 1.7) * 0.07; q.rotation.y = o.vaiven ? Math.sin(t * 0.7 + i) * 0.35 - x * 0.06 : t * 0.5 + 0.6 + i; for (const f of o.vivos) f(t); });
+  });
+  return { ...cerrar(b, ancho ? { mira: [-1.8, 1.68, 0], radio: 2.08, alto: 0.2, giro: 0, vaiven: 0 } : { mira: [0, 1.85, 0], radio: 2.5, alto: 0.22, giro: 0, vaiven: 0.22 }), quitar() { for (const { o } of van) o.quitar(); b.quitar(); } };
+}
 // Un retrato que es un mapa: la escena de verdad, sin pedestal, con la cámara puesta en la cara.
 const ENCUADRE = { tortuga: { etapa: 4, cerca: { mira: [-9.45, -0.4, 3.6], lejos: 9.2, alto: 0.2, giro: -0.62, vaiven: 0.12, fov: 30 }, entera: { mira: [-6.4, -0.6, 2.8], lejos: 21, alto: 0.24, giro: -0.62, vaiven: 0.4, fov: 38 } } };
 export function retratoMapa(v, cual) { const m = mapa(RETRATOS.find(x => x.id === v).mapa, ENCUADRE[v].etapa); m.enc = ENCUADRE[v][cual]; return m; }
@@ -285,6 +316,7 @@ export async function armar(id, parte, o) {
   }
   if (que === 'puerto') return puerto(v, CIVS[v].color, parte, o);
   if (que === 'cofre') return cofre(id);
+  if (que === 'pack') return pack(v, parte === 'ancho');
   if (que === 'mar') return mapa(v);
   if (que === 'dado') return parte === 'tirar' ? tirada(v, o) : sola(id, { mira: [0, 0, 0], radio: 1.35, alto: 0.3, giro: 0.5, vueltas: 0.5 });
   if (que === 'bandidos') return amenaza(v, parte === 'mover', o);

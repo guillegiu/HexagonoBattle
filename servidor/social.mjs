@@ -18,11 +18,11 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
   const vistos = new Map(); // la última vez que cada cuenta pidió algo
   const quien = usuario => (typeof usuario === 'string' && q(`SELECT id, usuario, nombre FROM usuarios WHERE usuario = ? AND activo = 1 AND ${LISTA}`).get(usuario.slice(0, 40))) || falla(404, 'No encontramos a ese jugador.');
   const entre = (a, b) => q('SELECT * FROM amistades WHERE (de = ?1 AND a = ?2) OR (de = ?2 AND a = ?1) ORDER BY estado = 1 DESC').all(a, b);
-  // Lo que eligió mostrar: '' (disponible), 'ocupado' u 'oculto', que para los demás es igual a no estar conectado.
-  const presencia = id => (q('SELECT presencia FROM usuarios WHERE id = ?').get(id) || {}).presencia || '';
+  // Lo que eligió mostrar: '' (disponible), 'ocupado', 'meditando' (como ocupado, solo de los administradores) u 'oculto', que para los demás es igual a no estar conectado.
+  const presencia = id => { const u = q('SELECT presencia, rol FROM usuarios WHERE id = ?').get(id); return !u ? '' : u.presencia === 'meditando' && u.rol !== 'admin' ? 'ocupado' : u.presencia; };
   function estadoDe(id) {
     const e = salas.estado(id) || (Date.now() - (vistos.get(id) || 0) < EN_LINEA ? 'linea' : null), p = e && presencia(id);
-    return p === 'oculto' ? null : p === 'ocupado' && e !== 'partida' ? 'ocupado' : e;
+    return p === 'oculto' ? null : p && e !== 'partida' ? p : e;
   }
   // Qué es otro jugador para uno: 'yo', 'amigos', 'enviada', 'recibida' o null.
   function lazo(yo, otro) {
@@ -61,7 +61,7 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
   function amigos(d, { u }) {
     const con = (sql, ...x) => conRetrato(q(`SELECT ${CAMPOS} FROM usuarios u WHERE u.activo = 1 AND u.id IN (${sql}) ORDER BY u.nombre COLLATE NOCASE`).all(...x));
     const sin = l => l.map(({ id, ...x }) => x);
-    const orden = { sala: 0, linea: 1, partida: 2, ocupado: 3 };
+    const orden = { sala: 0, linea: 1, partida: 2, ocupado: 3, meditando: 3 };
     return {
       amigos: sin(con('SELECT CASE WHEN de = ?1 THEN a ELSE de END FROM amistades WHERE estado = 1 AND (de = ?1 OR a = ?1)', u.id).map(x => ({ ...x, estado: estadoDe(x.id) })).sort((a, b) => (orden[a.estado] ?? 4) - (orden[b.estado] ?? 4))),
       recibidas: sin(con('SELECT de FROM amistades WHERE estado = 0 AND a = ?', u.id)),

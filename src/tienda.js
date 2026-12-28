@@ -82,7 +82,7 @@ export function mostrarPolvo(n, foto) {
 }
 // yo(): los datos de la cuenta. puesto(grupo): qué variante lleva. bt: botón de la cuenta. ocupado(): hay un pedido en curso.
 export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos }) {
-  let estante = 'civ', mirando = null, parte = '', oyendo = false, hoja = null, movidas = null;
+  let estante = 'civ', pack = null, mirando = null, parte = '', oyendo = false, hoja = null, movidas = null;
   const tiene = id => !!LIBRES[id] || yo().objetos.includes(id);
   // Apagado por un administrador: quien no lo tiene ni lo ve; quien lo tiene lo ve bloqueado por ahora.
   const apagado = id => (yo().apagados || []).includes(id), pausado = id => tiene(id) && apagado(id), seVe = id => tiene(id) || !(apagado(id) || SOLO_ADMIN[id]);
@@ -126,17 +126,34 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
         <p class="tenue">Cada logro que tengas al final suma un poco más. Contra bots se ganan hasta ${PREMIOS.bots.dia} por día, y con amigos hasta ${PREMIOS.sala.dia.toLocaleString('es-AR')}. Los objetos repetidos también se convierten en polvo. Con el polvo creás lo que quieras desde tu colección.</p>
         <p class="acciones">${bt('hoja:movidas', 'Tus movimientos')}${bt('leer', 'Términos y condiciones')}</p></section>`;
   }
+  // Cada pack es un cartel a lo largo. Al tocarlo se abre su ventana: la escena a la izquierda y todo lo que trae a la derecha.
+  const enLista = l => l.join(', ').replace(/, ([^,]*)$/, ' y $1');
+  const cuenta = p => { const n = l => l.filter(seVe).length, d = n(p.dados.filter(x => x.startsWith('dado:'))), c = n(p.caritas), r = n(p.retratos); return enLista(['El imperio completo', d && `${d} juegos de dados`, n(p.dados) > d && 'fichas', c && `${c} reacciones`, r && `${r} retratos`].filter(Boolean)); };
   function htmlPacks() {
-    const pieza = id => { const d = describir(id); return `<li><button data-a="cuenta" data-v="objeto:${id}" title="${d.nombre}" aria-label="Ver ${d.nombre}, ${d.tipo.toLowerCase()}">${fotoObjeto(id)}${d.grupo === 'retrato' ? '' : `<small>${d.nombre}</small>`}</button></li>`; };
-    return `<section class="packs"><h3>Packs de imperio</h3><p>Un imperio completo con todo lo suyo, sin sorteo: sabés qué trae antes de comprarlo. Solo cambia cómo se ve, no da ventajas.</p><div>${PACKS.map(p => {
-      const n = CIVS[p.civ].nombre, dados = p.dados.filter(seVe), caritas = p.caritas.filter(seVe), retratos = p.retratos.filter(seVe);
-      return `<article class="pack" style="--c:${CIVS[p.civ].color}"><button class="packfoto" data-a="cuenta" data-v="objeto:civ:${p.civ}" aria-label="Ver el imperio de ${n} en 3D"><img src="/facciones/pack/${p.civ}.webp" width="820" height="470" alt="" loading="lazy"><span>Ver el imperio</span></button>
-        <div class="packdice"><h4>Pack de ${n}</h4><p>${p.lema}</p>
-        <h5>El imperio</h5><p>Pueblos, ciudades, caminos, su gente, su gran obra, su puerto y su música.</p>
-        ${dados.length ? `<h5>Dados y fichas</h5><ul class="packdados">${dados.map(pieza).join('')}</ul>` : ''}
-        ${caritas.length ? `<h5>${caritas.length} reacciones</h5><ul class="packcaras">${caritas.map(c => `<li>${caritaDe(p.civ, c.split(':')[0])}</li>`).join('')}</ul>` : ''}
-        ${retratos.length ? `<h5>${retratos.length} retratos</h5><ul class="packretratos">${retratos.map(pieza).join('')}</ul>` : ''}
-        <button class="avanzar" disabled>No disponible</button></div></article>`; }).join('')}</div></section>`;
+    return `<section class="packs"><h3>Packs de imperio</h3><p>Un imperio con todo lo suyo, sin sorteo. Tocá uno para ver qué trae.</p>${PACKS.map(p => `<article class="cartelpack" style="--c:${CIVS[p.civ].color}">
+      <picture><source media="(max-width: 1000px), (max-height: 520px)" srcset="/facciones/pack/${p.civ}-alto.webp"><img src="/facciones/pack/${p.civ}-ancho.webp" alt="" loading="lazy"></picture>
+      <div><h4>Pack de ${CIVS[p.civ].nombre}</h4><p>${p.lema}</p><p class="cuanto">${cuenta(p)}.</p>${bt(`pack:${p.civ}`, 'Ver qué trae', 'avanzar', `aria-label="Ver qué trae el pack de ${CIVS[p.civ].nombre}"`)}<small>Todavía no está disponible.</small></div></article>`).join('')}</section>`;
+  }
+  // Lo del imperio se mira por partes: [parte de la escena, nombre, miniatura, qué es].
+  const DEL_IMPERIO = [['', 'El reino', 'ciudad', 'La isla entera, con todo puesto.'], ['aldea', 'Pueblo', 'pueblo', 'Aparece con su propia animación.'], ['ciudad', 'Ciudad', 'ciudad', 'El pueblo crece y se transforma.'], ['camino', 'Camino', 'camino', 'Une pueblos y ciudades.'],
+    ['guerrero', 'Su gente', 'gente', 'Su soldado y las dos criaturas que andan por sus caminos.'], ['reliquia', 'Su gran obra', 'obra', 'La reliquia que lo representa.'], ['barco', 'Su barco', 'barco', 'Navega alrededor de la isla.'], ['puerto', 'Su puerto', 'puerto', 'Reemplaza al muelle cuando construís en la costa.']];
+  function hojaPack() {
+    const p = PACKS.find(x => x.civ === pack), n = CIVS[pack].nombre, civ = `civ:${pack}`, esCiv = mirando === civ, d = mirando ? describir(mirando) : null, x = esCiv ? DEL_IMPERIO.find(q => q[0] === parte) : null, P = mirando && !esCiv ? partes(d) : [];
+    const fila = (id, sub, nombre, tipo, foto) => { const on = mirando === id && (id !== civ || sub === parte); return `<li><button class="${on ? 'on' : ''}" aria-pressed="${on}" data-a="cuenta" data-v="delpack:${id}|${sub}">${foto}<span><b>${nombre}</b>${tipo ? `<small>${tipo}</small>` : ''}</span></button></li>`; };
+    const suelta = id => { const q = describir(id); return fila(id, '', q.nombre, { dado: id.endsWith('grabado') ? 'Dados grabados' : 'Dados con figura', ficha: 'Fichas de números' }[q.grupo] || '', fotoObjeto(id)); };
+    const grupo = (titulo, clase, filas) => (filas.length ? `<h3>${titulo}</h3><ul class="loquetrae ${clase}">${filas.join('')}</ul>` : '');
+    const titulo = x ? x[1] : d ? d.nombre : `Pack de ${n}`, nota = x ? x[3] : d ? d.nota || trae(d)[0] : p.lema;
+    const escena = hay3d() ? `<div class="lienzo3d" data-objeto="${mirando || `pack:${pack}`}" data-parte="${parte}" tabindex="0" role="img" aria-label="${titulo} en 3D. Con las flechas se da vuelta."><i class="ruedita" aria-hidden="true"></i></div>` : `<div class="lienzoplano">${mirando ? fotoObjeto(mirando) : `<img src="/facciones/pack/${pack}-alto.webp" alt="">`}</div>`;
+    return ventana({ id: `pack-${pack}`, titulo: `Pack de ${n}`, clase: 'escaparate legendario elpack', cerrar: ['cuenta', 'soltar'],
+      arriba: `<div class="tarima">${escena}${mirando ? `<div class="quees" aria-live="polite"><b>${titulo}</b><p>${nota}</p></div>` : ''}
+        <div class="partes tanda" role="group" aria-label="Qué mirar">${mirando ? bt('delpack:', 'Ver todo el pack', '') : ''}${P.length > 1 ? P.map(([k, m]) => `<button class="${k === parte ? 'on' : ''}" aria-pressed="${k === parte}" data-a="cuenta" data-v="parte:${k}">${m}</button>`).join('') : ''}${hay3d() && SE_REPITE.includes(parte) ? bt('repetir', 'Verlo de nuevo', '') : ''}</div></div>`,
+      cuerpo: `${mensajes()}<p>${p.lema} Tocá cada cosa para verla de cerca.</p>
+        ${grupo('El imperio', '', DEL_IMPERIO.map(([k, m, f]) => fila(civ, k, m, '', `<img data-skin="${f}:${pack}" alt="">`)))}${bt(`oir:${civ}`, 'Escuchar su música', 'borde')}
+        ${grupo('Dados y fichas', 'largas', p.dados.filter(seVe).map(suelta))}
+        ${grupo('Retratos', '', p.retratos.filter(seVe).map(suelta))}
+        ${grupo('Reacciones', '', p.caritas.filter(seVe).map(suelta))}
+        <p class="nota">Solo cambia cómo se ve la partida: no da ventajas.</p>`,
+      pie: '<div><button class="avanzar" disabled>Todavía no está disponible</button></div>' });
   }
   // Los cofres guardados, juntos en el piso. Cada uno se abre tocándolo.
   const MONTON = 40;
@@ -228,14 +245,18 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
     htmlTienda, htmlCofres, htmlColeccion,
     encima() {
       if (!yo()) return '';
+      if (pack) return hojaPack();
       if (mirando) return hojaObjeto();
       if (!hoja) return '';
       const x = HOJAS[hoja](); return ventana({ id: hoja, titulo: x.titulo, clase: 'chica', cerrar: ['cuenta', 'soltar'], cuerpo: mensajes() + x.cuerpo });
     },
-    ver(id) { callar(); mirando = cosa(id) && seVe(id) ? id : null; parte = ''; hoja = null; },
+    pack(civ) { callar(); pack = PACKS.some(p => p.civ === civ) ? civ : null; mirando = null; parte = ''; hoja = null; },
+    // Dentro de un pack: qué se mira. Vacío, el pack entero.
+    delpack(v) { callar(); const [id, k = ''] = v.split('|'); mirando = cosa(id) ? id : null; parte = mirando ? k : ''; },
+    ver(id) { callar(); pack = null; mirando = cosa(id) && seVe(id) ? id : null; parte = ''; hoja = null; },
     parte(k) { parte = k; }, oir,
-    abrir(h) { callar(); hoja = HOJAS[h] ? h : null; mirando = null; },
-    soltar() { callar(); const habia = !!(mirando || hoja); mirando = null; hoja = null; return habia; },
+    abrir(h) { callar(); hoja = HOJAS[h] ? h : null; mirando = pack = null; },
+    soltar() { callar(); const habia = !!(pack || mirando || hoja); pack = mirando = null; hoja = null; return habia; },
     set movidas(l) { movidas = l; },
     estante(k) { dejar(); estante = k; }, dejar,
     // Al abrir la colección: la solapa pedida, o la primera que tenga algo nuevo.

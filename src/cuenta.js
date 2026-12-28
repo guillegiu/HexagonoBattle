@@ -136,11 +136,12 @@ const veces = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const EN_CASA = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname);
 
 const NADIE = 'No encontramos a nadie. Escribí el mail completo, o al menos las 3 primeras letras del usuario, sin espacios.';
-const DONDE = { linea: 'En línea', sala: 'En una sala', partida: 'Jugando', ocupado: 'Ocupado' };
+const DONDE = { linea: 'En línea', sala: 'En una sala', partida: 'Jugando', ocupado: 'Ocupado', meditando: 'Meditando' };
 // Lo que cada uno elige mostrarles a sus amigos.
 const PRESENCIAS = [
   ['', 'Disponible', 'Tus amigos ven cuándo estás conectado y cuándo estás jugando.'],
   ['ocupado', 'Ocupado', 'Tus amigos te ven ocupado. Lo que te manden queda en la campana, sin cartel ni sonido.'],
+  ['meditando', 'Meditando', 'Tus amigos te ven meditando. Lo que te manden queda en la campana, sin cartel ni sonido. Solo lo tienen los administradores.'],
   ['oculto', 'No conectado', 'Tus amigos te ven como no conectado, y no les llega aviso de tus logros. En una sala, los que están en la mesa te ven igual.'],
 ];
 const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : fecha.format(t); };
@@ -281,7 +282,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (nuevos.some(a => a.tipo === 'amistad' || a.tipo === 'amigo') && amigos) try { amigos = await pedir('amigos'); } catch { /* queda lo que había */ }
     if (!enMenu()) return;
     // Ocupado: lo que viene de otra persona espera en la campana.
-    const sale = nuevos.find(a => cuenta.yo.presencia !== 'ocupado' || !a.de);
+    const sale = nuevos.find(a => !['ocupado', 'meditando'].includes(cuenta.yo.presencia) || !a.de);
     if (sale && cuenta.yo.terminos !== false) { mostrarAviso(sale); sonarAviso(sale); }
     pintar();
   }
@@ -401,7 +402,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     discord: () => hacer(() => irADiscord(opc.discord)),
     desconectar: v => hacer(async () => { ponerYo((await pedir('desconectar', { via: v })).yo); aviso = `Ya no se entra con ${NOMBRE_VIA[v]}.`; }),
     ver: v => { if (cartelito) cartelito.remove(); return visitar(v); },
-    presencia: v => hacer(async () => { ponerYo((await pedir('presencia', { cual: v })).yo); if (v === 'ocupado' && cartelito) cartelito.remove(); }),
+    presencia: v => hacer(async () => { ponerYo((await pedir('presencia', { cual: v })).yo); if (['ocupado', 'meditando'].includes(v) && cartelito) cartelito.remove(); }),
     viajar: () => { const j = otro && otro.d ? { ...otro.d.jugador, estado: otro.d.estado } : null; ir(null); viajarA(j); },
     foto: () => { const j = otro && otro.d ? otro.d.jugador : null, u = j || cuenta.yo; grande = { quien: rostro(u), nombre: u.nombre, color: u.color, propia: !j }; pintar(); },
     logro: v => { const [id, de] = v.split(':'); logro = { id, propia: !de }; pintar(); },
@@ -427,6 +428,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     retratos: () => ir('coleccion', 'retrato'),
     objeto: v => { limpiar(); tienda.ver(v); pintar(); },
     parte: v => { tienda.parte(v); pintar(); },
+    pack: v => { limpiar(); tienda.pack(v); pintar(); },
+    delpack: v => { tienda.delpack(v); pintar(); },
     // Un objeto abierto directo en una de sus partes: civ:roma:ciudad.
     pieza: v => { limpiar(); const i = v.lastIndexOf(':'); tienda.ver(v.slice(0, i)); tienda.parte(v.slice(i + 1)); pintar(); },
     repetir: () => repetirEscaparate(),
@@ -562,7 +565,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   const EN_PERFIL = 6;
   function htmlPresencia() {
     const p = cuenta.yo.presencia; if (p === undefined) return '';
-    return `<section class="miestado"><h3>Tu estado</h3><div class="tanda" role="group" aria-label="Cómo te ven tus amigos">${PRESENCIAS.map(([k, n]) => `<button class="${k === p ? 'on' : ''}" aria-pressed="${k === p}" data-a="cuenta" data-v="presencia:${k}" ${nada()}><i class="mipunto p-${k}"></i>${n}</button>`).join('')}</div><p class="tenue" role="status">${PRESENCIAS.find(x => x[0] === p)[2]}</p></section>`;
+    return `<section class="miestado"><h3>Tu estado</h3><div class="tanda" role="group" aria-label="Cómo te ven tus amigos">${PRESENCIAS.filter(x => x[0] !== 'meditando' || cuenta.yo.rol === 'admin').map(([k, n]) => `<button class="${k === p ? 'on' : ''}" aria-pressed="${k === p}" data-a="cuenta" data-v="presencia:${k}" ${nada()}><i class="mipunto p-${k}"></i>${n}</button>`).join('')}</div><p class="tenue" role="status">${PRESENCIAS.find(x => x[0] === p)[2]}</p></section>`;
   }
   function htmlMisAmigos() {
     const l = amigos && amigos.amigos, piden = amigos ? amigos.recibidas.length : 0;
