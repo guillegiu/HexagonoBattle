@@ -85,7 +85,8 @@ export const cumplidos = datos => cuentas(datos).si;
 const SECRETOS = new Set(LOGROS_CUENTA.flatMap(g => g.logros).filter(l => l.secreto).map(l => l.id));
 
 // obras: los nombres de lo que se guarda en la columna obra, en orden. lista: la condición de una cuenta ya terminada de crear.
-export function crearLogros({ q, junto, obras, lista }) {
+// alConseguir(id, logros): alguien acaba de conseguir esos.
+export function crearLogros({ q, junto, obras, lista, alConseguir = () => {} }) {
   // Primer Desembarco: un lugar para cada una de las primeras cuentas, en el orden en que se crearon, sin contar a los administradores.
   // Cuál le tocó a cada uno no se muestra ni sale de acá. Queda para siempre: si alguien borra su cuenta, su lugar no se vuelve a dar.
   function numerar() {
@@ -115,10 +116,12 @@ export function crearLogros({ q, junto, obras, lista }) {
   const guardados = id => q('SELECT logro FROM logros WHERE usuario = ? ORDER BY cuando, logro').all(id).map(l => l.logro).filter(l => EXISTEN.has(l));
   // Los que tiene, después de anotar los que haya cumplido desde la última vez, y cuánto lleva de los que le faltan.
   function logrosDe(id) {
-    const { si, avances } = cuentas(datosDe(id)), hay = new Set(guardados(id)), nuevos = [...si, ...(esPionero(id) ? ['desembarco'] : []), ...(esAdmin(id) ? ['masalla'] : [])].filter(l => !hay.has(l));
+    const datos = datosDe(id), { si, avances } = cuentas(datos), hay = new Set(guardados(id)), nuevos = [...si, ...(esPionero(id) ? ['desembarco'] : []), ...(esAdmin(id) ? ['masalla'] : [])].filter(l => !hay.has(l));
     const listo = logros => ({ logros, avances: Object.fromEntries(Object.entries(avances).filter(([l]) => EXISTEN.has(l) && !SECRETOS.has(l) && !logros.includes(l))) });
     if (!nuevos.length) return listo([...hay]);
     junto(() => { for (const l of nuevos) q('INSERT OR IGNORE INTO logros (usuario, logro, cuando) VALUES (?, ?, ?)').run(id, l, Date.now()); });
+    // Quien ya había jugado y entra por primera vez desde que existen los logros recibe todos los viejos juntos: eso no se cuenta.
+    if (hay.size || datos.filas.length < 2) alConseguir(id, nuevos);
     return listo(guardados(id));
   }
   const filtrar = (lista, tiene) => [...new Set(Array.isArray(lista) ? lista : [])].filter(l => tiene.includes(l)).slice(0, MUESTRA);

@@ -10,6 +10,13 @@ const EN_PERFIL = 12, TODOS = LOGROS_CUENTA.flatMap(g => g.logros), POR = Object
 const ordenar = ids => TODOS.filter(l => ids.includes(l.id)).sort((a, b) => b.unico - a.unico || b.dif - a.dif);
 // Un secreto que quien mira todavía no consiguió: se ve que está, pero no cuál es.
 export const oculto = (id, mios) => !!POR[id] && POR[id].secreto && !(mios || []).includes(id);
+// Los que consiguió un amigo, para el aviso. Los secretos que quien mira no tiene se cuentan sin decir cuáles son.
+export function decirLogros(ids, mios) {
+  const n = ids.length, abiertos = ids.filter(id => POR[id] && !oculto(id, mios)).map(id => `<b>${POR[id].nombre}</b>`), sobran = n - Math.min(abiertos.length, 3);
+  if (n === 1) return abiertos.length ? `consiguió un logro: ${abiertos[0]}` : POR[ids[0]] ? 'consiguió un <b>logro secreto</b>' : 'consiguió un logro';
+  return `consiguió <b>${n} logros</b>${abiertos.length ? `: ${juntar([...abiertos.slice(0, 3), ...(sobran ? [`${sobran} más`] : [])])}` : ''}`;
+}
+export const juntar = l => (l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0] || '');
 const boton = (l, v, extra = '') => `<button class="medallita" data-a="cuenta" data-v="${v}" title="${l.nombre}" ${extra}>${emblema(l.id)}<b>${l.nombre}</b></button>`;
 
 const TAPADO = id => `<button class="medallita" data-a="cuenta" data-v="logro:${id}:otro" title="Logro secreto">${misterio()}<b>Logro secreto</b></button>`;

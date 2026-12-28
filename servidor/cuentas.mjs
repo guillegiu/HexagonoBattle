@@ -290,7 +290,7 @@ function anotarFallo(k) {
 // ---- Resultados
 
 const OBRA = ['pueblos', 'ciudades', 'caminos', 'reliquias', 'caballeros'];
-const logros = crearLogros({ q, junto, obras: OBRA, lista: LISTA });
+const logros = crearLogros({ q, junto, obras: OBRA, lista: LISTA, alConseguir: (id, l) => social.contarAmigos(id, 'logro', l) });
 // De lo que informa el navegador entra solo lo conocido, en números y con tope. deSala: lo que anotó el servidor de salas.
 function hechosDe(o, deSala) {
   const r = {};
@@ -629,6 +629,7 @@ const PROPIOS = {
       q('UPDATE usuarios SET sinleg = ? WHERE id = ?').run(lista.some(o => OBJETOS[o.id].rareza === 'legendario') ? 0 : sinleg + 1, u.id);
       return lista;
     });
+    const legendarios = salen.map(o => o.id).filter(o => OBJETOS[o].rareza === 'legendario'); if (legendarios.length) social.contarAmigos(u.id, 'legendario', legendarios);
     return { salen, yo: mia(porId(u.id)) };
   },
   // Convierte repetidos en polvo: uno de cada objeto pedido, o todos los que tenga.

@@ -17,7 +17,7 @@ import { RETRATOS } from './vista/retratos.js';
 import { figura } from './tesoro.js';
 import { TERMINOS } from './juego/terminos.js';
 import './social.css';
-import { htmlLogros, htmlLogro, htmlCambiar, htmlSolapaLogros, htmlListaLogros, ventanaElegir, oculto, SIN_FILTRO, MUESTRA } from './distintivos.js';
+import { htmlLogros, htmlLogro, htmlCambiar, htmlSolapaLogros, htmlListaLogros, ventanaElegir, oculto, decirLogros, juntar, SIN_FILTRO, MUESTRA } from './distintivos.js';
 import { partidaBots } from './guardada.js';
 import { NOMBRE_VIA, LOGO_DISCORD, sePuede, ponerGoogle, irADiscord, vuelta } from './ingreso.js';
 
@@ -216,7 +216,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       else if (esta === 'tienda' || esta === 'logros') ponerYo((await pedir('yo')).yo);
       else if (esta === 'historial') hist = await pedir('historial');
       else if (esta === 'amigos') amigos = await pedir('amigos');
-      else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true, novedades: true })).lista; sinver = 0; }
+      else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true, novedades: true, deamigos: true })).lista; sinver = 0; }
       else if (esta === 'ajustes') { if (ajuste !== 'cuenta') return; sesiones = (await pedir('sesiones')).n; }
       else if (esta === 'accesos') gente = (await pedir('usuarios')).usuarios;
       else if (esta === 'alta' && !invitado) invitado = await pedir('altaver', { alta });
@@ -253,7 +253,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const v = partidaBots.vencida(cuenta.yo.usuario);
     if (v) try { await pedir('vencio', { clave: v.clave }); partidaBots.avisada(); } catch { /* se vuelve a probar en la próxima vuelta */ }
     if (!cuenta.yo) return;
-    let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos', { novedades: true })); } catch { c = curso && !curso.bots ? curso : null; }
+    let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos', { novedades: true, deamigos: true })); } catch { c = curso && !curso.bots ? curso : null; }
     if (!cuenta.yo) return;
     // Sin una partida en sala pendiente, la que haya quedado contra bots en este equipo.
     const b = c || !enMenu() ? null : partidaBots.leer(cuenta.yo.usuario); clearTimeout(cierre); if (b) { const cuando = partidaBots.vence(b); c = { bots: true, llave: b.clave, nombre: 'Tu partida contra bots', con: [], hora: new Date(cuando).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) }; cierre = setTimeout(() => { if (enMenu()) traerAvisos(); }, Math.max(0, cuando - Date.now()) + 500); }
@@ -268,6 +268,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Al entrar, el cofre del día se muestra aunque no haya llegado recién.
     // Una novedad del juego, también.
     if (!antes) for (const t of ['abandono', 'novedad', 'cofre']) { const a = l.find(x => x.tipo === t && !x.visto); if (a) nuevos.push(a); }
+    // Si llegaron varios juntos se muestra uno: lo que pide una respuesta va antes que lo que le pasó a un amigo.
+    nuevos.sort((x, y) => DEAMIGOS.includes(x.tipo) - DEAMIGOS.includes(y.tipo));
     if (igual) { if ((otroCurso || cambio) && enMenu()) pintar(); return; }
     if (nuevos.some(a => ['retiro', 'cofre', 'regalo', 'abandono'].includes(a.tipo))) try { ponerYo((await pedir('yo')).yo); } catch { /* se verá al volver a entrar */ }
     if (nuevos.some(a => a.tipo === 'amistad' || a.tipo === 'amigo') && amigos) try { amigos = await pedir('amigos'); } catch { /* queda lo que había */ }
@@ -275,6 +277,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (nuevos.length && cuenta.yo.terminos !== false) { mostrarAviso(nuevos[0]); sonarAviso(nuevos[0]); }
     pintar();
   }
+  const DEAMIGOS = ['logro', 'legendario'];
   const mirarAvisos = () => { if (cuenta.yo && enMenu() && !document.hidden && Date.now() - ultimoToque < 600000) traerAvisos(); };
   setTimeout(mirarAvisos, 1200); setInterval(mirarAvisos, 40000); document.addEventListener('visibilitychange', () => { if (!document.hidden) mirarAvisos(); });
   // El navegador no deja sonar nada hasta el primer toque: si el aviso llega antes, suena con ese toque.
@@ -305,6 +308,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'regalo' && a.invitado) return `${de} terminó su primera partida. Por tu invitación te llegaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
     if (a.tipo === 'amigo') return `${de} aceptó tu solicitud. Ya son amigos.`;
     if (a.tipo === 'sala') return `${de} te invitó a su sala, <b>${esc(a.sala)}</b>.`;
+    if (a.tipo === 'logro') return `${de} ${decirLogros(a.cuales, cuenta.yo.logros)}.`;
+    if (a.tipo === 'legendario') { const l = a.cuales.filter(o => OBJETOS[o]).map(o => `<b>${describir(o).nombre}</b>`), n = a.cuales.length; return `A ${de} ${n > 1 ? `le salieron ${n} objetos legendarios de cofres` : 'le salió un objeto legendario de un cofre'}${l.length ? `: ${juntar(l.length > 4 ? [...l.slice(0, 3), `${l.length - 3} más`] : l)}` : ''}.`; }
     if (a.tipo === 'abandono') {
       // El mismo aviso para todas: qué partida, cómo terminó y qué costó.
       const cual = a.bots ? 'contra bots' : a.sala ? `en <b>${esc(a.sala)}</b>` : 'con otras personas';
@@ -321,6 +326,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
     if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
     if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '';
+    if (DEAMIGOS.includes(a.tipo)) return bt(`ver:${a.de.usuario}`, 'Ver perfil', dice ? '' : 'borde');
     if (a.tipo === 'retiro' && dice) return bt('leer', 'Por qué');
     return a.tipo === 'amigo' && dice ? bt(`ver:${a.de.usuario}`, 'Ver perfil') : '';
   }
@@ -386,7 +392,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     modo: v => { limpiar(); modo = v; forma++; if (opc && opc.fallo) opc = null; pintar(); },
     discord: () => hacer(() => irADiscord(opc.discord)),
     desconectar: v => hacer(async () => { ponerYo((await pedir('desconectar', { via: v })).yo); aviso = `Ya no se entra con ${NOMBRE_VIA[v]}.`; }),
-    ver: v => visitar(v),
+    ver: v => { if (cartelito) cartelito.remove(); return visitar(v); },
     viajar: () => { const j = otro && otro.d ? { ...otro.d.jugador, estado: otro.d.estado } : null; ir(null); viajarA(j); },
     foto: () => { const j = otro && otro.d ? otro.d.jugador : null, u = j || cuenta.yo; grande = { quien: rostro(u), nombre: u.nombre, color: u.color, propia: !j }; pintar(); },
     logro: v => { const [id, de] = v.split(':'); logro = { id, propia: !de }; pintar(); },
@@ -662,7 +668,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   }
   function htmlAvisos() {
     if (!avisos) return cargando('tus avisos');
-    if (!avisos.length) return '<section class="espera"><h3>Sin avisos</h3><p>Acá vas a ver las solicitudes de amistad, las invitaciones a jugar y las novedades de tus objetos.</p></section>';
+    if (!avisos.length) return '<section class="espera"><h3>Sin avisos</h3><p>Acá vas a ver las solicitudes de amistad, las invitaciones a jugar, los logros de tus amigos y las novedades de tus objetos.</p></section>';
     return `<ul class="listavisos">${avisos.map(a => `<li class="${a.visto ? '' : 'nuevo'}">${caraAviso(a)}<div><p>${textoAviso(a)}</p><small>${a.visto ? '' : '<b>Nuevo</b> '}<time datetime="${new Date(a.cuando).toISOString()}">${hace(a.cuando)}</time></small></div><span class="hace">${botonesAviso(a)}</span></li>`).join('')}</ul>`;
   }
   // Sumar a la mesa: un amigo o alguien que se busca. Los bots ya completan los lugares.

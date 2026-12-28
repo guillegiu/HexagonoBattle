@@ -124,6 +124,20 @@ try {
   r = await api('yo', {}, mas[28]); ok('la 31 ya no', !lugar(mas[28]) && !r.yo.logros.includes('desembarco'), r.yo);
   ok('una cuenta sin terminar de crear no ocupa lugar', !db.prepare('SELECT 1 FROM pioneros WHERE usuario = ?').get(amedias));
   db.exec('PRAGMA foreign_keys = ON'); db.prepare('DELETE FROM usuarios WHERE id = ?').run(mas[0].id); r = await api('yo', {}, mas[28]); ok('si alguien borra su cuenta, el lugar no se vuelve a dar', !lugar(mas[28]) && lugar(mas[1]) === 4, r.yo);
+  // Avisos a los amigos: lo conseguido y lo legendario de los cofres. A nadie más, y lo que no leyó se junta.
+  const [eva, fito, gala] = ['eva', 'fito', 'gala'].map(alta), sus = async (quien, x = { deamigos: true }) => (await api('avisos', x, quien)).lista.filter(a => a.tipo === 'logro' || a.tipo === 'legendario');
+  for (const x of [eva, fito, gala]) await api('yo', {}, x); db.prepare('INSERT INTO amistades VALUES (?, ?, 1, ?)').run(fito.id, eva.id, Date.now()); await api('yo', {}, eva); await api('yo', {}, fito); await api('avisos', { leer: true, deamigos: true }, fito);
+  guarda('partida-eva', [j(10, true), j(4, false)], [{ usuario: eva.id, nombre: 'eva' }, { usuario: gala.id, nombre: 'gala' }]); await api('yo', {}, eva); let av = await sus(fito);
+  ok('al amigo le llega qué logros consiguió', av.length === 1 && av[0].tipo === 'logro' && av[0].de.usuario === 'eva' && av[0].cuales.includes('primera') && !av[0].cuales.includes('amigo1') && !av[0].visto, av);
+  ok('a quien no es amigo, no', !(await sus(gala)).length); await api('yo', {}, eva); ok('no se repite', (await sus(fito))[0].cuales.length === av[0].cuales.length);
+  await api('hecho', { que: 'tutorial' }, eva); await api('yo', {}, eva); ok('lo que no leyó se junta', (await sus(fito)).length === 1 && (await sus(fito))[0].cuales[0] === 'alumno' && (await sus(fito))[0].cuales.includes('primera'), await sus(fito));
+  ok('una página de antes no los recibe ni los da por leídos', !(await sus(fito, { leer: true, novedades: true })).length && !(await sus(fito))[0].visto);
+  await api('avisos', { leer: true, deamigos: true }, fito); ok('leído', (await sus(fito))[0].visto);
+  db.prepare('UPDATE usuarios SET cofres = 2, sinleg = 99 WHERE id = ?').run(eva.id); r = await api('cofre', {}, eva); const legs = (r.salen || []).map(o => o.id).filter(o => OBJETOS[o].rareza === 'legendario');
+  av = (await sus(fito)).filter(a => a.tipo === 'legendario'); ok('lo legendario de un cofre también', legs.length >= 1 && av.length === 1 && av[0].cuales.join() === legs.join() && av[0].de.usuario === 'eva', [r.s, legs, av]); ok('y tampoco a los demás', !(await sus(gala)).some(a => a.tipo === 'legendario'));
+  r = await api('cofre', {}, eva); if (!r.salen.some(o => OBJETOS[o.id].rareza === 'legendario')) ok('un cofre sin nada legendario no avisa', (await sus(fito)).filter(a => a.tipo === 'legendario')[0].cuales.length === legs.length);
+  const viejo = alta('viejo'); db.prepare('INSERT INTO amistades VALUES (?, ?, 1, ?)').run(fito.id, viejo.id, Date.now()); for (const c of ['partida-vieja1', 'partida-vieja2']) guarda(c, [j(10, true), j(4, false)], [{ usuario: viejo.id, nombre: 'viejo' }, { usuario: gala.id, nombre: 'gala' }]);
+  r = await api('yo', {}, viejo); ok('los viejos que llegan todos juntos no se cuentan', r.yo.logros.includes('primera') && !(await sus(fito)).some(a => a.de.usuario === 'viejo'), await sus(fito));
   db.prepare('BEGIN').run(); for (let i = 0; i < 1500; i++) { const p = Number(db.prepare("INSERT INTO partidas (clave, modo, meta, fin) VALUES (?, 'bots', 10, 1)").run(`vieja-${i}`).lastInsertRowid); for (let k = 0; k < 4; k++) db.prepare("INSERT INTO lugares (partida, lugar, usuario, nombre, civ, puntos, bot, gano) VALUES (?, ?, ?, 'x', 'maya', 5, ?, 0)").run(p, k, k ? null : ana.id, +!!k); } db.prepare('COMMIT').run();
   const t = performance.now(); r = await api('yo'); const ms = Math.round(performance.now() - t); ok(`las partidas viejas cuentan, y con 1500 tarda poco (${ms} ms)`, r.yo.logros.includes('juega200') && ms < 400, r.yo.logros);
 } catch (e) { mal++; console.log(e); }

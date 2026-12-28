@@ -34,6 +34,13 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
     q('DELETE FROM avisos WHERE usuario = ?1 AND id NOT IN (SELECT id FROM avisos WHERE usuario = ?1 ORDER BY id DESC LIMIT ?2)').run(usuario, MAX_AVISOS);
     salas.empujar(usuario);
   }
+  // Algo bueno que le pasó a alguien, para sus amigos: 'logro' o 'legendario', con cuáles. Lo que un amigo todavía no leyó se junta en un solo aviso.
+  function contarAmigos(id, tipo, cuales) {
+    for (const { a } of q('SELECT CASE WHEN de = ?1 THEN a ELSE de END AS a FROM amistades WHERE estado = 1 AND (de = ?1 OR a = ?1)').all(id)) {
+      const sinleer = q('SELECT datos FROM avisos WHERE usuario = ? AND de = ? AND tipo = ? AND visto = 0').get(a, id, tipo);
+      avisar(a, tipo, { cuales: [...cuales, ...(sinleer ? JSON.parse(sinleer.datos).cuales : [])].slice(0, 200) }, id);
+    }
+  }
   function contarNovedades() {
     for (const cual of NOVEDADES) junto(() => {
       if (!q('INSERT OR IGNORE INTO novedades (cual, cuando) VALUES (?, ?)').run(cual, Date.now()).changes) return;
@@ -81,7 +88,7 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
     },
   };
   return {
-    conectar(x) { salas = x; }, marcar(id) { vistos.set(id, Date.now()); }, quien, lazo, avisar, estadoDe, contarNovedades,
+    conectar(x) { salas = x; }, marcar(id) { vistos.set(id, Date.now()); }, quien, lazo, avisar, contarAmigos, estadoDe, contarNovedades,
     PROPIOS: {
       amigos,
       amistad(d, { u }) {
@@ -94,13 +101,14 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
       // Los avisos, del más nuevo al más viejo. Con { leer: true } quedan todos vistos. curso: la partida que dejó y sigue, para volver a entrar.
       avisos(d, { u }) {
         const filas = q(`SELECT x.id, x.tipo, x.datos, x.cuando, x.visto, x.de, o.usuario, o.nombre, o.civ, o.color, o.skins, o.activo FROM avisos x LEFT JOIN usuarios o ON o.id = x.de WHERE x.usuario = ? ORDER BY x.id DESC`).all(u.id);
-        // Una página abierta de antes no sabe mostrar las novedades: se le guardan para cuando recargue.
-        const lista = filas.filter(f => (!f.de || f.activo) && (f.tipo !== 'novedad' || d.novedades === true)).map(f => {
+        // Una página abierta de antes no sabe mostrar las novedades ni lo de los amigos: se le guardan para cuando recargue.
+        const nosabe = [...(d.novedades === true ? [] : ['novedad']), ...(d.deamigos === true ? [] : ['logro', 'legendario'])];
+        const lista = filas.filter(f => (!f.de || f.activo) && !nosabe.includes(f.tipo)).map(f => {
           const datos = JSON.parse(f.datos), de = f.de ? conRetrato([{ id: f.de, usuario: f.usuario, nombre: f.nombre, civ: f.civ, color: f.color, skins: f.skins }])[0] : null;
           if (de) delete de.id;
           return { id: f.id, tipo: f.tipo, cuando: f.cuando, visto: !!f.visto, de, ...datos, ...(f.tipo === 'sala' ? { vale: Date.now() - f.cuando < DURA_SALA && salas.hay(datos.codigo) } : {}) };
         });
-        if (d.leer === true) q(`UPDATE avisos SET visto = 1 WHERE usuario = ? AND visto = 0${d.novedades === true ? '' : " AND tipo <> 'novedad'"}`).run(u.id);
+        if (d.leer === true) q(`UPDATE avisos SET visto = 1 WHERE usuario = ? AND visto = 0${nosabe.map(t => ` AND tipo <> '${t}'`).join('')}`).run(u.id);
         // Para el botón de Amigos: cuántos están ahora y cuántas solicitudes esperan respuesta.
         const suyos = q('SELECT CASE WHEN de = ?1 THEN a ELSE de END AS id FROM amistades JOIN usuarios u ON u.id = CASE WHEN de = ?1 THEN a ELSE de END AND u.activo = 1 WHERE estado = 1 AND (de = ?1 OR a = ?1)').all(u.id);
         const piden = q('SELECT COUNT(*) AS n FROM amistades JOIN usuarios u ON u.id = de AND u.activo = 1 WHERE estado = 0 AND a = ?').get(u.id).n;
