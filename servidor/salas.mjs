@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { parseEnv } from 'node:util';
 import { CARITAS, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
-import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, miroHasta, castigarMesa, cobrarAbandono, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe, amigosDe, guardarSala, olvidarSala, salasGuardadas } from './cuentas.mjs';
+import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, miroHasta, castigarMesa, cobrarAbandono, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe, amigosDe, escondido, guardarSala, olvidarSala, salasGuardadas } from './cuentas.mjs';
 import { civLibre } from '../src/juego/catalogo.js';
 
 const CIVS = Object.keys(IMPERIOS);
@@ -71,7 +71,7 @@ function mirar(ws, usuario) {
   if (ws.sala || ws.pide) return no('Salí de tu sala para mirar otra partida.');
   const u = jugadorPor(usuario);
   if (!u || !amigosDe(ws.cuenta.id).includes(u.id)) return no('Solo podés mirar las partidas de tus amigos.');
-  const suyas = [...salas.values()].filter(s => viva(s) && s.ultimo).map(s => ({ s, m: s.miembros.find(x => x.cuenta && x.cuenta.id === u.id) })).filter(x => x.m);
+  const suyas = escondido(u.id) ? [] : [...salas.values()].filter(s => viva(s) && s.ultimo).map(s => ({ s, m: s.miembros.find(x => x.cuenta && x.cuenta.id === u.id) })).filter(x => x.m);
   const va = suyas.find(x => !x.m.ausente) || suyas[0];
   if (!va) return no(`${texto(u.nombre, 16)} no está en una partida ahora.`);
   const { s, m } = va;
@@ -113,7 +113,7 @@ function mandarLista() {
   for (const ws of conectados) {
     if (ws.sala || ws.mira) continue;
     const suyos = ws.cuenta && lista.length ? new Set(amigosDe(ws.cuenta.id)) : null;
-    enviar(ws, { t: 'salas', direcciones: donde, salas: suyos && suyos.size ? lista.map((x, i) => ({ ...x, amigos: abiertas[i].miembros.filter(m => m.cuenta && suyos.has(m.cuenta.id)).map(m => m.jugador) })) : lista });
+    enviar(ws, { t: 'salas', direcciones: donde, salas: suyos && suyos.size ? lista.map((x, i) => ({ ...x, amigos: abiertas[i].miembros.filter(m => m.cuenta && suyos.has(m.cuenta.id) && !escondido(m.cuenta.id)).map(m => m.jugador) })) : lista });
   }
 }
 

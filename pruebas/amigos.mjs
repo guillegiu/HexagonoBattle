@@ -129,6 +129,11 @@ try {
   h.en({ t: 'invitar', usuario: 'caro' }); h.en({ t: 'invitar', usuario: 'nadie' }); await esp(80);
   l = await avisos(caro); ok('invitación con su aviso, al instante', l[0].tipo === 'sala' && l[0].codigo === codigo && l[0].vale && l[0].de.usuario === 'ana' && !!c.ult('aviso') && sala(h).invitados.join() === 'caro', l);
   r = await api('amigos', {}, ana); ok('se ve dónde está cada amigo', r.amigos.find(x => x.usuario === 'beto').estado === 'sala' && r.amigos.find(x => x.usuario === 'caro').estado === 'linea', r.amigos);
+  const ve = async u => (await api('amigos', {}, ana)).amigos.find(x => x.usuario === u).estado, cuantos = async () => (await api('avisos', {}, ana)).gente.estan, eran = await cuantos();
+  r = await api('presencia', { cual: 'ocupado' }, caro); ok('ocupado', r.yo.presencia === 'ocupado' && await ve('caro') === 'ocupado' && await cuantos() === eran, r);
+  r = await api('presencia', { cual: 'oculto' }, caro); ok('escondido figura como no conectado y no se cuenta', r.yo.presencia === 'oculto' && await ve('caro') === null && await cuantos() === eran - 1, r); ok('el estado elegido no se le dice a nadie', !JSON.stringify(await api('ficha', { usuario: 'caro' }, ana)).includes('oculto'));
+  await api('presencia', { cual: 'oculto' }, beto); ok('tampoco en una sala', await ve('beto') === null); await api('presencia', { cual: '' }, beto); ok('un estado inventado no', (await api('presencia', { cual: 'xx' }, caro)).s === 400 && (await api('presencia', {}, caro)).s === 400);
+  await api('presencia', { cual: '' }, caro); ok('y vuelve', await ve('caro') === 'linea');
   c.en({ t: 'unirse', codigo, civ: 'maya' }); await esp(80); ok('el invitado entra sin esperar', sala(c)?.jugadores.length === 3 && sala(h).bots === 1, c.m);
   d.en({ t: 'unirse', codigo }); h.en({ t: 'invitar', usuario: 'dani' }); await esp(60); d.en({ t: 'unirse', codigo }); await esp(80); ok('invitar levanta el rechazo', sala(d)?.jugadores.length === 4 && sala(h).bots === 0, d.m);
   ok('cuatro del mismo imperio pueden, y los colores no se repiten', new Set(sala(h).jugadores.map(j => j.color)).size === 4, sala(h).jugadores);
@@ -192,6 +197,8 @@ try {
       const es = x.m.filter(q => q.t === 'estado').length, vi = x.m.filter(q => q.t === 'mirando').length; h.en({ t: 'estado', e: en }); x.en({ t: 'ver', usuario: 'ana' }); await esp(80); ok('ya no recibe la partida ni puede volver a mirarla', x.m.filter(q => q.t === 'estado').length === es && x.m.filter(q => q.t === 'mirando').length === vi && /no te deja/.test(x.ult('nover').texto), x.ult('nover')); }
     r = await api('avisos', {}, ana); ok('cuántos amigos están y cuántos esperan', r.gente.estan >= 2 && Number.isInteger(r.gente.piden), r.gente);
     r = await api('ficha', { usuario: 'ana' }, A); ok('la ficha dice que un amigo está jugando', r.estado === 'partida', r.estado); r = await api('ficha', { usuario: 'beto' }, A); ok('de quien no es amigo no se dice', r.estado === null, r.estado);
+    await api('presencia', { cual: 'ocupado' }, ana); ok('ocupado, pero jugando se ve igual', (await api('ficha', { usuario: 'ana' }, A)).estado === 'partida');
+    await api('presencia', { cual: 'oculto' }, ana); ok('escondido, la ficha no dice que juega', (await api('ficha', { usuario: 'ana' }, A)).estado === null); const zz = await ws(A); await esp(60); zz.en({ t: 'ver', usuario: 'ana' }); await esp(80); ok('ni se puede mirar su partida', !zz.ult('mirando') && !!zz.ult('nover'), zz.m); zz.close(); await api('presencia', { cual: '' }, ana);
     w.close(); x.close(); await esp(40); await api('amistad', { usuario: 'ana', que: 'quitar' }, A); }
   // Quien espera y se va, o la sala que se cierra
   const g = await ws(dani), h2 = await ws(A); h2.en({ t: 'crear' }); await esp(60); const otra = sala(h2).codigo;

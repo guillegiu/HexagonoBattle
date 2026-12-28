@@ -136,7 +136,13 @@ const veces = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 const EN_CASA = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname);
 
 const NADIE = 'No encontramos a nadie. Escribí el mail completo, o al menos las 3 primeras letras del usuario, sin espacios.';
-const DONDE = { linea: 'En línea', sala: 'En una sala', partida: 'Jugando' };
+const DONDE = { linea: 'En línea', sala: 'En una sala', partida: 'Jugando', ocupado: 'Ocupado' };
+// Lo que cada uno elige mostrarles a sus amigos.
+const PRESENCIAS = [
+  ['', 'Disponible', 'Tus amigos ven cuándo estás conectado y cuándo estás jugando.'],
+  ['ocupado', 'Ocupado', 'Tus amigos te ven ocupado. Lo que te manden queda en la campana, sin cartel ni sonido.'],
+  ['oculto', 'No conectado', 'Tus amigos te ven como no conectado, y no les llega aviso de tus logros. En una sala, los que están en la mesa te ven igual.'],
+];
 const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : fecha.format(t); };
 
 // puesto(grupo): variante que se lleva puesta. poner(grupo, variante): se la pone. jugarCon(civ): la elige para jugar.
@@ -274,7 +280,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (nuevos.some(a => ['retiro', 'cofre', 'regalo', 'abandono'].includes(a.tipo))) try { ponerYo((await pedir('yo')).yo); } catch { /* se verá al volver a entrar */ }
     if (nuevos.some(a => a.tipo === 'amistad' || a.tipo === 'amigo') && amigos) try { amigos = await pedir('amigos'); } catch { /* queda lo que había */ }
     if (!enMenu()) return;
-    if (nuevos.length && cuenta.yo.terminos !== false) { mostrarAviso(nuevos[0]); sonarAviso(nuevos[0]); }
+    // Ocupado: lo que viene de otra persona espera en la campana.
+    const sale = nuevos.find(a => cuenta.yo.presencia !== 'ocupado' || !a.de);
+    if (sale && cuenta.yo.terminos !== false) { mostrarAviso(sale); sonarAviso(sale); }
     pintar();
   }
   const DEAMIGOS = ['logro', 'legendario'];
@@ -393,6 +401,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     discord: () => hacer(() => irADiscord(opc.discord)),
     desconectar: v => hacer(async () => { ponerYo((await pedir('desconectar', { via: v })).yo); aviso = `Ya no se entra con ${NOMBRE_VIA[v]}.`; }),
     ver: v => { if (cartelito) cartelito.remove(); return visitar(v); },
+    presencia: v => hacer(async () => { ponerYo((await pedir('presencia', { cual: v })).yo); if (v === 'ocupado' && cartelito) cartelito.remove(); }),
     viajar: () => { const j = otro && otro.d ? { ...otro.d.jugador, estado: otro.d.estado } : null; ir(null); viajarA(j); },
     foto: () => { const j = otro && otro.d ? otro.d.jugador : null, u = j || cuenta.yo; grande = { quien: rostro(u), nombre: u.nombre, color: u.color, propia: !j }; pintar(); },
     logro: v => { const [id, de] = v.split(':'); logro = { id, propia: !de }; pintar(); },
@@ -551,6 +560,10 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   const irALink = () => (cuenta.yo.invitados && cuenta.yo.invitados.pagos >= INVITA.tope ? 'Invitá con tu link' : `Invitá con tu link y ganá ${INVITA.cofres} cofres`);
   // Los amigos, a mano en el perfil: primero los que están, con su botón para invitarlos a jugar.
   const EN_PERFIL = 6;
+  function htmlPresencia() {
+    const p = cuenta.yo.presencia; if (p === undefined) return '';
+    return `<section class="miestado"><h3>Tu estado</h3><div class="tanda" role="group" aria-label="Cómo te ven tus amigos">${PRESENCIAS.map(([k, n]) => `<button class="${k === p ? 'on' : ''}" aria-pressed="${k === p}" data-a="cuenta" data-v="presencia:${k}" ${nada()}><i class="mipunto p-${k}"></i>${n}</button>`).join('')}</div><p class="tenue" role="status">${PRESENCIAS.find(x => x[0] === p)[2]}</p></section>`;
+  }
   function htmlMisAmigos() {
     const l = amigos && amigos.amigos, piden = amigos ? amigos.recibidas.length : 0;
     return `<section class="entera misamigos"><h3>Tus amigos${l && l.length ? `<span>${l.length}</span>` : ''}${bt('amigos', piden ? veces(piden, 'solicitud', 'solicitudes') : l && l.length > EN_PERFIL ? 'Ver todos' : 'Agregar')}</h3>${!l ? (error ? '<p class="tenue">No se pudieron traer.</p>' : '<div class="ruedita"></div>')
@@ -558,7 +571,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   }
   function htmlPerfil() {
     const yo = cuenta.yo;
-    return `<section class="mifoto">${botonFoto(yo, true)}<div><h3>${esc(yo.nombre)}</h3><p>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</p><p class="acciones">${bt('foto', 'Ver en grande')}${bt('ajustes', 'Cambiar retrato')}</p></div></section>${htmlMisAmigos()}${htmlIsla(yo, true)}${est ? htmlCifras(est) : cargando('tus partidas')}`;
+    return `<section class="mifoto">${botonFoto(yo, true)}<div><h3>${esc(yo.nombre)}</h3><p>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</p><p class="acciones">${bt('foto', 'Ver en grande')}${bt('ajustes', 'Cambiar retrato')}</p></div></section>${htmlPresencia()}${htmlMisAmigos()}${htmlIsla(yo, true)}${est ? htmlCifras(est) : cargando('tus partidas')}`;
   }
   // Sirve para el perfil propio y para el de otro.
   function htmlCifras(est, propio = true) {
@@ -660,9 +673,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   }
   function htmlAmigos() {
     const busca = `<form class="buscaamigo" data-forma="buscar"><label for="abusca">Agregar a un amigo</label><div><input id="abusca" name="texto" required maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Usuario o mail"><button class="borde" type="submit">Buscar</button></div><div class="sugeridos" id="sug-abusca">${htmlSugeridos('abusca')}</div><p class="nota">Tu usuario es <b>${esc(cuenta.yo.usuario)}</b>. Pasalo para que te agreguen.</p></form>`;
-    if (!amigos) return error ? busca : busca + cargando('tus amigos');
+    if (!amigos) return error ? htmlPresencia() + busca : htmlPresencia() + busca + cargando('tus amigos');
     const { amigos: l, recibidas: r, enviadas: e } = amigos;
-    return `${r.length ? `<section class="recibidas"><h3>Quieren ser tus amigos<span>${r.length}</span></h3><ul class="personas">${r.map(j => persona(j, `<small>${esc(j.usuario)}</small>`, botonesLazo(j.usuario, 'recibida', true))).join('')}</ul></section>` : ''}${busca}
+    return `${r.length ? `<section class="recibidas"><h3>Quieren ser tus amigos<span>${r.length}</span></h3><ul class="personas">${r.map(j => persona(j, `<small>${esc(j.usuario)}</small>`, botonesLazo(j.usuario, 'recibida', true))).join('')}</ul></section>` : ''}${htmlPresencia()}${busca}
       <section><h3>Tus amigos<span>${l.length || ''}</span></h3>${l.length ? `<ul class="personas">${l.map(j => persona(j, punto(j.estado), botonMirar(j.usuario, j.estado) + botonInvitar(j.usuario, j.estado, true))).join('')}</ul>` : '<p class="tenue">Todavía no agregaste a nadie. Buscá a alguien por su usuario o su mail, o abrí el perfil de quien jugó con vos desde el historial.</p>'}</section>
       ${e.length ? `<section><h3>Solicitudes enviadas</h3><ul class="personas">${e.map(j => persona(j, '<small>Falta que responda</small>', bt(`amistad:quitar:${j.usuario}`, 'Cancelar', 'enlace', nada()))).join('')}</ul></section>` : ''}<p class="acciones">${bt('milink', irALink())}</p>`;
   }
@@ -812,7 +825,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Esquina de la portada: el retrato con el nombre y el polvo que hay.
     boton() {
       const yo = cuenta.yo;
-      return `${bt('tienda', polvo(yo.hexans), 'enlace irtienda', 'title="Tu polvo de hextorium. Tocá para ir a la tienda." aria-label="Tenés ' + yo.hexans + ' de polvo de hextorium"')}<button class="barratienda" data-a="cuenta" data-v="tienda" title="Tienda">${icono('tienda')}<span>Tienda</span></button><button class="barratienda deamigos" data-a="cuenta" data-v="amigos" title="Amigos" aria-label="Amigos${presentes.piden ? `, ${veces(presentes.piden, 'solicitud', 'solicitudes')} sin responder` : presentes.estan ? `, ${veces(presentes.estan, 'conectado', 'conectados')}` : ''}">${icono('gente')}<span>Amigos</span>${presentes.piden ? `<i class="piden">${presentes.piden}</i>` : presentes.estan ? `<i>${presentes.estan}</i>` : ''}</button><button class="campana${sinver ? ' hay' : ''}" data-a="cuenta" data-v="avisos" title="Avisos" aria-label="Avisos${sinver ? `, ${sinver} sin leer` : ''}">${icono('avisos')}${sinver ? `<i>${sinver}</i>` : ''}</button><button class="micuenta" data-a="cuenta" data-v="perfil" style="--c:${COLORES[yo.color].color}" title="Tu perfil" aria-label="Tu cuenta: ${esc(yo.nombre)}">${hexa(rostro(yo))}<b>${esc(yo.nombre)}</b></button>`;
+      return `${bt('tienda', polvo(yo.hexans), 'enlace irtienda', 'title="Tu polvo de hextorium. Tocá para ir a la tienda." aria-label="Tenés ' + yo.hexans + ' de polvo de hextorium"')}<button class="barratienda" data-a="cuenta" data-v="tienda" title="Tienda">${icono('tienda')}<span>Tienda</span></button><button class="barratienda deamigos" data-a="cuenta" data-v="amigos" title="Amigos" aria-label="Amigos${presentes.piden ? `, ${veces(presentes.piden, 'solicitud', 'solicitudes')} sin responder` : presentes.estan ? `, ${veces(presentes.estan, 'conectado', 'conectados')}` : ''}">${icono('gente')}<span>Amigos</span>${presentes.piden ? `<i class="piden">${presentes.piden}</i>` : presentes.estan ? `<i>${presentes.estan}</i>` : ''}</button><button class="campana${sinver ? ' hay' : ''}" data-a="cuenta" data-v="avisos" title="Avisos" aria-label="Avisos${sinver ? `, ${sinver} sin leer` : ''}">${icono('avisos')}${sinver ? `<i>${sinver}</i>` : ''}</button><button class="micuenta" data-a="cuenta" data-v="perfil" style="--c:${COLORES[yo.color].color}" title="Tu perfil" aria-label="Tu cuenta: ${esc(yo.nombre)}${yo.presencia ? `, ${PRESENCIAS.find(x => x[0] === yo.presencia)[1].toLowerCase()}` : ''}">${hexa(rostro(yo))}${yo.presencia ? `<i class="mipunto p-${yo.presencia}"></i>` : ''}<b>${esc(yo.nombre)}</b></button>`;
     },
     tocar(v, b) { const i = v.indexOf(':'), que = i < 0 ? v : v.slice(0, i), dato = i < 0 ? undefined : v.slice(i + 1); clic(); if (ACCIONES[que]) ACCIONES[que](dato, b); else ir(v); },
     escribir,

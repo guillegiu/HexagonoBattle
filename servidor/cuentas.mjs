@@ -82,7 +82,7 @@ const LISTA = '(clave IS NOT NULL OR id IN (SELECT usuario FROM vinculos) OR id 
 // obra: con qué terminó cada jugador (pueblos, ciudades, caminos, reliquias, caballeros), para contar la partida en el historial.
 // hechos: lo que hizo durante la partida (intercambios, robos, tiradas...), para los logros de cuenta. Vacío en las partidas de antes de que se anotara.
 // mapa: cómo quedó el tablero (plano.js), para verlo desde el historial. Vacío en las partidas de antes de que se guardara.
-const COLUMNAS = { partidas: { mapa: 'TEXT' }, usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0', distintivos: 'TEXT' }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''", hechos: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' }, logros: { visto: 'INTEGER NOT NULL DEFAULT 0' } };
+const COLUMNAS = { partidas: { mapa: 'TEXT' }, usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0', distintivos: 'TEXT', presencia: "TEXT NOT NULL DEFAULT ''" }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''", hechos: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' }, logros: { visto: 'INTEGER NOT NULL DEFAULT 0' } };
 function ponerAlDia() {
   for (const [tabla, columnas] of Object.entries(COLUMNAS)) {
     const hay = db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
@@ -156,7 +156,7 @@ const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || 
 const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), ...logros.de(u, true), estrenos: logros.estrenos(u.id), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), invitados: invitadosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
+const mia = u => ({ ...publica(u), ...logros.de(u, true), estrenos: logros.estrenos(u.id), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, presencia: u.presencia, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), invitados: invitadosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
 
 // ---- Cofres gratis: COFRE.alta la primera vez que se entra, y después uno cada COFRE.cada días, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
 const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), proximoCofre = id => (porId(id).diacofre + COFRE.cada) * DIA + HUSO;
@@ -437,6 +437,7 @@ export const caraDe = id => { const u = db && porId(id); return u ? { ...conRetr
 // Se quedó mirando la partida de un amigo hasta el final.
 export const miroHasta = id => { if (db) logros.anotar(id, 'tribuna'); };
 // Para señalar en la lista las salas donde hay un amigo.
+export const escondido = id => !!db && social.presencia(id) === 'oculto';
 export const amigosDe = id => (db ? q('SELECT CASE WHEN de = ?1 THEN a ELSE de END AS id FROM amistades WHERE estado = 1 AND (de = ?1 OR a = ?1)').all(id).map(x => x.id) : []);
 const aceptar = id => q('UPDATE usuarios SET terminos = ?, aceptados = ? WHERE id = ?').run(TERMINOS.version, Date.now(), id);
 
@@ -662,6 +663,12 @@ const PROPIOS = {
     else if (d.que === 'visita') { const j = jugadorPor(cual); if (j && amigosDe(u.id).includes(j.id)) logros.anotar(u.id, 'visita'); }
     else if (d.que === 'mapa' && (cual === 'original' || Object.hasOwn(OBJETOS, `mar:${cual}`))) logros.anotar(u.id, `mapa:${cual}`);
     return {};
+  },
+  // Cómo quiere que lo vean sus amigos.
+  presencia(d, { u }) {
+    if (!['', 'ocupado', 'oculto'].includes(d.cual)) falla(400, 'Ese estado no existe.');
+    q('UPDATE usuarios SET presencia = ? WHERE id = ?').run(d.cual, u.id);
+    return { yo: mia(porId(u.id)) };
   },
   distintivos(d, { u }) { logros.elegir(u.id, d.logros); return { yo: mia(porId(u.id)) }; },
   // Contra bots la partida corre entera en el navegador del jugador, y él mismo trae el resultado.
