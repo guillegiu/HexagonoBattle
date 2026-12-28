@@ -13,12 +13,12 @@ export const pulso = (x, a, b, borde = 0.5) => s(x, a, a + borde) * (1 - s(x, b 
 const CALMO = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Material común con zonas pintadas o encendidas por código. u: números que cambian; vP es el punto de la pieza, antes de moverla.
-export function encendido(k, base, u, { color = '', brillo = '', forma = '', decl: mas = '' } = {}) {
+export function encendido(k, base, u, { color = '', brillo = '', forma = '', decl: mas = '', datos = '' } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true, ...base });
   const decl = `uniform float uT; ${Object.keys(u).map(n => `uniform float ${n};`).join(' ')} varying vec3 vP; ${mas}\n${RUIDO}`;
   m.onBeforeCompile = p => {
     Object.assign(p.uniforms, u, { uT: k.uT });
-    p.vertexShader = p.vertexShader.replace('#include <common>', `#include <common>\n${decl}`).replace('#include <begin_vertex>', `vP = position; vec3 transformed = position; ${forma}`);
+    p.vertexShader = p.vertexShader.replace('#include <common>', `#include <common>\n${datos}\n${decl}`).replace('#include <begin_vertex>', `vP = position; vec3 transformed = position; ${forma}`);
     p.fragmentShader = p.fragmentShader.replace('#include <common>', `#include <common>\n${decl}`).replace('#include <color_fragment>', `#include <color_fragment>\n${color}`).replace('#include <emissivemap_fragment>', brillo);
   };
   m.customProgramCacheKey = () => mas + forma + color + brillo;

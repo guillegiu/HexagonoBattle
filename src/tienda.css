@@ -28,15 +28,17 @@
 
 /* Packs de imperio: una tarjeta por imperio, con todo lo que trae a la vista. */
 .packs > h3 { font-size: 36px; margin-bottom: 4px; } .salon .packs > p { max-width: 70ch; margin: 0 0 16px; font-size: 18px; }
-.cartelpack { position: relative; display: grid; align-items: center; min-height: 330px; overflow: hidden; background: #1b140d; border-radius: 5px; } .cartelpack + .cartelpack { margin-top: 16px; }
-.cartelpack picture, .cartelpack img { position: absolute; inset: 0; width: 100%; height: 100%; } .cartelpack img { object-fit: cover; object-position: 100% 50%; transition: transform 0.4s ease-out; } .cartelpack:hover img { transform: scale(1.025); }
-.cartelpack > div { position: relative; display: grid; justify-items: start; gap: 10px; width: 42%; height: 100%; align-content: center; padding: 22px 40px 22px 28px; background: linear-gradient(90deg, rgba(16, 10, 6, 0.92) 74%, rgba(16, 10, 6, 0)); }
-.cartelpack h4 { margin: 0; font: 700 38px/1 var(--titulo); color: var(--papel); } .salon .cartelpack p { margin: 0; max-width: 29ch; font-size: 18px; line-height: 1.35; } .salon .cartelpack .cuanto { font-size: 16px; } .cartelpack small { font-size: 16px; }
-:is(.portada, .salon) .cartelpack .avanzar { min-height: 50px; margin: 4px 0 0; padding: 8px 24px; } .cartelpack .avanzar::after { content: ''; position: absolute; inset: 0; width: 100vw; }
-@media (max-width: 1000px), (max-height: 520px) { .cartelpack picture { left: 40%; width: 60%; } .cartelpack img { object-position: 50% 50%; } .cartelpack > div { width: 52%; padding: 18px 40px 18px 20px; background: linear-gradient(90deg, #1b140d 77%, rgba(27, 20, 13, 0)); } .cartelpack h4 { font-size: 34px; } }
-@media (max-height: 520px) { .cartelpack { min-height: 240px; } .cartelpack > div { gap: 6px; padding: 12px 34px 12px 18px; } .cartelpack h4 { font-size: 28px; } .salon .cartelpack p { font-size: 16px; } .salon .cartelpack .cuanto { display: none; } }
-@media (max-width: 700px) and (orientation: portrait) { .cartelpack { min-height: 0; } .cartelpack picture, .cartelpack img { position: static; width: 100%; height: auto; } .cartelpack picture { display: block; } .cartelpack img { display: block; aspect-ratio: 900 / 720; } .cartelpack > div { position: static; width: auto; height: auto; padding: 16px 18px 20px; background: none; } .cartelpack h4 { font-size: 34px; } :is(.portada, .salon) .cartelpack .avanzar { width: 100%; } }
-@media (prefers-reduced-motion: reduce) { .cartelpack img { transition: none; } .cartelpack:hover img { transform: none; } }
+.cartelpack { position: relative; min-height: 410px; overflow: hidden; background: #1b140d; border-radius: 5px; } .cartelpack + .cartelpack { margin-top: 16px; }
+.cartelpack > img { position: absolute; right: 0; top: 0; width: 63%; height: 100%; object-fit: cover; transition: transform 0.4s ease-out; } .cartelpack:hover > img { transform: scale(1.025); }
+/* A la izquierda, su gente, con el texto encima: la cara queda libre arriba y abajo se oscurece para que se lea. */
+.cartelpack > div { position: relative; display: grid; justify-items: start; gap: 8px; width: 44%; min-height: 410px; align-content: end; padding: 130px 44px 20px 26px; } .cartelpack > div > * { position: relative; }
+.cartelpack > div::before { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(16, 10, 6, 0) 24%, rgba(16, 10, 6, 0.8) 46%, rgba(16, 10, 6, 0.93)), var(--f) 50% 0 / cover; -webkit-mask-image: linear-gradient(90deg, #000 84%, transparent); mask-image: linear-gradient(90deg, #000 84%, transparent); }
+.cartelpack h4 { margin: 0; font: 700 38px/1 var(--titulo); color: var(--papel); } .salon .cartelpack p { margin: 0; max-width: 30ch; font-size: 18px; line-height: 1.3; } .salon .cartelpack .cuanto { font-size: 16px; } .cartelpack small { font-size: 16px; }
+:is(.portada, .salon) .cartelpack .avanzar { position: static; min-height: 48px; margin: 4px 0 0; padding: 8px 24px; } .cartelpack .avanzar::after { content: ''; position: absolute; inset: 0; width: 100vw; }
+@media (max-width: 1000px) { .cartelpack > div { width: 52%; padding-right: 34px; } .cartelpack > img { width: 59%; } .cartelpack h4 { font-size: 34px; } }
+@media (max-height: 520px) { .cartelpack, .cartelpack > div { min-height: 290px; } .cartelpack > div { gap: 5px; padding: 90px 34px 12px 18px; } .cartelpack h4 { font-size: 28px; } .salon .cartelpack p { font-size: 16px; } .salon .cartelpack .cuanto { display: none; } }
+@media (max-width: 700px) and (orientation: portrait) { .cartelpack { min-height: 0; } .cartelpack > img { position: static; display: block; width: 100%; height: auto; aspect-ratio: 900 / 720; } .cartelpack > div { width: auto; min-height: 0; padding: 150px 18px 18px; } .cartelpack > div::before { -webkit-mask-image: none; mask-image: none; background-position: 50% 0; } :is(.portada, .salon) .cartelpack .avanzar { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .cartelpack > img { transition: none; } .cartelpack:hover > img { transform: none; } }
 
 /* Tus cofres: todos juntos, y cada uno se abre tocándolo. */
 .miscofres h3 { font-size: 40px; margin-bottom: 6px; } .miscofres > p { font-size: 18px; }

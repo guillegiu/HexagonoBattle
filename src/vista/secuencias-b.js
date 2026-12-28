@@ -6,6 +6,7 @@ import { mat, luz, oro, bola, torno, barra, suelto, talud, fundir } from './cons
 import { sr, claro } from './mares.js';
 import { cuerpoAbeja } from './mares-nuevos.js';
 import { PANAL, crearArbol } from './arbolpanal.js';
+import { crearPezAbisal } from './pezabisal.js';
 import { TALLO, caraHongo } from './carahongo.js';
 import { TAU, bruma, copias, destello, encendido, historia, mezcla, nada, pulso, relampagos, s } from './secuencias-base.js';
 
@@ -13,19 +14,8 @@ const propio = (k, base) => { const m = new THREE.MeshStandardMaterial({ roughne
 
 // ---------- El fondo del océano: el llamado, la luz y el tentáculo que se lleva al pez
 export function abismo(k, FASES) {
-  const X = 0, Z = -14.5, Y = -1.2, E = 2.95, FZ = -18.8, FY = 5.5, oscuro = M(0x182230), hueso = M(0xe8f0d8), garganta = M(0x5a1a2a);
-  // La piel se aclara cerca del farol: es la única luz que hay ahí abajo.
-  const piel = encendido(k, { color: 0x33455c }, {}, { forma: 'float bu = n3(position * 2.6); transformed += normal * (bu - 0.5) * 0.3 + normal * (n3(position * 7.0) - 0.5) * 0.1; vP = transformed;', color: 'diffuseColor.rgb *= 0.62 + 0.75 * f3(vP * 2.4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.56, 0.5), smoothstep(0.1, -1.5, vP.y) * 0.45);', brillo: 'totalEmissiveRadiance += diffuseColor.rgb * vec3(0.55, 1.5, 1.35) * exp(-distance(vP, vec3(3.4, 2.45, 0.0)) * 0.62) * 2.6;' });
-  // Pez abisal, mira a +x.
-  const pez = suelto(k.g), cuerpo = suelto(pez), boca = suelto(pez, 0.6, -0.55, 0), cola = suelto(pez, -2.5, 0.1, 0); pez.scale.setScalar(E);
-  poner(cuerpo, new THREE.IcosahedronGeometry(1, 9).scale(2.7, 2, 1.75), piel); for (let i = 0; i < 30; i++) { const a = sr(i) * TAU, b = (sr(i, 2) - 0.3) * 1.6; bola(cuerpo, 0.07 + sr(i, 3) * 0.12, oscuro, Math.cos(b) * Math.cos(a) * 2.6, Math.abs(Math.sin(b)) * 1.95, Math.cos(b) * Math.sin(a) * 1.7); }
-  poner(cuerpo, new THREE.SphereGeometry(1, 20, 14).scale(1.5, 0.75, 1.4), garganta, 1.25, -0.45, 0); poner(boca, new THREE.SphereGeometry(1, 26, 12, 0, TAU, Math.PI / 2, Math.PI / 2).scale(2.05, 0.95, 1.6), piel, 0.35, 0, 0); poner(boca, new THREE.SphereGeometry(1, 20, 8).scale(1.85, 0.08, 1.42), garganta, 0.35, -0.02, 0);
-  for (let i = 0; i < 21; i++) { const a = -1.4 + i * 0.14, x = Math.cos(a), z = Math.sin(a), h = (0.4 + sr(i) * 0.55) * (i % 2 ? 0.65 : 1); cono(boca, 0.09, h * 1.2, 6, hueso, 0.35 + x * 1.95, 0, z * 1.5); cono(cuerpo, 0.085, h, 6, hueso, 0.7 + x * 1.85, -0.45 - h, z * 1.4).rotation.x = Math.PI; }
-  for (const l of [1, -1]) { const a = poner(cola, new THREE.SphereGeometry(1, 14, 8).scale(1.2, 0.8, 0.1), oscuro, -0.8, l * 0.6, 0); a.rotation.z = -l * 0.5; const e = poner(cuerpo, new THREE.SphereGeometry(1, 14, 8).scale(0.85, 0.5, 0.1), oscuro, -0.5, -0.3, l * 1.85); e.rotation.set(l * 0.5, l * 0.6, 0); for (let i = 0; i < 3; i++) barra(cuerpo, [0.1 - i * 0.22, 0.35, l * (1.7 - i * 0.02)], [0.02 - i * 0.22, -0.75, l * (1.64 - i * 0.03)], 0.035, 0.03, oscuro, 5); for (let i = 0; i < 7; i++) bola(cuerpo, 0.055, luz(0x6affea, 1.3), 0.5 - i * 0.42, 0.05 + Math.sin(i * 0.8) * 0.08, l * 1.73 * Math.sqrt(Math.max(0.05, 1 - ((0.5 - i * 0.42) / 2.7) ** 2)) + l * 0.03); }
-  for (let i = 0; i < 7; i++) barra(cuerpo, [0.3 - i * 0.36, 1.75 - i * 0.07, 0], [-0.15 - i * 0.42, 2.75 - Math.abs(i - 2) * 0.17, 0], 0.07, 0.015, hueso, 5); const dor = poner(cuerpo, new THREE.SphereGeometry(1, 14, 8).scale(1.3, 0.75, 0.06), oscuro, -0.95, 1.75, 0); dor.rotation.z = 0.25;
-  const ojos = suelto(pez); for (const l of [1, -1]) { poner(ojos, new THREE.SphereGeometry(0.27, 18, 14), luz(0xd8f07a, 1.3), 1.58, 0.72, l * 1.12); poner(ojos, new THREE.SphereGeometry(1, 10, 8).scale(0.09, 0.2, 0.07), M(0x080a04), 1.78, 0.72, l * 1.26); poner(cuerpo, new THREE.TorusGeometry(0.33, 0.1, 8, 18).rotateY(Math.PI / 2 - l * 0.7), oscuro, 1.62, 0.72, l * 1.14); const ce = poner(cuerpo, new THREE.SphereGeometry(1, 14, 8).scale(0.62, 0.17, 0.3), piel, 1.62, 1.04, l * 1.02); ce.rotation.set(l * 0.35, -l * 0.6, -0.5); for (let i = 0; i < 6; i++) barra(cuerpo, [1.9 - i * 0.3, 1.2 + i * 0.09, l * (0.62 + i * 0.03)], [2.05 - i * 0.36, 1.5 + i * 0.16, l * (0.78 + i * 0.06)], 0.07, 0.012, hueso, 5); }
-  const caña = suelto(pez); barra(caña, [0.9, 1.6, 0], [1.9, 2.9, 0], 0.07, 0.05, piel); barra(caña, [1.9, 2.9, 0], [3.2, 2.7, 0], 0.05, 0.03, piel); const farol = suelto(pez, 3.4, 2.45, 0); bola(farol, 0.26, luz(0x9affea, 2.2), 0, 0, 0); const brillo = destello(k, 0x8affea, farol), brOjos = destello(k, 0xd8ff8a, pez); brOjos.position.set(1.9, 0.72, 0);
-  for (const g of [cuerpo, boca, cola, ojos, caña]) fundir(g);
+  const X = 0, Z = -14.5, Y = -1.2, E = 2.95, FZ = -18.8, FY = 5.5, hueso = M(0xe8f0d8);
+  const { pez, brillo, brOjos, pose } = crearPezAbisal(k, k.g); pez.scale.setScalar(E);
   // La luz sola, cuando todavía no se ve quién la lleva.
   const sola = suelto(k.g); poner(sola, new THREE.SphereGeometry(0.34, 16, 12), new THREE.MeshBasicMaterial({ color: 0xd8fff6, fog: false })).castShadow = false; const halo = destello(k, 0x8affea, sola), aura = destello(k, 0x3a9ac0, sola);
   // El llamado viene de lejos, del fondo: ahí no hay nada para ver, solo se siente. La luz alumbra el piso y la isla mientras se acerca.
@@ -33,8 +23,8 @@ export function abismo(k, FASES) {
   // Tentáculo: llega del horizonte y se enrosca alrededor del pez. Primero se dibuja el recorrido y después se reparte en pasos parejos.
   const NT = 270, PASO = 0.56, R = 6.1, VUELTAS = 2.3, NM = 420, base = new Float32Array(NM * 3), px = new Float32Array(NT * 3), hacia = new Float32Array(NT * 3); let largo = 0, tt = 0, hechosT = 0; const grueso = i => 0.2 + 1.45 * Math.pow(Math.min(1, Math.max(0, largo - i * PASO) / 38), 0.62);
   const armar = (T, tira) => {
-    const flojo = 1.5 - 0.5 * s(T, 7.6, 8.4), ro = R * flojo, zA = FZ - 4.4, A = [27, 2, -48], B = [20, 8, -30], C = [ro + 1.5, -5, -5], D = [ro, 0, 0], NB = 150;
-    for (let j = 0; j < NM; j++) { let x, y, z; if (j < NB) { const u = j / NB, v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u; x = a * A[0] + b * B[0] + c * C[0] + d * D[0]; y = a * A[1] + b * B[1] + c * C[1] + d * D[1]; z = a * A[2] + b * B[2] + c * C[2] + d * D[2]; const m = Math.sin(u * 13 - tt * 2.4) * 0.9 * u * v * 4; x += m; y += m * 0.7; } else { const u = (j - NB) / (NM - NB), an = u * VUELTAS * TAU; x = Math.cos(an) * ro; y = Math.sin(an) * ro; z = u * 8.4; } base[j * 3] = X + x + 17 * tira; base[j * 3 + 1] = FY + y + 1.5 * tira; base[j * 3 + 2] = zA + z - 60 * tira; }
+    const flojo = 1.5 - 0.5 * s(T, 7.6, 8.4), ro = R * flojo, zA = FZ - 6.2, A = [27, 2, -48], B = [20, 8, -30], C = [ro + 1.5, -5, -5], D = [ro, 0, 0], NB = 150;
+    for (let j = 0; j < NM; j++) { let x, y, z; if (j < NB) { const u = j / NB, v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u; x = a * A[0] + b * B[0] + c * C[0] + d * D[0]; y = a * A[1] + b * B[1] + c * C[1] + d * D[1]; z = a * A[2] + b * B[2] + c * C[2] + d * D[2]; const m = Math.sin(u * 13 - tt * 2.4) * 0.9 * u * v * 4; x += m; y += m * 0.7; } else { const u = (j - NB) / (NM - NB), an = u * VUELTAS * TAU; x = Math.cos(an) * ro; y = Math.sin(an) * ro; z = u * 7.2; } base[j * 3] = X + x + 17 * tira; base[j * 3 + 1] = FY + y + 1.5 * tira; base[j * 3 + 2] = zA + z - 60 * tira; }
     let j = 0, pasado = 0, falta = 0; for (let i = 0; i < NT; i++) { falta = i * PASO; for (;;) { if (j >= NM - 1) { hechosT = i; return; } const d = Math.hypot(base[j * 3 + 3] - base[j * 3], base[j * 3 + 4] - base[j * 3 + 1], base[j * 3 + 5] - base[j * 3 + 2]); if (pasado + d >= falta) { const f = (falta - pasado) / d; for (let c = 0; c < 3; c++) { px[i * 3 + c] = mezcla(base[j * 3 + c], base[j * 3 + 3 + c], f); hacia[i * 3 + c] = (base[j * 3 + 3 + c] - base[j * 3 + c]) / d; } break; } pasado += d; j++; } } hechosT = NT;
   };
   const arriba = new THREE.Vector3(0, 1, 0), adentro = new THREE.Vector3(), tang = new THREE.Vector3(), costado = new THREE.Vector3(); let ejeX = X, ejeY = FY;
@@ -66,7 +56,7 @@ export function abismo(k, FASES) {
         pez.rotation.set(sac * 0.07, -Math.PI / 2 + Math.sin(T * 13) * 0.07 * forcejeo - 0.25 * tira, Math.sin(T * 0.9) * 0.05 + 0.22 * s(T, 8, 10), 'YXZ'); abre = 0.14 + 0.78 * s(T, 3, 5.8) + 0.16 * ataca - 0.35 * preso * (0.5 + 0.5 * Math.sin(T * 11)); colea = Math.sin(T * (4 + forcejeo * 11)) * 0.5; const ap = 1 - s(T, 12, 13.4); brillo.pon(0.95 * ap, 2.4 + s(T, 0, 5)); brOjos.pon(0.38 * s(T, 1.6, 4) * ap, 2.8);
         if (T > 7.8 && T < 13) { S.tiembla(0.3 + forcejeo * 0.35); if (Math.random() < dt * 40) S.saltan([pez.position.x + (Math.random() - 0.5) * 9, Y + 0.3, pez.position.z + (Math.random() - 0.5) * 12], 4, 2.2, 0.2, { peso: -1.2 }); }
       }
-      boca.rotation.z = -abre; cuerpo.rotation.z = abre * 0.16; cola.rotation.y = colea;
+      if (pez.visible) pose(abre, colea);
       S.suena(3, 0.5, 'latido'); S.suena(3, 2, 'latido'); S.suena(3, 3.7, '@mar-pez-embiste:1'); S.suena(3, 6.75, '@mar-tentaculo:1'); S.suena(3, 10.6, '@mar-pez-llama:0.35');
       S.en(3, 8, () => { S.alSonar('impacto'); S.tiembla(1.2); S.saltan([X, FY, FZ + 4], 90, 4, 0.2, { peso: -2 }); });
       const hay = f === 3 && T > 5 && T < 13.8; if (hay) { armar(T, tira); largo = 60 * s(T, 5, 7) + (hechosT * PASO - 60) * s(T, 6.7, 8.1); } carne(hay); ventosas(hay); dientes(p[3] > 8.5);

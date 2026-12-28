@@ -131,8 +131,8 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
   const cuenta = p => { const n = l => l.filter(seVe).length, d = n(p.dados.filter(x => x.startsWith('dado:'))), c = n(p.caritas), r = n(p.retratos); return enLista(['El imperio completo', d && `${d} juegos de dados`, n(p.dados) > d && 'fichas', c && `${c} reacciones`, r && `${r} retratos`].filter(Boolean)); };
   function htmlPacks() {
     return `<section class="packs"><h3>Packs de imperio</h3><p>Un imperio con todo lo suyo, sin sorteo. Tocá uno para ver qué trae.</p>${PACKS.map(p => `<article class="cartelpack" style="--c:${CIVS[p.civ].color}">
-      <picture><source media="(max-width: 1000px), (max-height: 520px)" srcset="/facciones/pack/${p.civ}-alto.webp"><img src="/facciones/pack/${p.civ}-ancho.webp" alt="" loading="lazy"></picture>
-      <div><h4>Pack de ${CIVS[p.civ].nombre}</h4><p>${p.lema}</p><p class="cuanto">${cuenta(p)}.</p>${bt(`pack:${p.civ}`, 'Ver qué trae', 'avanzar', `aria-label="Ver qué trae el pack de ${CIVS[p.civ].nombre}"`)}<small>Todavía no está disponible.</small></div></article>`).join('')}</section>`;
+      <img src="/facciones/pack/${p.civ}-alto.webp" alt="" loading="lazy">
+      <div style="--f:url(/facciones/pack/${p.civ}-gente.webp)"><h4>Pack de ${CIVS[p.civ].nombre}</h4><p>${p.lema}</p><p class="cuanto">${cuenta(p)}.</p>${bt(`pack:${p.civ}`, 'Ver qué trae', 'avanzar', `aria-label="Ver qué trae el pack de ${CIVS[p.civ].nombre}"`)}<small>Todavía no está disponible.</small></div></article>`).join('')}</section>`;
   }
   // Lo del imperio se mira por partes: [parte de la escena, nombre, miniatura, qué es].
   const DEL_IMPERIO = [['', 'El reino', 'ciudad', 'La isla entera, con todo puesto.'], ['aldea', 'Pueblo', 'pueblo', 'Aparece con su propia animación.'], ['ciudad', 'Ciudad', 'ciudad', 'El pueblo crece y se transforma.'], ['camino', 'Camino', 'camino', 'Une pueblos y ciudades.'],
