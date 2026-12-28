@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { abrirCuentas, atenderCuentas, cerrarCuentas, guardarPartida } from '../servidor/cuentas.mjs';
-import { cumplidos } from '../servidor/logros.mjs';
+import { cuentas, cumplidos } from '../servidor/logros.mjs';
 import { HECHOS, LOGROS_CUENTA } from '../src/juego/logroscuenta.js';
 import { CIVS } from '../src/juego/consts.js';
 import { OBJETOS } from '../src/juego/catalogo.js';
@@ -64,6 +64,13 @@ for (const [id, si, no] of COSAS) ok(id, da([], si).includes(id) && !da([], no).
 const probados = new Set([...CASOS, ...COSAS].map(c => c[0]));
 ok('están probados todos los que la lista da por hechos, y ninguno más', YA.every(id => probados.has(id)) && [...probados].every(id => YA.includes(id)), YA.filter(id => !probados.has(id)));
 ok('sin nada no hay ninguno', !da().length, da());
+// Cuánto lleva de los que piden una cantidad. En cada caso de arriba, el que alcanza llega a lo que pide y el que se queda corto no.
+const va = (filas, x = {}) => cuentas({ filas, objetos: [], creados: [], abrio: false, amigos: 0, invitados: 0, ...x }).avances, igual = (n, a, b) => ok(n, JSON.stringify(a) === JSON.stringify(b), a);
+for (const [id, si, no] of [...CASOS.map(([id, a, b]) => [id, va(a), va(b)]), ...COSAS.map(([id, a, b]) => [id, va([], a), va([], b)])]) if (si[id]) ok(`avance de ${id}`, si[id][0] >= si[id][1] && no[id][0] < no[id][1] || ['racha3', 'racha5', 'palabra'].includes(id), [si[id], no[id]]);
+igual('avance: partidas con la misma persona', va([...veces(3, { otros: [gente(2), bot()] }), ...veces(2, { otros: [gente(3), bot()] })]).revancha, [3, 10, 0]);
+igual('avance: la mejor marca en una partida', va([H({ ruta: 6 }), H({ ruta: 4 })]).ruta8, [6, 8, 1]);
+igual('avance: la racha de ahora, no la mejor', va([F(), F(), F({ gano: 0 }), F()]).racha3, [1, 3, 2]); igual('avance: racha cortada', va([F(), F(), F({ gano: 0 })]).racha3, [0, 3, 2]);
+ok('avance: sin partidas empieza en cero', Object.values(va([])).every(a => a[0] === 0 && a[1] > 1), va([])); ok('avance: los de una sola vez no llevan cuenta', !['estreno', 'primera', 'corta', 'oro', 'amigo1'].some(l => va([F()])[l]));
 
 // Con el servidor.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-logros-')); let srv, db;
@@ -77,9 +84,9 @@ try {
   const j = (puntos, gano, x = {}) => ({ nombre: 'x', civ: 'roma', color: 'rojo', puntos, gano, logros: [], obra: OBRA, ...x });
   const guarda = (clave, rs, mesa) => guardarPartida({ clave, modo: 'sala', r: { meta: 10, turnos: 30, segundos: 900, jugadores: rs }, mesa });
   ok('se guarda la partida', guarda('partida-uno', [j(10, true, { logros: ['ruta', 'puerto', 'ejercito'] }), j(9, false), j(4, false), j(3, false)], [{ usuario: ana.id, nombre: 'ana' }, { usuario: beto.id, nombre: 'beto' }]));
-  r = await api('yo'); ok('gana los suyos', ['estreno', 'primera', 'mesa', 'dobles', 'triples', 'pelo'].every(l => r.yo.logros.includes(l)) && !r.yo.logros.includes('sinlogros'), r.yo.logros);
+  r = await api('yo'); ok('avance: el dueño ve cuánto lleva', r.yo.avances.gana5.join() === '1,5,0' && r.yo.avances.revancha.join() === '1,10,0', r.yo.avances); ok('avance: ni de los conseguidos ni de los secretos', !Object.keys(r.yo.avances).some(l => r.yo.logros.includes(l) || TODOS.find(x => x.id === l).secreto), r.yo.avances); ok('gana los suyos', ['estreno', 'primera', 'mesa', 'dobles', 'triples', 'pelo'].every(l => r.yo.logros.includes(l)) && !r.yo.logros.includes('sinlogros'), r.yo.logros);
   r = await api('yo', {}, beto); ok('quien perdió solo tiene los de jugar', [...r.yo.logros].filter(l => l !== 'madrugada' && l !== 'desembarco').sort().join() === 'casi,estreno,fundador,mesa', r.yo.logros);
-  r = await api('ficha', { usuario: 'ana' }, beto); ok('se ven en el perfil ajeno', r.jugador.logros.includes('triples') && !r.jugador.distintivos.length, r);
+  r = await api('ficha', { usuario: 'ana' }, beto); ok('avance: es privado', r.jugador.avances === undefined); ok('se ven en el perfil ajeno', r.jugador.logros.includes('triples') && !r.jugador.distintivos.length, r);
   r = await api('distintivos', { logros: ['triples', 'gana100', 'triples', 'pelo', 'mesa', 'primera'] }); ok('elige hasta tres, sin repetir y solo de los suyos', r.yo.distintivos.join() === 'triples,pelo,mesa', r.yo.distintivos);
   for (const x of [null, 'triples', { a: 1 }, [null, 7, {}]]) { r = await api('distintivos', { logros: x }); ok(`algo raro no rompe: ${JSON.stringify(x)}`, r.s === 200 && !r.yo.distintivos.length, r); }
   await api('distintivos', { logros: ['pelo'] }); r = await api('ficha', { usuario: 'ana' }, beto); ok('el visitante ve los elegidos', r.jugador.distintivos.join() === 'pelo', r.jugador);

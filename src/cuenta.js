@@ -635,7 +635,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const id = campo.id;
     if (['lbusca', 'ltipo', 'ldif'].includes(id)) {
       if (id === 'lbusca') filtroLogros.texto = campo.value; else if (id === 'ltipo') filtroLogros.tipo = campo.value; else filtroLogros.dif = Number(campo.value);
-      const c = document.getElementById('listalogros'); if (c) c.innerHTML = htmlListaLogros(cuenta.yo.logros || [], cuenta.yo.distintivos || [], filtroLogros); return;
+      const c = document.getElementById('listalogros'); if (c) c.innerHTML = htmlListaLogros(cuenta.yo.logros || [], cuenta.yo.distintivos || [], filtroLogros, cuenta.yo.avances); return;
     }
     if (!['abusca', 'mbusca', 'qtexto'].includes(id)) return;
     const texto = campo.value.trim(), antes = sugeridos && sugeridos.id === id ? sugeridos.lista : null;
@@ -764,7 +764,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   }
 
   const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', logros: 'Tus logros', tienda: 'Tienda', cofres: 'Tus cofres', coleccion: 'Tu colección', amigos: 'Amigos', avisos: 'Avisos', ajustes: 'Ajustes', accesos: 'Accesos' };
-  const CUERPOS = { perfil: htmlPerfil, historial: htmlHistorial, logros: () => htmlSolapaLogros(cuenta.yo.logros || [], cuenta.yo.distintivos || [], filtroLogros), tienda: tienda.htmlTienda, cofres: tienda.htmlCofres, coleccion: tienda.htmlColeccion, amigos: htmlAmigos, avisos: htmlAvisos, ajustes: htmlAjustes, accesos: htmlAccesos };
+  const CUERPOS = { perfil: htmlPerfil, historial: htmlHistorial, logros: () => htmlSolapaLogros(cuenta.yo.logros || [], cuenta.yo.distintivos || [], filtroLogros, cuenta.yo.avances), tienda: tienda.htmlTienda, cofres: tienda.htmlCofres, coleccion: tienda.htmlColeccion, amigos: htmlAmigos, avisos: htmlAvisos, ajustes: htmlAjustes, accesos: htmlAccesos };
 
   return {
     // Con la pantalla ya puesta: el botón de Google, y los enlaces que se abren en esta misma página.
@@ -785,7 +785,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     get hayEncima() { return !!(preguntaCurso() || terminos || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
     // Todavía no aceptó los términos: nada se puede usar hasta que responda.
     get frena() { return !!cuenta.yo && cuenta.yo.terminos === false; },
-    encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros)) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
+    encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros), logro.propia && (cuenta.yo.avances || {})[logro.id]) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
     get curso() { return curso; }, castigo, mirado() { if (curso) cursoVisto = curso.llave; curso = null; forzada = rindo = false; },
     // Quiere entrar a otra partida con una pendiente. Devuelve si hay que frenarlo. La que quedó contra bots solo frena a otra contra bots.
     ocupada(conBots = false) { if (!curso || (curso.bots && !conBots)) return false; forzada = true; clic(); pintar(); return true; },

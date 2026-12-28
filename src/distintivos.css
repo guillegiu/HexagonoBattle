@@ -44,3 +44,6 @@
 .e-distin .dm .p-luz { animation: etitila 4.2s ease-in-out infinite; }
 @keyframes ehalo { 50% { transform: scale(1.12); opacity: 0.72; } } @keyframes etitila { 50% { transform: scale(1.22); } }
 @media (prefers-reduced-motion: reduce) { #entradas .e-distin .dm::before, .e-distin .dm .p-luz { animation: none !important; } }
+/* Cuánto lleva de un logro que pide una cantidad. */
+.avanza { display: grid; gap: 4px; } #listalogros li span > .avanza { display: grid; margin: 5px 0 0; } .avanza > i { display: block; height: 8px; border-radius: 4px; background: rgba(0, 0, 0, 0.5); overflow: hidden; } .avanza > i > i { display: block; height: 100%; border-radius: 4px; background: var(--oro); }
+.avanza em { font: 400 15px/1.2 var(--texto); font-style: normal; } #listalogros li .avanza em b { display: inline; font: 700 16px/1.2 var(--texto); color: #f6d98a; } .unlogro .avanza { width: min(260px, 100%); gap: 6px; } .unlogro .avanza > i { height: 10px; background: rgba(60, 38, 12, 0.22); } .unlogro .avanza > i > i { background: #a8741c; } .unlogro .avanza em { font-size: 17px; }

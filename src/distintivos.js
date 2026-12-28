@@ -27,14 +27,17 @@ const GANABLES = LOGROS_CUENTA.map(g => ({ ...g, logros: g.logros.filter(l => l.
 const ganables = ids => GANABLES.map(g => ({ ...g, logros: g.logros.filter(l => !l.unico || ids.includes(l.id)) })).filter(g => g.logros.length);
 const CANDADO = '<svg class="candado" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 11V8a4.500 4.500 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.400"/><rect x="4.500" y="10.500" width="15" height="10.500" rx="1.500" fill="currentColor"/></svg>';
 const llano = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+// Cuánto lleva de un logro que pide una cantidad: [lleva, pide, cómo se cuenta], como lo manda el servidor (servidor/logros.mjs).
+const COMO = ['Llevás', 'Tu mejor partida', 'Racha actual'], cifra = n => n.toLocaleString('es-AR');
+const htmlAvance = a => (a ? `<span class="avanza"><i aria-hidden="true"><i style="width:${Math.min(100, (a[0] / a[1]) * 100)}%"></i></i><em>${COMO[a[2]] || COMO[0]} <b>${cifra(a[0])}/${cifra(a[1])}</b></em></span>` : '');
 export const SIN_FILTRO = { texto: '', estado: 'todos', tipo: '', dif: 0 };
-export function htmlListaLogros(ids, puestos, f) {
+export function htmlListaLogros(ids, puestos, f, avances = {}) {
   const pide = llano(f.texto).split(/\s+/).filter(Boolean), tiene = new Set(ids);
   const grupos = ganables(ids).filter(g => !f.tipo || g.id === f.tipo).map(g => ({ ...g, ven: g.logros.filter(l => (f.estado === 'todos' || tiene.has(l.id) === (f.estado === 'si')) && (l.secreto && !tiene.has(l.id) ? !f.dif && !pide.length : (!f.dif || (!l.unico && l.dif === f.dif)) && pide.every(p => llano(`${l.nombre} ${l.texto}`).includes(p)))) })).filter(g => g.ven.length);
   if (!grupos.length) return `<p>${f.estado === 'si' && !ids.length ? 'Todavía no conseguiste ninguno. El primero llega cuando terminás una partida.' : 'Ningún logro coincide con lo que buscás.'}</p><p><button class="borde" data-a="cuenta" data-v="limpialogros">Ver todos</button></p>`;
-  return grupos.map(g => `<section><h3>${g.nombre}<span>${g.logros.filter(l => tiene.has(l.id)).length} de ${g.logros.length}</span></h3><ul class="${g.id === 'secretos' ? 'desecretos' : ''}">${(g.id === 'secretos' ? [...g.ven].sort((a, b) => tiene.has(b.id) - tiene.has(a.id)) : g.ven).map(l => { const va = tiene.has(l.id); return l.secreto && !va ? `<li class="nosesabe" role="img" aria-label="Logro secreto sin conseguir">${misterio()}</li>` : `<li><button class="${va ? '' : 'falta'}" data-a="cuenta" data-v="logro:${l.id}"><span class="caralogro">${emblema(l.id)}${va ? '' : CANDADO}</span><span><b>${l.nombre}</b>${l.texto ? `<span>${l.texto}</span>` : ''}<small>${va ? (puestos.includes(l.id) ? 'En tu isla' : 'Conseguido') : 'Bloqueado'}. ${nivelDe(l)}</small></span></button></li>`; }).join('')}</ul></section>`).join('');
+  return grupos.map(g => `<section><h3>${g.nombre}<span>${g.logros.filter(l => tiene.has(l.id)).length} de ${g.logros.length}</span></h3><ul class="${g.id === 'secretos' ? 'desecretos' : ''}">${(g.id === 'secretos' ? [...g.ven].sort((a, b) => tiene.has(b.id) - tiene.has(a.id)) : g.ven).map(l => { const va = tiene.has(l.id); return l.secreto && !va ? `<li class="nosesabe" role="img" aria-label="Logro secreto sin conseguir">${misterio()}</li>` : `<li><button class="${va ? '' : 'falta'}" data-a="cuenta" data-v="logro:${l.id}"><span class="caralogro">${emblema(l.id)}${va ? '' : CANDADO}</span><span><b>${l.nombre}</b>${l.texto ? `<span>${l.texto}</span>` : ''}<small>${va ? (puestos.includes(l.id) ? 'En tu isla' : 'Conseguido') : 'Bloqueado'}. ${nivelDe(l)}</small>${va ? '' : htmlAvance(avances[l.id])}</span></button></li>`; }).join('')}</ul></section>`).join('');
 }
-export function htmlSolapaLogros(ids, puestos, f) {
+export function htmlSolapaLogros(ids, puestos, f, avances) {
   const TIENE = ganables(ids), TOTAL = TIENE.reduce((s, g) => s + g.logros.length, 0);
   const van = ordenar(ids).length, chip = (v, n) => `<button class="${f.estado === v ? 'on' : ''}" aria-pressed="${f.estado === v}" data-a="cuenta" data-v="estadologros:${v}">${n}</button>`;
   const elige = (id, nombre, todo, l, va) => `<select id="${id}" aria-label="${nombre}"><option value="">${todo}</option>${l.map(([k, n]) => `<option value="${k}" ${String(va) === String(k) ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
@@ -43,14 +46,14 @@ export function htmlSolapaLogros(ids, puestos, f) {
     <div class="filtralogros"><input id="lbusca" type="search" maxlength="60" autocomplete="off" spellcheck="false" placeholder="Buscar un logro" aria-label="Buscar un logro" value="${f.texto.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}">
       ${elige('ltipo', 'Tipo de logro', 'Todos los tipos', TIENE.map(g => [g.id, g.nombre]), f.tipo)}${elige('ldif', 'Dificultad', 'Toda dificultad', [1, 2, 3].map(n => [n, DIFICULTAD[n]]), f.dif || '')}
       <div class="estados" role="group" aria-label="Cuáles ver">${chip('todos', `Todos <i>${TOTAL}</i>`)}${chip('si', `Conseguidos <i>${van}</i>`)}${chip('no', `Bloqueados <i>${TOTAL - van}</i>`)}</div></div>
-    <div id="listalogros" aria-live="polite">${htmlListaLogros(ids, puestos, f)}</div></div>`;
+    <div id="listalogros" aria-live="polite">${htmlListaLogros(ids, puestos, f, avances)}</div></div>`;
 }
 
 // Uno en grande, con lo que hay que hacer. puestos: los que ya luce en su isla; null si es de otro. falta: todavía no lo consiguió.
-export function htmlLogro(id, puestos, falta, tapado) {
+export function htmlLogro(id, puestos, falta, tapado, avance) {
   if (tapado) return ventana({ id: `logro-${id}`, titulo: 'Logro secreto', clase: 'chica unlogro', cerrar: ['cuenta', 'soltar'], cuerpo: `<span class="caralogro">${misterio()}</span><p>Conseguilo vos para saber qué es.</p>` });
   const l = POR[id], va = puestos && puestos.includes(id);
-  return ventana({ id: `logro-${id}`, titulo: l.nombre, clase: `chica unlogro${falta ? ' falta' : ''}`, cerrar: ['cuenta', 'soltar'], cuerpo: `<span class="caralogro">${emblema(id)}${falta ? CANDADO : ''}</span>${l.texto ? `<p>${l.texto}</p><small>${falta ? 'Todavía no lo tenés. ' : ''}${nivelDe(l)}</small>` : ''}`,
+  return ventana({ id: `logro-${id}`, titulo: l.nombre, clase: `chica unlogro${falta ? ' falta' : ''}`, cerrar: ['cuenta', 'soltar'], cuerpo: `<span class="caralogro">${emblema(id)}${falta ? CANDADO : ''}</span>${l.texto ? `<p>${l.texto}</p><small>${falta ? 'Todavía no lo tenés. ' : ''}${nivelDe(l)}</small>${falta ? htmlAvance(avance) : ''}` : ''}`,
     pie: !puestos || falta ? '' : `<button class="${va ? '' : 'avanzar'}" data-a="cuenta" data-v="distintivo:${id}">${va ? 'Quitar de tu isla' : 'Mostrar en tu isla'}</button>` });
 }
 // Ya hay tres y quiere poner otro: primero elige cuál sale.

@@ -21,60 +21,68 @@ const porGrupo = g => Object.values(OBJETOS).filter(o => o.grupo === g).length;
 const CARITAS_DE = ['enojo', 'risa', 'triste', 'confundido', 'cansado', 'pide', 'sonrie', 'guino'];
 
 // filas: sus partidas en orden, cada una con lo suyo y con los otros lugares de esa mesa en "otros".
-export function cumplidos({ filas, objetos, creados, abrio, amigos, invitados, aparte = [], cofres = 0, vestido = false }) {
+// Devuelve los conseguidos y, de los que piden una cantidad, cuánto lleva: [lleva, pide, cómo se cuenta]. Cómo: 0 se va sumando, 1 es su mejor marca en una sola partida, 2 es la racha que tiene ahora.
+export function cuentas({ filas, objetos, creados, abrio, amigos, invitados, aparte = [], cofres = 0, vestido = false }) {
   const hechas = filas.filter(f => !f.abandono), ganadas = hechas.filter(f => f.gano), si = new Set();
-  const poner = (id, ok) => { if (ok) si.add(id); };
+  const poner = (id, ok) => { if (ok) si.add(id); }, avances = {};
+  const lleva = (id, n, pide, como = 0) => { poner(id, n >= pide); if (pide > 1) avances[id] = [Math.max(0, n), pide, como]; };
+  const mejor = (id, l, dato, pide) => lleva(id, Math.max(0, ...l.map(f => dato(f) || 0)), pide, 1), enObra = k => f => f.obra && f.obra[k];
   const cuenta = (l, clave) => { const m = new Map(); for (const x of l) for (const k of [clave(x)].flat()) m.set(k, (m.get(k) || 0) + 1); return m; };
-  const tope = m => Math.max(0, ...m.values()), racha = (l, ok) => { let r = 0, mejor = 0; for (const x of l) { r = ok(x) ? r + 1 : 0; mejor = Math.max(mejor, r); } return mejor; };
+  const tope = m => Math.max(0, ...m.values()), racha = (l, ok) => { let r = 0, mejor = 0; for (const x of l) { r = ok(x) ? r + 1 : 0; mejor = Math.max(mejor, r); } return [mejor, r]; };
+  const seguidas = (id, l, ok, pide) => { const [mejor, ahora] = racha(l, ok); lleva(id, ahora, pide, 2); poner(id, mejor >= pide); };
   const gana = f => f.gano && !f.abandono, suma = k => hechas.reduce((n, f) => n + (f.obra ? f.obra[k] : 0), 0);
   // Primeros pasos y victorias
   poner('estreno', hechas.length); poner('primera', ganadas.length); poner('mesa', hechas.some(f => f.otros.some(o => !o.bot)));
-  for (const n of [5, 25, 100]) poner(`gana${n}`, ganadas.length >= n);
-  for (const n of [10, 50, 200]) poner(`juega${n}`, hechas.length >= n);
-  poner('racha3', racha(filas, gana) >= 3); poner('racha5', racha(filas.filter(f => f.modo === 'sala'), gana) >= 5);
+  for (const n of [5, 25, 100]) lleva(`gana${n}`, ganadas.length, n);
+  for (const n of [10, 50, 200]) lleva(`juega${n}`, hechas.length, n);
+  seguidas('racha3', filas, gana, 3); seguidas('racha5', filas.filter(f => f.modo === 'sala'), gana, 5);
   poner('completa4', ganadas.some(f => f.otros.length === 3 && f.otros.every(o => !o.bot)));
   poner('corta', ganadas.some(f => f.meta === 8)); poner('larga', ganadas.some(f => f.meta === 12));
   // Cómo ganó. Las partidas viejas no guardaron con qué construcciones terminaron: esas no cuentan para las que lo piden.
-  poner('sinciudad', ganadas.some(f => f.obra && !f.obra.ciudades)); poner('cuatro', ganadas.some(f => f.obra && f.obra.ciudades >= 4));
-  poner('sinlogros', ganadas.some(f => !f.logros.length)); poner('dobles', ganadas.some(f => f.logros.length >= 2)); poner('triples', ganadas.some(f => f.logros.length >= 3));
+  poner('sinciudad', ganadas.some(f => f.obra && !f.obra.ciudades)); mejor('cuatro', ganadas, enObra('ciudades'), 4);
+  poner('sinlogros', ganadas.some(f => !f.logros.length)); mejor('dobles', ganadas, f => f.logros.length, 2); mejor('triples', ganadas, f => f.logros.length, 3);
   for (const [id, k] of [['rutero', 'ruta'], ['general', 'ejercito'], ['almirante', 'puerto']]) poner(id, ganadas.some(f => f.logros.includes(k)));
-  poner('aplasta', ganadas.some(f => f.puntos - Math.max(...f.otros.map(o => o.puntos)) >= 5)); poner('pelo', ganadas.some(f => f.otros.some(o => o.puntos === f.meta - 1)));
+  mejor('aplasta', ganadas.filter(f => f.otros.length), f => f.puntos - Math.max(...f.otros.map(o => o.puntos)), 5); poner('pelo', ganadas.some(f => f.otros.some(o => o.puntos === f.meta - 1)));
   // Secretos. La madrugada se mide con la hora argentina (UTC-3): el servidor no sabe dónde está cada uno.
   poner('casi', hechas.some(f => !f.gano && f.puntos === f.meta - 1)); poner('madrugada', hechas.some(f => f.fin && [3, 4].includes(new Date(f.fin - 3 * 3600e3).getUTCHours())));
   // Imperios
   const jugo = cuenta(hechas, f => f.civ), gano = cuenta(ganadas, f => f.civ);
-  poner('turista', jugo.size >= 3); poner('fiel', tope(jugo) >= 20); poner('dinastia', tope(gano) >= 10); poner('fantasia', CIVS_RESERVADAS.some(c => jugo.has(c)));
-  poner('basicos', BASICAS.every(c => jugo.has(c))); poner('coronas', BASICAS.every(c => gano.has(c))); poner('orbe', TODAS.every(c => gano.has(c)));
+  const van = (l, m) => l.filter(c => m.has(c)).length;
+  lleva('turista', jugo.size, 3); lleva('fiel', tope(jugo), 20); lleva('dinastia', tope(gano), 10); poner('fantasia', CIVS_RESERVADAS.some(c => jugo.has(c)));
+  lleva('basicos', van(BASICAS, jugo), BASICAS.length); lleva('coronas', van(BASICAS, gano), BASICAS.length); lleva('orbe', van(TODAS, gano), TODAS.length);
   // Construcciones y tesoros
-  poner('quince', hechas.some(f => f.obra && f.obra.caminos >= 15)); poner('obrero', suma('caminos') >= 1000); poner('urbanista', suma('ciudades') >= 50);
-  poner('cinco5', hechas.some(f => f.obra && f.obra.caballeros >= 5)); poner('museo', hechas.some(f => f.obra && f.obra.reliquias >= 2)); poner('museo3', hechas.some(f => f.obra && f.obra.reliquias >= 3));
+  mejor('quince', hechas, enObra('caminos'), 15); lleva('obrero', suma('caminos'), 1000); lleva('urbanista', suma('ciudades'), 50);
+  mejor('cinco5', hechas, enObra('caballeros'), 5); mejor('museo', hechas, enObra('reliquias'), 2); mejor('museo3', hechas, enObra('reliquias'), 3);
   // Colección
   const suyos = objetos.filter(o => Object.hasOwn(OBJETOS, o)).map(o => OBJETOS[o]), de = cuenta(suyos, o => o.grupo), hay = g => de.get(g) || 0;
-  poner('cofre1', abrio); poner('objetos10', suyos.length >= 10); poner('objetos50', suyos.length >= 50); poner('objetostodos', suyos.length === Object.keys(OBJETOS).length);
+  poner('cofre1', abrio); lleva('objetos10', suyos.length, 10); lleva('objetos50', suyos.length, 50); lleva('objetostodos', suyos.length, Object.keys(OBJETOS).length);
   poner('legendario', suyos.some(o => o.rareza === 'legendario'));
-  for (const [id, g] of [['campos', 'campos'], ['bosque', 'bosque'], ['pradera', 'pradera'], ['barranca', 'barrial'], ['montana', 'montana'], ['desierto', 'desierto'], ['amenazas', 'bandidos'], ['puertos5', 'puerto'], ['mapas', 'mar']]) poner(id, hay(g) >= porGrupo(g));
-  poner('dados20', hay('dado') >= 20); poner('retratos20', hay('retrato') >= 20); poner('caritas20', CARITAS_DE.reduce((n, g) => n + hay(g), 0) >= 20);
-  poner('creado', creados.length); poner('epico5', creados.filter(o => Object.hasOwn(OBJETOS, o) && ['epico', 'legendario'].includes(OBJETOS[o].rareza)).length >= 5);
+  for (const [id, g] of [['campos', 'campos'], ['bosque', 'bosque'], ['pradera', 'pradera'], ['barranca', 'barrial'], ['montana', 'montana'], ['desierto', 'desierto'], ['amenazas', 'bandidos'], ['puertos5', 'puerto'], ['mapas', 'mar']]) lleva(id, hay(g), porGrupo(g));
+  lleva('dados20', hay('dado'), 20); lleva('retratos20', hay('retrato'), 20); lleva('caritas20', CARITAS_DE.reduce((n, g) => n + hay(g), 0), 20);
+  poner('creado', creados.length); lleva('epico5', creados.filter(o => Object.hasOwn(OBJETOS, o) && ['epico', 'legendario'].includes(OBJETOS[o].rareza)).length, 5);
   // Lo que se anota durante la partida. van: esa partida lo anotó desde el principio; sin eso, "no hizo tal cosa" no se puede saber.
-  const algo = (id, k, n = 1, l = hechas) => poner(id, l.some(f => f.hechos && f.hechos[k] >= n)), total = k => hechas.reduce((n, f) => n + ((f.hechos && f.hechos[k]) || 0), 0), sin = (id, k, l = ganadas) => poner(id, l.some(f => f.hechos && f.hechos.van && !f.hechos[k]));
+  const algo = (id, k, n = 1, l = hechas) => mejor(id, l, f => f.hechos && f.hechos[k], n), total = k => hechas.reduce((n, f) => n + ((f.hechos && f.hechos[k]) || 0), 0), sin = (id, k, l = ganadas) => poner(id, l.some(f => f.hechos && f.hechos.van && !f.hechos[k]));
   for (const [id, k, n] of [...EN_PARTIDA, ['raros', 'raros'], ['estilo', 'estilo'], ['combinado', 'combinado'], ['anfitrion', 'creo']]) algo(id, k, n);
   for (const [id, k] of [['remonta', 'ultimo'], ['reliquia', 'reliquia'], ['publico', 'publico'], ['regreso', 'volvio']]) algo(id, k, 1, ganadas);
   sin('sintesoro', 'tesoros'); sin('sinpuerto', 'puertos'); sin('sintrato', 'tratos'); sin('intocable', 'robado', hechas);
   poner('docedos', hechas.some(f => f.hechos && f.hechos.dos && f.hechos.doce));
-  poner('mercader', total('tratos') >= 25); poner('magnate', total('tratos') >= 150); poner('cien', total('robos') >= 100); poner('caritas', hechas.filter(f => f.hechos && f.hechos.gestos).length >= 10);
+  lleva('mercader', total('tratos'), 25); lleva('magnate', total('tratos'), 150); lleva('cien', total('robos'), 100); lleva('caritas', hechas.filter(f => f.hechos && f.hechos.gestos).length, 10);
   // Estos salen de lo que ya se guardaba, así que también vale lo jugado antes.
   poner('fundador', suma('ciudades') >= 1); poner('espejo', ganadas.some(f => f.otros.some(o => o.civ && o.civ === f.civ)));
   poner('rapida', ganadas.some(f => f.meta === 10 && f.turnos && Math.ceil(f.turnos / (f.otros.length + 1)) <= 12));
   // Fuera de la partida
   const historias = aparte.filter(h => h.startsWith('mapa:'));
-  poner('alumno', aparte.includes('tutorial')); poner('mudanza', vestido); poner('visita', aparte.includes('visita')); poner('tribuna', aparte.includes('tribuna')); poner('cofre25', cofres >= 25);
-  poner('historia', historias.length); poner('historias', historias.length >= 6); poner('tortuga', historias.includes('mapa:tortuga'));
+  poner('alumno', aparte.includes('tutorial')); poner('mudanza', vestido); poner('visita', aparte.includes('visita')); poner('tribuna', aparte.includes('tribuna')); lleva('cofre25', cofres, 25);
+  poner('historia', historias.length); lleva('historias', historias.length, 6); poner('tortuga', historias.includes('mapa:tortuga'));
   // Con otras personas
-  poner('amigo1', amigos >= 1); poner('amigo10', amigos >= 10); poner('invita1', invitados >= 1); poner('invita10', invitados >= 10);
-  poner('revancha', tope(cuenta(hechas, f => f.otros.filter(o => o.usuario).map(o => o.usuario))) >= 10);
-  poner('palabra', racha(filas.filter(f => f.modo === 'sala'), f => !f.abandono) >= 20);
-  return [...si];
+  poner('amigo1', amigos >= 1); lleva('amigo10', amigos, 10); poner('invita1', invitados >= 1); lleva('invita10', invitados, 10);
+  lleva('revancha', tope(cuenta(hechas, f => f.otros.filter(o => o.usuario).map(o => o.usuario))), 10);
+  seguidas('palabra', filas.filter(f => f.modo === 'sala'), f => !f.abandono, 20);
+  return { si: [...si], avances };
 }
+export const cumplidos = datos => cuentas(datos).si;
+// Los secretos no dicen nada de sí mismos hasta conseguirlos: tampoco cuánto falta.
+const SECRETOS = new Set(LOGROS_CUENTA.flatMap(g => g.logros).filter(l => l.secreto).map(l => l.id));
 
 // obras: los nombres de lo que se guarda en la columna obra, en orden. lista: la condición de una cuenta ya terminada de crear.
 export function crearLogros({ q, junto, obras, lista }) {
@@ -105,23 +113,24 @@ export function crearLogros({ q, junto, obras, lista }) {
     };
   }
   const guardados = id => q('SELECT logro FROM logros WHERE usuario = ? ORDER BY cuando, logro').all(id).map(l => l.logro).filter(l => EXISTEN.has(l));
-  // Los que tiene, después de anotar los que haya cumplido desde la última vez.
+  // Los que tiene, después de anotar los que haya cumplido desde la última vez, y cuánto lleva de los que le faltan.
   function logrosDe(id) {
-    const hay = new Set(guardados(id)), nuevos = [...cumplidos(datosDe(id)), ...(esPionero(id) ? ['desembarco'] : []), ...(esAdmin(id) ? ['masalla'] : [])].filter(l => !hay.has(l));
-    if (!nuevos.length) return [...hay];
+    const { si, avances } = cuentas(datosDe(id)), hay = new Set(guardados(id)), nuevos = [...si, ...(esPionero(id) ? ['desembarco'] : []), ...(esAdmin(id) ? ['masalla'] : [])].filter(l => !hay.has(l));
+    const listo = logros => ({ logros, avances: Object.fromEntries(Object.entries(avances).filter(([l]) => EXISTEN.has(l) && !SECRETOS.has(l) && !logros.includes(l))) });
+    if (!nuevos.length) return listo([...hay]);
     junto(() => { for (const l of nuevos) q('INSERT OR IGNORE INTO logros (usuario, logro, cuando) VALUES (?, ?, ?)').run(id, l, Date.now()); });
-    return guardados(id);
+    return listo(guardados(id));
   }
   const filtrar = (lista, tiene) => [...new Set(Array.isArray(lista) ? lista : [])].filter(l => tiene.includes(l)).slice(0, MUESTRA);
   const elegidos = (u, tiene) => { try { return filtrar(JSON.parse(u.distintivos || '[]'), tiene); } catch { return []; } };
   return {
     anotar(id, hecho) { q('INSERT OR IGNORE INTO hechos (usuario, hecho, cuando) VALUES (?, ?, ?)').run(id, hecho, Date.now()); },
-    // Para el perfil, propio o ajeno.
-    de(u) { numerar(); const logros = logrosDe(u.id); return { logros, distintivos: elegidos(u, logros) }; },
+    // Para el perfil, propio o ajeno. Lo que lleva de cada uno es solo para su dueño.
+    de(u, propia = false) { numerar(); const { logros, avances } = logrosDe(u.id); return { logros, distintivos: elegidos(u, logros), ...(propia ? { avances } : {}) }; },
     // Los que consiguió y todavía no se le festejaron. Se piden después de de(), que anota los nuevos.
     estrenos: id => q('SELECT logro FROM logros WHERE usuario = ? AND visto = 0 ORDER BY cuando, logro').all(id).map(l => l.logro).filter(l => EXISTEN.has(l)),
     festejados(id, lista) { junto(() => { for (const l of lista) q('UPDATE logros SET visto = 1 WHERE usuario = ? AND logro = ?').run(id, l); }); },
     // Lo que no consiguió se descarta.
-    elegir(id, lista) { q('UPDATE usuarios SET distintivos = ? WHERE id = ?').run(JSON.stringify(filtrar(lista, logrosDe(id))), id); },
+    elegir(id, lista) { q('UPDATE usuarios SET distintivos = ? WHERE id = ?').run(JSON.stringify(filtrar(lista, logrosDe(id).logros)), id); },
   };
 }
