@@ -199,11 +199,11 @@ function entrar(s, ws, m) {
   ajustarBots(s);
   if (s.miembros.length >= MAX) negarTodos(s, 'La sala se llenó.');
 }
-function cerrar(s, texto = '') {
+function cerrar(s, texto = '', quieta = false) {
   negarTodos(s, 'La sala se cerró.');
   // A quien se le cortó por un reinicio del servidor no se le cobra que la partida quede sin nadie.
   for (const a of s.cayeron) marcarMesa(s, a, false);
-  if (viva(s) && s.ultimo) try { castigarMesa({ clave: s.clave, mesa: s.mesa, sala: s.nombre }); } catch (err) { console.error('Abandono sin anotar:', err.message); }
+  if (viva(s) && s.ultimo) try { castigarMesa({ clave: s.clave, mesa: s.mesa, sala: s.nombre, quieta }); } catch (err) { console.error('Abandono sin anotar:', err.message); }
   for (const w of [...s.miran]) dejarDeMirar(w, 'La partida se cerró.');
   for (const m of s.miembros) { m.sala = null; enviar(m, { t: 'cerrada', texto }); }
   salas.delete(s.codigo);
@@ -366,7 +366,7 @@ function vencerEsperas() {
     // Solo si los navegadores de todos saben avisar que hay alguien del otro lado: los de una versión de antes, no.
     if (viva(s) && presentes(s).length && presentes(s).every(m => m.siente)) {
       const quieta = ya - s.movida;
-      if (quieta > DORMIDA) { cerrar(s, 'La partida se cerró porque nadie jugaba hace rato.'); avisarLista(); continue; }
+      if (quieta > DORMIDA) { cerrar(s, 'La partida se cerró porque nadie jugaba hace rato.', true); avisarLista(); continue; }
       if (quieta > DORMIDA - AVISO_DORMIDA && !s.bosteza) { s.bosteza = true; for (const m of s.miembros) enviar(m, { t: 'dormida', falta: DORMIDA - quieta }); }
     }
     if (s.enJuego) {

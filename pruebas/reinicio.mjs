@@ -97,6 +97,7 @@ try {
   l = await partida([ana, beto, caro], { n: 9 }); l[2].en({ t: 'salir' }); await esp(60); const sc = await saldo(caro);
   sa = await saldo(ana); sb = await saldo(beto); await reiniciar(); await esp(3900);
   ok('nadie vuelve: no se cobra a los que cortó el reinicio', await saldo(ana) === sa && await saldo(beto) === sb && await curso(ana) === null, [sa, await saldo(ana)]);
+  { const aviso = async t => (await api('avisos', {}, t)).lista[0], x = await aviso(ana), y = await aviso(caro); ok('a todos les llega el mismo aviso, con lo que costó', x.tipo === 'abandono' && x.cerro && x.polvo === 0 && y.tipo === 'abandono' && y.cerro && y.polvo === PREMIOS.sala.abandono, [x, y]); }
   ok('sí a quien se había ido antes', await saldo(caro) === sc - PREMIOS.sala.abandono, [sc, await saldo(caro)]);
 
   // Una sala que el anfitrión todavía prepara: vuelve igual, sin mostrarse.

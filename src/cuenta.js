@@ -223,14 +223,20 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (otro === este) pintar();
   }
   // ---- Avisos. Se miran cada tanto mientras se está en el menú y alguien usa la página; con una sala abierta llegan al instante.
-  let ultimoToque = Date.now(), cartelito = null;
+  let ultimoToque = Date.now(), cartelito = null, cierre = 0;
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { ultimoToque = Date.now(); }, { passive: true, capture: true });
   async function traerAvisos() {
+    if (!cuenta.yo) return;
+    // La de bots que se cerró sola: el servidor deja el aviso, igual que con las de una sala.
+    // Solo en el menú: la que está abierta no vence, aunque el celular la haya tenido dormida un rato.
+    if (enMenu()) partidaBots.leer(cuenta.yo.usuario);
+    const v = partidaBots.vencida(cuenta.yo.usuario);
+    if (v) try { await pedir('vencio', { clave: v.clave }); partidaBots.avisada(); } catch { /* se vuelve a probar en la próxima vuelta */ }
     if (!cuenta.yo) return;
     let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos', { novedades: true })); } catch { c = curso && !curso.bots ? curso : null; }
     if (!cuenta.yo) return;
     // Sin una partida en sala pendiente, la que haya quedado contra bots en este equipo.
-    const b = c ? null : partidaBots.leer(cuenta.yo.usuario); if (b) c = { bots: true, llave: b.clave, nombre: 'Tu partida contra bots', con: [], horas: partidaBots.horas(b) };
+    const b = c || !enMenu() ? null : partidaBots.leer(cuenta.yo.usuario); clearTimeout(cierre); if (b) { const cuando = partidaBots.vence(b); c = { bots: true, llave: b.clave, nombre: 'Tu partida contra bots', con: [], hora: new Date(cuando).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) }; cierre = setTimeout(() => { if (enMenu()) traerAvisos(); }, Math.max(0, cuando - Date.now()) + 500); }
     const cambio = !!g && JSON.stringify(g) !== JSON.stringify(presentes); if (g) presentes = g;
     if ((pag === 'amigos' || pag === 'perfil') && !ocupado) try { amigos = await pedir('amigos'); if (pag === 'amigos' || pag === 'perfil') pintar(); } catch { /* queda lo que había */ }
     const otroCurso = (c && c.llave) !== (curso && curso.llave); curso = c || null; if (otroCurso) forzada = rindo = false;
@@ -241,7 +247,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     avisos = l; sinver = faltan;
     // Al entrar, el cofre del día se muestra aunque no haya llegado recién.
     // Una novedad del juego, también.
-    if (!antes) for (const t of ['novedad', 'cofre']) { const a = l.find(x => x.tipo === t && !x.visto); if (a) nuevos.push(a); }
+    if (!antes) for (const t of ['abandono', 'novedad', 'cofre']) { const a = l.find(x => x.tipo === t && !x.visto); if (a) nuevos.push(a); }
     if (igual) { if ((otroCurso || cambio) && enMenu()) pintar(); return; }
     if (nuevos.some(a => ['retiro', 'cofre', 'regalo', 'abandono'].includes(a.tipo))) try { ponerYo((await pedir('yo')).yo); } catch { /* se verá al volver a entrar */ }
     if (nuevos.some(a => a.tipo === 'amistad' || a.tipo === 'amigo') && amigos) try { amigos = await pedir('amigos'); } catch { /* queda lo que había */ }
@@ -266,7 +272,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     document.getElementById('ui').append(el);
     setTimeout(() => el.remove(), 12000);
   }
-  const caraAviso = a => (a.cual === 'invita' || a.tipo === 'cofre' || a.tipo === 'regalo' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono(a.tipo === 'novedad' ? 'avisos' : 'coleccion')}</span>`);
+  const caraAviso = a => (a.cual === 'invita' || a.tipo === 'cofre' || a.tipo === 'regalo' ? `<span class="deaviso retiro">${figura('cofre', 'reino', '#27406b')}</span>` : a.de ? `<span class="deaviso" style="--c:${COLORES[a.de.color].color}">${hexa(rostro(a.de))}</span>` : `<span class="deaviso retiro">${a.objeto && OBJETOS[a.objeto] ? retratoObjeto(a.objeto) : icono(a.tipo === 'novedad' ? 'avisos' : a.tipo === 'abandono' ? 'historial' : 'coleccion')}</span>`);
   // Lo nuevo del juego que se les cuenta a todos. La lista de cuáles se mandaron está en el servidor.
   const NOVEDADES = { dados: '<b>Nuevo:</b> mirá cuántas veces salió cada número en tu partida y si es lo que se espera. En la partida, tocá la tuerca y después <b>Mapa y dados</b>.',
     invita: `<b>Nuevo:</b> invitá amigos con tu link y ganan los dos. Tu amigo recibe <b>${INVITA.llega} cofres extra</b> al crear su cuenta, y vos <b>${INVITA.cofres} cofres</b> cuando termina su primera partida.` };
@@ -279,7 +285,12 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'regalo' && a.invitado) return `${de} terminó su primera partida. Por tu invitación te llegaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
     if (a.tipo === 'amigo') return `${de} aceptó tu solicitud. Ya son amigos.`;
     if (a.tipo === 'sala') return `${de} te invitó a su sala, <b>${esc(a.sala)}</b>.`;
-    if (a.tipo === 'abandono') return `${a.quiso ? 'Abandonaste' : 'Te desconectaste de'} una partida${a.sala ? ` en <b>${esc(a.sala)}</b>` : ''}${a.quiso ? '' : ' y terminó sin vos'}. ${a.polvo ? `Perdiste ${polvo(a.polvo)}.` : 'No ganaste polvo por ella.'}`;
+    if (a.tipo === 'abandono') {
+      // El mismo aviso para todas: qué partida, cómo terminó y qué costó.
+      const cual = a.bots ? 'contra bots' : a.sala ? `en <b>${esc(a.sala)}</b>` : 'con otras personas';
+      const que = a.quiso ? `Abandonaste tu partida ${cual}.` : a.quieta ? `Tu partida ${cual} se cerró porque nadie jugaba.` : `No volviste a tu partida ${cual} y ${a.cerro ? 'se cerró' : 'terminó sin vos'}.`;
+      return `${que} ${a.polvo ? `Perdiste ${polvo(a.polvo)}.` : 'No perdiste polvo.'}`;
+    }
     if (a.tipo === 'cofre') return a.n > 1 ? `Tenés <b>${a.n} cofres gratis</b> para abrir.` : 'Llegó tu <b>cofre gratis</b> de la semana.';
     if (a.tipo === 'regalo') return `Te regalaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
     if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
@@ -473,7 +484,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       pie: `<div>${bt('soltar', 'No, conservarla', '')}${bt('rendido', curso.bots ? 'Cerrar la partida' : 'Abandonar', 'avanzar')}</div>` });
     const con = curso.con.map(esc);
     return ventana({ id: 'encurso', titulo: 'Tenés una partida en curso', clase: 'chica', cerrar: ['cuenta', 'soltar'],
-      cuerpo: `<p>${esc(curso.nombre)}${con.length ? `, con ${con.join(', ').replace(/, ([^,]*)$/, ' y $1')}` : ''}. ${forzada ? 'Antes de empezar otra, volvé a esta o dejala del todo.' : '¿Querés volver a entrar?'}</p><p>${curso.bots ? `Sigue donde la dejaste${curso.horas ? ` y se cierra sola en ${curso.horas === 1 ? 'una hora' : `${curso.horas} horas`}` : ''}. No perdés polvo.` : `Si no volvés antes de que termine, perdés <b>${castigo()}</b>.`}</p>${bt('rendirse', curso.bots ? 'Cerrar esa partida' : 'Abandonar la partida', 'enlace')}`,
+      cuerpo: `<p>${esc(curso.nombre)}${con.length ? `, con ${con.join(', ').replace(/, ([^,]*)$/, ' y $1')}` : ''}. ${forzada ? 'Antes de empezar otra, volvé a esta o dejala del todo.' : '¿Querés volver a entrar?'}</p><p>${curso.bots ? `Sigue donde la dejaste${curso.hora ? ` y se cierra sola a las ${curso.hora}` : ''}. No perdés polvo.` : `Si no volvés antes de que termine, perdés <b>${castigo()}</b>.`}</p>${bt('rendirse', curso.bots ? 'Cerrar esa partida' : 'Abandonar la partida', 'enlace')}`,
       pie: `<div>${bt('soltar', 'Ahora no', '')}<button class="avanzar" data-a="volversala">Volver a la partida</button></div>` });
   }
   // La foto en grande: el retrato, vivo y en 3D; la cara de un imperio, con su ilustración entera.

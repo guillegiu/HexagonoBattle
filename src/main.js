@@ -677,7 +677,7 @@ addEventListener('online', yaVolvio); addEventListener('pageshow', yaVolvio);
 // Si quien lleva la partida se fue a otra aplicación, el servidor se la pasa a otro para que la mesa no quede congelada.
 document.addEventListener('visibilitychange', () => { if (red && rol !== 'solo') red.enviar({ t: 'oculto', si: document.hidden }); yaVolvio(); });
 mantenerDespierta(() => !!e && e.fase !== 'fin');
-setInterval(() => { try { if (rol !== 'mira' && e && e.fase !== 'fin') sessionStorage.setItem(JUGABA, Date.now()); } catch { /* sin almacenamiento */ } }, 3000);
+setInterval(() => { try { if (rol !== 'mira' && e && e.fase !== 'fin') { sessionStorage.setItem(JUGABA, Date.now()); if (rol === 'solo' && claveBots) partidaBots.latir(claveBots); } } catch { /* sin almacenamiento */ } }, 3000);
 // El cartel de "partida en curso" cuenta unos segundos y entra solo. Tocar "Ahora no" lo cancela.
 function volverSolo() {
   let queda = 5, visto = false, vueltas = 0;

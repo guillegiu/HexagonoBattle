@@ -252,16 +252,21 @@ function premiar(id, modo, fila, clave) {
   return premio;
 }
 // Dejó una partida con otras personas y no volvió: pierde polvo, sin quedar debajo de cero, y le llega el aviso.
-function castigar(id, clave, sala, quiso = false) {
+function castigar(id, clave, sala, como = {}) {
   const u = porId(id); if (!u) return;
   const polvo = Math.min(PREMIOS.sala.abandono, u.hexans);
   if (polvo) mover(id, -polvo, 'abandono', clave);
-  social.avisar(id, 'abandono', quiso ? { polvo, sala, quiso } : { polvo, sala });
+  social.avisar(id, 'abandono', { polvo, sala, ...como });
 }
 // La abandonó del todo antes de que terminara: paga en el momento, y el resultado final no le vuelve a cobrar.
-export function cobrarAbandono({ clave, usuario, sala }) { if (db) junto(() => castigar(usuario, clave, sala, true)); }
-// La partida se cerró sin resultado porque se fueron todos.
-export function castigarMesa({ clave, mesa, sala }) { if (db) junto(() => { for (const m of mesa) if (m.usuario && m.abandono && !m.pagado) castigar(m.usuario, clave, sala); }); }
+export function cobrarAbandono({ clave, usuario, sala }) { if (db) junto(() => castigar(usuario, clave, sala, { quiso: true })); }
+// La partida se cerró sin resultado: no volvió nadie, o nadie jugaba hace rato (quieta). A todos les llega el mismo aviso; paga solo quien la dejó.
+export function castigarMesa({ clave, mesa, sala, quieta = false }) {
+  if (db) junto(() => { for (const m of mesa) if (m.usuario && !m.pagado) {
+    if (m.abandono) castigar(m.usuario, clave, sala, { cerro: true });
+    else if (porId(m.usuario)) social.avisar(m.usuario, 'abandono', { polvo: 0, sala, cerro: true, ...(quieta ? { quieta } : {}) });
+  } });
+}
 function skinsDeCuenta(u) { try { return skinsDe(skinsPropios(skinsDe(JSON.parse(u.skins || 'null')), tieneObjeto(u.id))); } catch { return null; } }
 // Para las salas: qué puede usar esa cuenta.
 export const armarioDe = id => { const tiene = tieneObjeto(id); return { civ: c => puedeCiv(c, tiene), puerto: c => tienePuerto(c, tiene), skins: s => skinsDe(skinsPropios(skinsDe(s), tiene)) }; };
@@ -500,6 +505,15 @@ const PROPIOS = {
   yo(d, { u }) { q('UPDATE usuarios SET visto = ? WHERE id = ?').run(Date.now(), u.id); return { yo: mia(u) }; },
   salir(d, { token }) { q('DELETE FROM sesiones WHERE huella = ?').run(huella(token)); return {}; },
   perfil: (d, { u }) => ({ yo: mia(u), est: estadisticas(u.id) }),
+  // La partida contra bots corre en el navegador: cuando se cierra sola por no volver, él lo cuenta y queda el aviso, una vez por partida.
+  vencio(d, { u }) {
+    const clave = String(d.clave ?? '').slice(0, 64), k = `vencio ${u.id}`;
+    if (!/^[\w-]{8,64}$/.test(clave)) falla(400, 'Esa partida no existe.');
+    if (q("SELECT datos FROM avisos WHERE usuario = ? AND tipo = 'abandono'").all(u.id).some(a => JSON.parse(a.datos).clave === clave)) return {};
+    if (frenado(k, 20)) falla(429, 'Probá de nuevo en unos minutos.');
+    anotarFallo(k); social.avisar(u.id, 'abandono', { polvo: 0, bots: true, cerro: true, clave });
+    return {};
+  },
   historial: (d, { u }) => historial(u.id, entero(d.antes, 1, Number.MAX_SAFE_INTEGER), PAGINA, true),
   editar(d, { u }) {
     const nombre = d.nombre === undefined ? u.nombre : limpio(d.nombre, 16);

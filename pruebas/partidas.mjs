@@ -76,7 +76,12 @@ try {
   b.en({ t: 'activo' }); await esp(60); ok('si alguien toca, sigue', !!h.ult('despierta'));
   await esp(1200); ok('y no se cierra', !h.ult('cerrada'));
   await esp(3000); ok('sin nadie, se cierra y no cobra', /nadie jugaba/.test(h.ult('cerrada')?.texto) && !!b.ult('cerrada') && await saldo(ana) === s0[0] && await saldo(beto) === s0[1], h.m.slice(-2));
+  { const a = (await api('avisos', {}, beto)).lista[0]; ok('y les queda el aviso, sin costo', a.tipo === 'abandono' && a.quieta && a.cerro && a.polvo === 0 && !!a.sala, a); }
   h.close(); b.close();
+  // Contra bots: el navegador cuenta que se cerró sola.
+  { const n = async () => (await api('avisos', {}, ana)).lista.filter(x => x.bots).length, clave = 'bots-que-vencio'; await api('vencio', { clave }, ana); await api('vencio', { clave }, ana);
+    const a = (await api('avisos', {}, ana)).lista[0]; ok('contra bots: el mismo aviso, una sola vez', a.tipo === 'abandono' && a.bots && a.cerro && a.polvo === 0 && await n() === 1, a);
+    ok('una clave mala no avisa', (await api('vencio', { clave: '<b>' }, ana)).s === 400 && await n() === 1); }
   [h, b] = await partida([ana, beto]); await esp(4300); ok('con un navegador de antes, no se cierra', !h.ult('cerrada') && !h.ult('dormida')); h.close(); b.close();
 } catch (e) { mal++; console.log(e); }
 if (mal) console.log(registro.replace(/alta=\S+/g, 'alta=(oculto)').slice(-1500));
