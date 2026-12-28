@@ -105,7 +105,7 @@ let descarteVisto = 0, cartaVista = 0, pistaDada = false;
 // Mientras dura la secuencia de victoria no se muestra la tarjeta final.
 let cine = false;
 let mapaRecien = true; // el tablero se acaba de armar: la historia del mapa sigue donde estaba, sin repetirse
-let vistoRuta = null, vistoEjercito = null, vistoPuerto = null, cambioVisto = 0, cosechaVista = 0, compraVista = 0;
+let vistoRuta = null, vistoEjercito = null, vistoPuerto = null, cambioVisto = 0, cosechaVista = 0, compraVista = 0, ofertaVista = 0;
 // Reloj de turno: solo corre en salas con más de una persona. Lo lleva el anfitrión.
 const T_TURNO = 90000, T_PREP = 60000, T_CORTO = 20000;
 // entero: cuándo vence el turno completo. fuera: si a quien le toca no está. corrido: el turno en que ya se tiró por quien no está.
@@ -610,7 +610,7 @@ function reiniciar() {
   pistaDada = false;
   roboVisto = 0;
   descarteVisto = 0; cartaVista = 0;
-  vistoRuta = null; vistoEjercito = null; vistoPuerto = null; cambioVisto = 0; cosechaVista = 0; compraVista = 0;
+  vistoRuta = null; vistoEjercito = null; vistoPuerto = null; cambioVisto = 0; cosechaVista = 0; compraVista = 0; ofertaVista = 0;
   reloj.clave = null; reloj.fin = null; reloj.corrido = null; relojDesc.turno = null; relojDesc.fin = null; finDescLocal = null; finLocal = null; ausentes = null;
   pendientes.clear();
 }
@@ -946,7 +946,7 @@ function darPorVisto() {
   if (['sorteo', 'fin'].includes(e.fase)) return;
   const n = x => (x ? x.n : 0);
   vistoRuta = e.granRuta ?? null; vistoEjercito = e.granEjercito ?? null; vistoPuerto = e.granPuerto ?? null;
-  cartaVista = n(e.ultimaCarta); roboVisto = n(e.ultimoRobo); cosechaVista = n(e.ultimaCosecha); cambioVisto = n(e.ultimoCambio); compraVista = n(e.ultimaCompra);
+  cartaVista = n(e.ultimaCarta); roboVisto = n(e.ultimoRobo); cosechaVista = n(e.ultimaCosecha); cambioVisto = n(e.ultimoCambio); compraVista = n(e.ultimaCompra); ofertaVista = n(e.oferta);
   descarteVisto = Math.max(0, ...(e.avisosDescarte || []).map(n));
   pistaDada = e.fase !== 'preparacion';
   for (const p of e.jugadores) if (R.puntosMeta(e) - R.puntos(e, p.id, p.id === YO) <= 1) avisados.add(p.id);
@@ -1296,6 +1296,11 @@ function pintar() {
   if (compra && compra.n !== compraVista) {
     compraVista = compra.n;
     if (compra.pid !== YO) ui.compra(compra.pid);
+  }
+  // Una oferta que no puede aceptar por falta de materiales: se entera igual, solo en su pantalla. Quien ofrece no se entera de que es por eso.
+  if (e.oferta && e.oferta.n !== ofertaVista) {
+    ofertaVista = e.oferta.n;
+    if (rol !== 'mira' && e.oferta.de !== YO && !R.puedePagar(e.jugadores[YO], e.oferta.recibe)) ui.ofertaAjena(e.oferta);
   }
   // Un logro que cambia de dueño: primero su escena en el mapa y después el cartel. Si cambian dos a la vez, solo el primero tiene escena.
   let escena = false;

@@ -3012,6 +3012,12 @@ export function crearUI(h) {
         <div class="via"><div class="ida">${fila(c.da)}<i class="fl da">⟶</i></div><div class="vuelta"><i class="fl recibe">⟵</i>${fila(c.recibe)}</div></div>
         ${b ? `<span class="pj" style="--c:${colorDe(b)}">${nombreDe(b)}</span>` : `<span class="pj banco">${BARCO}${porPuerto ? 'Puerto' : 'Banco'}</span>`}`, 4200, 'trato');
     },
+    // Un rival ofrece un cambio y no tenés lo que pide.
+    ofertaAjena(o) {
+      if (enInicio || !e || e.fase === 'fin') return;
+      const p = e.jugadores[o.de];
+      this.cartel(`<span class="nopuedo"><span><span class="pj" style="--c:${colorDe(p)}">${nombreDe(p)}</span> ofrece ${loteHtml(o.da)} por ${loteHtml(o.recibe)}</span><small>No tenés para aceptar</small></span>`, 5000);
+    },
     // Un rival compró un tesoro: se avisa quién y cuántos guarda, sin decir qué salió.
     compra(pid) {
       if (enInicio || !e || e.fase === 'fin') return;
