@@ -9,7 +9,7 @@ export const FASES = {
   mesa: [['El gato mira', 6], ['Tira un dado', 6], ['Maúlla', 7], ['Tira el café', 13]],
   lava: [['Tiembla el fondo', 7], ['Crece el volcán', 9], ['Humo y relámpagos', 8], ['La erupción', 15]],
   hielo: [['Cruje el hielo', 7], ['Una sombra abajo', 9], ['Asoma la aleta', 10], ['Salta la ballena', 13]],
-  tortuga: [['Las suyas se van', 11], ['Despierta sola', 10], ['Las busca', 11], ['Vuelve a su hogar', 16]],
+  tortuga: [['Las suyas despiertan y se van', 16.5], ['Despierta sola', 10], ['Las busca', 11], ['Vuelve a su hogar', 16]],
   nubes: [['Se nubla', 7], ['Caen rayos', 8], ['Un rugido lejano', 9], ['El dragón de tormenta', 16]],
   abismo: [['Se apagan las luces', 6], ['Un llamado del fondo', 9], ['Una luz en lo oscuro', 10], ['El tentáculo', 16]],
   dunas: [['Algo suena a lo lejos', 7], ['Algo bajo la arena', 9], ['Tormenta de arena', 9], ['El gusano gigante', 14]],

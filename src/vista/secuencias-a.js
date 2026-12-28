@@ -165,26 +165,28 @@ export function hielo(k, FASES) {
 }
 
 // Zetas que suben de quien duerme, crecen, se mecen y se deshacen. Se corren hacia la isla para que asomen en la vista de siempre.
-function ronquido(k) {
+function dibujoZeta(k) {
   const lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = 128;
   const x = lienzo.getContext('2d'); x.font = '900 112px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
   x.lineWidth = 16; x.strokeStyle = '#4a3478'; x.strokeText('z', 64, 52); x.fillStyle = '#fff6dc'; x.fillText('z', 64, 52);
-  const dibujo = new THREE.CanvasTexture(lienzo); dibujo.colorSpace = THREE.SRGBColorSpace; k.propios.push(dibujo);
-  const N = 4, DURA = 6.4, zetas = Array.from({ length: N }, () => { const m = new THREE.SpriteMaterial({ map: dibujo, transparent: true, depthWrite: false, fog: false }), q = new THREE.Sprite(m); q.visible = false; k.propios.push(m); k.g.add(q); return q; });
+  const dibujo = new THREE.CanvasTexture(lienzo); dibujo.colorSpace = THREE.SRGBColorSpace; k.propios.push(dibujo); return dibujo;
+}
+function ronquido(k, dibujo, N = 4, talla = 1) {
+  const DURA = 6.4, zetas = Array.from({ length: N }, () => { const m = new THREE.SpriteMaterial({ map: dibujo, transparent: true, depthWrite: false, fog: false }), q = new THREE.Sprite(m); q.visible = false; k.propios.push(m); k.g.add(q); return q; });
   return (t, p, cuanto) => zetas.forEach((q, i) => {
     const v = (t / DURA + i / N) % 1, o = s(v, 0, 0.12) * (1 - s(v, 0.72, 1)) * cuanto; q.visible = o > 0.01; if (!q.visible) return;
-    q.material.opacity = o; q.material.rotation = Math.sin(v * 7 + i) * 0.22; q.scale.setScalar(0.7 + v * 1.3);
+    q.material.opacity = o; q.material.rotation = Math.sin(v * 7 + i) * 0.22; q.scale.setScalar((0.7 + v * 1.3) * talla);
     q.position.set(p.x + 0.6 + v * 4.6, p.y + 1.6 + v * 3, p.z + Math.sin(v * 8) * 0.4);
   });
 }
 
-// ---------- La gran tortuga: las suyas se van mientras duerme, despierta sola, las busca y vuelve a su hogar
+// ---------- La gran tortuga: todas duermen; las suyas se van mientras sigue dormida, despierta sola, las busca y vuelve a su hogar
 export function tortuga(k, FASES) {
   const tor = k.tortuga, { cab, q, parpados, quijada, aletas, piel, sueno } = tor, cuello = [0, 1, 2, 3].map(() => bola(suelto(q), 1.25, piel, 0, 0, 0, 0.9).parent), ojo = destello(k, 0xffd878, cab); ojo.position.set(1.8, 0.6, -1.35);
   poner(quijada, new THREE.IcosahedronGeometry(1, 1).scale(0.95, 0.12, 0.62), M(0xd86a7a), 0.95, 0.12, 0); tor.viaje = 0;
   // Párpados enteros para dormir: los de siempre no llegan a tapar la pupila.
   const tapas = [1, -1].map(l => { const g = suelto(cab, 1.6, 0.54, l * 1.1), m = M(0x55806a); poner(g, new THREE.SphereGeometry(0.7, 16, 12), m, 0, -0.06, 0); const a = poner(g, new THREE.TorusGeometry(0.62, 0.06, 6, 18, Math.PI * 0.8), M(0x1c2c22), 0.06, -0.06, l * 0.3); a.rotation.set(l * 0.12, 0, Math.PI * 1.1); return [g, l]; });
-  const zetas = ronquido(k), otras = manada(k, q.rotation.y);
+  const zeta = dibujoZeta(k), zetas = ronquido(k, zeta), otras = manada(k, q.rotation.y), roncan = otras.cabezas.map(() => ronquido(k, zeta, 2, 1.7));
   // El llanto va pegado a la cabeza: se junta en el borde de abajo del ojo, baja por la mejilla y recién en la mandíbula se suelta y cae.
   let llora = 0; const cejas = suelto(cab); for (const l of [1, -1]) { const e = poner(cejas, new THREE.CapsuleGeometry(0.1, 0.66, 3, 8), M(0x35573f), 1.84, 1.12, l * 1.16); e.quaternion.setFromUnitVectors(ARRIBA, V.set(0.62, 0.5, -l * 0.6).normalize()); }
   const agua = claro(0x9fe2ff, 0.9, { emissive: 0x58b8f0, emissiveIntensity: 0.45, roughness: 0.15 }), SUELTA = 0.62, DURA = 2.3, NL = 6;
@@ -210,7 +212,7 @@ export function tortuga(k, FASES) {
       // Despierta sola: mira a un lado y al otro, y no hay nadie. Nada buscándolas, y como no las encuentra baja la cabeza y llora hasta que las suyas le responden.
       llora = s(p[2], 8, 9.4) * (1 - s(p[3], 4.4, 7)); const abajo = llora * (1 - llama), busca = f === 1 ? pulso(T, 5.8, 7.8, 0.6) - pulso(T, 7.5, 9.8, 0.6) : f === 2 ? pulso(T, 1.8, 3.6, 0.6) - pulso(T, 3.3, 5.2, 0.6) + pulso(T, 5, 6.6, 0.5) - pulso(T, 6.3, 8, 0.5) : 0, triste = Math.max(llora, s(p[1], 6.6, 8.2) * 0.75 * (1 - s(p[3], 4.4, 7))), solloza = abajo * (Math.sin(t * 2.6) * 0.5 + Math.max(0, Math.sin(t * 9)) * 0.22);
       cejas.visible = triste > 0.02; cejas.scale.setScalar(0.88 + triste * 0.12); surcos.visible = llora > 0.02; surcos.scale.setScalar(0.94 + llora * 0.06);
-      for (const [x, v] of [[0.9, 0.5], [3, 0.4], [5.2, 0.25]]) S.suena(0, x, `@mar-tortuga-vuela:${v}:2`); S.suena(1, 0.6, '@mar-tortuga-despierta:0.8'); S.suena(1, 6.2, 'viento'); for (const x of [0.7, 3.4]) S.suena(2, x, '@mar-tortuga-vuela:0.85:2'); S.suena(2, 7.9, '@mar-tortuga-llora:0.9'); S.suena(3, 0.7, '@mar-tortuga-hogar:1'); S.suena(3, 4.6, '@mar-sueno-cambia:0.6'); S.en(3, 0.9, () => S.tiembla(0.5));
+      S.suena(0, 2.3, '@mar-tortuga-despierta:0.45'); for (const [x, v] of [[6.4, 0.5], [8.5, 0.4], [10.7, 0.25]]) S.suena(0, x, `@mar-tortuga-vuela:${v}:2`); S.suena(1, 0.6, '@mar-tortuga-despierta:0.8'); S.suena(1, 6.2, 'viento'); for (const x of [0.7, 3.4]) S.suena(2, x, '@mar-tortuga-vuela:0.85:2'); S.suena(2, 7.9, '@mar-tortuga-llora:0.9'); S.suena(3, 0.7, '@mar-tortuga-hogar:1'); S.suena(3, 4.6, '@mar-sueno-cambia:0.6'); S.en(3, 0.9, () => S.tiembla(0.5));
       if (grita > 0.5) S.tiembla(0.4); ola = f === 3 && T < 7.6 ? (T - 0.9) % 3.3 : -1; ondas(ola > 0 && ola < 3.6);
       // Dormida: la cabeza caída, los ojos cerrados y una respiración lenta. Abre un ojo primero y el otro después.
       const respira = Math.sin(t * 0.9) * 0.1 * duerme, quieta = f === 0 ? 1 : f === 1 ? 1 - s(T, 9, 10) : 0;
@@ -219,8 +221,9 @@ export function tortuga(k, FASES) {
       cab.updateWorldMatrix(true, false); ruedan(llora > 0.02); caen(llora > 0.02);
       for (const [o, l] of parpados) { const abre = l < 0 ? s(p[1], 1.6, 2.5) : s(p[1], 3.2, 3.9); if (abre < 1) o.rotation.x = l * mezcla(0.85, -1.15, abre); else if (llora > 0) o.rotation.x = mezcla(o.rotation.x, l * (-0.35 + Math.max(0, Math.sin(t * 2.6)) * 0.45), llora); o.rotation.z = llora * 0.5; } for (const [o, l] of tapas) { const abre = l < 0 ? s(p[1], 1.6, 2.5) : s(p[1], 3.2, 3.9); o.visible = abre < 0.97; o.scale.set(1, 1 - abre * 0.85, 1); o.position.y = 0.54 + abre * 0.5; } ojo.pon(f === 1 ? pulso(T, 1.8, 5.4, 0.6) * 0.6 : grita * 0.5, 2.6);
       cab.getWorldPosition(V); zetas(t, V, 1 - s(p[1], 0.8, 2.2));
-      // Las otras están despiertas: dan la vuelta, una detrás de otra, y se pierden en la niebla. Al final vuelven a rodearla.
-      otras.cuadro(t, { parte: p[0], vuelve: i => llegada(p[3], i), llama: i => (f === 3 ? respuesta(T, i) : 0) });
+      // Las otras duermen con ella. Se despiertan de a una, dan la vuelta, una detrás de otra, y se pierden en la niebla. Al final vuelven a rodearla.
+      otras.cuadro(t, { despierta: p[0], vuelve: i => llegada(p[3], i), llama: i => (f === 3 ? respuesta(T, i) : 0) });
+      roncan.forEach((z, i) => z(t + i * 1.9, otras.cabezas[i], p[0] > 7 ? 0 : otras.duerme(i, p[0]) * 0.9));
       if (f === 3) for (const i of [0, 1, 2, 7, 8, 9, 10]) S.en(3, 4.3 + ((i * 5) % 12) * 0.32, () => { W.copy(otras.cabezas[i]); S.saltan([W.x, -6, W.z], 9, 3.2, 0.24, { peso: 2.5, color: 0xffffff }); });
       // Las aletas: quietas, después una brazada larga y pareja, y al final el ritmo tranquilo de siempre.
       for (const [a, l, ang, fz, fase] of aletas) { const b = Math.sin(t * 2.3 + fase), h = Math.cos(t * 2.3 + fase); a.rotation.x = mezcla(-l * 0.06, mezcla(a.rotation.x, -l * b * 0.62 * fz, fuerte), nado); a.rotation.y = mezcla(-l * ang, mezcla(a.rotation.y, -l * (ang + h * 0.42 * fz), fuerte), nado); a.rotation.z = nado * fuerte * h * 0.22; }

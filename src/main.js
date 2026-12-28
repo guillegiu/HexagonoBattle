@@ -34,6 +34,7 @@ import { mantenerDespierta } from './despierta.js';
 import { partidaBots } from './guardada.js';
 import { cuenta } from './cuenta.js';
 import * as R from './juego/reglas.js';
+import { bautizar, recordar, reacciones } from './juego/genio.js';
 import { planoDe } from './juego/plano.js';
 import { rearmar } from './partidavieja.js';
 import { avisarLogros, hechosFinales, logrosAhora, tope } from './juego/hechos.js';
@@ -83,7 +84,7 @@ mundo.alCataclismo = (que, pedida) => { onda.suena(); if (e || pedida) (mundo.ot
 mundo.oceano.alSonar = que => { onda.suena(); const v = mundo.oceano.visita; if (e || (v && v.pedida)) sonido.kraken(que, { calmo: 'bajo', hoy: 'hoy' }[mundo.oceano.modo]); };
 // Los colores y las marcas del mapa: en la partida, los que eligió cada uno; en Assets, los que se están comparando.
 let comparando = null, islaPartida = null;
-const duenio = i => { const p = e.jugadores[i]; return { nombre: p.id === YO ? 'Vos' : p.esBot ? `Bot ${e.jugadores.filter(x => x.esBot).indexOf(p) + 1}` : p.nombre, lazo: p.id === YO ? 'yo' : !p.esBot && ui.esAmigo(usuarioDe(i)) ? 'amigo' : 'otro' }; };
+const duenio = i => { const p = e.jugadores[i]; return { nombre: p.id === YO ? 'Vos' : p.esBot && !p.genio ? `Bot ${e.jugadores.filter(x => x.esBot).indexOf(p) + 1}` : p.nombre, lazo: p.id === YO ? 'yo' : !p.esBot && ui.esAmigo(usuarioDe(i)) ? 'amigo' : 'otro' }; };
 mundo.alVestir = () => {
   const viva = e && mundo.terrenos === islaPartida && e.fase !== 'fin' && !mundo.muestra && !mundo.conquista.activa;
   vestirMapa(mundo, comparando && mundo.estado === islaClara && !mundo.muestra ? comparando : viva ? { terreno: gustos.terreno, marcas: gustos.marcas, nombres: gustos.nombres === 'si', quien: duenio } : null);
@@ -601,6 +602,7 @@ function reiniciar() {
   cortarDemoRuta();
   mapaRecien = true;
   partida++;
+  sentido = null; callados = {};
   visto = null;
   modo = null;
   ocupado = false;
@@ -642,7 +644,7 @@ function retomarBots() {
     reiniciar();
     rol = 'solo'; YO = 0; claveBots = g.clave;
     mundo.girarSolo(false); ui.enJuego();
-    e = g.e; e.rng = Math.random;
+    e = g.e; e.rng = Math.random; bautizar(e.jugadores);
     armarMapa(); darPorVisto();
     comienzo = Date.now() - g.segundos * 1000;
     if (e.oferta && e.jugadores[e.oferta.de].esBot) e.oferta = null;
@@ -1452,6 +1454,26 @@ function refrescar() {
   if (rol === 'anfitrion') { e.resta = reloj.fin ? reloj.fin - Date.now() : null; e.restaDesc = relojDesc.fin ? relojDesc.fin - Date.now() : null; }
   difundir({ t: 'estado', e });
   guardarBots();
+  botsSienten();
+}
+
+// ---- Reacciones de los bots: según el carácter de cada uno, contestan con una carita a lo que les pasa (juego/genio.js).
+let sentido = null, callados = {};
+function botsSienten() {
+  if (rol !== 'solo' && rol !== 'anfitrion') { sentido = null; return; }
+  const van = reacciones(sentido, e);
+  sentido = recordar(e, sentido);
+  van.sort((a, b) => b.fuerte - a.fuerte).slice(0, 2).forEach((x, i) => mandarCarita(x, i));
+}
+async function mandarCarita({ pid, cara, fuerte }, i) {
+  // Para que no llenen la pantalla: cada uno espera un rato entre una carita y otra.
+  const id = partida, ahora = Date.now();
+  if (ahora < (callados[pid] || 0) + (fuerte ? 8000 : 25000)) return;
+  callados[pid] = ahora;
+  // Primero se ve lo que pasó (el robo, la carta, los dados) y después la reacción.
+  await espera(500 + i * 1100 + Math.random() * 700);
+  for (const tope = Date.now() + 12000; id === partida && e && (ocupado || ui.faltaEscena() > 0) && Date.now() < tope;) await espera(150);
+  if (id === partida && e && e.jugadores[pid].esBot && R.gesto(e, pid, 'cara', cara)) refrescar();
 }
 
 // ---- Reloj de turno.

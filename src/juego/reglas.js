@@ -9,6 +9,7 @@ import {
 } from './consts.js';
 import { generarTablero, mezclar } from './tablero.js';
 import { CIVS_RESERVADAS } from './consts.js';
+import { bautizar } from './genio.js';
 
 export const ceroRes = () => Object.fromEntries(RES.map(r => [r, 0]));
 export const totalRes = p => RES.reduce((s, r) => s + p.res[r], 0);
@@ -42,6 +43,7 @@ export function crearPartida({ civ, bots = 3, rng = Math.random, todosBots = fal
     usadas: {},
     exploradores: 0,
   }));
+  bautizar(jugadores);
   const n = jugadores.length;
   const mazo = mezclar(Object.entries(CARTAS).flatMap(([tipo, c]) => Array(c.n).fill(tipo)), rng);
   return {

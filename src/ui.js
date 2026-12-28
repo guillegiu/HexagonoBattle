@@ -999,7 +999,7 @@ export function crearUI(h) {
   for (const tipo of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(tipo, soltarPlano);
   const nombreDe = p => (p.id === YO ? 'Vos' : p.nombre);
   // Quién es, para las tarjetas: el nombre de la cuenta. El imperio va abajo. Los bots se numeran.
-  const quienEs = p => (p.esBot ? `Bot ${e.jugadores.filter(x => x.esBot).indexOf(p) + 1}` : p.id === YO && miCuenta.yo ? esc(miCuenta.yo.nombre) : nombreDe(p));
+  const quienEs = p => (p.esBot && !p.genio ? `Bot ${e.jugadores.filter(x => x.esBot).indexOf(p) + 1}` : p.id === YO && miCuenta.yo ? esc(miCuenta.yo.nombre) : nombreDe(p));
   const valorBono = (clave, p) => (clave === 'ruta' ? rutaMasLarga(e, p.id) : clave === 'puerto' ? puntosPuerto(e, p.id) : p.exploradores);
   // A cuántos puntos se juega esta partida y qué logros están en juego (se eligen antes de empezar).
   const metaJ = () => (e && e.op ? e.op.meta : META);
