@@ -31,7 +31,7 @@ export function describir(id) {
   const o = cosa(id), { grupo, variante } = o;
   if (grupo === 'civ') return { ...o, nombre: CIVS[variante].nombre, tipo: 'Imperio', nota: LEMAS[variante] };
   const g = DE_GRUPO[grupo], v = g.lista.find(x => x.id === variante);
-  const tipo = { dado: 'Dados', bandidos: 'Amenaza', mar: 'Mapa', ficha: 'Fichas de números', retrato: 'Retrato', puerto: `Puerto de ${CIVS[variante] ? CIVS[variante].nombre : ''}` }[grupo] || (CARITAS[grupo] && 'Carita') || `Hexágono de ${g.nombre.toLowerCase()}`;
+  const tipo = { dado: 'Dados', bandidos: 'Amenaza', mar: 'Mapa', ficha: 'Fichas de números', retrato: 'Retrato', puerto: `Puerto de ${CIVS[variante] ? CIVS[variante].nombre : ''}` }[grupo] || (CARITAS[grupo] && 'Reacción') || `Hexágono de ${g.nombre.toLowerCase()}`;
   return { ...o, nombre: v.nombre, tipo, nota: v.nota };
 }
 // La figura quieta, para cuando no se puede dibujar en 3D.
@@ -45,7 +45,7 @@ export const retratoObjeto = id => (hay3d() ? `<canvas data-obj3d="${id}" aria-h
 const HEX = ['bosque', 'barrial', 'campos', 'pradera', 'montana', 'desierto'];
 export const ESTANTES = [
   ['civ', 'Imperios', o => o.grupo === 'civ'], ['mar', 'Mapas', o => o.grupo === 'mar'], ['hex', 'Hexágonos', o => HEX.includes(o.grupo)],
-  ['dado', 'Dados', o => o.grupo === 'dado'], ['bandidos', 'Amenazas', o => o.grupo === 'bandidos'], ['ficha', 'Fichas', o => o.grupo === 'ficha'], ['puerto', 'Puertos', o => o.grupo === 'puerto'], ['caritas', 'Caritas', o => !!CARITAS[o.grupo]], ['retrato', 'Retratos', o => o.grupo === 'retrato'],
+  ['dado', 'Dados', o => o.grupo === 'dado'], ['bandidos', 'Amenazas', o => o.grupo === 'bandidos'], ['ficha', 'Fichas', o => o.grupo === 'ficha'], ['puerto', 'Puertos', o => o.grupo === 'puerto'], ['caritas', 'Reacciones', o => !!CARITAS[o.grupo]], ['retrato', 'Retratos', o => o.grupo === 'retrato'],
 ];
 const ORDEN = ['civ', 'mar', ...HEX, 'dado', 'bandidos', 'ficha', 'puerto', 'retrato', ...Object.keys(CARITAS)];
 const VALE = { legendario: 0, epico: 1, raro: 2, comun: 3 };
@@ -167,7 +167,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
     if (grupo === 'dado') return OBJETOS[`dado:${variante}`].rareza === 'comun' ? ['Los dados de siempre, en otro color', 'Los ven todos los de la mesa'] : variante.endsWith('grabado') ? ['Material liso y puntos simples', 'El emblema se enciende cuando sale un 1', 'Los ven todos los de la mesa'] : ['Se tiran con su propia estela', 'La figura despierta cuando sale un 1', 'Los ven todos los de la mesa'];
     if (grupo === 'bandidos') return ['Reemplaza a los bandidos en tu tablero', 'Se muda de casilla a su manera, con sonido'];
     if (grupo === 'ficha') return ['Los diez números de tu tablero', 'El 6 y el 8 siguen resaltados'];
-    if (CARITAS[grupo]) return ['La mandás en la partida desde Avisar', 'La ven todos los de la mesa', 'Podés mezclar caritas de distintos imperios'];
+    if (CARITAS[grupo]) return ['La mandás en la partida desde Avisar', 'La ven todos los de la mesa', 'Podés mezclar reacciones de distintos imperios'];
     if (grupo === 'puerto') return [`Aparece cuando construís en un puerto jugando con ${CIVS[variante].nombre}`, 'Crece cuando el pueblo pasa a ciudad', 'Lo ven todos los de la mesa', 'No cambia lo que pagás al comerciar'];
     if (grupo === 'retrato') return ['Tu cara en el perfil, las salas y la partida', 'Lo ven todos los que juegan con vos'];
     return [`Todas las casillas de ${TERRENOS[grupo].nombre.toLowerCase()} de tu tablero`, 'Se mueve durante toda la partida', (SONIDOS_SKIN[grupo] || {})[variante] ? 'Suena distinto cuando produce' : ''].filter(Boolean);
@@ -200,7 +200,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
   const HOJAS = {
     chances: () => ({ titulo: 'Cómo funciona el cofre', cuerpo: `<table class="chances"><thead><tr><th>Rareza</th><th>Lugares 1 a 4</th><th>Lugar 5</th><th>Repetido, en polvo</th></tr></thead><tbody>${Object.entries(RAREZAS).map(([k, r]) => {
       const c = COFRE.chances, sin = 100 - c.comun; const n = x => x.toLocaleString('es-AR', { maximumFractionDigits: 1 }); return `<tr><th><b class="sellorareza ${k}">${r.nombre}</b></th><td>${n(c[k])} %</td><td>${k === 'comun' ? 'Nunca' : `${n(c[k] / sin * 100)} %`}</td><td>${polvo(r.repetido)}</td></tr>`; }).join('')}</tbody></table>
-      <p>Dentro de cada rareza, las fichas salen más seguido; los retratos, las caritas, los mapas y los imperios, menos. Si pasan ${COFRE.tope} cofres sin un legendario, el siguiente lo trae seguro.</p>` }),
+      <p>Dentro de cada rareza, las fichas salen más seguido; los retratos, las reacciones, los mapas y los imperios, menos. Si pasan ${COFRE.tope} cofres sin un legendario, el siguiente lo trae seguro.</p>` }),
     movidas: () => ({ titulo: 'Tus movimientos', cuerpo: !movidas ? '<div class="espera"><div class="ruedita"></div></div>' : `<ul class="movidas">${movidas.map(m => {
       const que = m.detalle && OBJETOS[m.detalle] ? describir(m.detalle).nombre : 'un objeto', texto = { bienvenida: 'Regalo de bienvenida', compra: `Creaste ${que}`, cofre: 'Abriste un cofre', repetido: `Repetido convertido en polvo: ${que}`, sala: 'Partida con amigos', bots: 'Partida contra bots', simulada: 'Compra simulada', retiro: `Se retiró ${que}: devolución` }[m.motivo] || m.motivo;
       return `<li><span>${texto}<small>${fecha.format(m.cuando)}</small></span><b class="${m.hexans < 0 ? 'menos' : 'mas'}">${m.hexans > 0 ? '+' : '−'}${Math.abs(m.hexans).toLocaleString('es-AR')}</b></li>`; }).join('')}</ul>` }),

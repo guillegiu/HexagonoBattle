@@ -15,6 +15,7 @@ import { CARITAS, CIVS, COLORES, LOGROS, META_MIN, META_MAX, skinsDe } from '../
 import { OBJETOS, SOLO_ADMIN, COFRE, INVITA, RAREZAS, PREMIOS, BIENVENIDA, premioDe, sortearCofre, puedeApagar, MINIMO, puedeCiv, tienePuerto, skinsPropios } from '../src/juego/catalogo.js';
 import { TERMINOS } from '../src/juego/terminos.js';
 import { crearSocial, TABLAS_SOCIAL } from './social.mjs';
+import { crearLogros, TABLA_LOGROS } from './logros.mjs';
 import { hayCorreo, hayDiscord, correoDe, sitioDe, SITIO, TOPE_CORREOS, mandarCorreo, nuevoSello, quienGoogle, quienDiscord } from './registro.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,7 +67,7 @@ const TABLAS = `
   CREATE TABLE IF NOT EXISTS invitaciones (id INTEGER PRIMARY KEY, de INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, usuario INTEGER UNIQUE REFERENCES usuarios(id) ON DELETE SET NULL, cuando INTEGER NOT NULL, pagado INTEGER NOT NULL DEFAULT 0);
   CREATE INDEX IF NOT EXISTS invitaciones_de ON invitaciones (de);
   CREATE TABLE IF NOT EXISTS retirados (objeto TEXT PRIMARY KEY, cuando INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS catalogo (objeto TEXT PRIMARY KEY, precio INTEGER NOT NULL, repetido INTEGER NOT NULL);${TABLAS_SOCIAL}`;
+  CREATE TABLE IF NOT EXISTS catalogo (objeto TEXT PRIMARY KEY, precio INTEGER NOT NULL, repetido INTEGER NOT NULL);${TABLAS_SOCIAL}${TABLA_LOGROS}`;
 // salas: las que están abiertas, para recuperarlas si el servidor se reinicia (ver salas.mjs).
 // invitaciones: quién llegó con el link de quién, y si ya se le pagaron los cofres a quien invitó. Si el invitado borra su cuenta el renglón queda, para que no se pueda cobrar dos veces.
 // retirados: objetos que ya no vuelven, salvo que un administrador los reponga. catalogo: lo último que costó cada uno, para poder devolverlo si se borra del código.
@@ -75,8 +76,9 @@ const TABLAS = `
 const LISTA = '(clave IS NOT NULL OR id IN (SELECT usuario FROM vinculos) OR id IN (SELECT usuario FROM sesiones))';
 // Columnas que se sumaron después: se agregan a las bases que ya existían.
 // visto: si su dueño ya lo miró en la colección. Lo que había antes de que existiera cuenta como visto.
+// distintivos: los logros que eligió para mostrar en su isla.
 // obra: con qué terminó cada jugador (pueblos, ciudades, caminos, reliquias, caballeros), para contar la partida en el historial.
-const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0' }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' } };
+const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0', distintivos: 'TEXT' }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' }, logros: { visto: 'INTEGER NOT NULL DEFAULT 0' } };
 function ponerAlDia() {
   for (const [tabla, columnas] of Object.entries(COLUMNAS)) {
     const hay = db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
@@ -150,7 +152,7 @@ const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || 
 const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), invitados: invitadosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
+const mia = u => ({ ...publica(u), ...logros.de(u), estrenos: logros.estrenos(u.id), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), invitados: invitadosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
 
 // ---- Cofres gratis: COFRE.alta la primera vez que se entra, y después uno cada COFRE.cada días, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
 const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), proximoCofre = id => (porId(id).diacofre + COFRE.cada) * DIA + HUSO;
@@ -284,6 +286,7 @@ function anotarFallo(k) {
 // ---- Resultados
 
 const OBRA = ['pueblos', 'ciudades', 'caminos', 'reliquias', 'caballeros'];
+const logros = crearLogros({ q, junto, obras: OBRA, lista: LISTA });
 // Guarda el resultado final. mesa: por lugar, { usuario, nombre, abandono } de las personas; el resto son bots. Devuelve si quedó guardado.
 export function guardarPartida({ clave, modo, r, mesa, sala = '' }) {
   if (!db || !r || !Array.isArray(r.jugadores) || !mesa.some(m => m.usuario)) return false;
@@ -547,7 +550,7 @@ const PROPIOS = {
   // El perfil de otro jugador: lo que se puede mostrar, sin saldo ni datos de acceso.
   ficha(d, { u: yo }) {
     const u = q('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1 AND ' + LISTA).get(String(d.usuario ?? '').slice(0, 40)) || falla(404, 'No encontramos a ese jugador.');
-    return { jugador: { ...publica(u), rol: undefined, skins: skinsDeCuenta(u), objetos: ganadosDe(u.id).length }, lazo: social.lazo(yo.id, u.id), estado: social.lazo(yo.id, u.id) === 'amigos' ? social.estadoDe(u.id) : null, est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
+    return { jugador: { ...publica(u), ...logros.de(u), rol: undefined, skins: skinsDeCuenta(u), objetos: ganadosDe(u.id).length }, lazo: social.lazo(yo.id, u.id), estado: social.lazo(yo.id, u.id) === 'amigos' ? social.estadoDe(u.id) : null, est: estadisticas(u.id), hist: historial(u.id, null, 5).lista };
   },
   // Por usuario (como empieza) o por mail, que tiene que estar entero: así nadie puede ir adivinando mails. El mail nunca se devuelve.
   jugadores(d, { u: yo }) {
@@ -625,6 +628,10 @@ const PROPIOS = {
     q('UPDATE usuarios SET skins = ? WHERE id = ?').run(JSON.stringify(skinsDe(skinsPropios(skinsDe(d.skins), tieneObjeto(u.id)))), u.id);
     return { yo: mia(porId(u.id)) };
   },
+  // Los logros que muestra en su isla, hasta tres.
+  // Ya vio la animación de estos logros en su isla: no se repite, ni en otro equipo.
+  festejados(d, { u }) { logros.festejados(u.id, Array.isArray(d.logros) ? d.logros.filter(l => typeof l === 'string').slice(0, 200) : []); return {}; },
+  distintivos(d, { u }) { logros.elegir(u.id, d.logros); return { yo: mia(porId(u.id)) }; },
   // Contra bots la partida corre entera en el navegador del jugador, y él mismo trae el resultado.
   partida(d, { u }) {
     if (!guardarPartida({ clave: `b${u.id}-${String(d.clave).slice(0, 50)}`, modo: 'bots', r: d.r, mesa: [{ usuario: u.id, nombre: u.nombre }] })) falla(400, 'Ese resultado no se puede guardar.');

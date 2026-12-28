@@ -6,6 +6,7 @@
       "/src/juego/consts.js",
       "/src/juego/catalogo.js",
       "/src/juego/terminos.js",
+      "/src/juego/logroscuenta.js",
       "/package.json",
       "/package-lock.json",
       "/railway.json"

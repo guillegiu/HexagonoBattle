@@ -46,6 +46,9 @@ import { ventana, polvo } from './ventana.js';
 import { icono as dibujo } from './iconos.js';
 import { puedeCiv } from './juego/catalogo.js';
 import { crearTesteo } from './testeo.js';
+import { crearLogrosCuenta } from './logroscuenta.js';
+import { mostrarLogros } from './logronuevo.js';
+import { logroDe } from './juego/logroscuenta.js';
 import { crearMomentos, quemar } from './momentos.js';
 import { figura, encender, abrirTesoro, prepararTesoros, nombreTesoro, RELIQUIAS } from './tesoro.js';
 import { guiaVista, guiaDescartada, htmlBienvenida, htmlAyuda } from './guia.js';
@@ -142,7 +145,7 @@ const PARLANTE = si => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" 
 const SOLAPAS = [
   ['modelos', 'Modelos', [['piezas', 'Piezas del juego'], ['futuros:hex', 'Hexágonos'], ['futuros:cons', 'Construcciones'], ['futuros:cam', 'Caminos'], ['futuros:via', 'Caminantes'], ['futuros:bloq', 'Amenazas'], ['futuros:pue', 'Puertos'], ['futuros:dados', 'Dados'], ['fichas', 'Monedas']]],
   ['animaciones', 'Animaciones', [['nacer', 'Construir'], ['puertos', 'Puertos'], ['mudanza', 'Mover la amenaza'], ['logros', 'Logros animados'], ['conquista', 'Conquista'], ['tesoros', 'Tesoros']]],
-  ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Caritas'], ['pantalla', 'Pantalla de partida'], ['claridad', 'Mapa más claro'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['propuestas', 'Propuestas'], ['mercado', 'Mercado', [['mercado', 'Control de mercado'], ['testeo', 'Testear mercado']]],
+  ['cartas', 'Cartas'], ['mano', 'Opciones de mano'], ['caritas', 'Reacciones'], ['pantalla', 'Pantalla de partida'], ['claridad', 'Mapa más claro'], ['mares', 'Mares'], ['sonidos', 'Sonidos'], ['portadas', 'Portada del juego'], ['lcuenta', 'Logros de cuenta'], ['propuestas', 'Propuestas'], ['mercado', 'Mercado', [['mercado', 'Control de mercado'], ['testeo', 'Testear mercado']]],
   ['desestimados', 'Desestimados', [['escenas', 'Escenas'], ['marcos', 'Marcos 3D'], ['dadosviejos', 'Dados exagerados']]],
 ];
 const DISPOSICIONES = [
@@ -474,7 +477,7 @@ export function crearUI(h) {
   // El fondo es de quien mira: a un bot no le corresponde. El retrato es de la cuenta y se cambia solo desde el perfil.
   const gruposDe = quien => GRUPOS.filter(g => !(quien === 'yo' ? ['retrato', 'puerto'] : ['mar', 'ficha', ...Object.keys(CARITAS), 'retrato', 'puerto']).includes(g.id));
   // Lo que se ve como un botón en Personalizar: todas las caritas comparten el mismo.
-  const CARAS = { id: 'caritas', nombre: 'Caritas' };
+  const CARAS = { id: 'caritas', nombre: 'Reacciones' };
   const pestaniasDe = quien => { const l = gruposDe(quien), i = l.findIndex(g => CARITAS[g.id]), resto = l.filter(g => !CARITAS[g.id]); if (i >= 0) resto.splice(i, 0, CARAS); return resto; };
   const pestaniaDe = que => (CARITAS[que] ? CARAS.id : que);
   const skinsAlAzar = quien => {
@@ -518,7 +521,7 @@ export function crearUI(h) {
     const casilla = (que, v) => `<button class="skin${v === skinDe(suyos, que) ? ' on' : ''}" aria-pressed="${v === skinDe(suyos, que)}" data-a="skin" data-v="${que}:${v ? v.id : ''}" title="${v ? v.nota : 'La de siempre.'}">${fotoSkin(que, v)}<b>${v ? CIVS[v.id].nombre : 'Original'}</b></button>`;
     // Una fila por reacción, con las que se tienen. Las que faltan se cuentan, no se muestran.
     const filasCaras = () => { let faltan = 0; const filas = GRUPOS.filter(x => CARITAS[x.id]).map(x => { const l = x.lista.filter(v => suyo(`${x.id}:${v.id}`)); faltan += x.lista.length - l.length; return `<section><h4>${CARITAS[x.id]}</h4><div>${[null, ...l].map(v => casilla(x.id, v)).join('')}</div></section>`; }).join('');
-      return `<div class="eligecaras">${filas}</div>${faltan ? `<p>Te ${faltan === 1 ? 'falta 1 carita' : `faltan ${faltan} caritas`}. Están en tu colección.</p>` : ''}`; };
+      return `<div class="eligecaras">${filas}</div>${faltan ? `<p>Te ${faltan === 1 ? 'falta 1 reacción' : `faltan ${faltan} reacciones`}. Están en tu colección.</p>` : ''}`; };
     if (g === CARAS) return marco(filasCaras());
     // Lo que todavía no se tiene va al final y no se toca: se consigue desde la colección.
     const mios = g.lista.filter(v => bot || suyo(`${g.id}:${v.id}`)), apagado = v => miCuenta.apagado(`${g.id}:${v.id}`), faltan = g.lista.filter(v => !mios.includes(v) && (!apagado(v) || miCuenta.esSuyo(`${g.id}:${v.id}`)));
@@ -770,6 +773,7 @@ export function crearUI(h) {
     }
     else if (a === 'mercado') ferial.tocar(v);
     else if (a === 'testeo') probeta.tocar(v);
+    else if (a === 'logrocuenta') hazanario.tocar(v);
     else if (a === 'assetsmin') { as.min = !as.min; sonido.clic(); pintarCapa(); }
     else if (a === 'assetssec') { if (!as.cerradas.delete(v)) as.cerradas.add(v); sonido.clic(); pintarCapa(); }
     else if (a === 'assetstodas') { as.cerradas = new Set(v === 'cerrar' ? SECCIONES_CARTAS : []); sonido.clic(); pintarCapa(); }
@@ -1765,7 +1769,7 @@ export function crearUI(h) {
     const flota = raiz.dataset.disp === 'flotante';
     const herramienta = (a, dibujo, nombre, nota, clase = '', extra = '') => `<button data-a="${a}" class="${clase}" title="${nota}" ${extra}>${dibujo}<span>${nombre}</span></button>`;
     const barraUtiles = () => `<nav class="utiles${utiles ? ' todas' : ''}" aria-label="Herramientas">
-        ${herramienta('gestos', UTIL.avisar, 'Avisar', 'Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una carita.', gestosAbierto ? 'on' : '', `aria-expanded="${gestosAbierto}"`)}
+        ${herramienta('gestos', UTIL.avisar, 'Avisar', 'Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una reacción.', gestosAbierto ? 'on' : '', `aria-expanded="${gestosAbierto}"`)}
         ${herramienta('centrar', UTIL.centrar, 'Centrar', 'Vuelve a centrar el mapa. Arrastrar lo mueve, el botón derecho lo gira y la rueda acerca. Con el teclado: W A S D o las flechas mueven, Q y E giran.')}
         ${herramienta('memo', UTIL.puntos, 'Puntos', 'Ayudamemoria: qué recursos cosechás y de qué formas podés sumar puntos.', memo && !demo ? 'on otra' : 'otra')}
         ${herramienta('costos', UTIL.costos, 'Costos', 'Qué materiales lleva cada cosa. Queda abierta hasta que la cierres.', costos ? 'on otra' : 'otra', `aria-expanded="${costos}"`)}
@@ -1781,9 +1785,9 @@ export function crearUI(h) {
     const esquina = `${ofertaChica}${repisa || conteo ? `<div class="trofeos${repisaMin || !repisa ? ' cerrada"' : ' abierta" data-a="repisa" title="Tocá el fondo para esconder tus logros"'}>${conteo}${repisa}</div>` : ''}${gestosAbierto ? `<div class="gestos" data-a="nada">
           ${[['quiero', 'Quiero'], ['doy', 'Doy']].map(([t, n]) => `<div><span>${n}</span>${RES.map(r => `<button data-a="gesto" data-v="${t}:${r}" title="${n} ${RES_INFO[r].nombre.toLowerCase()}">${icono(r)}<small>${RES_INFO[r].nombre}</small></button>`).join('')}</div>`).join('')}
           <div class="mueve"><span>Pedir</span><button data-a="gesto" data-v="mueve:amenaza" title="Pedile a la mesa que mueva la amenaza"><span class="icomueve">${MUEVE}</span><b>Mové la amenaza</b></button></div>
-          <div class="caras"><span>Caritas</span>${Object.keys(CARITAS).map(k => `<button data-a="gesto" data-v="cara:${k}" title="${CARITAS[k]}">${caraDe(yo, k)}</button>`).join('')}</div>
+          <div class="caras"><span>Reacciones</span>${Object.keys(CARITAS).map(k => `<button data-a="gesto" data-v="cara:${k}" title="${CARITAS[k]}">${caraDe(yo, k)}</button>`).join('')}</div>
         </div>` : ''}${costos && !gestosAbierto && !recMenu ? tablaCostos : ''}${flota ? barraUtiles() : `<div class="esquina">
-        <button data-a="gestos" class="${gestosAbierto ? 'on' : ''}" title="Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una carita. Aparece al lado de tu tarjeta."><b>Avisar</b></button>
+        <button data-a="gestos" class="${gestosAbierto ? 'on' : ''}" title="Avisale a la mesa qué recurso querés o cuál ofrecés, o mandá una reacción. Aparece al lado de tu tarjeta."><b>Avisar</b></button>
         <button data-a="memo" class="${memo ? 'on' : ''}" title="Ayudamemoria: qué recursos cosechás y de qué formas podés sumar puntos."><b>Puntos</b></button>
         <button data-a="costos" class="${costos ? 'on' : ''}" aria-expanded="${costos}" title="Qué materiales lleva cada cosa. Queda abierta hasta que la cierres."><b>Costos</b></button>
         <button data-a="centrar" title="Arrastrar mueve el mapa, el botón derecho lo gira y la rueda acerca. Con el teclado: W A S D o las flechas mueven, Q y E giran. Este botón vuelve a centrar el mapa."><b>Centrar</b></button>
@@ -1899,7 +1903,7 @@ export function crearUI(h) {
     nace: (civ, dura) => sonido.aparicion(civ, 'aldea', dura), loseta: () => sonido.loseta(), llegada: () => llegada, carita: (que, id) => (id ? caritaDe(id, que) : carita(que)), cerrado: civCerrada, oculto: k => miCuenta.apagado(`civ:${k}`) && !miCuenta.esSuyo(`civ:${k}`), suyo,
     opciones: () => opciones, impone: () => impone.si, nueva: () => { avisoSala = avisoReglas = ''; opciones = opcionesDe({ logros: opciones.logros }); },
     crear: ({ nombre, entra }) => { avisoSala = ''; h.salas('crear', { jugador: leerNombre(), sala: nombre.trim(), privada: entra === 'privada', aprobar: entra === 'permiso', ...preferido(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si }); },
-    cofres: () => (miCuenta.yo && miCuenta.yo.cofres) || 0,
+    logros: () => miCuenta.yo || {}, cofres: () => (miCuenta.yo && miCuenta.yo.cofres) || 0,
     lema: k => describir(`civ:${k}`).nota,
     puerto: k => (CIVS_RESERVADAS.includes(k) ? (civCerrada(k) ? 'viene' : 'incluido') : suyo(`puerto:${k}`) ? 'tuyo' : 'falta'),
     conBots: () => desbloqueado() && botsVestibles() > 0,
@@ -1909,6 +1913,34 @@ export function crearUI(h) {
   // Muestrario para revisar cómo se ven las piezas y las cartas. La escena 3D queda libre para girar.
   // Control de mercado: solo para la cuenta de un administrador, porque los cambios los guarda el servidor.
   const probeta = crearTesteo({ pintar: () => { if (enInicio && enAssets && as.pag === 'testeo') pintarCapa(); }, clic: () => sonido.clic() });
+  // Los sonidos de la aparición de un logro de cuenta, según su tipo (logronuevo.js).
+  const SUENAN = {
+    carga: t => (t === 3 ? sonido.suspenso(2.2) : t === 's' ? [0.35, 1.3].forEach((x, i) => setTimeout(() => sonido.suelto('cofre-tiembla', 0.4 + i * 0.2), x * 1000)) : null),
+    golpe: t => (t === 'u' ? (sonido.suelto('estandarte', 0.7), setTimeout(() => sonido.logro(), 350)) : t === 1 ? sonido.suelto('descubrir', 0.5) : t === 's' ? sonido.suelto('magia', 0.7) : sonido.logro()),
+  };
+  const hazanario = crearLogrosCuenta({ raiz, ...SUENAN, terminar: () => { YO = 0; return h.muestra('finpartida', 'roma'); }, volver: () => { if (enAssets) return h.muestra('piezas'); vestibulo.cerrar(); enAssets = true; as.pag = 'lcuenta'; as.min = false; h.assets(true); },
+    irAIsla: () => { enAssets = false; h.assets(false); menu = 'salas'; avisoSala = ''; h.salas('abrir'); pintarCapa(); }, pintar: () => { if (enInicio && enAssets && as.pag === 'lcuenta') pintarCapa(); }, clic: () => sonido.clic() });
+  // Los logros nuevos se festejan en la isla propia, cuando ya se la ve entera y no hay nada abierto encima. Vienen de cualquier lado (una partida, un cofre,
+  // un amigo), así que se preguntan cada vez que se llega y al cerrar lo que la tapaba.
+  const enMiIsla = () => enInicio && !enAssets && !enGuia && menu === 'salas' && !lobby.sala && !hazanario.fin && !viajando && !despedida && !document.hidden && miCuenta.yo && !novato()
+    && !vestibulo.abierta && !vestibulo.hayEncima && !vestibulo.frena && !vestibulo.afuera && !raiz.classList.contains('llegando')
+    && !!raiz.querySelector('#entradas[data-pag="jugar-salas"]:not(.eligiendo)') && !document.querySelector('.velo, .e-velo, #logronuevo');
+  let quieta = 0, festejo = false;
+  setInterval(async () => {
+    if (festejo) return;
+    if (!enMiIsla()) { quieta = 0; return; }
+    // Un instante para que se vea la isla. Después se vuelve a mirar si llegó alguno más tarde, como el de una partida que se estaba guardando.
+    if (++quieta !== 2 && !(quieta % 6 === 0 && miCuenta.porFestejar().length)) return;
+    festejo = true;
+    try {
+      const van = (await miCuenta.estrenos()).map(logroDe).filter(Boolean).sort((a, b) => a.unico - b.unico || a.dif - b.dif);
+      if (!van.length) return;
+      if (!enMiIsla()) { quieta = 0; return; }
+      miCuenta.festejar(van.map(l => l.id));
+      await mostrarLogros(raiz, van, SUENAN);
+      if (enInicio && !enAssets) pintarCapa();
+    } finally { festejo = false; }
+  }, 700);
   const ferial = crearMercado({ cuenta: miCuenta, pintar: () => { if (enInicio && enAssets && as.pag === 'mercado') pintarCapa(); }, clic: () => sonido.clic() });
   function htmlAssets() {
     const solapas = SOLAPAS.filter(([k]) => k !== 'mercado' || ferial.puede());
@@ -1928,6 +1960,8 @@ export function crearUI(h) {
       </div>`;
     const chips = (accion, lista, on) => `<div class="achips">${lista.map(([k, n]) => `<button class="${on === k ? 'on' : ''}" data-a="${accion}" data-v="${k}">${n}</button>`).join('')}</div>`;
     if (as.pag === 'testeo' && ferial.puede()) return barra + panel('Testear mercado', probeta.html(), { clase: 'alto' });
+    if (as.pag === 'lcuenta' && hazanario.fin) return hazanario.fin === 'cine' ? '' : htmlPaseo().replace(/<div class="barrafin"[\s\S]*$/, hazanario.barraFin());
+    if (as.pag === 'lcuenta') return barra + panel('Logros de cuenta', hazanario.html(), { clase: 'alto' });
     if (as.pag === 'mercado') return barra + panel('Control de mercado', ferial.html(), { clase: 'alto' }) + ferial.encima();
     if (as.pag === 'sonidos') {
       // Cada skin con su sonido nuevo, si ya lo tiene, y el original para comparar.
@@ -1965,7 +1999,7 @@ export function crearUI(h) {
       const caras = Object.keys(CARITAS), fila = (nombre, cual, color) => `<section class="ficaritas" style="--c:${color}"><h4>${nombre}</h4>
           <div class="grandes">${caras.map(k => `<figure>${cual(k)}<figcaption>${CARITAS[k]}</figcaption></figure>`).join('')}</div>
           <div class="chicas" title="Así de grandes se ven en la partida">${caras.map(cual).join('')}</div></section>`;
-      return barra + panel('Caritas de cada imperio', `<p class="anota">Las de "Avisar", con la cara de cada imperio. Abajo de cada una, el tamaño del menú de la partida. Las básicas son de todos; las de cada imperio se consiguen.</p>
+      return barra + panel('Reacciones de cada imperio', `<p class="anota">Las de "Avisar", con la cara de cada imperio. Abajo de cada una, el tamaño del menú de la partida. Las básicas son de todos; las de cada imperio se consiguen.</p>
         <div class="muestracaritas">${fila('Actuales, iguales para todos', carita, '#c9a85a')}${IMPERIOS_CARITAS.map(c => fila(CIVS[c].nombre, k => caritaDe(c, k), CIVS[c].color)).join('')}</div>`, { clase: 'alto' });
     }
     if (as.pag === 'pantalla') {
@@ -2606,7 +2640,7 @@ export function crearUI(h) {
   function guardarPortada(capa) {
     const act = document.activeElement, dentro = act && capa.contains(act) ? act : null;
     const pista = dentro && (dentro.id ? `#${dentro.id}` : dentro.dataset.a ? `[data-a="${dentro.dataset.a}"][data-v="${dentro.dataset.v}"]` : null);
-    const cursor = dentro && ['jbusca', 'jnombre', 'abusca', 'mbusca', 'qtexto'].includes(dentro.id) ? [dentro.id, dentro.value, dentro.selectionStart, dentro.selectionEnd] : null, mesa = jugar.guardar(capa);
+    const cursor = dentro && ['jbusca', 'jnombre', 'abusca', 'mbusca', 'qtexto', 'lbusca'].includes(dentro.id) ? [dentro.id, dentro.value, dentro.selectionStart, dentro.selectionEnd] : null, mesa = jugar.guardar(capa);
     // Las pantallas de la cuenta conservan lo escrito mientras se siga en la misma.
     const de = capa.querySelector('.portada'), pagina = de && de.dataset.pag, escrito = pagina ? [...de.querySelectorAll('form input[id]')].map(x => [x.id, x.value, x.checked]) : [];
     // Lo mismo la ventana de arriba, mientras sea la misma.
@@ -2645,8 +2679,9 @@ export function crearUI(h) {
   function pintarCapa() {
     if (arrastrando) { capaPendiente = true; return; }
     if (!enInicio || enAssets || enGuia || menu !== 'salas' || vestibulo.afuera) dejarIsla();
+    if (!enInicio || enAssets || enGuia || menu !== 'salas') hazanario.corta();
     if (enInicio || !e || e.fase !== 'fin') { paseo = false; if ($('revela').innerHTML) cerrarRevela(); }
-    raiz.classList.toggle('paseo', paseo);
+    raiz.classList.toggle('paseo', paseo || (enInicio && enAssets && hazanario.fin === 'mapa'));
     aplicarTema(e && !enInicio ? e.jugadores[YO].civ : civElegida);
     let html = '';
     raiz.classList.toggle('en-guia', enGuia && !gira);
@@ -2657,9 +2692,10 @@ export function crearUI(h) {
     }
     if (enInicio && enAssets) {
       $('capa').dataset.obra = '';
-      const rollo = $('capa').querySelector('.apanel .rollo'), alto = rollo ? rollo.scrollTop : 0, tenia = document.activeElement, foco = tenia && $('capa').contains(tenia) && /^(mercado|testeo)$/.test(tenia.dataset.a) ? tenia.dataset.v : null;
+      const rollo = $('capa').querySelector('.apanel .rollo'), alto = rollo ? rollo.scrollTop : 0, tenia = document.activeElement, foco = tenia && $('capa').contains(tenia) && /^(mercado|testeo|logrocuenta)$/.test(tenia.dataset.a) ? tenia.dataset.v : null;
       $('capa').innerHTML = htmlAssets();
       if (as.pag === 'mercado') { ponerEstante($('capa')); ferial.foco($('capa'), foco); }
+      if (as.pag === 'lcuenta' && foco) $('capa').querySelector(`[data-a="logrocuenta"][data-v="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
       if (as.pag === 'testeo') { ponerEstante($('capa')); const b = foco && $('capa').querySelector(`[data-a="testeo"][data-v="${CSS.escape(foco)}"]`); if (b) b.focus({ preventScroll: true }); }
       ponerMarcos3d($('capa'));
       ponerFotos($('capa'));

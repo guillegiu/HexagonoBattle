@@ -1,0 +1,11 @@
+/* Assets, Logros de cuenta. */
+.lcuenta { display: grid; gap: 26px; min-width: 0; font-size: 16px; color: #f3e7cd; } .lcuenta section { display: grid; gap: 10px; min-width: 0; }
+.lcuenta h4 { margin: 0; font: 700 24px/1.15 var(--titulo); color: #f6d98a; } .lcuenta h4 em { font: 600 16px var(--texto); margin-left: 8px; color: #f3e7cd; } .lcuenta p { margin: 0; line-height: 1.35; } .lcuenta .emblema { display: block; overflow: visible; }
+.lcuenta .achips button { min-height: 40px; } .lcuenta .achips span { align-self: center; }
+.lcuenta ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); gap: 0 26px; }
+.lcuenta li { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid #4a3e2b; } .lcuenta li b { font-size: 18px; line-height: 1.2; } .lcuenta li small { display: block; margin-top: 3px; font-size: 14px; color: #cdbb95; } .lcuenta li i { font-style: normal; font-weight: 700; }
+.lcuenta li i::after { content: '.'; } .lcuenta i.d1 { color: #9fd08a; } .lcuenta i.d2 { color: #f2c14e; } .lcuenta i.d3 { color: #ff9d86; }
+.lcuenta li button { min-width: 62px; min-height: 44px; padding: 0 8px; font: 600 15px var(--texto); border: 0; background: none; box-shadow: none; color: #f6d98a; text-decoration: underline; } .lcuenta li.fuera :is(.emblema, div) { opacity: 0.4; } .lcuenta li.fuera b { text-decoration: line-through; }
+@media (max-width: 760px) { .lcuenta li { grid-template-columns: 68px minmax(0, 1fr) auto; gap: 10px; } }
+
+.lcuenta li button.lver { width: 100%; min-width: 0; padding: 0; cursor: pointer; } .lcuenta .lver:hover .emblema { filter: brightness(1.14); } .lcuenta li.fuera .lver { opacity: 0.4; }

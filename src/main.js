@@ -274,6 +274,7 @@ function assets(abrir) {
 // Cambia lo que se ve en 3D dentro de Assets.
 let islaClara = null;
 function muestra(que, v) {
+  if (mundo.paseando) mundo.pasear(false);
   mundo.oceano.modo = { krakencalmo: 'calmo', krakenhoy: 'hoy' }[que] || null;
   if (!['claridad', 'krakencalmo', 'krakenhoy'].includes(que)) comparando = null;
   if (que !== 'rutaponer') cortarDemoRuta();
@@ -342,6 +343,8 @@ function muestra(que, v) {
   else if (que === 'hazana') probarHazana(v);
   else if (que === 'conquista') probarConquista(v, false);
   else if (que === 'conquistar') probarConquista(v, true);
+  // El final de una partida como lo ve quien gana, y después el mapa girando.
+  else if (que === 'finpartida') return probarConquista(v, true, '').then(bien => { if (bien) mundo.pasear(true); return bien; });
 }
 
 // Muestra de los puertos épicos: un puerto de frente al que le llega un pueblo y, un rato después, la ciudad.
@@ -523,7 +526,7 @@ async function probarHazana(v) {
 // Muestra de la conquista: una partida a punto de terminar en la que gana el imperio elegido y conquista la isla.
 // Con ver en false solo muestra cómo estaba la isla antes.
 let prueba = 0;
-async function probarConquista(civ, ver) {
+async function probarConquista(civ, ver, lema = 'Conquistó la isla') {
   const yo = ++prueba, d = partidaPorGanar(civ);
   mundo.girarSolo(false);
   mundo.victoria.cortar();
@@ -534,11 +537,11 @@ async function probarConquista(civ, ver) {
   const g = d.e.jugadores[0];
   R.construir(d.e, 0, 'ciudad', d.ultima);
   mundo.sincronizar(d.e, true, d.e.final);
-  const saltar = ui.victoria(d.e, 'Conquistó la isla'), foco = mundo.focoFinal(d.e);
+  const saltar = ui.victoria(d.e, lema), foco = mundo.focoFinal(d.e);
   const total = previa() * 1000 + TRAMOS.conquista * 1000;
   const como = await Promise.race([mundo.victoria.lanzar({
     x: foco.x, z: foco.z, color: colorDe(g), conquista: civ,
-    alImpacto: () => { if (yo !== prueba) return; sonido.golpeFinal(); sonido.victoria(civ); ui.victoriaGolpe(); },
+    alImpacto: () => { if (yo !== prueba) return; sonido.golpeFinal(); sonido.victoria(civ, !lema); ui.victoriaGolpe(); },
     alFuego: () => sonido.fuego(), alLoseta: () => sonido.loseta(),
   }), saltar.then(() => 'salto'), espera(total * 1.7)]);
   if (yo !== prueba) return;
@@ -546,6 +549,7 @@ async function probarConquista(civ, ver) {
   // Si se saltea, la cámara quedó encima de la ciudad: se vuelve a ver la isla entera.
   if (como === 'salto') mundo.camaraInicial();
   ui.victoria(null);
+  return true;
 }
 
 // Tensión antes del golpe final. Si la pieza aparece con su animación, el suspenso termina ahí para dejar oír su sonido.

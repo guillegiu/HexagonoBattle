@@ -6,6 +6,7 @@ import { CIVS, COLORES, CARITAS, TERRENOS, LOGROS, META_MIN, META_MAX, SEGUNDOS,
 import { icono } from './iconos.js';
 import { GRUPOS, ponerFotos, skinDe } from './vista/skins.js';
 import { forma } from './forma.js';
+import { htmlDistintivos, htmlElegir } from './distintivos.js';
 
 const HEX = Object.keys(TERRENOS), CARAS = Object.keys(CARITAS), VISIBLES = ['mar', ...HEX, 'ficha', 'bandidos', 'dado'];
 const grupo = k => GRUPOS.find(g => g.id === k);
@@ -139,13 +140,13 @@ export function crearJugar(o) {
   // La isla de otro: se mira y nada más.
   const ajena = () => {
     const v = visita;
-    return `<header class="e-arriba e-duenio"><button class="e-atras" ${ir('volver')} aria-label="Volver a tu isla">${flecha}<span>Volver</span></button>${cara({ ...v, n: v.nombre })}<div class="e-soyyo"><h1>Isla de ${esc(v.nombre)}</h1><p>${CIVS[v.civ].nombre}, ${elMapa(v.skins)}</p></div><div class="e-cuenta">${o.boton()}</div></header>
+    return `<header class="e-arriba e-duenio"><button class="e-atras" ${ir('volver')} aria-label="Volver a tu isla">${flecha}<span>Volver</span></button>${cara({ ...v, n: v.nombre })}<div class="e-soyyo"><h1>Isla de ${esc(v.nombre)}</h1><p>${CIVS[v.civ].nombre}, ${elMapa(v.skins)}</p></div>${htmlDistintivos(v, false, o.logros().logros)}<div class="e-cuenta">${o.boton()}</div></header>
       <main class="e-isla f-puertas"><div class="e-ventana"></div><nav class="e-visita" aria-label="Qué hacer en esta isla">${v.estado === 'partida' ? `<button class="avanzar" data-a="vermesa" data-v="${esc(v.usuario)}">Ver su partida</button>` : ''}<button class="e-linea" data-a="cuenta" data-v="ver:${esc(v.usuario)}">Ver su perfil</button><button class="e-linea" ${ir('volver')}>Volver a tu isla</button></nav></main>`;
   };
   const lista = () => {
     if (visita) return ajena();
     const y = o.yo(), quieto = modal ? 'inert' : '';
-    return `<header class="e-arriba e-duenio" ${quieto}><button class="e-atras" data-a="menu" data-v="casa" aria-label="Volver al inicio">${flecha}<span>Inicio</span></button>${cara({ ...y, n: y.nombre })}<div class="e-soyyo"><h1>Tu isla</h1><p>${esc(y.nombre)}</p></div><div class="e-cuenta">${o.boton()}</div></header>
+    return `<header class="e-arriba e-duenio" ${quieto}><button class="e-atras" data-a="menu" data-v="casa" aria-label="Volver al inicio">${flecha}<span>Inicio</span></button>${cara({ ...y, n: y.nombre })}<div class="e-soyyo"><h1>Tu isla</h1><p>${esc(y.nombre)}</p></div>${htmlDistintivos(o.logros(), true)}<div class="e-cuenta">${o.boton()}</div></header>
       <main class="e-isla f-${forma.isla}${elige ? ' abre' : ''}" ${quieto}><div class="e-ventana"></div><div class="e-pend">${modal ? '' : pendiente()}</div>
         <nav class="e-tres" aria-label="Qué hacer en tu isla">${Object.entries(ACCION).map(([k, [n, d]], i) => { const on = k === 'personalizar' && !!elige; return `<button class="e-tres-b${on ? ' on' : ''}" style="--i:${i}" ${k === 'tienda' ? 'data-a="cuenta" data-v="tienda" aria-haspopup="dialog"' : k === 'personalizar' ? `${ir('elegir', on ? '' : 'imperio')} aria-expanded="${on}"` : `${ir('abrir', k)} aria-haspopup="dialog"`}>${d}<span><b>${n}</b><small>${dicen[k]()}</small></span>${k === 'buscar' ? disponibles() : ''}</button>`; }).join('')}</nav>
         ${elige ? eligeSkins(null) : ''}</main>${modal ? ventana() : ''}`;
@@ -199,6 +200,7 @@ export function crearJugar(o) {
   function eligeSkins(s) {
     if (!s && elige === 'imperio') return hoja(s, `<div class="e-soy">${fichaImperio()}</div>`);
     if (!s && elige === 'puerto') return hoja(s, `<div class="e-puertos"><p>No se eligen: cada puerto aparece solo cuando jugás con su imperio y construís junto a un muelle.</p>${Object.keys(CIVS).filter(visible).map(k => { const p = PUERTO[o.puerto(k)]; return `<button class="${p[1] ? 'tengo' : 'falta'}" data-a="cuenta" data-v="${verPuerto(k)}"><img data-skin="puerto:${k}~${o.yo().color}" alt="">${p[1] ? '' : o.candado}<b>${grupo('puerto').lista.find(x => x.id === k).nombre}</b><small>${CIVS[k].nombre}. ${p[0]}</small></button>`; }).join('')}</div>`);
+    if (!s && elige === 'logros') { const { logros = [], distintivos = [] } = o.logros(); return hoja(s, htmlElegir(logros, distintivos)); }
     if (!s && elige === 'icono') {
       const y = o.yo(), l = grupo('retrato').lista, mios = l.filter(x => o.suyo(`retrato:${x.id}`));
       return hoja(s, `<div class="e-iconos">${[null, ...mios].map(x => { const on = (y.retrato || null) === (x ? x.id : null); return `<button data-a="miicono" data-v="${x ? x.id : ''}" class="${on ? 'on' : ''}" aria-pressed="${on}">${cara({ ...y, retrato: x && x.id, n: x ? x.nombre : CIVS[y.civ].nombre })}<b>${x ? x.nombre : 'Tu imperio'}</b></button>`; }).join('')}${faltanMas(l.length - mios.length)}</div>`);
@@ -207,13 +209,13 @@ export function crearJugar(o) {
       let faltan = 0;
       const filas = CARAS.map(k => { const l = grupo(k).lista, mias = l.filter(x => o.suyo(`${k}:${x.id}`)), v = skinDe(o.skins(), k); faltan += l.length - mias.length;
         return `<section><h3>${CARITAS[k]}</h3><div>${[null, ...mias].map(x => { const on = (v ? v.id : null) === (x ? x.id : null), n = x ? CIVS[x.id].nombre : 'Original'; return `<button data-a="skin" data-v="${k}:${x ? x.id : ''}" class="${on ? 'on' : ''}" aria-pressed="${on}">${o.carita(k, x && x.id)}<b>${n}</b></button>`; }).join('')}</div></section>`; }).join('');
-      return hoja(s, `<div class="e-caritas"><p>Una por reacción. Las ven todos cuando las mandás desde Avisar.</p>${filas}${faltanMas(faltan)}</div>`);
+      return hoja(s, `<div class="e-caritas"><p>Elegí el dibujo de cada reacción. Las ven todos cuando las mandás desde Avisar.</p>${filas}${faltanMas(faltan)}</div>`);
     }
     const g = grupo(elige), v = skinDe(o.skins(), elige), mias = g.lista.filter(x => o.suyo(`${elige}:${x.id}`)), faltan = g.lista.length - mias.length;
     return hoja(s, `<div class="${elige === 'mar' ? 'mapas' : ''}">${[null, ...mias].map(x => { const on = (v ? v.id : null) === (x ? x.id : null); return `<button data-a="skin" data-v="${elige}:${x ? x.id : ''}" class="${on ? 'on' : ''}" aria-pressed="${on}">${elige === 'mar' ? `<img src="/mapas/${x ? x.id : 'original'}.webp" alt="">` : `<img data-skin="${elige}:${x ? x.id : 'original'}" alt="">`}<b>${x ? x.nombre : 'Original'}</b></button>`; }).join('')}${faltanMas(faltan)}</div>`);
   }
   const hoja = (s, cuerpo) => `<section class="e-elige${s ? '' : ` e-casa${antesElige ? '' : ' asoma'}`}" role="${s ? 'dialog' : 'region'}" aria-label="${s ? 'El mapa y las piezas de la partida' : 'Personalizar tu isla'}"><header><h2>${!s ? 'Personalizar' : s.todos ? 'Mapa y piezas' : 'Tu mapa y tus piezas'}</h2><button class="e-linea" ${ir('elegir')}>Listo</button></header>
-      <nav aria-label="Qué cambiar">${s ? '' : `<button ${ir('grupo', 'imperio')} class="${elige === 'imperio' ? 'on' : ''}" aria-pressed="${elige === 'imperio'}">Imperio y color</button><button ${ir('grupo', 'puerto')} class="${elige === 'puerto' ? 'on' : ''}" aria-pressed="${elige === 'puerto'}">Puertos</button><button ${ir('grupo', 'icono')} class="${elige === 'icono' ? 'on' : ''}" aria-pressed="${elige === 'icono'}">Icono</button>`}${VISIBLES.map(k => `<button ${ir('grupo', k)} class="${k === elige ? 'on' : ''}" aria-pressed="${k === elige}">${k === 'mar' ? 'Mapa' : grupo(k).nombre}</button>`).join('')}<button ${ir('grupo', 'caritas')} class="${elige === 'caritas' ? 'on' : ''}" aria-pressed="${elige === 'caritas'}">Caritas</button>${s && o.conBots() ? '<button data-a="skindueno" data-v="0">Bots</button>' : ''}</nav>
+      <nav aria-label="Qué cambiar">${s ? '' : `<button ${ir('grupo', 'imperio')} class="${elige === 'imperio' ? 'on' : ''}" aria-pressed="${elige === 'imperio'}">Imperio y color</button><button ${ir('grupo', 'puerto')} class="${elige === 'puerto' ? 'on' : ''}" aria-pressed="${elige === 'puerto'}">Puertos</button><button ${ir('grupo', 'icono')} class="${elige === 'icono' ? 'on' : ''}" aria-pressed="${elige === 'icono'}">Icono</button><button ${ir('grupo', 'logros')} class="${elige === 'logros' ? 'on' : ''}" aria-pressed="${elige === 'logros'}">Logros</button>`}${VISIBLES.map(k => `<button ${ir('grupo', k)} class="${k === elige ? 'on' : ''}" aria-pressed="${k === elige}">${k === 'mar' ? 'Mapa' : grupo(k).nombre}</button>`).join('')}<button ${ir('grupo', 'caritas')} class="${elige === 'caritas' ? 'on' : ''}" aria-pressed="${elige === 'caritas'}">Reacciones</button>${s && o.conBots() ? '<button data-a="skindueno" data-v="0">Bots</button>' : ''}</nav>
       ${cuerpo}</section>`;
 
   // ---- El fondo: un solo lienzo, que se vuelve a colgar en cada redibujo
@@ -268,7 +270,7 @@ export function crearJugar(o) {
   return {
     html() {
       const i = o.invitada(); if (i && i !== invitacion) { invitacion = mirada = i; modal = 'buscar'; visita = null; }
-      const dentro = enSala(); if (dentro) { modal = pedida = mirada = visita = null; if (['imperio', 'puerto', 'icono'].includes(elige)) elige = null; }
+      const dentro = enSala(); if (dentro) { modal = pedida = mirada = visita = null; if (['imperio', 'puerto', 'icono', 'logros'].includes(elige)) elige = null; }
       const cuerpo = dentro ? enMesa() : lista(), vista = dentro ? 'mesa' : visita ? 'visita' : 'salas', yo = o.yo();
       const clase = `portada v-${dentro ? 'mesa' : 'salas'}${visita ? ' v-visita' : ''}${elige ? ' eligiendo' : ''}${vista === anterior ? '' : ' entra'}`;
       anterior = vista; antesModal = modal; antesElige = elige;

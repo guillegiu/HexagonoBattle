@@ -28,7 +28,7 @@ export const GRUPOS = [
   { id: 'mar', nombre: 'Fondo', lista: MARES },
   { id: 'ficha', nombre: 'Fichas', lista: Object.entries(FICHAS).map(([id, f]) => ({ id, nombre: f.material, nota: f.nota })) },
   // Las caritas son dibujos planos: no pasan por el taller de fotos.
-  ...Object.entries({ enojo: 'Enojo', risa: 'Risa', triste: 'Tristeza', confundido: 'Confusión', cansado: 'Cansancio', pide: 'Súplica', sonrie: 'Sonrisa', guino: 'Guiño' }).map(([x, n]) => ({ id: x, nombre: `Carita: ${n.toLowerCase()}`, lista: IMPERIOS_CARITAS.map(id => ({ id, nombre: `${n} de ${CIVS[id].nombre}`, nota: `${CARITAS[x]}, con la cara de ${CIVS[id].nombre}. La ven todos cuando la mandás.` })) })),
+  ...Object.entries({ enojo: 'Enojo', risa: 'Risa', triste: 'Tristeza', confundido: 'Confusión', cansado: 'Cansancio', pide: 'Súplica', sonrie: 'Sonrisa', guino: 'Guiño' }).map(([x, n]) => ({ id: x, nombre: `Reacción: ${n.toLowerCase()}`, lista: IMPERIOS_CARITAS.map(id => ({ id, nombre: `${n} de ${CIVS[id].nombre}`, nota: `${CARITAS[x]}, con la cara de ${CIVS[id].nombre}. La ven todos cuando la mandás.` })) })),
   // Tampoco: su imagen ya está hecha, en public/retratos.
   { id: 'retrato', nombre: 'Retrato', lista: RETRATOS },
   // No se eligen: cada uno va solo con su imperio.

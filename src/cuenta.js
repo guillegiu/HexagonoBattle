@@ -17,6 +17,7 @@ import { RETRATOS } from './vista/retratos.js';
 import { figura } from './tesoro.js';
 import { TERMINOS } from './juego/terminos.js';
 import './social.css';
+import { htmlLogros, htmlLogro, htmlCambiar, htmlSolapaLogros, htmlListaLogros, ventanaElegir, oculto, SIN_FILTRO, MUESTRA } from './distintivos.js';
 import { partidaBots } from './guardada.js';
 import { NOMBRE_VIA, LOGO_DISCORD, sePuede, ponerGoogle, irADiscord, vuelta } from './ingreso.js';
 
@@ -75,6 +76,7 @@ async function mandarCola() {
 }
 
 let vestidas = 0;
+const festejados = new Set();
 export const cuenta = {
   get yo() { return sesion && sesion.yo; },
   get token() { return sesion && sesion.token; },
@@ -92,6 +94,10 @@ export const cuenta = {
   async mercado(datos = {}, que = 'mercado') { const d = await pedir(que, datos); ponerYo(d.yo); return d; },
   // El servidor ya anotó una partida de sala: se trae el saldo nuevo.
   async cobrar() { try { ponerYo((await pedir('yo')).yo, true); } catch { /* se verá al volver a entrar */ } },
+  // Los logros que todavía no se festejaron, recién traídos del servidor. Lo ya mostrado en esta visita no vuelve, aunque llegue una respuesta vieja.
+  async estrenos() { try { ponerYo((await pedir('yo')).yo); } catch { return []; } return cuenta.porFestejar(); },
+  porFestejar: () => (cuenta.yo && cuenta.yo.estrenos || []).filter(l => !festejados.has(cuenta.yo.usuario + l)),
+  festejar(l) { for (const x of l) festejados.add(cuenta.yo.usuario + x); pedir('festejados', { logros: l }).catch(() => { /* se vuelven a mostrar la próxima vez */ }); },
   // Lo que se lleva puesto queda en la cuenta. Se ve enseguida; el servidor descarta lo que no sea propio.
   async vestir(skins) {
     if (!sesion) return;
@@ -132,7 +138,7 @@ const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1
 // viajarA(jugador): abre su isla, o la propia con null.
 // enMenu(): si se está en el menú, donde se pueden mostrar avisos. sala(): la sala propia, si se la lleva, para invitar gente: { codigo, bots, dentro, invitados } o null.
 export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon, sinSala, viajarA, abandonar }) {
-  // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'coleccion', 'cofres', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
+  // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'logros', 'coleccion', 'cofres', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
   // detalle: la partida del historial que está abierta.
   let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, regala = null, enlace = null, invitado = null;
   // Otro jugador: null, { usuario, d } con su perfil, o { busca } con el buscador.
@@ -150,6 +156,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   let sugeridos = null, tardaSugerir = 0;
   // La foto de alguien, en grande: { quien, nombre, propia }.
   let grande = null;
+  // Un logro abierto: { id, propia }. eligeLogros: la ventana para elegir los de la isla. todosLogros: la lista completa en el perfil ajeno.
+  // entraLogro: el que quiere poner cuando ya hay tres, mientras elige cuál sale. filtroLogros: lo que se busca en la solapa.
+  let logro = null, eligeLogros = false, todosLogros = false, guardaLogros = 0, entraLogro = null, filtroLogros = { ...SIN_FILTRO };
   // La partida que dejó y todavía se juega: { codigo, llave, nombre, con }. cursoVisto: ya se le preguntó por esa. dejada: la acaba de dejar, no hace falta preguntarle.
   // directo: la pregunta se abrió desde el cartel del menú, así que al decir que no se vuelve ahí.
   // forzada: se quiso entrar a otra con esa pendiente. rindo: se le pregunta si la abandona del todo.
@@ -189,11 +198,17 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     ocupado = false;
     pintar();
   }
+  // Deja estos en la isla. Se ve al instante, y si el servidor no los guarda vuelve a como estaba.
+  async function lucir(van) {
+    const antes = cuenta.yo.distintivos || [], turno = ++guardaLogros; cuenta.yo.distintivos = van; logro = entraLogro = null; limpiar(); pintar();
+    try { const { yo } = await pedir('distintivos', { logros: van }); if (turno === guardaLogros) ponerYo(yo); } catch (e) { if (turno === guardaLogros) { cuenta.yo.distintivos = antes; error = e.message; } }
+    if (turno === guardaLogros) pintar();
+  }
   async function traer() {
     const esta = pag;
     try {
       if (esta === 'perfil') { const [d, a] = await Promise.all([pedir('perfil'), pedir('amigos').catch(() => amigos)]); est = d.est; amigos = a; ponerYo(d.yo); }
-      else if (esta === 'tienda') ponerYo((await pedir('yo')).yo);
+      else if (esta === 'tienda' || esta === 'logros') ponerYo((await pedir('yo')).yo);
       else if (esta === 'historial') hist = await pedir('historial');
       else if (esta === 'amigos') amigos = await pedir('amigos');
       else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true, novedades: true })).lista; sinver = 0; }
@@ -207,13 +222,13 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   function ir(a, solapa) {
     soltarSugeridos();
     tienda.dejar(); if (a === 'coleccion' && cuenta.yo) tienda.entrar(solapa);
-    limpiar(); forma++; enlace = null; otro = null; terminos = false; ajuste = 'cara'; cambia = null; modo = 'entrar'; mandado = null; tienda.soltar();
+    limpiar(); forma++; enlace = null; otro = logro = entraLogro = null; eligeLogros = todosLogros = false; filtroLogros = { ...SIN_FILTRO }; terminos = false; ajuste = 'cara'; cambia = null; modo = 'entrar'; mandado = null; tienda.soltar();
     pag = cuenta.yo ? a || null : null;
     if (cartelito && ['amigos', 'avisos', 'cofres'].includes(pag)) cartelito.remove();
     pintar(); traer();
   }
   async function visitar(usuario) {
-    limpiar(); otro = { usuario, d: null, busca: otro && otro.busca }; const este = otro; pintar();
+    todosLogros = false; limpiar(); otro = { usuario, d: null, busca: otro && otro.busca }; const este = otro; pintar();
     try { const d = await pedir('ficha', { usuario }); if (otro === este) este.d = d; } catch (e) { if (otro === este) error = e.message; }
     if (otro === este) pintar();
   }
@@ -368,11 +383,24 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     ver: v => visitar(v),
     viajar: () => { const j = otro && otro.d ? { ...otro.d.jugador, estado: otro.d.estado } : null; ir(null); viajarA(j); },
     foto: () => { const j = otro && otro.d ? otro.d.jugador : null, u = j || cuenta.yo; grande = { quien: rostro(u), nombre: u.nombre, color: u.color, propia: !j }; pintar(); },
+    logro: v => { const [id, de] = v.split(':'); logro = { id, propia: !de }; pintar(); },
+    todoslogros: () => { todosLogros = !todosLogros; pintar(); },
+    estadologros: v => { filtroLogros.estado = v; pintar(); },
+    limpialogros: () => { filtroLogros = { ...SIN_FILTRO }; const c = document.getElementById('lbusca'); if (c) c.value = ''; pintar(); },
+    distintivos: () => { logro = null; eligeLogros = true; pintar(); },
+    // Pone o saca uno. Con los tres lugares ocupados, antes pregunta cuál sale.
+    distintivo: id => {
+      const van = cuenta.yo.distintivos || [];
+      if (!van.includes(id) && van.length >= MUESTRA) { entraLogro = id; return pintar(); }
+      return lucir(van.includes(id) ? van.filter(x => x !== id) : [...van, id]);
+    },
+    // El nuevo ocupa el lugar del que sale.
+    cambialogro: sale => { const entra = entraLogro; if (!entra) return; return lucir((cuenta.yo.distintivos || []).map(x => (x === sale ? entra : x))); },
     retratar: () => { grande = null; ir('ajustes'); },
     rendirse: () => { rindo = true; directo = false; pintar(); },
     cerrarcurso: () => { if (!curso) return; forzada = rindo = directo = true; pintar(); },
     rendido: () => { const c = curso; rindo = forzada = directo = false; curso = null; abandonar(c); pintar(); },
-    soltar: () => { limpiar(); if (rindo && !directo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = rindo = directo = false; } else if (terminos) terminos = false; else if (grande) grande = null; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
+    soltar: () => { limpiar(); if (rindo && !directo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = rindo = directo = false; } else if (terminos) terminos = false; else if (grande) grande = null; else if (entraLogro) entraLogro = null; else if (logro) logro = null; else if (eligeLogros) eligeLogros = false; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
     // Tienda y colección.
     estante: v => { tienda.estante(v); pintar(); },
     retratos: () => ir('coleccion', 'retrato'),
@@ -598,7 +626,12 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   const verSugeridos = id => { const c = document.getElementById(`sug-${id}`); if (c) c.innerHTML = htmlSugeridos(id); };
   // Se escribió en un buscador. Espera un respiro entre letras, y lo que llega tarde no pisa a lo último que se escribió.
   function escribir(campo) {
-    const id = campo.id; if (!['abusca', 'mbusca', 'qtexto'].includes(id)) return;
+    const id = campo.id;
+    if (['lbusca', 'ltipo', 'ldif'].includes(id)) {
+      if (id === 'lbusca') filtroLogros.texto = campo.value; else if (id === 'ltipo') filtroLogros.tipo = campo.value; else filtroLogros.dif = Number(campo.value);
+      const c = document.getElementById('listalogros'); if (c) c.innerHTML = htmlListaLogros(cuenta.yo.logros || [], cuenta.yo.distintivos || [], filtroLogros); return;
+    }
+    if (!['abusca', 'mbusca', 'qtexto'].includes(id)) return;
     const texto = campo.value.trim(), antes = sugeridos && sugeridos.id === id ? sugeridos.lista : null;
     soltarSugeridos();
     if (texto.length < 2) { verSugeridos(id); return; }
@@ -654,7 +687,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       const j = d.jugador;
       return ventana({ id: `otro-${otro.usuario}`, titulo: esc(j.nombre), clase: 'fichaotro', cerrar: ['cuenta', 'soltar'], pie: vuelve,
         cuerpo: `<div class="quienes2" style="--c:${COLORES[j.color].color}">${botonFoto(j, false)}<p>Usuario <b>${esc(j.usuario)}</b><br>Prefiere a ${CIVS[j.civ].nombre}, y juega desde ${mesAno.format(j.creado)}.<br>Tiene ${veces(j.objetos, 'objeto', 'objetos')} en su colección.</p></div>
-          ${d.lazo === 'yo' ? '' : `<div class="lazo">${mensajes()}${d.estado ? punto(d.estado) : ''}${botonMirar(j.usuario, d.estado, 'avanzar')}${botonesLazo(j.usuario, d.lazo)}${botonInvitar(j.usuario, d.estado, d.lazo === 'amigos')}</div>`}${htmlIsla(j, false)}${htmlCifras(d.est, false)}
+          ${d.lazo === 'yo' ? '' : `<div class="lazo">${mensajes()}${d.estado ? punto(d.estado) : ''}${botonMirar(j.usuario, d.estado, 'avanzar')}${botonesLazo(j.usuario, d.lazo)}${botonInvitar(j.usuario, d.estado, d.lazo === 'amigos')}</div>`}${htmlIsla(j, false)}${htmlLogros(j.logros, todosLogros, cuenta.yo.logros)}${htmlCifras(d.est, false)}
           ${d.hist.length ? `<section><h3>Últimas partidas</h3>${htmlCronica(d.hist, false)}</section>` : ''}` });
     }
     const b = otro.busca;
@@ -724,8 +757,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
         ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}</span>${regala === u.id && u.activo ? regalo(u) : ''}</li>`).join('')}</ul></section>`;
   }
 
-  const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', tienda: 'Tienda', cofres: 'Tus cofres', coleccion: 'Tu colección', amigos: 'Amigos', avisos: 'Avisos', ajustes: 'Ajustes', accesos: 'Accesos' };
-  const CUERPOS = { perfil: htmlPerfil, historial: htmlHistorial, tienda: tienda.htmlTienda, cofres: tienda.htmlCofres, coleccion: tienda.htmlColeccion, amigos: htmlAmigos, avisos: htmlAvisos, ajustes: htmlAjustes, accesos: htmlAccesos };
+  const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', logros: 'Tus logros', tienda: 'Tienda', cofres: 'Tus cofres', coleccion: 'Tu colección', amigos: 'Amigos', avisos: 'Avisos', ajustes: 'Ajustes', accesos: 'Accesos' };
+  const CUERPOS = { perfil: htmlPerfil, historial: htmlHistorial, logros: () => htmlSolapaLogros(cuenta.yo.logros || [], cuenta.yo.distintivos || [], filtroLogros), tienda: tienda.htmlTienda, cofres: tienda.htmlCofres, coleccion: tienda.htmlColeccion, amigos: htmlAmigos, avisos: htmlAvisos, ajustes: htmlAjustes, accesos: htmlAccesos };
 
   return {
     // Con la pantalla ya puesta: el botón de Google, y los enlaces que se abren en esta misma página.
@@ -738,13 +771,13 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Sin sesión, o con un enlace de alta abierto, no hay menú: solo la pantalla de acceso.
     get afuera() { return !cuenta.yo || pag === 'alta'; },
     get abierta() { return pag !== null && !this.afuera; },
-    cerrar() { otro = grande = null; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
+    cerrar() { otro = grande = logro = entraLogro = null; eligeLogros = false; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
     // Escape: cierra lo de más arriba.
     volver() { if (terminos || preguntaCurso()) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
-    get hayEncima() { return !!(preguntaCurso() || terminos || grande || otro || tienda.encima()); },
+    get hayEncima() { return !!(preguntaCurso() || terminos || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
     // Todavía no aceptó los términos: nada se puede usar hasta que responda.
     get frena() { return !!cuenta.yo && cuenta.yo.terminos === false; },
-    encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
+    encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros)) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
     get curso() { return curso; }, castigo, mirado() { if (curso) cursoVisto = curso.llave; curso = null; forzada = rindo = false; },
     // Quiere entrar a otra partida con una pendiente. Devuelve si hay que frenarlo. La que quedó contra bots solo frena a otra contra bots.
     ocupada(conBots = false) { if (!curso || (curso.bots && !conBots)) return false; forzada = true; clic(); pintar(); return true; },
@@ -786,7 +819,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       return `<div class="velo" data-a="cuenta" data-v="ir"><div class="salon ventana" data-ventana="cuenta-${pag}-${forma}" role="dialog" aria-modal="true" aria-label="${TITULOS[pag]}" data-a="nada" style="--c:${COLORES[yo.color].color}">
         <aside><div class="quiensoy">${botonFoto(yo, true)}<div><b>${esc(yo.nombre)}</b><small>${yo.rol === 'admin' ? 'Administrador' : `Juega desde ${mesAno.format(yo.creado)}`}</small></div></div>
           <p class="saldo" title="Tu polvo de hextorium">${polvo(yo.hexans)}</p>
-          <nav aria-label="Secciones">${solapa('perfil', 'Perfil')}${solapa('historial', 'Historial')}${solapa('coleccion', 'Colección', tienda.nuevos ? `<em title="${veces(tienda.nuevos, 'objeto nuevo', 'objetos nuevos')}">${tienda.nuevos}</em>` : n ? `<em title="${veces(n, 'repetido', 'repetidos')} para convertir">${n}</em>` : '')}${solapa('cofres', 'Cofres', yo.cofres ? `<em title="${veces(yo.cofres, 'cofre', 'cofres')} para abrir">${yo.cofres}</em>` : '')}${solapa('tienda', 'Tienda')}
+          <nav aria-label="Secciones">${solapa('perfil', 'Perfil')}${solapa('historial', 'Historial')}${yo.logros ? solapa('logros', 'Logros') : ''}${solapa('coleccion', 'Colección', tienda.nuevos ? `<em title="${veces(tienda.nuevos, 'objeto nuevo', 'objetos nuevos')}">${tienda.nuevos}</em>` : n ? `<em title="${veces(n, 'repetido', 'repetidos')} para convertir">${n}</em>` : '')}${solapa('cofres', 'Cofres', yo.cofres ? `<em title="${veces(yo.cofres, 'cofre', 'cofres')} para abrir">${yo.cofres}</em>` : '')}${solapa('tienda', 'Tienda')}
             <i></i>${solapa('ajustes', 'Ajustes')}${yo.rol === 'admin' ? solapa('accesos', 'Accesos') : ''}<button data-a="cuenta" data-v="salir">${icono('salir')}<span>Cerrar sesión</span></button></nav></aside>
         <header><h2>${TITULOS[pag]}</h2><button class="cerrarx" data-a="cuenta" data-v="ir" aria-label="Cerrar">×</button></header>
         <div class="vrollo ${pag}" tabindex="-1">${this.encima() ? '' : mensajes()}${CUERPOS[pag]()}</div></div></div>${this.encima()}`;

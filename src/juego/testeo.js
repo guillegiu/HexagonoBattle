@@ -4,7 +4,7 @@ import { CARITAS, TERRENOS } from './consts.js';
 import { COFRE, MINIMO, OBJETOS, PREMIOS, RAREZAS, mercadoDe, probabilidades, sortearCofre } from './catalogo.js';
 
 export const ORDEN = Object.keys(RAREZAS);
-export const CLASES = { civ: 'Imperios', mar: 'Mapas', hex: 'Hexágonos', bandidos: 'Amenazas', dado: 'Dados', ficha: 'Fichas', puerto: 'Puertos', retrato: 'Retratos', carita: 'Caritas' };
+export const CLASES = { civ: 'Imperios', mar: 'Mapas', hex: 'Hexágonos', bandidos: 'Amenazas', dado: 'Dados', ficha: 'Fichas', puerto: 'Puertos', retrato: 'Retratos', carita: 'Reacciones' };
 export const claseDe = o => (TERRENOS[o.grupo] ? 'hex' : CARITAS[o.grupo] ? 'carita' : o.grupo);
 
 // Por qué cada categoría tiene las rarezas que tiene.

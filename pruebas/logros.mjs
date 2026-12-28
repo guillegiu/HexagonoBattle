@@ -1,0 +1,92 @@
+// Prueba los logros de cuenta: que cada uno salga cuando corresponde, que lo viejo cuente, y que se vean en el perfil propio y en el ajeno.
+// Uso: node pruebas/logros.mjs
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { abrirCuentas, atenderCuentas, cerrarCuentas, guardarPartida } from '../servidor/cuentas.mjs';
+import { cumplidos } from '../servidor/logros.mjs';
+import { LOGROS_CUENTA } from '../src/juego/logroscuenta.js';
+import { CIVS } from '../src/juego/consts.js';
+import { OBJETOS } from '../src/juego/catalogo.js';
+
+let mal = 0; const ok = (n, si, x = '') => { if (!si) mal++; console.log(si ? 'bien' : 'MAL ', n, si ? '' : JSON.stringify(x).slice(0, 400)); };
+const TODOS = LOGROS_CUENTA.flatMap(g => g.logros), YA = TODOS.filter(l => l.ya && !l.unico).map(l => l.id);
+
+// Las cuentas solas, sin base de datos.
+const OBRA = { pueblos: 2, ciudades: 2, caminos: 8, reliquias: 0, caballeros: 0 }, bot = (puntos = 6) => ({ bot: 1, usuario: null, puntos }), gente = (usuario, puntos = 6) => ({ bot: 0, usuario, puntos });
+const F = (x = {}) => ({ civ: 'egipto', puntos: 10, gano: 1, abandono: 0, modo: 'bots', meta: 10, logros: ['ruta'], obra: OBRA, otros: [bot(), bot(), bot()], ...x });
+const da = (filas = [], x = {}) => cumplidos({ filas, objetos: [], creados: [], abrio: false, amigos: 0, invitados: 0, ...x }), veces = (n, x) => Array.from({ length: n }, () => F(x));
+// [logro, lo que alcanza, lo que se queda corto]
+const CASOS = [
+  ['estreno', [F({ gano: 0 })], [F({ gano: 0, abandono: 1 })]], ['primera', [F()], [F({ gano: 0 })]], ['mesa', [F({ otros: [gente(2), bot()] })], [F()]],
+  ['gana5', veces(5), veces(4)], ['gana25', veces(25), veces(24)], ['gana100', veces(100), veces(99)], ['juega10', veces(10, { gano: 0 }), veces(9)], ['juega50', veces(50), veces(49)], ['juega200', veces(200), veces(199)],
+  ['racha3', veces(3), [F(), F(), F({ gano: 0 }), F()]], ['racha5', veces(5, { modo: 'sala' }), veces(5)], ['completa4', [F({ otros: [gente(2), gente(3), gente(4)] })], [F({ otros: [gente(2), gente(3), bot()] })]],
+  ['corta', [F({ meta: 8 })], [F()]], ['larga', [F({ meta: 12 })], [F({ meta: 12, gano: 0 })]],
+  ['sinciudad', [F({ obra: { ...OBRA, ciudades: 0 } })], [F({ obra: null })]], ['cuatro', [F({ obra: { ...OBRA, ciudades: 4 } })], [F()]], ['sinlogros', [F({ logros: [] })], [F()]],
+  ['dobles', [F({ logros: ['ruta', 'puerto'] })], [F()]], ['triples', [F({ logros: ['ruta', 'puerto', 'ejercito'] })], [F({ logros: ['ruta', 'puerto'] })]],
+  ['rutero', [F()], [F({ gano: 0 })]], ['general', [F({ logros: ['ejercito'] })], [F()]], ['almirante', [F({ logros: ['puerto'] })], [F()]],
+  ['aplasta', [F({ otros: [bot(5), bot(3)] })], [F()]], ['pelo', [F({ otros: [bot(9), bot(3)] })], [F()]],
+  ['turista', ['egipto', 'roma', 'maya'].map(civ => F({ civ })), ['egipto', 'roma', 'roma'].map(civ => F({ civ }))], ['fiel', veces(20, { gano: 0 }), veces(19)], ['dinastia', veces(10), veces(9)],
+  ['basicos', ['egipto', 'roma', 'china', 'maya', 'india'].map(civ => F({ civ, gano: 0 })), ['egipto', 'roma', 'china', 'maya', 'orcos'].map(civ => F({ civ }))], ['coronas', ['egipto', 'roma', 'china', 'maya', 'india'].map(civ => F({ civ })), ['egipto', 'roma', 'china', 'maya', 'india'].map(civ => F({ civ, gano: 0 }))],
+  ['fantasia', [F({ civ: 'orcos' })], [F()]], ['orbe', Object.keys(CIVS).map(civ => F({ civ })), Object.keys(CIVS).slice(1).map(civ => F({ civ }))],
+  ['quince', [F({ obra: { ...OBRA, caminos: 15 } })], [F({ obra: { ...OBRA, caminos: 14 } })]], ['obrero', veces(125), veces(124)], ['urbanista', veces(25), veces(24)],
+  ['cinco5', [F({ obra: { ...OBRA, caballeros: 5 } })], [F({ obra: { ...OBRA, caballeros: 4 } })]], ['museo', [F({ obra: { ...OBRA, reliquias: 2 } })], [F({ obra: { ...OBRA, reliquias: 1 } })]], ['museo3', [F({ obra: { ...OBRA, reliquias: 3 } })], [F({ obra: { ...OBRA, reliquias: 2 } })]],
+  ['casi', [F({ gano: 0, puntos: 9 })], [F({ gano: 0, puntos: 8 }), F({ gano: 0, puntos: 9, abandono: 1 })]], ['madrugada', [F({ fin: Date.UTC(2026, 11, 20, 7, 59) })], [F({ fin: Date.UTC(2026, 11, 20, 8, 0) }), F({ fin: Date.UTC(2026, 11, 20, 5, 59) })]],
+  ['revancha', veces(10, { otros: [gente(2), bot()] }), veces(9, { otros: [gente(2), bot()] })], ['palabra', veces(20, { modo: 'sala' }), [...veces(19, { modo: 'sala' }), F({ modo: 'sala', abandono: 1 })]],
+];
+for (const [id, si, no] of CASOS) ok(id, da(si).includes(id) && !da(no).includes(id), [da(si).includes(id), da(no).includes(id)]);
+const objs = Object.values(OBJETOS), de = g => objs.filter(o => o.grupo === g).map(o => o.id), raros = objs.filter(o => ['epico', 'legendario'].includes(o.rareza)).map(o => o.id), comunes = objs.filter(o => o.rareza === 'comun').map(o => o.id), todos = objs.map(o => o.id);
+const caras = ['enojo', 'risa', 'triste'].flatMap(de);
+const COSAS = [['cofre1', { abrio: true }, {}], ['objetos10', { objetos: comunes.slice(0, 10) }, { objetos: comunes.slice(0, 9) }], ['objetos50', { objetos: comunes.slice(0, 50) }, { objetos: comunes.slice(0, 49) }], ['objetostodos', { objetos: todos }, { objetos: todos.slice(1) }], ['legendario', { objetos: ['mar:lava'] }, { objetos: comunes }],
+  ...[['campos', 'campos'], ['bosque', 'bosque'], ['pradera', 'pradera'], ['barranca', 'barrial'], ['montana', 'montana'], ['desierto', 'desierto'], ['amenazas', 'bandidos'], ['puertos5', 'puerto'], ['mapas', 'mar']].map(([id, g]) => [id, { objetos: de(g) }, { objetos: de(g).slice(1) }]),
+  ['dados20', { objetos: de('dado').slice(0, 20) }, { objetos: de('dado').slice(0, 19) }], ['retratos20', { objetos: de('retrato').slice(0, 20) }, { objetos: de('retrato').slice(0, 19) }], ['caritas20', { objetos: caras.slice(0, 20) }, { objetos: caras.slice(0, 19) }],
+  ['creado', { creados: comunes.slice(0, 1) }, {}], ['epico5', { creados: raros.slice(0, 5) }, { creados: [...raros.slice(0, 4), comunes[0]] }],
+  ['amigo1', { amigos: 1 }, {}], ['amigo10', { amigos: 10 }, { amigos: 9 }], ['invita1', { invitados: 1 }, {}], ['invita10', { invitados: 10 }, { invitados: 9 }]];
+for (const [id, si, no] of COSAS) ok(id, da([], si).includes(id) && !da([], no).includes(id));
+const probados = new Set([...CASOS, ...COSAS].map(c => c[0]));
+ok('están probados todos los que la lista da por hechos, y ninguno más', YA.every(id => probados.has(id)) && [...probados].every(id => YA.includes(id)), YA.filter(id => !probados.has(id)));
+ok('sin nada no hay ninguno', !da().length, da());
+
+// Con el servidor.
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-logros-')); let srv, db;
+try {
+  abrirCuentas({ carpeta: dir }); db = new DatabaseSync(path.join(dir, 'cuentas.db')); db.exec('PRAGMA busy_timeout = 3000');
+  const alta = n => { const id = Number(db.prepare('INSERT INTO usuarios (usuario, nombre, creado) VALUES (?, ?, ?)').run(n, n, Date.now()).lastInsertRowid), t = crypto.randomBytes(12).toString('hex'); db.prepare('INSERT INTO sesiones VALUES (?, ?, ?)').run(crypto.createHash('sha256').update(t).digest('hex'), id, Date.now() + 1e8); return { id, t }; };
+  const jefe = alta('jefe'), ana = alta('ana'), beto = alta('beto'); db.prepare("UPDATE usuarios SET rol = 'admin' WHERE id = ?").run(jefe.id);
+  srv = http.createServer((req, res) => atenderCuentas(req, res)); await new Promise(r => srv.listen(0, '127.0.0.1', r));
+  const api = async (que, d = {}, quien = ana) => { const r = await fetch(`http://127.0.0.1:${srv.address().port}/api/${que}`, { method: 'POST', body: JSON.stringify(d), headers: { Authorization: `Bearer ${quien.t}` } }); return { s: r.status, ...await r.json() }; };
+  let r = await api('yo'); ok('cuenta nueva: solo el de las primeras cuentas', r.s === 200 && r.yo.logros.join() === 'desembarco' && !r.yo.distintivos.length, r);
+  const j = (puntos, gano, x = {}) => ({ nombre: 'x', civ: 'roma', color: 'rojo', puntos, gano, logros: [], obra: OBRA, ...x });
+  const guarda = (clave, rs, mesa) => guardarPartida({ clave, modo: 'sala', r: { meta: 10, turnos: 30, segundos: 900, jugadores: rs }, mesa });
+  ok('se guarda la partida', guarda('partida-uno', [j(10, true, { logros: ['ruta', 'puerto', 'ejercito'] }), j(9, false), j(4, false), j(3, false)], [{ usuario: ana.id, nombre: 'ana' }, { usuario: beto.id, nombre: 'beto' }]));
+  r = await api('yo'); ok('gana los suyos', ['estreno', 'primera', 'mesa', 'dobles', 'triples', 'pelo'].every(l => r.yo.logros.includes(l)) && !r.yo.logros.includes('sinlogros'), r.yo.logros);
+  r = await api('yo', {}, beto); ok('quien perdió solo tiene los de jugar', [...r.yo.logros].filter(l => l !== 'madrugada' && l !== 'desembarco').sort().join() === 'casi,estreno,mesa', r.yo.logros);
+  r = await api('ficha', { usuario: 'ana' }, beto); ok('se ven en el perfil ajeno', r.jugador.logros.includes('triples') && !r.jugador.distintivos.length, r);
+  r = await api('distintivos', { logros: ['triples', 'gana100', 'triples', 'pelo', 'mesa', 'primera'] }); ok('elige hasta tres, sin repetir y solo de los suyos', r.yo.distintivos.join() === 'triples,pelo,mesa', r.yo.distintivos);
+  for (const x of [null, 'triples', { a: 1 }, [null, 7, {}]]) { r = await api('distintivos', { logros: x }); ok(`algo raro no rompe: ${JSON.stringify(x)}`, r.s === 200 && !r.yo.distintivos.length, r); }
+  await api('distintivos', { logros: ['pelo'] }); r = await api('ficha', { usuario: 'ana' }, beto); ok('el visitante ve los elegidos', r.jugador.distintivos.join() === 'pelo', r.jugador);
+  db.prepare('INSERT INTO amistades VALUES (?, ?, 1, ?)').run(ana.id, beto.id, Date.now()); r = await api('yo'); ok('primer amigo', r.yo.logros.includes('amigo1'), r.yo.logros);
+  db.prepare('DELETE FROM amistades').run(); r = await api('yo'); ok('lo ganado no se pierde', r.yo.logros.includes('amigo1'), r.yo.logros);
+  // El festejo en la isla: una vez por logro.
+  r = await api('yo'); ok('lo conseguido espera su festejo', r.yo.logros.length > 5 && [...r.yo.estrenos].sort().join() === [...r.yo.logros].sort().join(), r.yo.estrenos);
+  r = await api('ficha', { usuario: 'ana' }, beto); ok('lo pendiente de festejar es privado', r.jugador.estrenos === undefined);
+  const pasan = (await api('yo')).yo.logros.filter(l => l !== 'pelo'); await api('festejados', { logros: [...pasan, 7, 'nada'] }); r = await api('yo'); ok('lo festejado no vuelve', r.yo.estrenos.join() === 'pelo' && r.yo.logros.includes('triples'), r.yo.estrenos);
+  ok('el festejo de uno no toca al otro', (await api('yo', {}, beto)).yo.estrenos.includes('estreno'));
+  for (const x of [null, 'pelo', { a: 1 }]) ok(`festejar algo raro no rompe: ${JSON.stringify(x)}`, (await api('festejados', { logros: x })).s === 200 && (await api('yo')).yo.estrenos.join() === 'pelo');
+  // Las primeras 30 cuentas.
+  const lugar = u => db.prepare('SELECT n FROM pioneros WHERE usuario = ?').get(u.id)?.n;
+  r = await api('yo', {}, jefe); ok('los lugares van por orden de creación, sin contar al administrador', lugar(ana) === 1 && lugar(beto) === 2 && !lugar(jefe) && !r.yo.logros.includes('desembarco'));
+  ok('qué lugar le tocó no se manda', (await api('yo')).yo.pionero === undefined && (await api('ficha', { usuario: 'ana' }, beto)).jugador.pionero === undefined);
+  const amedias = Number(db.prepare("INSERT INTO usuarios (usuario, nombre, creado) VALUES ('amedias', 'x', 5)").run().lastInsertRowid);
+  const mas = Array.from({ length: 29 }, (_, i) => alta(`p${i + 3}`)); r = await api('yo', {}, mas[27]); ok('la cuenta 30 entra', lugar(mas[27]) === 30 && r.yo.logros.includes('desembarco'), r.yo);
+  r = await api('yo', {}, mas[28]); ok('la 31 ya no', !lugar(mas[28]) && !r.yo.logros.includes('desembarco'), r.yo);
+  ok('una cuenta sin terminar de crear no ocupa lugar', !db.prepare('SELECT 1 FROM pioneros WHERE usuario = ?').get(amedias));
+  db.exec('PRAGMA foreign_keys = ON'); db.prepare('DELETE FROM usuarios WHERE id = ?').run(mas[0].id); r = await api('yo', {}, mas[28]); ok('si alguien borra su cuenta, el lugar no se vuelve a dar', !lugar(mas[28]) && lugar(mas[1]) === 4, r.yo);
+  db.prepare('BEGIN').run(); for (let i = 0; i < 1500; i++) { const p = Number(db.prepare("INSERT INTO partidas (clave, modo, meta, fin) VALUES (?, 'bots', 10, 1)").run(`vieja-${i}`).lastInsertRowid); for (let k = 0; k < 4; k++) db.prepare("INSERT INTO lugares (partida, lugar, usuario, nombre, civ, puntos, bot, gano) VALUES (?, ?, ?, 'x', 'maya', 5, ?, 0)").run(p, k, k ? null : ana.id, +!!k); } db.prepare('COMMIT').run();
+  const t = performance.now(); r = await api('yo'); const ms = Math.round(performance.now() - t); ok(`las partidas viejas cuentan, y con 1500 tarda poco (${ms} ms)`, r.yo.logros.includes('juega200') && ms < 400, r.yo.logros);
+} catch (e) { mal++; console.log(e); }
+if (srv) srv.close(); if (db) db.close(); cerrarCuentas(); fs.rmSync(dir, { recursive: true, force: true });
+console.log(mal ? `${mal} CON FALLAS` : 'OK'); process.exit(mal ? 1 : 0);
