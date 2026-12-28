@@ -900,6 +900,16 @@ export class Mundo {
     return { t, c: c.sub(t).multiplyScalar(b ? 1.03 : 1.14 - 0.06 * k).add(t) };
   }
 
+  // Corre la vista para que el centro de la isla quede en ese punto de la pantalla (de 0 a 1), sin cambiar el ángulo ni la distancia.
+  centrarEn(x, y) {
+    const { cam, ctl } = this;
+    cam.lookAt(ctl.target); cam.updateMatrixWorld();
+    const en = (a, b) => { this.rayo.setFromCamera(new THREE.Vector2(a * 2 - 1, 1 - b * 2), cam); return this.rayo.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3()); };
+    const p = en(x, y); if (!p) return;
+    p.y = 0;
+    cam.position.sub(p); ctl.target.sub(p);
+  }
+
   // Muestrario para revisar todas las piezas: terrenos, edificios y caminos de cada civilización, puertos y bandidos.
   mesaMuestra() {
     this.sacarMar();

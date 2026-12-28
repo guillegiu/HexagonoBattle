@@ -34,6 +34,8 @@ import { mantenerDespierta } from './despierta.js';
 import { partidaBots } from './guardada.js';
 import { cuenta } from './cuenta.js';
 import * as R from './juego/reglas.js';
+import { planoDe } from './juego/plano.js';
+import { rearmar } from './partidavieja.js';
 import { avisarLogros, hechosFinales, logrosAhora, tope } from './juego/hechos.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta, botContra } from './juego/bot.js';
 import { mezclar } from './juego/tablero.js';
@@ -193,6 +195,7 @@ const ui = crearUI({
   centrar: () => mundo.camaraInicial(),
   // Marca en el mapa todo lo del jugador de este navegador y lleva la vista ahí.
   pasear: si => mundo.pasear(si),
+  comoFue, verVieja,
   // La vista que va a cada jugada y vuelve: se puede apagar desde la tuerca.
   siguiendo: () => seguirJugadas,
   seguir() {
@@ -651,7 +654,50 @@ function retomarBots() {
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
 // La cámara viene paseando por el fondo del menú: al empezar se centra, como con el botón Centrar.
 let historiaVista = null;
-function armarMapa() { historiaVista = null; ui.traerAmigos(); comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); islaPartida = mundo.terrenos; mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.camaraInicial();
+function ponerMapa() {
+  mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); islaPartida = mundo.terrenos;
+  const mar = skinDe(mundo.skins, 'mar'), ficha = skinDe(e.jugadores[YO].skins, 'ficha');
+  if (mar) mundo.cambiarMar(mar.id);
+  if (ficha) mundo.cambiarFichas(ficha.id);
+  mundo.camaraInicial();
+}
+// El cuadro con lo que construyó cada uno tapa una parte: la isla se corre al lugar que queda libre.
+function hacerLugar() {
+  const c = document.querySelector('.asifin'); if (!c) return;
+  const r = c.getBoundingClientRect(), abajo = r.width > innerWidth * 0.6;
+  mundo.centrarEn(abajo ? 0.5 : (r.right / innerWidth + 1) / 2, abajo ? r.top / innerHeight / 2 + 0.02 : 0.5);
+}
+// Terminada la partida: el tablero como quedó en la última jugada, o la isla conquistada otra vez.
+function comoFue(si) {
+  if (!e || e.fase !== 'fin') return;
+  mundo.pasear(false);
+  mapaRecien = true;
+  ponerMapa();
+  if (!si) {
+    const g = e.jugadores[e.ganador], foco = mundo.focoFinal(e);
+    mundo.victoria.lanzar({ x: foco.x, z: foco.z, color: colorDe(g), conquista: g.civ, alImpacto() {}, alFuego() {}, alLoseta() {} });
+    mundo.victoria.cortar();
+    mundo.pasear(true);
+  }
+  pintar();
+  if (si) hacerLugar();
+}
+// Una partida del historial, en su último momento. d: lo que guardó el servidor.
+function verVieja(d) {
+  if (e || rol !== 'solo' || sala) return;
+  const vieja = rearmar(d);
+  reiniciar();
+  YO = d.yo;
+  mundo.girarSolo(false);
+  ui.enJuego();
+  e = vieja;
+  finSonado = true;
+  ponerMapa(); darPorVisto();
+  ui.verVieja();
+  pintar();
+  hacerLugar();
+}
+function armarMapa() { historiaVista = null; ui.traerAmigos(); comienzo = Date.now(); sonido.inicio(); avisados.clear(); ponerMapa(); mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches;
   // Solo al arrancar: quien vuelve a una partida empezada encuentra el mapa armado. Lo pesado espera a que termine de formarse.
   const forma = e.fase === 'sorteo' && !e.sorteo.tiros.some(Boolean) && !calmo.matches && !document.hidden, id = partida;
   ui.formando(forma ? mundo.formar(e, () => sonido.loseta()) : null, forma ? Promise.all([mundo.alistar(), import('./vista/tesoros.js').then(m => m.calentar()).catch(() => {})]) : null);
@@ -1266,7 +1312,7 @@ function verLogros() {
 function pintar() {
   mundo.etapaMapa(e.mapa ? e.mapa.etapa : 0, mapaRecien); mapaRecien = false;
   // Vio la historia entera. Vale el mapa con el que llegó al final: cambiarlo después no suma otro.
-  if (rol !== 'mira' && e.mapa && e.mapa.etapa >= 4) { historiaVista ||= (e.jugadores[YO].skins || {}).mar || 'original'; cuenta.hecho('mapa', historiaVista); }
+  if (rol !== 'mira' && !e.vieja && e.mapa && e.mapa.etapa >= 4) { historiaVista ||= (e.jugadores[YO].skins || {}).mar || 'original'; cuenta.hecho('mapa', historiaVista); }
   const gana = e.fase === 'fin' && !finSonado;
   if (gana) { finSonado = true; cine = true; }
   mundo.sincronizar(e, true, gana ? e.final : null);
@@ -1364,7 +1410,7 @@ function anotarResultado() {
   if (rol === 'invitado') { anotarLugar(null); return; }
   const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto }, hechos = hechosFinales(e);
   const r = {
-    meta: R.puntosMeta(e), turnos: e.turno, segundos: Math.round((Date.now() - comienzo) / 1000),
+    meta: R.puntosMeta(e), turnos: e.turno, segundos: Math.round((Date.now() - comienzo) / 1000), mapa: planoDe(e),
     jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, puntos: R.puntos(e, p.id), gano: p.id === e.ganador, logros: Object.keys(duenos).filter(k => duenos[k] === p.id), obra: obraDe(p), ...(hechos ? { hechos: hechos[p.id] } : {}) })),
   };
   if (rol === 'anfitrion') { if (red && !cortado) { red.enviar({ t: 'resultado', r }); anotarLugar(null); } } else cuenta.registrar(r, claveBots);

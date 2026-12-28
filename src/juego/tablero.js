@@ -39,15 +39,28 @@ function espiral(radio, esquina, horario) {
 }
 
 export function generarTablero(rng) {
-  const clave = c => c.q + ',' + c.r;
   const tierra = espiral(2, Math.floor(rng() * 6), rng() < 0.5);
   const terrenosMezclados = mezclar(Object.entries(REPARTO).flatMap(([t, n]) => Array(n).fill(t)), rng);
 
-  // El id de cada casilla es su lugar en la espiral.
-  const casillas = tierra.map((c, id) => ({
+  // El id de cada casilla es su lugar en la espiral. Números: se reparten en orden siguiendo la espiral; el desierto se saltea.
+  let k = 0;
+  const t = armarCasillas(tierra.map((c, id) => ({ ...c, terreno: terrenosMezclados[id], num: terrenosMezclados[id] === 'desierto' ? null : SECUENCIA[k++] })));
+  return { ...t, puertos: repartirPuertos(t, rng) };
+}
+
+// El mismo tablero a partir de sus casillas { q, r, terreno, num }, en orden, y sus puertos { arista, tipo }.
+export function armarTablero(celdas, muelles) {
+  const t = armarCasillas(celdas), puertos = [];
+  for (const m of muelles) ponerPuerto(t, puertos, t.aristas[m.arista], m.tipo);
+  return { ...t, puertos };
+}
+
+function armarCasillas(celdas) {
+  const clave = c => c.q + ',' + c.r;
+  const casillas = celdas.map((c, id) => ({
     id, q: c.q, r: c.r,
     x: SQ3 * (c.q + c.r / 2), z: 1.5 * c.r,
-    terreno: terrenosMezclados[id], num: null, vertices: [], vecinas: [],
+    terreno: c.terreno, num: c.num, vertices: [], vecinas: [],
   }));
   const porClave = new Map(casillas.map(c => [clave(c), c]));
   for (const c of casillas) {
@@ -56,9 +69,6 @@ export function generarTablero(rng) {
       if (v) c.vecinas.push(v.id);
     }
   }
-
-  // Números: se reparten en orden siguiendo la espiral; el desierto se saltea.
-  casillas.filter(c => c.terreno !== 'desierto').forEach((c, i) => { c.num = SECUENCIA[i]; });
 
   const vertices = [];
   const aristas = [];
@@ -96,6 +106,21 @@ export function generarTablero(rng) {
     }
   }
 
+  return { casillas, vertices, aristas };
+}
+
+function ponerPuerto({ casillas, vertices }, puertos, a, tipo) {
+  const x = (vertices[a.a].x + vertices[a.b].x) / 2, z = (vertices[a.a].z + vertices[a.b].z) / 2;
+  const c = casillas[a.casillas[0]];
+  const d = Math.hypot(x - c.x, z - c.z);
+  const id = puertos.length;
+  puertos.push({ id, arista: a.id, a: a.a, b: a.b, tipo, x, z, nx: (x - c.x) / d, nz: (z - c.z) / d });
+  vertices[a.a].puerto = id;
+  vertices[a.b].puerto = id;
+}
+
+function repartirPuertos(t, rng) {
+  const { vertices, aristas } = t;
   // Puertos: repartidos por la costa, cada uno sobre una arista que da al mar.
   const costa = aristas.filter(a => a.casillas.length === 1)
     .map(a => ({ a, x: (vertices[a.a].x + vertices[a.b].x) / 2, z: (vertices[a.a].z + vertices[a.b].z) / 2 }))
@@ -106,16 +131,11 @@ export function generarTablero(rng) {
   const ini = rng() * paso;
   tiposPuerto.forEach((tipo, i) => {
     for (let k = 0; k < 4; k++) {
-      const { a, x, z } = costa[(Math.floor(ini + i * paso) + k) % costa.length];
+      const { a } = costa[(Math.floor(ini + i * paso) + k) % costa.length];
       if (vertices[a.a].puerto !== null || vertices[a.b].puerto !== null) continue;
-      const c = casillas[a.casillas[0]];
-      const d = Math.hypot(x - c.x, z - c.z);
-      const id = puertos.length;
-      puertos.push({ id, arista: a.id, a: a.a, b: a.b, tipo, x, z, nx: (x - c.x) / d, nz: (z - c.z) / d });
-      vertices[a.a].puerto = id;
-      vertices[a.b].puerto = id;
+      ponerPuerto(t, puertos, a, tipo);
       break;
     }
   });
-  return { casillas, vertices, aristas, puertos };
+  return puertos;
 }

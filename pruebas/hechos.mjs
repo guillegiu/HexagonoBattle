@@ -2,6 +2,8 @@
 // Uso: node pruebas/hechos.mjs
 import * as R from '../src/juego/reglas.js';
 import { avisarLogros, hechosFinales, logrosAhora } from '../src/juego/hechos.js';
+import { limpiarPlano, planoDe } from '../src/juego/plano.js';
+import { rearmar } from '../src/partidavieja.js';
 import { HECHOS, logroDe } from '../src/juego/logroscuenta.js';
 import { CARITAS, TERRENOS } from '../src/juego/consts.js';
 import { botPreparar, botBarbaros, botActuar, botDescartar } from '../src/juego/bot.js';
@@ -72,6 +74,9 @@ const h = (e, i = 0) => e.hechos.de[i];
   poner(e, 0, 0, 2); e.jugadores[0].exploradores = 5; e.mapa = { etapa: 4, turno: 0 }; const f = logrosAhora(e, 0); ok('ciudad, 5 caballeros e historia del mapa', ['fundador', 'cinco5', 'historia'].every(x => f.includes(x)) && !f.includes('tortuga') && f.every(x => logroDe(x)), f);
   delete e.hechos; ok('una partida de antes no avisa nada', !logrosAhora(e, 0).length); }
 
+// El mapa que queda en el historial.
+let mapas = 0, malos = 0, pesoMapa = 0;
+
 // Partidas completas: nada se pasa de lo que acepta el servidor y las cuentas cierran.
 const vistos = {}; let raras = [], peso = 0;
 for (let s = 1; s <= 80; s++) {
@@ -82,10 +87,17 @@ for (let s = 1; s <= 80; s++) {
     // Como al reconectarse: el estado va y vuelve en JSON.
     if (n === 20) { const rng = e.rng; e = JSON.parse(JSON.stringify(e)); e.rng = rng; }
   }
+  if (e.fase === 'fin') { mapas++;
+    const m = limpiarPlano(JSON.parse(JSON.stringify(planoDe(e))), 4), l = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto }, v = m && rearmar({ mapa: m, meta: 10, jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, bot: 1, gano: p.id === e.ganador, logros: Object.keys(l).filter(k => l[k] === p.id), obra: { caballeros: p.exploradores, reliquias: p.cartas.filter(c => c.tipo === 'monumento').length } })) });
+    const tab = x => JSON.stringify([x.casillas, x.vertices, x.aristas, x.puertos, x.barbaros, x.ganador, x.jugadores.map(p => [p.civ, p.color, R.puntos(x, p.id), R.rutaMasLarga(x, p.id)])]);
+    if (!v || tab(v) !== tab(e)) malos++; pesoMapa = Math.max(pesoMapa, JSON.stringify(m).length); }
   const f = hechosFinales(e); peso = Math.max(peso, JSON.stringify(e.hechos).length);
   for (const x of f) for (const [k, v] of Object.entries(x)) { vistos[k] = (vistos[k] || 0) + 1; if (!(k in HECHOS) || !Number.isInteger(v) || v < 1 || v > HECHOS[k]) raras.push([s, k, v]); }
   const suma = k => f.reduce((n, x) => n + (x[k] || 0), 0); if (suma('robos') !== suma('robado') || suma('tratos') % 2) raras.push([s, 'cuentas', suma('robos'), suma('robado'), suma('tratos')]);
   if (f.some((x, i) => (x.ruta || 0) < R.rutaMasLarga(e, i) || x.van !== 1)) raras.push([s, 'ruta']);
 }
+ok('el mapa guardado se vuelve a armar igual', mapas > 40 && !malos, [mapas, malos]); console.log(`${mapas} mapas, el más pesado ${pesoMapa} letras`);
+{ const e = mesa(), b = () => JSON.parse(JSON.stringify(planoDe(e))), roto = f => { const m = b(); f(m); return limpiarPlano(m, 4) === null; };
+  ok('rechaza mapas imposibles', !!limpiarPlano(b(), 4) && limpiarPlano(null, 4) === null && limpiarPlano('x', 4) === null && roto(m => m.c.pop()) && roto(m => { m.c[0] = m.c[1]; }) && roto(m => { m.e.push([99, 0, 1]); }) && roto(m => { m.a.push([0, 4]); }) && roto(m => { m.b = -1; }) && roto(m => { m.p[0][0] = 'a'; })); }
 ok('80 partidas completas con las cuentas bien', !raras.length, raras); console.log('pesa como mucho', peso, 'letras. En cuántos lugares de 320 apareció cada cosa:', JSON.stringify(vistos));
 console.log(mal ? `${mal} CON FALLAS` : 'OK'); process.exit(mal ? 1 : 0);

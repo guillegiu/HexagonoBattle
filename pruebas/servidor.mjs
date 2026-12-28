@@ -7,6 +7,8 @@ import { WebSocket } from 'ws';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { planoDe } from '../src/juego/plano.js';
+import { crearPartida } from '../src/juego/reglas.js';
 import { OBJETOS, RAREZAS, COFRE, BIENVENIDA, PREMIOS } from '../src/juego/catalogo.js';
 
 const RAIZ = path.resolve(import.meta.dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hex-prueba-')), PUERTO = 5391;
@@ -129,7 +131,7 @@ try {
   ok('si no vuelve, la toma otro', b2.ult('mando')?.e.n === 2 && c2.ult('sigue')?.nombre === 'Beto', b2.m.slice(-3));
   const h3 = await ws(ana); h3.en(llave(h)); await esp(60); ok('y si vuelve después, entra como invitado', h3.ult('volviste') && !h3.ult('volviste').manda, h3.m);
   const j = (civ, puntos, gano, logros = []) => ({ nombre: 'Bot', civ, color: 'rojo', puntos, gano, logros, obra: { pueblos: 3, ciudades: 2, caminos: 9, reliquias: 1, caballeros: 500 } });
-  const res = { meta: 10, turnos: 50, segundos: 1500, jugadores: [j('roma', 6, false), j('china', 10, true, ['ruta']), j('maya', 7, false), j('india', 3, false)] };
+  const res = { meta: 10, turnos: 50, segundos: 1500, mapa: planoDe(crearPartida({ civ: 'roma' })), jugadores: [j('roma', 6, false), j('china', 10, true, ['ruta']), j('maya', 7, false), j('india', 3, false)] };
   // La partida sigue si quien la lleva pasa a otra aplicación.
   h3.m.length = 0; b2.en({ t: 'late' }); await esp(40); ok('contesta que la conexión sigue viva', b2.m.at(-1).t === 'late', b2.m.at(-1));
   b2.en({ t: 'oculto', si: true }); await esp(200); b2.en({ t: 'oculto', si: false }); await esp(700); ok('mirar otra aplicación un momento no cambia nada', !c2.ult('mando') && !h3.ult('mando'));
@@ -139,6 +141,9 @@ try {
   b2.en({ t: 'oculto', si: false }); await esp(500); ok('la retoma el primero que vuelve', b2.ult('mando')?.antes === c2.ult('sala').tu, b2.m.slice(-2)); c2.en({ t: 'oculto', si: false }); h3.en({ t: 'oculto', si: false });
   h3.en({ t: 'resultado', r: res }); await esp(40); ok('solo quien la lleva manda el resultado', !h3.ult('premio'));
   b2.en({ t: 'resultado', r: res }); b2.en({ t: 'resultado', r: res }); await esp(100);
+  { const h = (await api('historial', {}, ana)).lista[0], v = await api('mapa', { id: h.id }, ana), otro = await api('mapa', { id: h.id }, A);
+    ok('el historial trae el mapa de la partida', h.mapa === true && v.mapa.c.length === 19 && v.jugadores.length === 4 && v.jugadores[v.yo].nombre === h.jugadores.find(x => x.yo).nombre && v.jugadores[1].gano === 1 && v.jugadores[1].logros[0] === 'ruta', v);
+    ok('solo quien la jugó puede verlo', !otro.mapa, otro); }
   r = await api('yo', {}, beto); ok('premio al ganador, una vez', r.yo.hexans === BIENVENIDA + PREMIOS.sala.ganar + PREMIOS.sala.logro && !!b2.ult('premio'), r.yo);
   r = await api('yo', {}, ana); ok('premio por terminar', r.yo.hexans === BIENVENIDA - OBJETOS['ficha:roma'].precio + PREMIOS.sala.terminar, r.yo);
   for (let i = 0; i < 9; i++) await api('partida', { clave: `partida-${i}00`, r: { ...res, jugadores: [j('roma', 10, true), j('china', 4, false)] } }, ana);

@@ -983,8 +983,9 @@ export function crearUI(h) {
       if (!recurso) desdeRobo = null;
       h.refrescar();
     }
+    else if (a === 'comofue') { sonido.clic(); comofue = v === 'si'; cerrarRevela(); h.comoFue(comofue); }
     else if (a === 'paseo') { sonido.clic(); paseo = v === 'si'; h.pasear(paseo); pintarCapa(); }
-    else if (a === 'nueva') { enInicio = true; comercio = null; detalle = null; info = null; salirConf = false; construir = false; bonoModal = null; h.nueva(); pintarCapa(); }
+    else if (a === 'nueva') { enInicio = true; comercio = null; detalle = null; info = null; salirConf = false; construir = false; bonoModal = null; const alHistorial = vieja; h.nueva(); if (alHistorial) vestibulo.alHistorial(); pintarCapa(); }
   });
   // Vista plana: dura mientras se mantiene apretado su botón.
   let enPlano = false;
@@ -1484,7 +1485,7 @@ export function crearUI(h) {
   // Antes de irse: qué se pierde. En una sala el lugar queda guardado; contra bots la partida queda guardada en este equipo.
   const conGente = () => h.conOtros();
   // Lo que puede tocar quien mira: reaccionar, leer la partida y acomodar cómo la ve y la oye.
-  const DE_MIRAR = ['dejarver', 'salirpartida', 'cortarespera', 'reaccionar', 'nada', 'verjug', 'fichajug', 'cerrardet', 'info', 'bono', 'verruta', 'cerrar', 'descubrecerrar', 'paseo', 'audioabrir', 'sonido', 'musica', 'gusto', 'seguirjugadas', 'calidad'];
+  const DE_MIRAR = ['dejarver', 'salirpartida', 'cortarespera', 'reaccionar', 'nada', 'verjug', 'fichajug', 'cerrardet', 'info', 'bono', 'verruta', 'cerrar', 'descubrecerrar', 'paseo', 'comofue', 'audioabrir', 'sonido', 'musica', 'gusto', 'seguirjugadas', 'calidad'];
   const PARA_MIRAR = ['reg', 'logros', 'mapa', 'reglas', 'ajustes'];
   // Quiénes miran esta partida. La lista la ven todos los que juegan; sacarlos, solo el admin.
   let mirones = [], mandoSala = false;
@@ -1830,7 +1831,7 @@ export function crearUI(h) {
     poner: (g, id) => { skinDuenio = 'yo'; if (g === 'retrato') { ponerSkins(skinsDe({ ...skins, retrato: id })); pintarCapa(); } else guardarSkins(elegirSkin(g, id)); },
     sinSala: () => !lobby.sala && !lobby.pidiendo,
     viajarA: j => { if (j && (lobby.sala || lobby.pidiendo)) return; if (menu !== 'salas') { menu = 'salas'; avisoSala = ''; h.salas('abrir'); } if (j) miCuenta.hecho('visita', j.usuario); jugar.visitar(j); sonido.vuelo(); pintarCapa(); },
-    abandonar: c => h.abandonar(c),
+    abandonar: c => h.abandonar(c), verVieja: d => h.verVieja(d),
     jugarCon: civ => { elegirCiv(civ); sonido.muestra(civ); if (menu === 'salas' && lobby.sala) h.salas('civ', { civ }); pintarCapa(); } });
 
   // La cara de un bot: un autómata de bronce, del mundo del juego.
@@ -2496,7 +2497,7 @@ export function crearUI(h) {
     return { titulo: { aldea: 'Último pueblo', ciudad: 'Última ciudad', camino: 'Último camino' }[f.tipo] || `${metaJ()} puntos`, lamina: '', pieza: !!f.tipo };
   }
 
-  const otraPartida = () => (miro ? '<button class="principal" data-a="dejarver"><b>Volver a tu isla</b></button>' : '<button class="principal" data-a="nueva"><b>Nueva partida</b></button>');
+  const otraPartida = () => (miro ? '<button class="principal" data-a="dejarver"><b>Volver a tu isla</b></button>' : '<button class="principal" data-a="nueva"><b>Volver a tu isla</b></button>');
   function htmlFin() {
     const g = e.jugadores[e.ganador];
     const gane = g.id === YO;
@@ -2555,11 +2556,23 @@ export function crearUI(h) {
   }
 
   // Final de la partida: el mapa del ganador con el resultado escrito encima y dos botones.
-  let paseo = false;
+  let paseo = false, comofue = false, vieja = false;
   function htmlPaseo() {
+    if (comofue) return htmlComoFue();
     const g = e.jugadores[e.ganador];
     return `<div class="titulofin" style="--c:${colorDe(g)}">${cara(g, 'cara')}<h1>${g.id === YO ? '¡Ganaste!' : `¡Ganó ${g.nombre}!`}</h1><p>La isla es de ${CIVS[g.civ].nombre} · ${puntos(e, g.id)} puntos · ${jugadaFinal().titulo}</p></div>
-      <div class="barrafin" style="--c:${colorDe(g)}"><div class="linea"><button data-a="paseo" data-v="no"><b>Ver puntajes</b></button>${otraPartida()}</div></div>`;
+      <div class="barrafin" style="--c:${colorDe(g)}"><div class="linea"><button data-a="comofue" data-v="si"><b>Ver cómo terminó</b></button><button data-a="paseo" data-v="no"><b>Ver puntajes</b></button>${otraPartida()}</div></div>`;
+  }
+  // El tablero en la última jugada, con lo que construyó cada uno. Es la misma pantalla al terminar y desde el historial.
+  function htmlComoFue() {
+    const g = e.jugadores[e.ganador], cols = [[GL.aldea, 'Pueblos', p => cuenta(e, p.id, 1)], [GL.ciudad, 'Ciudades', p => cuenta(e, p.id, 2)], [GL.camino, 'Caminos', p => caminosDe(e, p.id)], [GL.espada, 'Caballeros usados', p => p.exploradores], [GL.carta, 'Reliquias', p => p.cartas.filter(c => c.tipo === 'monumento').length]];
+    const orden = [...e.jugadores].sort((a, b) => (b.id === g.id) - (a.id === g.id) || puntos(e, b.id) - puntos(e, a.id)), tops = cols.map(([, , f]) => Math.max(1, ...e.jugadores.map(f)));
+    return `<div class="asifin" style="--c:${colorDe(g)}"><h1>Así terminó la partida</h1><p>${g.id === YO ? 'Ganaste' : `Ganó ${quienEs(g)}`} con ${puntos(e, g.id)} puntos. Jugada final: ${jugadaFinal().titulo}.</p>
+      <table><thead><tr><th scope="col"><span class="oculto">Jugador</span></th>${cols.map(([d, n]) => `<th scope="col" title="${n}">${d}<span class="oculto">${n}</span></th>`).join('')}<th scope="col">Puntos</th></tr></thead><tbody>${orden.map(p => {
+        const bonos = bonosActivos().filter(k => duenoBono(k) === p.id).map(k => BONOS[k].nombre);
+        return `<tr style="--c:${colorDe(p)}"><th scope="row"><b>${quienEs(p)}</b>${bonos.length ? `<small>${bonos.join(', ')}</small>` : ''}</th>${cols.map(([, , f], i) => `<td class="${f(p) === tops[i] ? 'top' : f(p) ? '' : 'cero'}">${f(p)}</td>`).join('')}<td class="pts">${puntos(e, p.id)}</td></tr>`;
+      }).join('')}</tbody></table>
+      <div class="linea">${vieja ? '<button class="principal" data-a="nueva"><b>Volver al historial</b></button>' : `<button data-a="comofue" data-v="no"><b>Ver la conquista</b></button>${otraPartida()}`}</div></div>`;
   }
 
   // Al terminar, los cofres de cada jugador se abren de a uno, sale la reliquia y su puntaje sube, con todos mirando. El ganador va último.
@@ -2680,7 +2693,7 @@ export function crearUI(h) {
     if (arrastrando) { capaPendiente = true; return; }
     if (!enInicio || enAssets || enGuia || menu !== 'salas' || vestibulo.afuera) dejarIsla();
     if (!enInicio || enAssets || enGuia || menu !== 'salas') hazanario.corta();
-    if (enInicio || !e || e.fase !== 'fin') { paseo = false; if ($('revela').innerHTML) cerrarRevela(); }
+    if (enInicio || !e || e.fase !== 'fin') { paseo = comofue = vieja = false; if ($('revela').innerHTML) cerrarRevela(); }
     raiz.classList.toggle('paseo', paseo || (enInicio && enAssets && hazanario.fin === 'mapa'));
     aplicarTema(e && !enInicio ? e.jugadores[YO].civ : civElegida);
     let html = '';
@@ -3256,6 +3269,7 @@ export function crearUI(h) {
       return new Promise(ok => { el.onclick = () => { if (el.classList.contains('golpe')) ok(); }; });
     },
     // Al terminar la secuencia se ve el mapa; los puntajes quedan a un toque.
+    verVieja() { paseo = comofue = vieja = true; },
     verMapa() { paseo = true; revelar(); },
     victoriaGolpe() { $('victoria').classList.add('golpe'); },
     // Cartel de la tirada: quién tira y cuánto sumó. Los dados los dibuja la escena 3D.

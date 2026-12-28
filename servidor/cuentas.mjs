@@ -17,6 +17,7 @@ import { TERMINOS } from '../src/juego/terminos.js';
 import { crearSocial, TABLAS_SOCIAL } from './social.mjs';
 import { crearLogros, TABLA_LOGROS } from './logros.mjs';
 import { HECHOS, HECHOS_SALA } from '../src/juego/logroscuenta.js';
+import { limpiarPlano } from '../src/juego/plano.js';
 import { hayCorreo, hayDiscord, correoDe, sitioDe, SITIO, TOPE_CORREOS, mandarCorreo, nuevoSello, quienGoogle, quienDiscord } from './registro.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -80,7 +81,8 @@ const LISTA = '(clave IS NOT NULL OR id IN (SELECT usuario FROM vinculos) OR id 
 // distintivos: los logros que eligió para mostrar en su isla.
 // obra: con qué terminó cada jugador (pueblos, ciudades, caminos, reliquias, caballeros), para contar la partida en el historial.
 // hechos: lo que hizo durante la partida (intercambios, robos, tiradas...), para los logros de cuenta. Vacío en las partidas de antes de que se anotara.
-const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0', distintivos: 'TEXT' }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''", hechos: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' }, logros: { visto: 'INTEGER NOT NULL DEFAULT 0' } };
+// mapa: cómo quedó el tablero (plano.js), para verlo desde el historial. Vacío en las partidas de antes de que se guardara.
+const COLUMNAS = { partidas: { mapa: 'TEXT' }, usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0', distintivos: 'TEXT' }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''", hechos: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' }, logros: { visto: 'INTEGER NOT NULL DEFAULT 0' } };
 function ponerAlDia() {
   for (const [tabla, columnas] of Object.entries(COLUMNAS)) {
     const hay = db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
@@ -311,8 +313,9 @@ export function guardarPartida({ clave, modo, r, mesa, sala = '' }) {
   }));
   for (const f of filas) if (f.usuario && !porId(f.usuario)) f.usuario = null; // borró su cuenta mientras jugaba
   if (filas.some(f => f.puntos === null || !f.civ) || filas.filter(f => f.gano).length !== 1 || filas.find(f => f.gano).puntos < meta) return false;
+  const mapa = limpiarPlano(r.mapa, js.length);
   return junto(() => {
-    const p = q('INSERT OR IGNORE INTO partidas (clave, modo, meta, turnos, segundos, fin) VALUES (?, ?, ?, ?, ?, ?)').run(clave, modo, meta, entero(r.turnos, 0, 9999), entero(r.segundos, 0, DIA / 1000), Date.now());
+    const p = q('INSERT OR IGNORE INTO partidas (clave, modo, meta, turnos, segundos, fin, mapa) VALUES (?, ?, ?, ?, ?, ?, ?)').run(clave, modo, meta, entero(r.turnos, 0, 9999), entero(r.segundos, 0, DIA / 1000), Date.now(), mapa && JSON.stringify(mapa));
     if (!p.changes) return true; // ya estaba: el mismo resultado mandado dos veces
     filas.forEach((f, i) => { q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros, obra, hechos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros, f.obra.some(Boolean) ? f.obra.join(',') : '', f.usuario ? f.hechos : '');
@@ -342,10 +345,17 @@ function historial(id, antes, cuantas = PAGINA, propio = false) {
   const ps = q(`SELECT p.*, l.lugar AS yo, (SELECT SUM(m.hexans) FROM movimientos m WHERE m.usuario = l.usuario AND m.detalle = p.clave) AS polvo FROM lugares l JOIN partidas p ON p.id = l.partida
     WHERE l.usuario = ?1 AND p.id < ?2 ORDER BY p.id DESC LIMIT ?3`).all(id, antes || Number.MAX_SAFE_INTEGER, cuantas + 1);
   const lista = ps.slice(0, cuantas).map(p => ({
-    id: p.id, modo: p.modo, meta: p.meta, turnos: p.turnos, segundos: p.segundos, fin: p.fin, ...(propio ? { polvo: p.polvo || 0 } : {}),
+    id: p.id, modo: p.modo, meta: p.meta, turnos: p.turnos, segundos: p.segundos, fin: p.fin, ...(propio ? { polvo: p.polvo || 0, mapa: !!p.mapa } : {}),
     jugadores: q('SELECT l.lugar, l.nombre, l.civ, l.color, l.puntos, l.bot, l.gano, l.abandono, l.logros, l.obra, u.usuario FROM lugares l LEFT JOIN usuarios u ON u.id = l.usuario AND u.activo = 1 WHERE l.partida = ? ORDER BY l.gano DESC, l.puntos DESC, l.lugar').all(p.id).map(({ lugar, logros, obra, ...j }) => ({ ...j, logros: logros ? logros.split(',') : [], obra: obra ? Object.fromEntries(obra.split(',').map((n, i) => [OBRA[i], +n])) : null, yo: lugar === p.yo })),
   }));
   return { lista, mas: ps.length > cuantas };
+}
+// Cómo quedó el tablero de una partida que jugó. Los jugadores van en el orden de la mesa.
+function mapaDe(id, partida) {
+  const p = q('SELECT p.id, p.meta, p.mapa, l.lugar FROM partidas p JOIN lugares l ON l.partida = p.id WHERE p.id = ? AND l.usuario = ?').get(partida, id);
+  if (!p || !p.mapa) return null;
+  return { mapa: JSON.parse(p.mapa), meta: p.meta, yo: p.lugar, jugadores: q('SELECT nombre, civ, color, puntos, bot, gano, logros, obra FROM lugares WHERE partida = ? ORDER BY lugar').all(p.id)
+    .map(({ logros, obra, ...j }) => ({ ...j, logros: logros ? logros.split(',') : [], obra: obra ? Object.fromEntries(obra.split(',').map((n, i) => [OBRA[i], +n])) : null })) };
 }
 
 // ---- Pedidos
@@ -530,6 +540,7 @@ const PROPIOS = {
     return {};
   },
   historial: (d, { u }) => historial(u.id, entero(d.antes, 1, Number.MAX_SAFE_INTEGER), PAGINA, true),
+  mapa: (d, { u }) => mapaDe(u.id, entero(d.id, 1, Number.MAX_SAFE_INTEGER)) || falla(404, 'El mapa de esa partida no quedó guardado.'),
   editar(d, { u }) {
     const nombre = d.nombre === undefined ? u.nombre : limpio(d.nombre, 16);
     if (!nombre) falla(400, 'Escribí un nombre.');

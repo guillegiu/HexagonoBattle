@@ -142,7 +142,7 @@ const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1
 // puesto(grupo): variante que se lleva puesta. poner(grupo, variante): se la pone. jugarCon(civ): la elige para jugar.
 // viajarA(jugador): abre su isla, o la propia con null.
 // enMenu(): si se está en el menú, donde se pueden mostrar avisos. sala(): la sala propia, si se la lleva, para invitar gente: { codigo, bots, dentro, invitados } o null.
-export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon, sinSala, viajarA, abandonar }) {
+export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon, sinSala, viajarA, abandonar, verVieja }) {
   // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'logros', 'coleccion', 'cofres', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
   // detalle: la partida del historial que está abierta.
   let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, regala = null, enlace = null, invitado = null;
@@ -375,6 +375,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     salir: () => hacer(async () => { try { await pedir('salir'); } catch { /* igual se cierra acá */ } olvidar(); }),
     mas: () => hacer(async () => { const d = await pedir('historial', { antes: hist.lista.at(-1).id }); hist = { lista: [...hist.lista, ...d.lista], mas: d.mas }; }),
     civ: v => hacer(async () => { const d = await pedir('editar', { civ: v, color: COLOR_DE_CIV[v] }); ponerYo(d.yo); if (puesto('retrato')) poner('retrato', null); }),
+    vermapa: v => hacer(async () => { const d = await pedir('mapa', { id: +v }); if (pag === 'historial') verVieja(d); }),
     partida: v => { detalle = detalle === +v ? null : +v; pintar(); },
     convertir: v => hacer(async () => { const foto = copiarObjeto(v), d = await pedir('convertir', v ? { objetos: [v] } : { todos: true }); ponerYo(d.yo); suena('magia', 0.45); const suma = d.hechos.reduce((s, x) => s + x.polvo, 0); if (!mostrarPolvo(suma, foto)) aviso = `Listo: sumaste ${suma.toLocaleString('es-AR')} de polvo de hextorium.`; }),
     enlace: v => hacer(async () => { const d = await pedir('enlace', { id: +v }); gente = d.usuarios; enlace = d; }),
@@ -586,12 +587,12 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     }).join('')}</ol>`;
   }
   function htmlDetalle(p, propio) {
-    const tope = Math.max(p.meta, ...p.jugadores.map(j => j.puntos)), datos = [p.modo === 'sala' ? 'Con amigos' : 'Contra bots', `A ${p.meta} puntos`, ...(p.segundos >= 60 ? [`Duró ${tiempo(p.segundos)}`] : []), ...(p.turnos ? [veces(p.turnos, 'turno', 'turnos')] : [])];
+    const tope = Math.max(p.meta, ...p.jugadores.map(j => j.puntos)), datos = [p.modo === 'sala' ? 'Con amigos' : 'Contra bots', `A ${p.meta} puntos`, ...(p.segundos >= 60 ? [`Duró ${tiempo(p.segundos)}`] : []), ...(p.turnos ? [veces(p.turnos, 'turno', 'turnos')] : [])], libre = sinSala();
     return `<div class="detalle"><ol class="tabla">${p.jugadores.map((j, i) => {
       const obra = j.obra ? OBRAS.filter(([k]) => j.obra[k]).map(([k, u, v]) => veces(j.obra[k], u, v)) : [];
       return `<li class="${j.yo ? 'yo' : ''}" style="--c:${j.color ? COLORES[j.color].color : CIVS[j.civ].color}"><i class="pos">${i + 1}</i>${hexa(j.civ)}<div><b>${!j.yo && j.usuario && j.usuario !== cuenta.yo.usuario ? bt(`ver:${j.usuario}`, esc(j.nombre), 'enlace quienes', `title="Ver el perfil de ${esc(j.nombre)}"`) : j.yo && propio ? 'Vos' : esc(j.nombre)}</b> <span>${j.nombre === CIVS[j.civ].nombre ? 'Bot' : CIVS[j.civ].nombre}${j.abandono ? ', se fue antes' : ''}</span>
             ${obra.length || j.logros.length ? `<small>${[...j.logros.map(k => `<em>${NOMBRE_LOGRO[k]}</em>`), lista(obra)].filter(Boolean).join(' ')}</small>` : ''}<i class="victorias" aria-hidden="true"><i style="width:${Math.round(j.puntos / tope * 100)}%"></i></i></div><strong>${j.puntos}<span class="oculto"> puntos</span></strong></li>`; }).join('')}</ol>
-        <ul class="datos">${datos.map(x => `<li>${x}</li>`).join('')}</ul></div>`;
+        <ul class="datos">${datos.map(x => `<li>${x}</li>`).join('')}</ul>${!propio ? '' : p.mapa ? `<p class="centro vermapa">${bt(`vermapa:${p.id}`, 'Ver cómo quedó el mapa', 'borde', ocupado || !libre ? 'disabled' : '')}${libre ? '' : '<small>Para verlo, primero salí de la sala.</small>'}</p>` : '<p class="tenue">El mapa de esta partida no quedó guardado: es de antes de que se pudiera ver.</p>'}</div>`;
   }
 
   // ---- Amigos
@@ -777,6 +778,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     get afuera() { return !cuenta.yo || pag === 'alta'; },
     get abierta() { return pag !== null && !this.afuera; },
     cerrar() { otro = grande = logro = entraLogro = null; eligeLogros = false; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
+    // De vuelta de mirar una partida: la lista sigue como estaba, con esa abierta.
+    alHistorial() { if (cuenta.yo) pag = 'historial'; },
     // Escape: cierra lo de más arriba.
     volver() { if (terminos || preguntaCurso()) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
     get hayEncima() { return !!(preguntaCurso() || terminos || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
