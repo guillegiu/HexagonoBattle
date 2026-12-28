@@ -112,6 +112,8 @@
 /* ¿Terminás el turno? Cada cosa que queda lleva directo a hacerla. */
 .quedaba { display: grid; gap: 6px; } .ventana > .vrollo > .quedaba { margin-top: 14px; }
 .reglamento .quedaba button { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 58px; padding: 6px 14px 6px 8px; border: 0; border-left: 5px solid #b8934f; border-radius: 3px; background: #fff7e2; text-align: left; }
+.reglamento .nomas { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin-top: 12px; padding: 4px 8px; border: 0; background: none; color: inherit; text-align: left; } .reglamento .nomas :is(b, small) { display: block; } .reglamento .nomas small { font-size: 14px; line-height: 1.25; }
+.nomas i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid #8a6a38; border-radius: 3px; background: #fff7e2; } .nomas[aria-checked='true'] i { background: #8a2a18; border-color: #8a2a18; } .nomas[aria-checked='true'] i::after { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid #fff2d2; border-width: 0 3px 3px 0; rotate: 45deg; }
 .reglamento .quedaba button:hover { background: #fffdf3; border-color: #8a2a18; }
 .quedaba i { display: grid; place-items: center; width: 44px; height: 44px; color: #8a2a18; overflow: hidden; } .quedaba i > * { max-width: 100%; max-height: 100%; } .quedaba i svg { width: 32px; height: 32px; } .quedaba i > img, .quedaba i > canvas { width: 44px; height: 44px; object-fit: contain; }
 .quedaba b { font: 600 22px/1.1 var(--titulo); } .quedaba span { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; font: 400 15px/1.2 var(--texto); color: #4c3316; }

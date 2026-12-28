@@ -278,6 +278,8 @@ export function crearUI(h) {
   }
   let victimaSel = null, saqueo = null, desdeRobo = null, enAssets = false, assetsVar = 'a', repisaMin = true;
   let firmaRepisa = '', repisaVista = '', repisaSabida = false, ofertaMin = false, cancionDe = null;
+  // nomas: en "¿Terminás el turno?" se marcó no preguntar más. Se guarda recién al terminar.
+  let nomas = false;
   let confirmar = null, turnoLogro = 0, formado = null;
   // Modales del juego: información (tuerca), construir y la ficha de un logro.
   let info = null, salirConf = false, construir = false, bonoModal = null;
@@ -859,8 +861,9 @@ export function crearUI(h) {
     else if (a === 'modo') { construir = false; h.modo(v); pintarCapa(); }
     else if (a === 'terminar') {
       const queda = [...pendientesDeTurno(), ...(puedeComerciar() ? ['comerciar'] : [])];
-      if (queda.length) { confirmar = queda; sonido.clic(); pintarCapa(); } else { enviando(b); h.terminar(); }
-    } else if (a === 'terminarsi') { confirmar = null; pintarCapa(); enviando($('panel').querySelector('[data-a=terminar]')); h.terminar(); }
+      if (queda.length && gustos.fin === 'si') { confirmar = queda; nomas = false; sonido.clic(); pintarCapa(); } else { enviando(b); h.terminar(); }
+    } else if (a === 'nomas') { nomas = !nomas; sonido.clic(); pintarCapa(); }
+    else if (a === 'terminarsi') { if (nomas) elegirGusto('fin', 'no'); confirmar = null; pintarCapa(); enviando($('panel').querySelector('[data-a=terminar]')); h.terminar(); }
     // Desde "¿Terminás el turno?": va directo a lo que quedaba por hacer.
     else if (a === 'quedaba') {
       confirmar = null; sonido.clic();
@@ -1526,6 +1529,7 @@ export function crearUI(h) {
   const ajustesHtml = () => {
     const modo = MODOS.find(([k]) => k === calidad.modo), dis = DISPOSICIONES.find(([k]) => k === disp);
     return `<p class="tenue">${miro ? 'Estás mirando: esto cambia solo cómo ves y oís la partida.' : 'Solo cambia en tu pantalla.'} Se guarda en este dispositivo.</p>
+      ${miro ? '' : `<section><h3>Tu turno</h3>${htmlGustos(false, ['fin'])}</section>`}
       <section><h3>El mapa</h3>${htmlGustos(!!miro, ['terreno', 'marcas', 'nombres'])}</section>
       <section><h3>Sonido</h3>${volumen('musica', 'musica', 'Música', sonido.musica.volumen, sonido.musica.apagada)}${volumen('sonido', 'efectos', 'Efectos', sonido.volumen, sonido.callado)}${htmlGustos(!!miro, ['sonidos'])}</section>
       <section><h3>Cámara</h3>${llave('seguirjugadas', h.siguiendo(), 'Ir a cada jugada', 'La vista va a donde alguien construye o mueve la amenaza, y después vuelve.')}${miro ? '' : llave('centrarsolo', h.centrando(), 'Alejar y centrar según el turno', 'Se aleja mientras juega otro y vuelve al centro cuando te toca.')}${htmlGustos(!!miro, ['vibra'])}</section>
@@ -2399,7 +2403,7 @@ export function crearUI(h) {
     const yo = e.jugadores[YO], dibujo = k => (GL[k] && k !== 'carta' ? GL[k] : k === 'comerciar' ? BOTON.balanza : arteTes('cofre', yo));
     const detalle = k => (k === 'comerciar' ? 'Con el banco o los rivales' : k === 'tesoro' ? 'Está en tu mano' : costoHtml(yo.civ, k));
     return ventana({ id: 'finturno', titulo: '¿Terminás el turno?', clase: 'chica', cerrar: ['cerrar', ''],
-      cuerpo: `<p>Te ${confirmar.length === 1 ? 'queda algo' : 'quedan cosas'} por hacer. Tocá para ir directo.</p><div class="quedaba">${confirmar.map(k => `<button data-a="quedaba" data-v="${k}"><i class="q-${k}">${dibujo(k)}</i><b>${QUEDA[k]}</b><span>${detalle(k)}</span></button>`).join('')}</div>`,
+      cuerpo: `<p>Te ${confirmar.length === 1 ? 'queda algo' : 'quedan cosas'} por hacer. Tocá para ir directo.</p><div class="quedaba">${confirmar.map(k => `<button data-a="quedaba" data-v="${k}"><i class="q-${k}">${dibujo(k)}</i><b>${QUEDA[k]}</b><span>${detalle(k)}</span></button>`).join('')}</div><button class="nomas" role="checkbox" aria-checked="${nomas}" data-a="nomas"><i></i><span><b>No volver a preguntarme</b><small>Se vuelve a prender en la tuerca, Ajustes.</small></span></button>`,
       pie: '<div><button data-a="cerrar">Seguir jugando</button><button class="avanzar" data-a="terminarsi">Terminar turno</button></div>' });
   }
 

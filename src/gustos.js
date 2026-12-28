@@ -5,6 +5,7 @@ export const GUSTOS = {
   nombres: { nombre: 'Nombre bajo el escudo', nota: 'Dice quién es el dueño de cada pueblo y ciudad.', lista: [['si', 'Sí'], ['no', 'No']], base: 'si' },
   sonidos: { nombre: 'Sonido de las animaciones', nota: 'El kraken, la tortuga, el volcán y todo lo que pasa alrededor de la isla.', lista: [['todo', 'Fuerte'], ['bajo', 'Bajo'], ['no', 'Sin sonido']], base: 'bajo' },
   vibra: { nombre: 'Vibración de la pantalla', nota: 'Cuánto tiembla la vista en los momentos fuertes.', lista: [['toda', 'Completa'], ['poca', 'Poca'], ['no', 'Nada']], base: 'toda' },
+  fin: { nombre: 'Preguntar al terminar el turno', nota: 'Si te queda algo por hacer, te lo muestra antes de pasar el turno.', lista: [['si', 'Preguntar'], ['no', 'Terminar directo']], base: 'si' },
 };
 const CLAVE = 'imperios-gustos', vale = (k, v) => !!GUSTOS[k] && GUSTOS[k].lista.some(x => x[0] === v);
 export const gustos = Object.fromEntries(Object.entries(GUSTOS).map(([k, g]) => [k, g.base]));
