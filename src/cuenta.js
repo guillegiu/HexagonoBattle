@@ -76,7 +76,7 @@ async function mandarCola() {
 }
 
 let vestidas = 0;
-const festejados = new Set();
+const festejados = new Set(), avisados = new Set();
 export const cuenta = {
   get yo() { return sesion && sesion.yo; },
   get token() { return sesion && sesion.token; },
@@ -98,6 +98,11 @@ export const cuenta = {
   async estrenos() { try { ponerYo((await pedir('yo')).yo); } catch { return []; } return cuenta.porFestejar(); },
   porFestejar: () => (cuenta.yo && cuenta.yo.estrenos || []).filter(l => !festejados.has(cuenta.yo.usuario + l)),
   festejar(l) { for (const x of l) festejados.add(cuenta.yo.usuario + x); pedir('festejados', { logros: l }).catch(() => { /* se vuelven a mostrar la próxima vez */ }); },
+  // Algo que pasó fuera del resultado de una partida y vale para un logro: 'tutorial', 'visita' (a quién) o 'mapa' (cuál se vio hasta la última etapa). Se avisa una vez; si falla, vuelve a probar la próxima.
+  hecho(que, cual = '') {
+    const k = `${cuenta.yo && cuenta.yo.usuario} ${que} ${cual}`; if (!sesion || avisados.has(k)) return;
+    avisados.add(k); pedir('hecho', { que, cual }).catch(() => setTimeout(() => avisados.delete(k), 20000));
+  },
   // Lo que se lleva puesto queda en la cuenta. Se ve enseguida; el servidor descarta lo que no sea propio.
   async vestir(skins) {
     if (!sesion) return;

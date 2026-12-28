@@ -8,7 +8,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { abrirCuentas, atenderCuentas, cerrarCuentas, guardarPartida } from '../servidor/cuentas.mjs';
 import { cumplidos } from '../servidor/logros.mjs';
-import { LOGROS_CUENTA } from '../src/juego/logroscuenta.js';
+import { HECHOS, LOGROS_CUENTA } from '../src/juego/logroscuenta.js';
 import { CIVS } from '../src/juego/consts.js';
 import { OBJETOS } from '../src/juego/catalogo.js';
 
@@ -18,6 +18,7 @@ const TODOS = LOGROS_CUENTA.flatMap(g => g.logros), YA = TODOS.filter(l => l.ya 
 // Las cuentas solas, sin base de datos.
 const OBRA = { pueblos: 2, ciudades: 2, caminos: 8, reliquias: 0, caballeros: 0 }, bot = (puntos = 6) => ({ bot: 1, usuario: null, puntos }), gente = (usuario, puntos = 6) => ({ bot: 0, usuario, puntos });
 const F = (x = {}) => ({ civ: 'egipto', puntos: 10, gano: 1, abandono: 0, modo: 'bots', meta: 10, logros: ['ruta'], obra: OBRA, otros: [bot(), bot(), bot()], ...x });
+const H = (h = {}, x = {}) => F({ hechos: { van: 1, ...h }, ...x });
 const da = (filas = [], x = {}) => cumplidos({ filas, objetos: [], creados: [], abrio: false, amigos: 0, invitados: 0, ...x }), veces = (n, x) => Array.from({ length: n }, () => F(x));
 // [logro, lo que alcanza, lo que se queda corto]
 const CASOS = [
@@ -36,6 +37,18 @@ const CASOS = [
   ['cinco5', [F({ obra: { ...OBRA, caballeros: 5 } })], [F({ obra: { ...OBRA, caballeros: 4 } })]], ['museo', [F({ obra: { ...OBRA, reliquias: 2 } })], [F({ obra: { ...OBRA, reliquias: 1 } })]], ['museo3', [F({ obra: { ...OBRA, reliquias: 3 } })], [F({ obra: { ...OBRA, reliquias: 2 } })]],
   ['casi', [F({ gano: 0, puntos: 9 })], [F({ gano: 0, puntos: 8 }), F({ gano: 0, puntos: 9, abandono: 1 })]], ['madrugada', [F({ fin: Date.UTC(2026, 11, 20, 7, 59) })], [F({ fin: Date.UTC(2026, 11, 20, 8, 0) }), F({ fin: Date.UTC(2026, 11, 20, 5, 59) })]],
   ['revancha', veces(10, { otros: [gente(2), bot()] }), veces(9, { otros: [gente(2), bot()] })], ['palabra', veces(20, { modo: 'sala' }), [...veces(19, { modo: 'sala' }), F({ modo: 'sala', abandono: 1 })]],
+  // Lo que se anota durante la partida.
+  ...[['tesorito', 'tesoros'], ['trato', 'tratos'], ['cerco', 'cercos'], ['ocho', 'cercos', 2], ['ruta8', 'ruta', 8], ['ruta10', 'ruta', 10], ['surtido', 'materiales', 5], ['barrio', 'juntos', 3], ['oro', 'oro'], ['abanico', 'numeros', 8], ['cinco', 'pueblos', 5], ['arena', 'arena'], ['regateo', 'contras'], ['negocio', 'negocio'],
+    ['muelle', 'puertos'], ['puertos3', 'puertos', 3], ['remate', 'dosporuno', 5], ['amigable', 'todos'], ['granero', 'mano', 15], ['avaro', 'mano', 20], ['saqueo', 'robos'], ['monopolio', 'monopolio', 8], ['carreteras', 'atajo'], ['arrebato', 'arrebato'], ['bloqueo', 'bloqueo'], ['doble', 'dobles'], ['repite', 'repite'], ['siete3', 'sietes'],
+    ['cosecha6', 'cosecha', 6], ['cosecha8', 'cosecha', 8], ['doce', 'cobradoce', 2], ['justo', 'justo'], ['raros', 'raros'], ['estilo', 'estilo'], ['combinado', 'combinado'], ['anfitrion', 'creo'], ['nada', 'nada'], ['desastre', 'descarte', 8], ['pobre', 'pobre'], ['paloma', 'paloma'], ['nadie', 'rechazos', 5], ['pensador', 'apuro'], ['pan', 'pan']]
+    .map(([id, k, n = 1]) => [id, [H({ [k]: n }, { gano: 0 })], [H({ [k]: n - 1 }), H({ [k]: n }, { abandono: 1 }), F()]]),
+  ...[['remonta', 'ultimo'], ['reliquia', 'reliquia'], ['publico', 'publico'], ['regreso', 'volvio']].map(([id, k]) => [id, [H({ [k]: 1 })], [H({ [k]: 1 }, { gano: 0 }), H()]]),
+  ...[['sintesoro', 'tesoros'], ['sinpuerto', 'puertos'], ['sintrato', 'tratos']].map(([id, k]) => [id, [H()], [H({ [k]: 1 }), H({}, { gano: 0 }), F(), F({ hechos: {} })]]),
+  ['intocable', [H({}, { gano: 0 })], [H({ robado: 1 }), F()]], ['docedos', [H({ dos: 1, doce: 1 })], [H({ dos: 1 }), H({ doce: 1 })]],
+  ['mercader', [H({ tratos: 20 }), H({ tratos: 5 })], [H({ tratos: 24 })]], ['magnate', [H({ tratos: 100 }), H({ tratos: 50 })], [H({ tratos: 149 })]], ['cien', [H({ robos: 60 }), H({ robos: 40 })], [H({ robos: 99 })]],
+  ['caritas', Array.from({ length: 10 }, () => H({ gestos: 1 })), Array.from({ length: 9 }, () => H({ gestos: 5 }))],
+  ['fundador', [F({ gano: 0 })], [F({ obra: { ...OBRA, ciudades: 0 } }), F({ obra: null })]], ['espejo', [F({ otros: [{ ...bot(), civ: 'egipto' }] })], [F({ otros: [{ ...bot(), civ: 'roma' }] }), F({ gano: 0, otros: [{ ...bot(), civ: 'egipto' }] })]],
+  ['rapida', [F({ turnos: 48 })], [F({ turnos: 49 }), F({ turnos: 30, meta: 8 }), F(), F({ turnos: 48, gano: 0 })]],
 ];
 for (const [id, si, no] of CASOS) ok(id, da(si).includes(id) && !da(no).includes(id), [da(si).includes(id), da(no).includes(id)]);
 const objs = Object.values(OBJETOS), de = g => objs.filter(o => o.grupo === g).map(o => o.id), raros = objs.filter(o => ['epico', 'legendario'].includes(o.rareza)).map(o => o.id), comunes = objs.filter(o => o.rareza === 'comun').map(o => o.id), todos = objs.map(o => o.id);
@@ -44,7 +57,9 @@ const COSAS = [['cofre1', { abrio: true }, {}], ['objetos10', { objetos: comunes
   ...[['campos', 'campos'], ['bosque', 'bosque'], ['pradera', 'pradera'], ['barranca', 'barrial'], ['montana', 'montana'], ['desierto', 'desierto'], ['amenazas', 'bandidos'], ['puertos5', 'puerto'], ['mapas', 'mar']].map(([id, g]) => [id, { objetos: de(g) }, { objetos: de(g).slice(1) }]),
   ['dados20', { objetos: de('dado').slice(0, 20) }, { objetos: de('dado').slice(0, 19) }], ['retratos20', { objetos: de('retrato').slice(0, 20) }, { objetos: de('retrato').slice(0, 19) }], ['caritas20', { objetos: caras.slice(0, 20) }, { objetos: caras.slice(0, 19) }],
   ['creado', { creados: comunes.slice(0, 1) }, {}], ['epico5', { creados: raros.slice(0, 5) }, { creados: [...raros.slice(0, 4), comunes[0]] }],
-  ['amigo1', { amigos: 1 }, {}], ['amigo10', { amigos: 10 }, { amigos: 9 }], ['invita1', { invitados: 1 }, {}], ['invita10', { invitados: 10 }, { invitados: 9 }]];
+  ['amigo1', { amigos: 1 }, {}], ['amigo10', { amigos: 10 }, { amigos: 9 }], ['invita1', { invitados: 1 }, {}], ['invita10', { invitados: 10 }, { invitados: 9 }],
+  ['alumno', { aparte: ['tutorial'] }, {}], ['mudanza', { vestido: true }, {}], ['visita', { aparte: ['visita'] }, {}], ['tribuna', { aparte: ['tribuna'] }, {}], ['cofre25', { cofres: 25 }, { cofres: 24 }], ['historia', { aparte: ['mapa:lava'] }, {}], ['tortuga', { aparte: ['mapa:tortuga'] }, { aparte: ['mapa:lava'] }],
+  ['historias', { aparte: 'original lava neon mesa flor hielo'.split(' ').map(m => `mapa:${m}`) }, { aparte: 'original lava neon mesa flor'.split(' ').map(m => `mapa:${m}`) }]];
 for (const [id, si, no] of COSAS) ok(id, da([], si).includes(id) && !da([], no).includes(id));
 const probados = new Set([...CASOS, ...COSAS].map(c => c[0]));
 ok('están probados todos los que la lista da por hechos, y ninguno más', YA.every(id => probados.has(id)) && [...probados].every(id => YA.includes(id)), YA.filter(id => !probados.has(id)));
@@ -63,7 +78,7 @@ try {
   const guarda = (clave, rs, mesa) => guardarPartida({ clave, modo: 'sala', r: { meta: 10, turnos: 30, segundos: 900, jugadores: rs }, mesa });
   ok('se guarda la partida', guarda('partida-uno', [j(10, true, { logros: ['ruta', 'puerto', 'ejercito'] }), j(9, false), j(4, false), j(3, false)], [{ usuario: ana.id, nombre: 'ana' }, { usuario: beto.id, nombre: 'beto' }]));
   r = await api('yo'); ok('gana los suyos', ['estreno', 'primera', 'mesa', 'dobles', 'triples', 'pelo'].every(l => r.yo.logros.includes(l)) && !r.yo.logros.includes('sinlogros'), r.yo.logros);
-  r = await api('yo', {}, beto); ok('quien perdió solo tiene los de jugar', [...r.yo.logros].filter(l => l !== 'madrugada' && l !== 'desembarco').sort().join() === 'casi,estreno,mesa', r.yo.logros);
+  r = await api('yo', {}, beto); ok('quien perdió solo tiene los de jugar', [...r.yo.logros].filter(l => l !== 'madrugada' && l !== 'desembarco').sort().join() === 'casi,estreno,fundador,mesa', r.yo.logros);
   r = await api('ficha', { usuario: 'ana' }, beto); ok('se ven en el perfil ajeno', r.jugador.logros.includes('triples') && !r.jugador.distintivos.length, r);
   r = await api('distintivos', { logros: ['triples', 'gana100', 'triples', 'pelo', 'mesa', 'primera'] }); ok('elige hasta tres, sin repetir y solo de los suyos', r.yo.distintivos.join() === 'triples,pelo,mesa', r.yo.distintivos);
   for (const x of [null, 'triples', { a: 1 }, [null, 7, {}]]) { r = await api('distintivos', { logros: x }); ok(`algo raro no rompe: ${JSON.stringify(x)}`, r.s === 200 && !r.yo.distintivos.length, r); }
@@ -76,6 +91,21 @@ try {
   const pasan = (await api('yo')).yo.logros.filter(l => l !== 'pelo'); await api('festejados', { logros: [...pasan, 7, 'nada'] }); r = await api('yo'); ok('lo festejado no vuelve', r.yo.estrenos.join() === 'pelo' && r.yo.logros.includes('triples'), r.yo.estrenos);
   ok('el festejo de uno no toca al otro', (await api('yo', {}, beto)).yo.estrenos.includes('estreno'));
   for (const x of [null, 'pelo', { a: 1 }]) ok(`festejar algo raro no rompe: ${JSON.stringify(x)}`, (await api('festejados', { logros: x })).s === 200 && (await api('yo')).yo.estrenos.join() === 'pelo');
+  // Lo que se anota en la partida y fuera de ella.
+  guarda('partida-dos', [j(10, true, { hechos: { van: 1, tratos: 9999, mano: 15, robos: 2.5, dobles: -3, oro: '1', inventado: 7, volvio: 1, creo: 1, publico: 1 } }), j(4, false, { hechos: 'x' }), j(3, false, { hechos: { van: 1 } })], [{ usuario: ana.id, nombre: 'ana' }, { usuario: beto.id, nombre: 'beto', hechos: { creo: 1, volvio: 0 } }]);
+  const hechos = u => db.prepare("SELECT l.hechos FROM lugares l JOIN partidas p ON p.id = l.partida WHERE p.clave = 'partida-dos' AND l.usuario = ?").get(u.id).hechos;
+  ok('de los hechos entra lo conocido, entero y con tope; lo que sabe el servidor no lo dice el navegador', hechos(ana) === JSON.stringify({ van: 1, mano: 15, tratos: HECHOS.tratos }) && hechos(beto) === '{"creo":1}', [hechos(ana), hechos(beto)]);
+  r = await api('yo'); ok('de ahí salen los logros', ['granero', 'sintesoro', 'magnate'].every(l => r.yo.logros.includes(l)) && !r.yo.logros.includes('regreso') && !r.yo.logros.includes('anfitrion'), r.yo.logros);
+  ok('quien creó la sala tiene el suyo', (await api('yo', {}, beto)).yo.logros.includes('anfitrion'));
+  for (const d of [{ que: 'mapa', cual: 'nada' }, { que: 'tribuna' }, { que: 'visita', cual: 'beto' }, { que: 'visita', cual: 9 }, {}, { que: '__proto__' }]) await api('hecho', d);
+  ok('no se anota un mapa que no existe, ni mirar, ni visitar a quien no es amigo', !db.prepare('SELECT COUNT(*) AS n FROM hechos').get().n);
+  db.prepare('INSERT INTO amistades VALUES (?, ?, 1, ?)').run(ana.id, beto.id, Date.now()); for (const d of [{ que: 'visita', cual: 'beto' }, { que: 'tutorial' }, { que: 'tutorial' }, { que: 'mapa', cual: 'tortuga' }, { que: 'mapa', cual: 'original' }]) await api('hecho', d);
+  r = await api('yo'); ok('tutorial, visita y mapas', ['alumno', 'visita', 'historia', 'tortuga'].every(l => r.yo.logros.includes(l)) && !r.yo.logros.includes('historias') && !r.yo.logros.includes('mudanza'), r.yo.logros);
+  await api('vestir', { skins: { hex: { bosque: 'otono' } } }); ok('sin tenerlo no cuenta como puesto', !(await api('yo')).yo.logros.includes('mudanza'));
+  db.prepare("INSERT INTO objetos (usuario, objeto, origen, cuando) VALUES (?, 'bosque:otono', 'cofre', 1)").run(ana.id); await api('vestir', { skins: { hex: { bosque: 'otono' } } }); ok('la isla cambiada', (await api('yo')).yo.logros.includes('mudanza'));
+  // Cofres abiertos: 1 objeto que tiene, 7 repetidos guardados y 117 convertidos en polvo a 60 cada uno. 125 objetos son 25 cofres.
+  db.prepare("INSERT INTO repetidos VALUES (?, 'bosque:otono', 2)").run(ana.id); db.prepare("INSERT INTO movimientos (usuario, hexans, saldo, motivo, detalle, cuando) VALUES (?, ?, 0, 'repetido', 'bosque:otono', 1)").run(ana.id, 60 * 117); ok('24 cofres no alcanzan', !(await api('yo')).yo.logros.includes('cofre25'));
+  db.prepare('UPDATE repetidos SET n = 7 WHERE usuario = ?').run(ana.id); ok('25 cofres, contando los repetidos convertidos', (await api('yo')).yo.logros.includes('cofre25'));
   // Las primeras 30 cuentas.
   const lugar = u => db.prepare('SELECT n FROM pioneros WHERE usuario = ?').get(u.id)?.n;
   r = await api('yo', {}, jefe); ok('los lugares van por orden de creación, sin contar al administrador', lugar(ana) === 1 && lugar(beto) === 2 && !lugar(jefe) && !r.yo.logros.includes('desembarco'));

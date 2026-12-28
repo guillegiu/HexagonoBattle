@@ -1829,7 +1829,7 @@ export function crearUI(h) {
     // guardarSkins conserva el retrato que había: cuando lo que se elige es el retrato, va directo.
     poner: (g, id) => { skinDuenio = 'yo'; if (g === 'retrato') { ponerSkins(skinsDe({ ...skins, retrato: id })); pintarCapa(); } else guardarSkins(elegirSkin(g, id)); },
     sinSala: () => !lobby.sala && !lobby.pidiendo,
-    viajarA: j => { if (j && (lobby.sala || lobby.pidiendo)) return; if (menu !== 'salas') { menu = 'salas'; avisoSala = ''; h.salas('abrir'); } jugar.visitar(j); sonido.vuelo(); pintarCapa(); },
+    viajarA: j => { if (j && (lobby.sala || lobby.pidiendo)) return; if (menu !== 'salas') { menu = 'salas'; avisoSala = ''; h.salas('abrir'); } if (j) miCuenta.hecho('visita', j.usuario); jugar.visitar(j); sonido.vuelo(); pintarCapa(); },
     abandonar: c => h.abandonar(c),
     jugarCon: civ => { elegirCiv(civ); sonido.muestra(civ); if (menu === 'salas' && lobby.sala) h.salas('civ', { civ }); pintarCapa(); } });
 

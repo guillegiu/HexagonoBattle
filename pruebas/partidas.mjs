@@ -59,6 +59,18 @@ try {
   ok('al terminar no le vuelve a cobrar', await saldo(beto) === luego && !!c.ult('premio'), [luego, await saldo(beto)]);
   for (const w of [h, b, c, x]) w.close(); await esp(1300);
 
+  // Lo que solo sabe la sala vale para los logros: quién la creó, quién volvió de un corte y quién miraba hasta el final.
+  await api('amistad', { usuario: 'ana', que: 'pedir' }, caro); await api('amistad', { usuario: 'caro', que: 'aceptar' }, ana);
+  { const suyos = async t => (await api('yo', {}, t)).yo.logros, van = x => ({ ...x, hechos: { van: 1 } });
+    [h, b] = await partida([ana, beto]); c = await ws(caro); c.en({ t: 'ver', usuario: 'ana' }); await esp(80);
+    const l = { codigo: b.ult('sala').sala.codigo, llave: b.ult('sala').llave }; b.terminate(); await esp(120);
+    const v = await ws(beto); v.en({ t: 'volver', ...l }); await esp(100); ok('vuelve después del corte', !!v.ult('volviste') && !!c.ult('mirando'), [v.m, c.m]);
+    h.en({ t: 'resultado', r: { ...final, jugadores: [van(j(4, false, 'egipto')), van(j(10, true, 'roma')), van(j(3, false, 'maya'))] } }); await esp(150);
+    const [de, a2, a3] = [await suyos(beto), await suyos(ana), await suyos(caro)];
+    ok('gana quien se había cortado, con alguien mirando', ['regreso', 'publico'].every(x => de.includes(x)) && !de.includes('anfitrion'), de);
+    ok('la sala tiene quien la creó', a2.includes('anfitrion') && !a2.includes('regreso') && !a2.includes('publico'), a2); ok('y quien miró hasta el final tiene el suyo', a3.includes('tribuna'), a3);
+    for (const w of [h, v, c]) w.close(); await esp(1300); }
+
   // Entra a dos salas en espera y una arranca: la otra no puede empezar con esa persona.
   [h, b] = [await ws(ana), await ws(beto)]; const b2 = await ws(beto), k = await ws(caro);
   h.en({ t: 'crear', nombre: 'Una', aprobar: false }); k.en({ t: 'crear', nombre: 'Dos', aprobar: false }); await esp(60);

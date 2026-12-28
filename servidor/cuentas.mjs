@@ -16,6 +16,7 @@ import { OBJETOS, SOLO_ADMIN, COFRE, INVITA, RAREZAS, PREMIOS, BIENVENIDA, premi
 import { TERMINOS } from '../src/juego/terminos.js';
 import { crearSocial, TABLAS_SOCIAL } from './social.mjs';
 import { crearLogros, TABLA_LOGROS } from './logros.mjs';
+import { HECHOS, HECHOS_SALA } from '../src/juego/logroscuenta.js';
 import { hayCorreo, hayDiscord, correoDe, sitioDe, SITIO, TOPE_CORREOS, mandarCorreo, nuevoSello, quienGoogle, quienDiscord } from './registro.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,7 +79,8 @@ const LISTA = '(clave IS NOT NULL OR id IN (SELECT usuario FROM vinculos) OR id 
 // visto: si su dueño ya lo miró en la colección. Lo que había antes de que existiera cuenta como visto.
 // distintivos: los logros que eligió para mostrar en su isla.
 // obra: con qué terminó cada jugador (pueblos, ciudades, caminos, reliquias, caballeros), para contar la partida en el historial.
-const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0', distintivos: 'TEXT' }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' }, logros: { visto: 'INTEGER NOT NULL DEFAULT 0' } };
+// hechos: lo que hizo durante la partida (intercambios, robos, tiradas...), para los logros de cuenta. Vacío en las partidas de antes de que se anotara.
+const COLUMNAS = { usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0', distintivos: 'TEXT' }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''", hechos: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' }, logros: { visto: 'INTEGER NOT NULL DEFAULT 0' } };
 function ponerAlDia() {
   for (const [tabla, columnas] of Object.entries(COLUMNAS)) {
     const hay = db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
@@ -287,7 +289,14 @@ function anotarFallo(k) {
 
 const OBRA = ['pueblos', 'ciudades', 'caminos', 'reliquias', 'caballeros'];
 const logros = crearLogros({ q, junto, obras: OBRA, lista: LISTA });
-// Guarda el resultado final. mesa: por lugar, { usuario, nombre, abandono } de las personas; el resto son bots. Devuelve si quedó guardado.
+// De lo que informa el navegador entra solo lo conocido, en números y con tope. deSala: lo que anotó el servidor de salas.
+function hechosDe(o, deSala) {
+  const r = {};
+  if (o && typeof o === 'object') for (const [k, max] of Object.entries(HECHOS)) if (Object.hasOwn(o, k) && Number.isInteger(o[k]) && o[k] > 0) r[k] = Math.min(max, o[k]);
+  if (deSala) for (const k of HECHOS_SALA) if (deSala[k]) r[k] = 1;
+  return Object.keys(r).length ? JSON.stringify(r) : '';
+}
+// Guarda el resultado final. mesa: por lugar, { usuario, nombre, abandono, hechos } de las personas; el resto son bots. Devuelve si quedó guardado.
 export function guardarPartida({ clave, modo, r, mesa, sala = '' }) {
   if (!db || !r || !Array.isArray(r.jugadores) || !mesa.some(m => m.usuario)) return false;
   if (typeof clave !== 'string' || !/^[\w-]{8,64}$/.test(clave)) return false;
@@ -296,6 +305,7 @@ export function guardarPartida({ clave, modo, r, mesa, sala = '' }) {
   const filas = js.map((j, i) => ({
     puntos: entero(j && j.puntos, 0, 30), civ: j && Object.hasOwn(CIVS, j.civ) ? j.civ : null, color: j && Object.hasOwn(COLORES, j.color) ? j.color : null, gano: !!(j && j.gano),
     logros: LOGROS.filter(k => j && Array.isArray(j.logros) && j.logros.includes(k)).join(','),
+    hechos: hechosDe(j && j.hechos, mesa[i] && mesa[i].hechos),
     obra: OBRA.map(k => entero(j && j.obra && j.obra[k], 0, 99) ?? 0),
     nombre: mesa[i] ? mesa[i].nombre : limpio(j && j.nombre, 24) || 'Bot', usuario: (mesa[i] && mesa[i].usuario) || null, bot: !mesa[i], abandono: !!(mesa[i] && mesa[i].abandono), pagado: !!(mesa[i] && mesa[i].pagado),
   }));
@@ -304,8 +314,8 @@ export function guardarPartida({ clave, modo, r, mesa, sala = '' }) {
   return junto(() => {
     const p = q('INSERT OR IGNORE INTO partidas (clave, modo, meta, turnos, segundos, fin) VALUES (?, ?, ?, ?, ?, ?)').run(clave, modo, meta, entero(r.turnos, 0, 9999), entero(r.segundos, 0, DIA / 1000), Date.now());
     if (!p.changes) return true; // ya estaba: el mismo resultado mandado dos veces
-    filas.forEach((f, i) => { q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros, obra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros, f.obra.some(Boolean) ? f.obra.join(',') : '');
+    filas.forEach((f, i) => { q('INSERT INTO lugares (partida, lugar, usuario, nombre, civ, color, puntos, bot, gano, abandono, logros, obra, hechos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(p.lastInsertRowid, i, f.usuario, f.nombre, f.civ, f.color, f.puntos, +f.bot, +f.gano, +f.abandono, f.logros, f.obra.some(Boolean) ? f.obra.join(',') : '', f.usuario ? f.hechos : '');
       if (f.usuario && f.abandono && modo === 'sala') { if (!f.pagado) castigar(f.usuario, clave, sala); }
       else if (f.usuario) { premiar(f.usuario, modo, { ...f, logros: f.logros ? f.logros.split(',').length : 0 }, clave); if (!f.abandono) pagarInvitacion(f.usuario); }
     });
@@ -414,6 +424,8 @@ export const avisarA = (id, tipo, datos, de) => { if (db) social.avisar(id, tipo
 export const frenar = (k, max) => { if (frenado(k, max)) return true; anotarFallo(k); return false; };
 // La cara de una cuenta y cuánto jugó, para que el anfitrión sepa quién quiere entrar.
 export const caraDe = id => { const u = db && porId(id); return u ? { ...conRetrato([{ id, usuario: u.usuario, nombre: u.nombre, civ: u.civ, color: u.color, skins: u.skins }])[0], id: undefined, partidas: q('SELECT COUNT(*) AS n FROM lugares WHERE usuario = ?').get(id).n } : null; };
+// Se quedó mirando la partida de un amigo hasta el final.
+export const miroHasta = id => { if (db) logros.anotar(id, 'tribuna'); };
 // Para señalar en la lista las salas donde hay un amigo.
 export const amigosDe = id => (db ? q('SELECT CASE WHEN de = ?1 THEN a ELSE de END AS id FROM amistades WHERE estado = 1 AND (de = ?1 OR a = ?1)').all(id).map(x => x.id) : []);
 const aceptar = id => q('UPDATE usuarios SET terminos = ?, aceptados = ? WHERE id = ?').run(TERMINOS.version, Date.now(), id);
@@ -631,6 +643,14 @@ const PROPIOS = {
   // Los logros que muestra en su isla, hasta tres.
   // Ya vio la animación de estos logros en su isla: no se repite, ni en otro equipo.
   festejados(d, { u }) { logros.festejados(u.id, Array.isArray(d.logros) ? d.logros.filter(l => typeof l === 'string').slice(0, 200) : []); return {}; },
+  // Lo que pasa fuera del resultado de una partida: terminar el tutorial, viajar a la isla de un amigo o ver la historia de un mapa hasta el final.
+  hecho(d, { u }) {
+    const cual = typeof d.cual === 'string' ? d.cual : '';
+    if (d.que === 'tutorial') logros.anotar(u.id, 'tutorial');
+    else if (d.que === 'visita') { const j = jugadorPor(cual); if (j && amigosDe(u.id).includes(j.id)) logros.anotar(u.id, 'visita'); }
+    else if (d.que === 'mapa' && (cual === 'original' || Object.hasOwn(OBJETOS, `mar:${cual}`))) logros.anotar(u.id, `mapa:${cual}`);
+    return {};
+  },
   distintivos(d, { u }) { logros.elegir(u.id, d.logros); return { yo: mia(porId(u.id)) }; },
   // Contra bots la partida corre entera en el navegador del jugador, y él mismo trae el resultado.
   partida(d, { u }) {

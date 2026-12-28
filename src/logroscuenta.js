@@ -1,4 +1,4 @@
-// Assets, Logros de cuenta: la lista completa con sus emblemas, para elegir. Nada de esto se gana todavía.
+// Assets, Logros de cuenta: la lista completa con sus emblemas, para elegir.
 // También simula el final de una partida: gana quien mira, vuelve a su isla y ahí le aparecen los logros nuevos.
 // Lo que se saca de la lista queda anotado en este navegador y se puede copiar para pasarlo.
 import './logroscuenta.css';

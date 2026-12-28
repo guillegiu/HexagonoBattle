@@ -1,6 +1,7 @@
 // Reglas y estado de la partida. No sabe nada de pantalla ni de bots.
 
 import { anotarSalida } from './conteo.js';
+import { empezarHechos, sumar, tope, verAmenaza, verManos, verObra, verPuntos, verTirada, verTrato } from './hechos.js';
 import {
   RES, RES_INFO, CIVS, TERRENOS, CARTAS, LIMITES, PUNTOS_NIVEL, PRODUCE_NIVEL,
   COLORES, COLOR_DE_CIV, META, RUTA_MIN, EJERCITO_MIN, PUERTO_MIN, opcionesDe, skinsDe, LIMITE_MANO, TASA_BANCO, TASA_GENERAL, TASA_PUERTO,
@@ -56,6 +57,8 @@ export function crearPartida({ civ, bots = 3, rng = Math.random, todosBots = fal
     cartaJugada: false, caminosGratis: 0, ultimoRobo: null, ultimoCambio: null, oferta: null,
     // Avisos para la pantalla: los descartes del último 7 y la última carta de evolución jugada.
     avisosDescarte: [], nDescarte: 0, ultimaCarta: null,
+    // Lo que hace cada uno, para los logros de su cuenta (hechos.js).
+    hechos: empezarHechos(n),
   };
 }
 
@@ -154,8 +157,8 @@ export function puedeConstruir(e, pid, tipo) {
 export function construir(e, pid, tipo, id) {
   if (e.fase !== 'principal' || e.actual !== pid) return false;
   if (!puedeConstruir(e, pid, tipo) || !sitios(e, pid, tipo).includes(id)) return false;
-  const p = e.jugadores[pid];
-  if (esGratis(e, pid, tipo)) e.caminosGratis--;
+  const p = e.jugadores[pid], gratis = esGratis(e, pid, tipo), ruta = e.granRuta;
+  if (gratis) e.caminosGratis--;
   else for (const [r, n] of Object.entries(costoDe(p.civ, tipo))) p.res[r] -= n;
   if (tipo === 'camino') {
     e.aristas[id].dueno = pid;
@@ -167,6 +170,8 @@ export function construir(e, pid, tipo, id) {
   }
   actualizarGranRuta(e);
   actualizarPuerto(e);
+  if (gratis && e.granRuta === pid && ruta !== pid) tope(e, pid, 'atajo', 1);
+  verObra(e, pid, tipo, id); verManos(e);
   verificarFin(e, { tipo, id });
   return true;
 }
@@ -186,6 +191,7 @@ export function prepAldea(e, vid) {
       if (r) p.res[r]++;
     }
   }
+  verObra(e, p.id, 'aldea', vid);
   anotar(e, p.id, `${p.nombre}: funda un pueblo.`);
   return true;
 }
@@ -227,6 +233,7 @@ export function tirarDados(e) {
     }
     // Quien tiró descarta primero si le toca. Los demás eligen mientras él mueve la amenaza: nadie espera de más.
     e.fase = e.actual in e.descartes ? 'descartar' : 'barbaros';
+    verTirada(e, e.actual, a, b, ganancias);
     anotar(e, e.actual, `${quien.nombre} saca 7: se mueve la amenaza.`);
     return { suma, ganancias, casillas };
   }
@@ -248,6 +255,7 @@ export function tirarDados(e) {
     }
   }
   e.fase = 'principal';
+  verTirada(e, e.actual, a, b, ganancias); verManos(e);
   // Lo que cosechó cada uno en esta tirada, para mostrarlo en pantalla.
   e.ultimaCosecha = { n: (e.ultimaCosecha ? e.ultimaCosecha.n : 0) + 1, ganancias };
   const partes = e.jugadores.map(p => {
@@ -270,6 +278,7 @@ export function descartar(e, pid, sel) {
   if (n !== e.descartes[pid] || RES.some(r => (sel[r] || 0) < 0 || (sel[r] || 0) > p.res[r])) return false;
   for (const r of RES) p.res[r] -= sel[r] || 0;
   delete e.descartes[pid];
+  tope(e, pid, 'descarte', n); verManos(e);
   // Queda anotado qué entregó, para que todos lo vean en pantalla.
   e.avisosDescarte.push({ n: ++e.nDescarte, pid, sel: limpiarLote(sel) });
   anotar(e, pid, `${p.nombre} descarta ${n} recursos.`);
@@ -284,6 +293,7 @@ export function descartar(e, pid, sel) {
 export function moverBarbaros(e, pid, cid) {
   if (e.fase !== 'barbaros' || e.actual !== pid || cid === e.barbaros || !e.casillas[cid]) return false;
   e.barbaros = cid;
+  verAmenaza(e, pid, cid);
   const vistos = new Set();
   for (const vid of e.casillas[cid].vertices) {
     const ed = e.vertices[vid].edificio;
@@ -318,6 +328,7 @@ export function robar(e, pid, victima) {
   const v = e.jugadores[victima];
   const r = quitarAlAzar(e, v);
   e.jugadores[pid].res[r]++;
+  sumar(e, pid, 'robos'); sumar(e, victima, 'robado'); verManos(e);
   e.victimas = [];
   e.fase = trasBandidos(e);
   e.ultimoRobo = { n: (e.ultimoRobo ? e.ultimoRobo.n : 0) + 1, ladron: pid, victima, recurso: r };
@@ -389,10 +400,12 @@ export function cambioBanco(e, pid, da, recibe) {
   const p = e.jugadores[pid];
   const k = valeBanco(e, pid, da);
   if (!k || k !== sumaLote(recibe) || !puedePagar(p, da) || Object.keys(da).some(r => recibe[r])) return false;
+  if (Object.keys(da).some(r => tasa(e, pid, r) === TASA_PUERTO)) sumar(e, pid, 'dosporuno');
   for (const [r, n] of Object.entries(da)) p.res[r] -= n;
   for (const [r, n] of Object.entries(recibe)) p.res[r] += n;
   anotar(e, pid, `${p.nombre} cambia ${listaLote(da)} por ${listaLote(recibe)} con el banco.`);
   avisarCambio(e, pid, null, da, recibe);
+  verManos(e);
   return true;
 }
 
@@ -408,6 +421,7 @@ export function intercambiar(e, a, b, da, recibe) {
   for (const [r, n] of Object.entries(recibe)) { pb.res[r] -= n; pa.res[r] += n; }
   anotar(e, a, `${pa.nombre} le da ${listaLote(da)} a ${pb.nombre} por ${listaLote(recibe)}.`);
   avisarCambio(e, a, b, da, recibe);
+  verTrato(e, a, b, da, recibe); verManos(e);
   return true;
 }
 
@@ -417,6 +431,7 @@ export function intercambiar(e, a, b, da, recibe) {
 export function gesto(e, pid, tipo, r) {
   if (e.fase === 'fin' || !e.jugadores[pid] || !(tipo === 'cara' ? Object.keys(CARITAS) : tipo === 'mueve' ? ['amenaza'] : ['quiero', 'doy'].includes(tipo) ? RES : []).includes(r)) return false;
   e.nGestos = (e.nGestos || 0) + 1;
+  sumar(e, pid, 'gestos');
   e.gestos = { ...(e.gestos || {}), [pid]: { tipo, r, n: e.nGestos } };
   return true;
 }
@@ -451,6 +466,7 @@ export function responderOferta(e, pid, si) {
   const o = e.oferta;
   if (!o || !(pid in o.resp) || o.resp[pid] !== null) return false;
   o.resp[pid] = !!si && puedePagar(e.jugadores[pid], o.recibe);
+  if (Object.values(o.resp).every(x => x === false)) sumar(e, o.de, 'rechazos');
   return true;
 }
 
@@ -459,6 +475,7 @@ export function cerrarOferta(e, pid, con) {
   if (!o || o.de !== pid || e.actual !== pid || e.fase !== 'principal' || !o.resp[con]) return false;
   const lote = o.resp[con] === 'contra' ? o.contra[con] : o;
   if (!intercambiar(e, pid, con, lote.da, lote.recibe)) return false;
+  if (lote !== o) sumar(e, con, 'contras');
   e.oferta = null;
   return true;
 }
@@ -485,7 +502,9 @@ export function comprarCarta(e, pid) {
   // Para avisarle a la mesa: quién compró, nunca qué le tocó.
   e.ultimaCompra = { n: (e.ultimaCompra ? e.ultimaCompra.n : 0) + 1, pid };
   anotar(e, pid, `${p.nombre} compra un tesoro.`);
+  sumar(e, pid, 'tesoros'); verManos(e);
   verificarFin(e, { carta: tipo });
+  if (e.fase === 'fin' && tipo === 'monumento') tope(e, pid, 'reliquia', 1);
   return tipo;
 }
 
@@ -535,6 +554,7 @@ export function jugarCarta(e, pid, tipo, opcion = null) {
       quitas[otro.id] = n;
       total += n;
     }
+    if (total) tope(e, pid, 'monopolio', total); else tope(e, pid, 'nada', 1);
     aviso.recurso = opcion; aviso.quitas = quitas; aviso.total = total;
     anotar(e, pid, `${p.nombre} juega Monopolio de ${minus(opcion)}: los rivales le entregan ${total}.`);
   } else if (tipo === 'carreteras') {
@@ -542,6 +562,7 @@ export function jugarCarta(e, pid, tipo, opcion = null) {
     anotar(e, pid, `${p.nombre} juega Carreteras: ${CAMINOS_CARRETERAS} caminos sin costo.`);
   }
   e.ultimaCarta = aviso;
+  verManos(e);
   verificarFin(e, { carta: tipo });
   return true;
 }
@@ -592,6 +613,7 @@ function actualizarGranRuta(e) {
     e.granRuta = lideres.length === 1 ? lideres[0] : null;
   }
   if (e.granRuta !== null && e.granRuta !== antes) {
+    if (antes !== null && e.granRuta === e.actual) tope(e, e.actual, 'arrebato', 1);
     anotar(e, e.granRuta, `${e.jugadores[e.granRuta].nombre} tiene la Mayor Ruta Comercial (+2 puntos).`);
   }
 }
@@ -606,6 +628,7 @@ function actualizarEjercito(e) {
   const lideres = n.map((x, i) => (x === max ? i : -1)).filter(i => i >= 0);
   if (lideres.length !== 1) return;
   e.granEjercito = lideres[0];
+  if (antes !== null) tope(e, e.granEjercito, 'arrebato', 1);
   anotar(e, e.granEjercito, `${e.jugadores[e.granEjercito].nombre} tiene el Mayor Ejército (+2 puntos).`);
 }
 
@@ -629,6 +652,7 @@ function actualizarPuerto(e) {
   const lideres = n.map((x, i) => (x === max ? i : -1)).filter(i => i >= 0);
   if (lideres.length !== 1) return;
   e.granPuerto = lideres[0];
+  if (antes !== null) tope(e, e.granPuerto, 'arrebato', 1);
   anotar(e, e.granPuerto, `${e.jugadores[e.granPuerto].nombre} tiene el Mayor Puerto (+2 puntos).`);
 }
 
@@ -648,6 +672,7 @@ function verificarFin(e, causa) {
   const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto ?? null };
   const nuevo = Object.keys(duenos).find(k => duenos[k] === e.actual && (e.duenosAntes || {})[k] !== e.actual);
   e.duenosAntes = duenos;
+  verPuntos(e);
   if (e.fase !== 'fin' && puntos(e, e.actual) >= puntosMeta(e)) {
     e.fase = 'fin';
     e.ganador = e.actual;

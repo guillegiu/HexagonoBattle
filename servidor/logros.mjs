@@ -1,15 +1,17 @@
 // Logros de cuenta: cuáles cumplió cada persona, y los que eligió para mostrar en su isla.
 // Salen de lo que ya está guardado (partidas, objetos, amigos e invitados), así que lo jugado antes de que existieran también cuenta.
 // Una vez conseguido queda anotado: no se pierde si después saca a un amigo o se retira un objeto.
-// Acá están solo los que la lista marca con "ya"; los demás necesitan datos que todavía no se guardan.
+// Lo que pasa durante la partida (hechos) y lo de fuera de ella (tabla hechos) se empezó a anotar el 2026-12-28: esos logros cuentan desde ahí.
+// Acá están los que la lista marca con "ya".
 
 import { LOGROS_CUENTA, PIONEROS } from '../src/juego/logroscuenta.js';
-import { CIVS, CIVS_RESERVADAS } from '../src/juego/consts.js';
-import { OBJETOS } from '../src/juego/catalogo.js';
+import { CIVS, CIVS_RESERVADAS, skinsDe } from '../src/juego/consts.js';
+import { COFRE, OBJETOS, RAREZAS } from '../src/juego/catalogo.js';
 
 // visto: si su dueño ya vio la animación de ese logro en su isla.
 export const TABLA_LOGROS = `
   CREATE TABLE IF NOT EXISTS logros (usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, logro TEXT NOT NULL, cuando INTEGER NOT NULL, visto INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (usuario, logro));
+  CREATE TABLE IF NOT EXISTS hechos (usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, hecho TEXT NOT NULL, cuando INTEGER NOT NULL, PRIMARY KEY (usuario, hecho));
   CREATE TABLE IF NOT EXISTS pioneros (n INTEGER PRIMARY KEY, usuario INTEGER UNIQUE REFERENCES usuarios(id) ON DELETE SET NULL);`;
 export const MUESTRA = 3; // cuántos se lucen en la isla
 
@@ -19,7 +21,7 @@ const porGrupo = g => Object.values(OBJETOS).filter(o => o.grupo === g).length;
 const CARITAS_DE = ['enojo', 'risa', 'triste', 'confundido', 'cansado', 'pide', 'sonrie', 'guino'];
 
 // filas: sus partidas en orden, cada una con lo suyo y con los otros lugares de esa mesa en "otros".
-export function cumplidos({ filas, objetos, creados, abrio, amigos, invitados }) {
+export function cumplidos({ filas, objetos, creados, abrio, amigos, invitados, aparte = [], cofres = 0, vestido = false }) {
   const hechas = filas.filter(f => !f.abandono), ganadas = hechas.filter(f => f.gano), si = new Set();
   const poner = (id, ok) => { if (ok) si.add(id); };
   const cuenta = (l, clave) => { const m = new Map(); for (const x of l) for (const k of [clave(x)].flat()) m.set(k, (m.get(k) || 0) + 1); return m; };
@@ -53,6 +55,23 @@ export function cumplidos({ filas, objetos, creados, abrio, amigos, invitados })
   for (const [id, g] of [['campos', 'campos'], ['bosque', 'bosque'], ['pradera', 'pradera'], ['barranca', 'barrial'], ['montana', 'montana'], ['desierto', 'desierto'], ['amenazas', 'bandidos'], ['puertos5', 'puerto'], ['mapas', 'mar']]) poner(id, hay(g) >= porGrupo(g));
   poner('dados20', hay('dado') >= 20); poner('retratos20', hay('retrato') >= 20); poner('caritas20', CARITAS_DE.reduce((n, g) => n + hay(g), 0) >= 20);
   poner('creado', creados.length); poner('epico5', creados.filter(o => Object.hasOwn(OBJETOS, o) && ['epico', 'legendario'].includes(OBJETOS[o].rareza)).length >= 5);
+  // Lo que se anota durante la partida. van: esa partida lo anotó desde el principio; sin eso, "no hizo tal cosa" no se puede saber.
+  const algo = (id, k, n = 1, l = hechas) => poner(id, l.some(f => f.hechos && f.hechos[k] >= n)), total = k => hechas.reduce((n, f) => n + ((f.hechos && f.hechos[k]) || 0), 0), sin = (id, k, l = ganadas) => poner(id, l.some(f => f.hechos && f.hechos.van && !f.hechos[k]));
+  for (const [id, k, n] of [['tesorito', 'tesoros'], ['trato', 'tratos'], ['cerco', 'cercos'], ['ocho', 'cercos', 2], ['ruta8', 'ruta', 8], ['ruta10', 'ruta', 10], ['surtido', 'materiales', 5], ['barrio', 'juntos', 3], ['oro', 'oro'], ['abanico', 'numeros', 8], ['cinco', 'pueblos', 5], ['arena', 'arena'],
+    ['regateo', 'contras'], ['negocio', 'negocio'], ['muelle', 'puertos'], ['puertos3', 'puertos', 3], ['remate', 'dosporuno', 5], ['amigable', 'todos'], ['granero', 'mano', 15], ['avaro', 'mano', 20], ['saqueo', 'robos'], ['monopolio', 'monopolio', 8], ['carreteras', 'atajo'], ['arrebato', 'arrebato'], ['bloqueo', 'bloqueo'],
+    ['doble', 'dobles'], ['repite', 'repite'], ['siete3', 'sietes'], ['cosecha6', 'cosecha', 6], ['cosecha8', 'cosecha', 8], ['doce', 'cobradoce', 2], ['justo', 'justo'], ['raros', 'raros'], ['estilo', 'estilo'], ['combinado', 'combinado'], ['anfitrion', 'creo'],
+    ['nada', 'nada'], ['desastre', 'descarte', 8], ['pobre', 'pobre'], ['paloma', 'paloma'], ['nadie', 'rechazos', 5], ['pensador', 'apuro'], ['pan', 'pan']]) algo(id, k, n);
+  for (const [id, k] of [['remonta', 'ultimo'], ['reliquia', 'reliquia'], ['publico', 'publico'], ['regreso', 'volvio']]) algo(id, k, 1, ganadas);
+  sin('sintesoro', 'tesoros'); sin('sinpuerto', 'puertos'); sin('sintrato', 'tratos'); sin('intocable', 'robado', hechas);
+  poner('docedos', hechas.some(f => f.hechos && f.hechos.dos && f.hechos.doce));
+  poner('mercader', total('tratos') >= 25); poner('magnate', total('tratos') >= 150); poner('cien', total('robos') >= 100); poner('caritas', hechas.filter(f => f.hechos && f.hechos.gestos).length >= 10);
+  // Estos salen de lo que ya se guardaba, así que también vale lo jugado antes.
+  poner('fundador', suma('ciudades') >= 1); poner('espejo', ganadas.some(f => f.otros.some(o => o.civ && o.civ === f.civ)));
+  poner('rapida', ganadas.some(f => f.meta === 10 && f.turnos && Math.ceil(f.turnos / (f.otros.length + 1)) <= 12));
+  // Fuera de la partida
+  const historias = aparte.filter(h => h.startsWith('mapa:'));
+  poner('alumno', aparte.includes('tutorial')); poner('mudanza', vestido); poner('visita', aparte.includes('visita')); poner('tribuna', aparte.includes('tribuna')); poner('cofre25', cofres >= 25);
+  poner('historia', historias.length); poner('historias', historias.length >= 6); poner('tortuga', historias.includes('mapa:tortuga'));
   // Con otras personas
   poner('amigo1', amigos >= 1); poner('amigo10', amigos >= 10); poner('invita1', invitados >= 1); poner('invita10', invitados >= 10);
   poner('revancha', tope(cuenta(hechas, f => f.otros.filter(o => o.usuario).map(o => o.usuario))) >= 10);
@@ -70,13 +89,18 @@ export function crearLogros({ q, junto, obras, lista }) {
   }
   const esPionero = id => !!q('SELECT 1 FROM pioneros WHERE usuario = ?').get(id);
   const esAdmin = id => !!q("SELECT 1 FROM usuarios WHERE id = ? AND rol = 'admin'").get(id);
+  const leer = t => { try { return JSON.parse(t); } catch { return null; } };
+  // Cuántos cofres abrió: lo que le salió y tiene, los repetidos que guarda y los que convirtió en polvo.
+  const abiertos = id => { const n = t => q(t).get(id).n || 0; return Math.round((n("SELECT COUNT(*) AS n FROM objetos WHERE usuario = ? AND origen = 'cofre'") + n('SELECT SUM(n) AS n FROM repetidos WHERE usuario = ?')
+    + q("SELECT hexans, detalle FROM movimientos WHERE usuario = ? AND motivo = 'repetido'").all(id).reduce((s, m) => s + (Object.hasOwn(OBJETOS, m.detalle) ? m.hexans / RAREZAS[OBJETOS[m.detalle].rareza].repetido : 0), 0)) / COFRE.objetos); };
   function datosDe(id) {
-    const filas = q('SELECT l.partida, l.civ, l.puntos, l.gano, l.abandono, l.logros, l.obra, p.modo, p.meta, p.fin FROM lugares l JOIN partidas p ON p.id = l.partida WHERE l.usuario = ? ORDER BY p.id').all(id)
-      .map(f => ({ ...f, logros: f.logros ? f.logros.split(',') : [], obra: f.obra ? Object.fromEntries(f.obra.split(',').map((n, i) => [obras[i], +n])) : null, otros: [] }));
+    const filas = q('SELECT l.partida, l.civ, l.puntos, l.gano, l.abandono, l.logros, l.obra, l.hechos, p.modo, p.meta, p.turnos, p.fin FROM lugares l JOIN partidas p ON p.id = l.partida WHERE l.usuario = ? ORDER BY p.id').all(id)
+      .map(f => ({ ...f, logros: f.logros ? f.logros.split(',') : [], obra: f.obra ? Object.fromEntries(f.obra.split(',').map((n, i) => [obras[i], +n])) : null, hechos: f.hechos ? leer(f.hechos) : null, otros: [] }));
     const mesa = new Map(filas.map(f => [f.partida, f]));
-    for (const o of q('SELECT partida, usuario, puntos, bot FROM lugares WHERE partida IN (SELECT partida FROM lugares WHERE usuario = ?1) AND usuario IS NOT ?1').all(id)) mesa.get(o.partida).otros.push(o);
+    for (const o of q('SELECT partida, usuario, puntos, bot, civ FROM lugares WHERE partida IN (SELECT partida FROM lugares WHERE usuario = ?1) AND usuario IS NOT ?1').all(id)) mesa.get(o.partida).otros.push(o);
     const suyos = q('SELECT objeto, origen FROM objetos WHERE usuario = ?').all(id);
     return {
+      aparte: q('SELECT hecho FROM hechos WHERE usuario = ?').all(id).map(h => h.hecho), cofres: abiertos(id), vestido: !!skinsDe(leer((q('SELECT skins FROM usuarios WHERE id = ?').get(id) || {}).skins || 'null')),
       filas, objetos: suyos.map(o => o.objeto), creados: suyos.filter(o => o.origen === 'compra').map(o => o.objeto),
       abrio: suyos.some(o => o.origen === 'cofre') || !!q('SELECT 1 FROM repetidos WHERE usuario = ? LIMIT 1').get(id),
       amigos: q('SELECT COUNT(*) AS n FROM amistades WHERE estado = 1 AND (de = ?1 OR a = ?1)').get(id).n,
@@ -94,6 +118,7 @@ export function crearLogros({ q, junto, obras, lista }) {
   const filtrar = (lista, tiene) => [...new Set(Array.isArray(lista) ? lista : [])].filter(l => tiene.includes(l)).slice(0, MUESTRA);
   const elegidos = (u, tiene) => { try { return filtrar(JSON.parse(u.distintivos || '[]'), tiene); } catch { return []; } };
   return {
+    anotar(id, hecho) { q('INSERT OR IGNORE INTO hechos (usuario, hecho, cuando) VALUES (?, ?, ?)').run(id, hecho, Date.now()); },
     // Para el perfil, propio o ajeno.
     de(u) { numerar(); const logros = logrosDe(u.id); return { logros, distintivos: elegidos(u, logros) }; },
     // Los que consiguió y todavía no se le festejaron. Se piden después de de(), que anota los nuevos.

@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { parseEnv } from 'node:util';
 import { CARITAS, opcionesDe, skinsDe, COLORES, COLOR_DE_CIV, CIVS as IMPERIOS } from '../src/juego/consts.js';
-import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, castigarMesa, cobrarAbandono, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe, amigosDe, guardarSala, olvidarSala, salasGuardadas } from './cuentas.mjs';
+import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, miroHasta, castigarMesa, cobrarAbandono, armarioDe, enlazarSalas, jugadorPor, avisarA, frenar, caraDe, amigosDe, guardarSala, olvidarSala, salasGuardadas } from './cuentas.mjs';
 import { civLibre } from '../src/juego/catalogo.js';
 
 const CIVS = Object.keys(IMPERIOS);
@@ -38,7 +38,7 @@ const MAX_MIRAN = 12;
 export function velar(e) {
   if (!e || !Array.isArray(e.jugadores) || e.fase === 'fin') return e;
   const cuantos = r => { const k = Object.keys(r || {}); return Object.fromEntries(k.map((x, i) => [x, i ? 0 : k.reduce((s, y) => s + (Number(r[y]) || 0), 0)])); };
-  return { ...e, mazo: (e.mazo || []).map(() => null),
+  return { ...e, hechos: undefined, mazo: (e.mazo || []).map(() => null),
     jugadores: e.jugadores.map(p => ({ ...p, res: cuantos(p.res), cartas: (p.cartas || []).map(() => ({ tipo: 'oculta', turno: 0 })) })),
     ultimoRobo: e.ultimoRobo ? { ...e.ultimoRobo, recurso: null } : e.ultimoRobo, oferta: e.oferta ? { ...e.oferta, oculta: undefined } : e.oferta };
 }
@@ -335,6 +335,9 @@ function volver(ws, m) {
   s.miembros[s.miembros.indexOf(antes)] = ws;
   s.vacia = null;
   despertar(s);
+  // Volver después de un corte vale para un logro. No cuenta si se fue a propósito ni si el corte fue por un reinicio del servidor.
+  const lugar = viva(s) && antes.ausente && !antes.quiso && !s.cayeron.has(ws.asiento) && s.mesa.find(x => x.asiento === ws.asiento);
+  if (lugar) { lugar.hechos = { ...lugar.hechos, volvio: 1 }; s.sucia = true; }
   s.cayeron.delete(ws.asiento);
   marcarMesa(s, ws.asiento, false);
   const manda = ws.asiento === s.anfitrion;
@@ -382,7 +385,7 @@ function vencerEsperas() {
 
 // ---- Reinicios del servidor (por ejemplo, al publicar). Las salas se guardan a cada segundo si cambiaron, sin esperar un aviso
 // de apagado, que puede no llegar. Al arrancar se recuperan con todos desconectados; cada navegador vuelve solo con su llave.
-const DE_SALA = ['codigo', 'nombre', 'anfitrion', 'bots', 'enJuego', 'op', 'impone', 'privada', 'aprobar', 'prepara', 'asientos', 'clave', 'mesa', 'ultimo'];
+const DE_SALA = ['codigo', 'nombre', 'anfitrion', 'bots', 'enJuego', 'op', 'impone', 'privada', 'aprobar', 'prepara', 'asientos', 'clave', 'mesa', 'ultimo', 'creo'];
 const DE_MIEMBRO = ['asiento', 'jugador', 'civ', 'color', 'skins', 'llave', 'cuenta', 'ausente', 'quiso', 'rindio'];
 const tomar = (o, claves) => Object.fromEntries(claves.map(k => [k, o[k]]));
 function olvidar(s) { try { olvidarSala(s.codigo); } catch (err) { console.error('Sala sin borrar:', err.message); } }
@@ -492,7 +495,7 @@ function recibir(ws, m) {
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
       ws.jugador = nombreDe(ws) || 'Anfitrión';
       vestir(ws, m);
-      const sala = { piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(), negados: new Set(), echados: new Set(), cayeron: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true,
+      const sala = { piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(), negados: new Set(), echados: new Set(), cayeron: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], creo: ws.cuenta.id, bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true,
         // Mientras el anfitrión la prepara no está en la lista ni entra nadie.
         prepara: m.prepara === true };
       ws.color = colorLibre(sala, ws, m.color);
@@ -664,7 +667,13 @@ function recibir(ws, m) {
     // Resultado final: lo manda el anfitrión, una vez por partida. Quién ocupaba cada lugar lo pone el servidor.
     case 'resultado':
       if (!soyAnfitrion || !s.mesa) return;
-      try { if (guardarPartida({ clave: s.clave, modo: 'sala', r: m.r, mesa: s.mesa, sala: s.nombre })) for (const x of s.miembros) if (x.cuenta) enviar(x, { t: 'premio' }); } catch (err) { console.error('Resultado sin guardar:', err.message); }
+      for (const l of s.mesa) l.hechos = { ...l.hechos, creo: l.usuario && l.usuario === s.creo ? 1 : 0, publico: s.miran.size ? 1 : 0 };
+      try {
+        if (guardarPartida({ clave: s.clave, modo: 'sala', r: m.r, mesa: s.mesa, sala: s.nombre })) {
+          for (const id of new Set([...s.miran].map(w => w.cuenta.id))) miroHasta(id);
+          for (const x of s.miembros) if (x.cuenta) enviar(x, { t: 'premio' });
+        }
+      } catch (err) { console.error('Resultado sin guardar:', err.message); }
       s.mesa = null;
       olvidar(s);
       break;

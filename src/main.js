@@ -34,6 +34,7 @@ import { mantenerDespierta } from './despierta.js';
 import { partidaBots } from './guardada.js';
 import { cuenta } from './cuenta.js';
 import * as R from './juego/reglas.js';
+import { hechosFinales, tope } from './juego/hechos.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta, botContra } from './juego/bot.js';
 import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
@@ -225,7 +226,7 @@ const raizUI = document.getElementById('ui'), pistaCursor = crearPista(raizUI, m
 const guia = crearGuia(raizUI, {
   mundo, sonido, robo: (r, d) => ui.robo(r, d), pantalla: (d, ve) => ui.gira(d, ve),
   alAbrir: d => { mundo.construir(d); mundo.tematico = !calmo.matches; mundo.camaraInicial(); mundo.marcar(d, {}, null); },
-  alCerrar: () => { ui.limpiar(); fondo(); },
+  alCerrar: () => { ui.limpiar(); fondo(); }, alTerminar: () => cuenta.hecho('tutorial'),
 });
 mundo.alMoverVista = como => { pistaCursor.quitar(); guia.vista(como); };
 // Tocar en el mapa lo mismo que ya está abierto lo cierra.
@@ -648,7 +649,8 @@ function retomarBots() {
 
 // El tablero se arma con los skins del jugador de este navegador: los de los demás se ven solo en su ficha.
 // La cámara viene paseando por el fondo del menú: al empezar se centra, como con el botón Centrar.
-function armarMapa() { ui.traerAmigos(); comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); islaPartida = mundo.terrenos; mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.camaraInicial();
+let historiaVista = null;
+function armarMapa() { historiaVista = null; ui.traerAmigos(); comienzo = Date.now(); sonido.inicio(); avisados.clear(); mundo.oceano.empezar(); mundo.construir(e, e.jugadores[YO].skins); islaPartida = mundo.terrenos; mundo.tematico = !calmo.matches; mundo.acompana = seguirJugadas && !calmo.matches; mundo.centraSolo = centrarSolo && !calmo.matches; const mar = skinDe(mundo.skins, 'mar'); if (mar) mundo.cambiarMar(mar.id); const ficha = skinDe(e.jugadores[YO].skins, 'ficha'); if (ficha) mundo.cambiarFichas(ficha.id); mundo.camaraInicial();
   // Solo al arrancar: quien vuelve a una partida empezada encuentra el mapa armado. Lo pesado espera a que termine de formarse.
   const forma = e.fase === 'sorteo' && !e.sorteo.tiros.some(Boolean) && !calmo.matches && !document.hidden, id = partida;
   ui.formando(forma ? mundo.formar(e, () => sonido.loseta()) : null, forma ? Promise.all([mundo.alistar(), import('./vista/tesoros.js').then(m => m.calentar()).catch(() => {})]) : null);
@@ -1062,6 +1064,8 @@ function aplicar(pid, a) {
     }
     case 'terminar':
       if (!esTurno || e.fase !== 'principal') return false;
+      // Con reloj, terminar a último momento también se anota.
+      if (reloj.fin && !reloj.fuera && reloj.fin - Date.now() < 3000) tope(e, pid, 'apuro', 1);
       R.terminarTurno(e);
       avanzar();
       return true;
@@ -1236,6 +1240,8 @@ function avisarAusentes() {
 // Dibuja el estado en este navegador.
 function pintar() {
   mundo.etapaMapa(e.mapa ? e.mapa.etapa : 0, mapaRecien); mapaRecien = false;
+  // Vio la historia entera. Vale el mapa con el que llegó al final: cambiarlo después no suma otro.
+  if (rol !== 'mira' && e.mapa && e.mapa.etapa >= 4) { historiaVista ||= (e.jugadores[YO].skins || {}).mar || 'original'; cuenta.hecho('mapa', historiaVista); }
   const gana = e.fase === 'fin' && !finSonado;
   if (gana) { finSonado = true; cine = true; }
   mundo.sincronizar(e, true, gana ? e.final : null);
@@ -1325,10 +1331,10 @@ let comienzo = 0;
 function anotarResultado() {
   if (rol === 'mira') return;
   if (rol === 'invitado') { anotarLugar(null); return; }
-  const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto };
+  const duenos = { ruta: e.granRuta, ejercito: e.granEjercito, puerto: e.granPuerto }, hechos = hechosFinales(e);
   const r = {
     meta: R.puntosMeta(e), turnos: e.turno, segundos: Math.round((Date.now() - comienzo) / 1000),
-    jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, puntos: R.puntos(e, p.id), gano: p.id === e.ganador, logros: Object.keys(duenos).filter(k => duenos[k] === p.id), obra: obraDe(p) })),
+    jugadores: e.jugadores.map(p => ({ nombre: p.nombre, civ: p.civ, color: p.color, puntos: R.puntos(e, p.id), gano: p.id === e.ganador, logros: Object.keys(duenos).filter(k => duenos[k] === p.id), obra: obraDe(p), ...(hechos ? { hechos: hechos[p.id] } : {}) })),
   };
   if (rol === 'anfitrion') { if (red && !cortado) { red.enviar({ t: 'resultado', r }); anotarLugar(null); } } else cuenta.registrar(r, claveBots);
 }

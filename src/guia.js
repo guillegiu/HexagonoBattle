@@ -55,7 +55,7 @@ const PARADAS = [
 ];
 
 // pantalla(estado, ve): pone los botones de la partida con ese estado, o los saca si no hay estado.
-export function crearGuia(raiz, { mundo, sonido, robo, pantalla, alAbrir, alCerrar }) {
+export function crearGuia(raiz, { mundo, sonido, robo, pantalla, alAbrir, alCerrar, alTerminar }) {
   const el = document.createElement('div');
   el.id = 'guia';
   raiz.appendChild(el);
@@ -173,7 +173,7 @@ export function crearGuia(raiz, { mundo, sonido, robo, pantalla, alAbrir, alCerr
   function pasoFinal() {
     paso = 5; parada = -1;
     pantalla(null);
-    anotarVista();
+    anotarVista(); alTerminar();
     sonido.logro();
     pintar('<p>Tirá los dados, cosechá, construí y cambiá con los demás. Gana quien llega primero a ' + META + ' puntos.</p><p class="nota">En la partida, el botón con el signo de pregunta te recuerda todo esto.</p>', '<button class="avanzar" data-g="salir">Elegir mi imperio</button>');
   }
