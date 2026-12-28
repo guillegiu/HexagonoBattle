@@ -1,8 +1,8 @@
 // Prueba lo que las reglas anotan de cada jugador durante la partida (src/juego/hechos.js), con jugadas armadas y con partidas completas entre bots.
 // Uso: node pruebas/hechos.mjs
 import * as R from '../src/juego/reglas.js';
-import { hechosFinales } from '../src/juego/hechos.js';
-import { HECHOS } from '../src/juego/logroscuenta.js';
+import { avisarLogros, hechosFinales, logrosAhora } from '../src/juego/hechos.js';
+import { HECHOS, logroDe } from '../src/juego/logroscuenta.js';
 import { CARITAS, TERRENOS } from '../src/juego/consts.js';
 import { botPreparar, botBarbaros, botActuar, botDescartar } from '../src/juego/bot.js';
 
@@ -64,6 +64,13 @@ const h = (e, i = 0) => e.hechos.de[i];
 { const e = mesa(), p = e.jugadores[0]; p.skins = { hex: Object.fromEntries(Object.keys(TERRENOS).map(t => [t, 'x'])), dado: 'egiptograbado', ...Object.fromEntries(Object.keys(CARITAS).slice(0, 3).map(k => [k, 'egipto'])) }; p.puerto = true;
   ok('todo de un imperio, pero sin puerto', hechosFinales(e)[0].estilo === 1 && !hechosFinales(e)[0].combinado); poner(e, e.puertos[0].a, 0); ok('de pies a cabeza', hechosFinales(e)[0].combinado === 1 && !hechosFinales(e)[1].combinado); }
 { const e = mesa(); delete e.hechos; const c = e.casillas[0]; dados(e, 6, 6); e.fase = 'barbaros'; R.moverBarbaros(e, 0, e.barbaros === c.id ? 1 : 0); ok('una partida de antes sigue sin problema', hechosFinales(e) === null); }
+
+// Los avisos en plena partida.
+{ const e = mesa(); ok('al empezar no hay ninguno', !logrosAhora(e, 0).length, logrosAhora(e, 0)); dados(e, 1, 1); dados(e, 6, 6); const l = logrosAhora(e, 0); ok('dobles y de punta a punta, apenas pasan', l.includes('doble') && l.includes('docedos') && !logrosAhora(e, 1).includes('doble'), l);
+  ok('solo avisa lo que cumplió', !avisarLogros(e, 0, ['ruta10', 'gana100']) && !avisarLogros(e, 0, 'doble') && !avisarLogros(e, 1, ['doble']) && !e.nLogro);
+  ok('una vez por partida', avisarLogros(e, 0, ['doble', 'ruta10']) && e.avisosLogro[0].ids.join() === 'doble' && !avisarLogros(e, 0, ['doble']) && avisarLogros(e, 0, ['docedos']) && e.nLogro === 2 && e.logrados[0].join() === 'doble,docedos', e.logrados);
+  poner(e, 0, 0, 2); e.jugadores[0].exploradores = 5; e.mapa = { etapa: 4, turno: 0 }; const f = logrosAhora(e, 0); ok('ciudad, 5 caballeros e historia del mapa', ['fundador', 'cinco5', 'historia'].every(x => f.includes(x)) && !f.includes('tortuga') && f.every(x => logroDe(x)), f);
+  delete e.hechos; ok('una partida de antes no avisa nada', !logrosAhora(e, 0).length); }
 
 // Partidas completas: nada se pasa de lo que acepta el servidor y las cuentas cierran.
 const vistos = {}; let raras = [], peso = 0;

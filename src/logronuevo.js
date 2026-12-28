@@ -16,6 +16,17 @@ const punta = k => { const a = (k * 60 - 90) * Math.PI / 180; return `${(50 + Ma
 const gajos = svg => Array.from({ length: 6 }, (_, k) => { const a = (k * 60 - 60) * Math.PI / 180; return `<i style="--k:${k};--x:${Math.cos(a).toFixed(3)};--y:${Math.sin(a).toFixed(3)};clip-path:polygon(50% 50%, ${punta(k)}, ${punta(k + 1)})">${svg}</i>`; }).join('');
 const esquirlas = n => Array.from({ length: n }, (_, i) => `<i style="--g:${i * 360 / n + (i % 2) * 11}deg;--l:${i % 3 ? 1 : 1.45};--e:${0.7 + (i % 4) * 0.22}"></i>`).join('');
 
+// En plena partida. El propio: emblema, nombre y qué hizo, sin frenar el juego. Si son varios juntos, un renglón cada uno.
+export function logroPropio(l) {
+  const uno = l.length === 1, muestra = l.slice(0, 3), mas = l.length - muestra.length, clase = x => (x.secreto ? 'Logro secreto' : `Logro ${nivelDe(x).toLowerCase()}`);
+  return `<div class="lgcaja${uno ? '' : ' lgvarios'}${l.some(x => x.secreto) ? ' lgsecreto' : ''}">${uno ? '' : `<small class="lgtitulo">${l.length} logros nuevos</small>`}${muestra.map((x, i) => `<div class="lguno" style="--d:${i * 160}ms"><span class="lgemb"><i></i>${emblema(x.id)}</span><div>${uno ? `<small>${clase(x)}</small>` : ''}<b>${x.nombre}</b>${uno ? `<p>${x.texto}</p>` : ''}</div></div>`).join('')}${mas ? `<p>y ${mas} más</p>` : ''}<em>${uno ? 'Es tuyo' : 'Son tuyos'} al terminar la partida</em></div>`;
+}
+// El de otro jugador. De los secretos se dice que consiguió uno, no cuál.
+export function logroEnMesa(l, quien) {
+  const a = l.filter(x => !x.secreto), s = l.length - a.length, nombres = [...a.map(x => x.nombre), ...(s ? [s === 1 ? 'Uno secreto' : `${s} secretos`] : [])];
+  return `<span class="lgmesa">${a.length ? emblema(a[0].id) : misterio()}</span><span>${quien} consiguió ${l.length === 1 ? 'un logro' : `${l.length} logros`}<small>${nombres.length > 3 ? `${nombres.slice(0, 3).join(', ')} y ${nombres.length - 3} más` : nombres.join(', ')}</small></span>`;
+}
+
 // lista: [{ id, nombre, texto, dif }]. carga(tipo): al empezar las que tienen suspenso. golpe(tipo): justo cuando el emblema queda puesto. tipo: 1, 2, 3, 's', 'u' o 'm'. Devuelve una promesa que se cumple al cerrar.
 export function mostrarLogros(raiz, lista, { carga = () => {}, golpe = () => {} } = {}) {
   return new Promise(ok => {

@@ -34,7 +34,7 @@ import { mantenerDespierta } from './despierta.js';
 import { partidaBots } from './guardada.js';
 import { cuenta } from './cuenta.js';
 import * as R from './juego/reglas.js';
-import { hechosFinales, tope } from './juego/hechos.js';
+import { avisarLogros, hechosFinales, logrosAhora, tope } from './juego/hechos.js';
 import { botPreparar, botBarbaros, botActuar, botAcepta, botDescartar, botOferta, botContra } from './juego/bot.js';
 import { mezclar } from './juego/tablero.js';
 import { skinDe } from './vista/skins.js';
@@ -105,7 +105,8 @@ let descarteVisto = 0, cartaVista = 0, pistaDada = false;
 // Mientras dura la secuencia de victoria no se muestra la tarjeta final.
 let cine = false;
 let mapaRecien = true; // el tablero se acaba de armar: la historia del mapa sigue donde estaba, sin repetirse
-let vistoRuta = null, vistoEjercito = null, vistoPuerto = null, cambioVisto = 0, cosechaVista = 0, compraVista = 0, ofertaVista = 0;
+let vistoRuta = null, vistoEjercito = null, vistoPuerto = null, cambioVisto = 0, cosechaVista = 0, compraVista = 0, ofertaVista = 0, logroVisto = 0;
+const anunciados = new Set(), contados = new Set(); // logros de cuenta de esta partida: ya mostrados acá, ya contados a la mesa
 // Reloj de turno: solo corre en salas con más de una persona. Lo lleva el anfitrión.
 const T_TURNO = 90000, T_PREP = 60000, T_CORTO = 20000;
 // entero: cuándo vence el turno completo. fuera: si a quien le toca no está. corrido: el turno en que ya se tiró por quien no está.
@@ -610,7 +611,7 @@ function reiniciar() {
   pistaDada = false;
   roboVisto = 0;
   descarteVisto = 0; cartaVista = 0;
-  vistoRuta = null; vistoEjercito = null; vistoPuerto = null; cambioVisto = 0; cosechaVista = 0; compraVista = 0; ofertaVista = 0;
+  vistoRuta = null; vistoEjercito = null; vistoPuerto = null; cambioVisto = 0; cosechaVista = 0; compraVista = 0; ofertaVista = 0; logroVisto = 0; anunciados.clear(); contados.clear();
   reloj.clave = null; reloj.fin = null; reloj.corrido = null; relojDesc.turno = null; relojDesc.fin = null; finDescLocal = null; finLocal = null; ausentes = null;
   pendientes.clear();
 }
@@ -946,7 +947,7 @@ function darPorVisto() {
   if (['sorteo', 'fin'].includes(e.fase)) return;
   const n = x => (x ? x.n : 0);
   vistoRuta = e.granRuta ?? null; vistoEjercito = e.granEjercito ?? null; vistoPuerto = e.granPuerto ?? null;
-  cartaVista = n(e.ultimaCarta); roboVisto = n(e.ultimoRobo); cosechaVista = n(e.ultimaCosecha); cambioVisto = n(e.ultimoCambio); compraVista = n(e.ultimaCompra); ofertaVista = n(e.oferta);
+  cartaVista = n(e.ultimaCarta); roboVisto = n(e.ultimoRobo); cosechaVista = n(e.ultimaCosecha); cambioVisto = n(e.ultimoCambio); compraVista = n(e.ultimaCompra); ofertaVista = n(e.oferta); logroVisto = e.nLogro || 0;
   descarteVisto = Math.max(0, ...(e.avisosDescarte || []).map(n));
   pistaDada = e.fase !== 'preparacion';
   for (const p of e.jugadores) if (R.puntosMeta(e) - R.puntos(e, p.id, p.id === YO) <= 1) avisados.add(p.id);
@@ -1100,6 +1101,12 @@ function aplicar(pid, a) {
       if (ok) refrescar();
       return ok;
     }
+    // Consiguió un logro de cuenta: se le cuenta a la mesa.
+    case 'logro': {
+      const ok = avisarLogros(e, pid, a.ids);
+      if (ok) refrescar();
+      return ok;
+    }
     case 'responder': {
       const ok = R.responderOferta(e, pid, a.si);
       if (ok) refrescar();
@@ -1237,6 +1244,24 @@ function avisarAusentes() {
   for (const p of e.jugadores) if (p.id !== YO && antes.has(p.id) !== ausentes.has(p.id)) ui.cartel(`<span class="pj" style="--c:${colorDe(p)}">${p.nombre}</span> ${!p.ausente ? 'volvió a la partida' : p.ausente === 'fue' ? 'abandonó la partida' : 'se desconectó de la partida'}`, 4200);
 }
 
+// Logros de cuenta conseguidos en plena partida. El propio se anuncia en grande apenas pasa y se le cuenta a la mesa; el de otro es un cartel más.
+function verLogros() {
+  for (const a of (e.avisosLogro || []).filter(x => x.n > logroVisto)) {
+    logroVisto = a.n;
+    if (a.pid !== YO || rol === 'mira') ui.logroAjeno(a.pid, a.ids);
+  }
+  if (rol === 'mira' || !cuenta.yo || e.fase === 'fin') return;
+  const ya = [...(cuenta.yo.logros || []), ...((e.logrados || {})[YO] || [])], van = logrosAhora(e, YO).filter(id => !ya.includes(id));
+  const nuevos = van.filter(id => !anunciados.has(id)), contar = van.filter(id => !contados.has(id));
+  for (const id of nuevos) anunciados.add(id);
+  for (const id of contar) contados.add(id);
+  const mia = partida;
+  // Primero terminan de verse las cartas que estén en pantalla.
+  if (nuevos.length) setTimeout(() => { if (mia === partida && e && e.fase !== 'fin') ui.logroMio(nuevos); }, ui.enCola() + 400);
+  // Si el pedido no llegó a salir, se prueba de nuevo la próxima vez.
+  if (contar.length) setTimeout(async () => { if (mia !== partida || !e) return; const ok = await pedir({ t: 'logro', ids: contar }); if (ok === null && mia === partida) for (const id of contar) contados.delete(id); }, 0);
+}
+
 // Dibuja el estado en este navegador.
 function pintar() {
   mundo.etapaMapa(e.mapa ? e.mapa.etapa : 0, mapaRecien); mapaRecien = false;
@@ -1302,6 +1327,7 @@ function pintar() {
     ofertaVista = e.oferta.n;
     if (rol !== 'mira' && e.oferta.de !== YO && !R.puedePagar(e.jugadores[YO], e.oferta.recibe)) ui.ofertaAjena(e.oferta);
   }
+  verLogros();
   // Un logro que cambia de dueño: primero su escena en el mapa y después el cartel. Si cambian dos a la vez, solo el primero tiene escena.
   let escena = false;
   const logro = (clave, ahora, antes) => {

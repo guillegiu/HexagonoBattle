@@ -13,6 +13,11 @@ const TODOS = Object.keys(OBJETOS).length, IMPERIOS = Object.keys(CIVS).length, 
 // Lo que cada partida anota de cada jugador (juego/hechos.js), con lo máximo que el servidor acepta de cada cosa. van: esa partida lo fue anotando desde el principio.
 export const HECHOS = { van: 1, mano: 95, pan: 1, ruta: 15, cercos: 4, materiales: 5, numeros: 10, juntos: 3, pueblos: 5, puertos: 8, oro: 1, arena: 1, ultimo: 1, dobles: 300, dos: 1, doce: 1, repite: 1, sietes: 1, cosecha: 40, cobradoce: 100, justo: 1,
   paloma: 1, bloqueo: 1, pobre: 1, robos: 100, robado: 100, tratos: 300, negocio: 1, todos: 1, contras: 100, rechazos: 300, dosporuno: 300, gestos: 999, tesoros: 25, reliquia: 1, monopolio: 95, nada: 1, atajo: 1, arrebato: 1, descarte: 50, apuro: 1, raros: 1, estilo: 1, combinado: 1 };
+// Los que se consiguen con lo anotado en una sola partida, ganes o pierdas: [logro, qué se mira, desde cuánto]. Se avisan en el momento y el servidor los da al terminar.
+export const EN_PARTIDA = [['tesorito', 'tesoros'], ['trato', 'tratos'], ['cerco', 'cercos'], ['ocho', 'cercos', 2], ['ruta8', 'ruta', 8], ['ruta10', 'ruta', 10], ['surtido', 'materiales', 5], ['barrio', 'juntos', 3], ['oro', 'oro'], ['abanico', 'numeros', 8], ['cinco', 'pueblos', 5], ['arena', 'arena'],
+  ['regateo', 'contras'], ['negocio', 'negocio'], ['muelle', 'puertos'], ['puertos3', 'puertos', 3], ['remate', 'dosporuno', 5], ['amigable', 'todos'], ['granero', 'mano', 15], ['avaro', 'mano', 20], ['saqueo', 'robos'], ['monopolio', 'monopolio', 8], ['carreteras', 'atajo'], ['arrebato', 'arrebato'], ['bloqueo', 'bloqueo'],
+  ['doble', 'dobles'], ['repite', 'repite'], ['siete3', 'sietes'], ['cosecha6', 'cosecha', 6], ['cosecha8', 'cosecha', 8], ['doce', 'cobradoce', 2], ['justo', 'justo'],
+  ['nada', 'nada'], ['desastre', 'descarte', 8], ['pobre', 'pobre'], ['paloma', 'paloma'], ['nadie', 'rechazos', 5], ['pensador', 'apuro'], ['pan', 'pan']];
 // Lo que solo sabe el servidor de salas: si creó la sala, si volvió después de un corte y si alguien la estaba mirando.
 export const HECHOS_SALA = ['creo', 'volvio', 'publico'];
 

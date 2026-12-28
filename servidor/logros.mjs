@@ -4,7 +4,7 @@
 // Lo que pasa durante la partida (hechos) y lo de fuera de ella (tabla hechos) se empezó a anotar el 2026-12-28: esos logros cuentan desde ahí.
 // Acá están los que la lista marca con "ya".
 
-import { LOGROS_CUENTA, PIONEROS } from '../src/juego/logroscuenta.js';
+import { EN_PARTIDA, LOGROS_CUENTA, PIONEROS } from '../src/juego/logroscuenta.js';
 import { CIVS, CIVS_RESERVADAS, skinsDe } from '../src/juego/consts.js';
 import { COFRE, OBJETOS, RAREZAS } from '../src/juego/catalogo.js';
 
@@ -57,10 +57,7 @@ export function cumplidos({ filas, objetos, creados, abrio, amigos, invitados, a
   poner('creado', creados.length); poner('epico5', creados.filter(o => Object.hasOwn(OBJETOS, o) && ['epico', 'legendario'].includes(OBJETOS[o].rareza)).length >= 5);
   // Lo que se anota durante la partida. van: esa partida lo anotó desde el principio; sin eso, "no hizo tal cosa" no se puede saber.
   const algo = (id, k, n = 1, l = hechas) => poner(id, l.some(f => f.hechos && f.hechos[k] >= n)), total = k => hechas.reduce((n, f) => n + ((f.hechos && f.hechos[k]) || 0), 0), sin = (id, k, l = ganadas) => poner(id, l.some(f => f.hechos && f.hechos.van && !f.hechos[k]));
-  for (const [id, k, n] of [['tesorito', 'tesoros'], ['trato', 'tratos'], ['cerco', 'cercos'], ['ocho', 'cercos', 2], ['ruta8', 'ruta', 8], ['ruta10', 'ruta', 10], ['surtido', 'materiales', 5], ['barrio', 'juntos', 3], ['oro', 'oro'], ['abanico', 'numeros', 8], ['cinco', 'pueblos', 5], ['arena', 'arena'],
-    ['regateo', 'contras'], ['negocio', 'negocio'], ['muelle', 'puertos'], ['puertos3', 'puertos', 3], ['remate', 'dosporuno', 5], ['amigable', 'todos'], ['granero', 'mano', 15], ['avaro', 'mano', 20], ['saqueo', 'robos'], ['monopolio', 'monopolio', 8], ['carreteras', 'atajo'], ['arrebato', 'arrebato'], ['bloqueo', 'bloqueo'],
-    ['doble', 'dobles'], ['repite', 'repite'], ['siete3', 'sietes'], ['cosecha6', 'cosecha', 6], ['cosecha8', 'cosecha', 8], ['doce', 'cobradoce', 2], ['justo', 'justo'], ['raros', 'raros'], ['estilo', 'estilo'], ['combinado', 'combinado'], ['anfitrion', 'creo'],
-    ['nada', 'nada'], ['desastre', 'descarte', 8], ['pobre', 'pobre'], ['paloma', 'paloma'], ['nadie', 'rechazos', 5], ['pensador', 'apuro'], ['pan', 'pan']]) algo(id, k, n);
+  for (const [id, k, n] of [...EN_PARTIDA, ['raros', 'raros'], ['estilo', 'estilo'], ['combinado', 'combinado'], ['anfitrion', 'creo']]) algo(id, k, n);
   for (const [id, k] of [['remonta', 'ultimo'], ['reliquia', 'reliquia'], ['publico', 'publico'], ['regreso', 'volvio']]) algo(id, k, 1, ganadas);
   sin('sintesoro', 'tesoros'); sin('sinpuerto', 'puertos'); sin('sintrato', 'tratos'); sin('intocable', 'robado', hechas);
   poner('docedos', hechas.some(f => f.hechos && f.hechos.dos && f.hechos.doce));

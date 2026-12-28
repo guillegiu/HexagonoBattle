@@ -47,7 +47,7 @@ import { icono as dibujo } from './iconos.js';
 import { puedeCiv } from './juego/catalogo.js';
 import { crearTesteo } from './testeo.js';
 import { crearLogrosCuenta } from './logroscuenta.js';
-import { mostrarLogros } from './logronuevo.js';
+import { mostrarLogros, logroEnMesa, logroPropio } from './logronuevo.js';
 import { logroDe } from './juego/logroscuenta.js';
 import { crearMomentos, quemar } from './momentos.js';
 import { figura, encender, abrirTesoro, prepararTesoros, nombreTesoro, RELIQUIAS } from './tesoro.js';
@@ -3017,6 +3017,15 @@ export function crearUI(h) {
       if (enInicio || !e || e.fase === 'fin') return;
       const p = e.jugadores[o.de];
       this.cartel(`<span class="nopuedo"><span><span class="pj" style="--c:${colorDe(p)}">${nombreDe(p)}</span> ofrece ${loteHtml(o.da)} por ${loteHtml(o.recibe)}</span><small>No tenés para aceptar</small></span>`, 5000);
+    },
+    // Un logro de cuenta conseguido en plena partida: el propio, en grande; el de otro, un cartel.
+    logroMio(ids) {
+      const l = ids.map(logroDe).filter(Boolean); if (enInicio || !e || !l.length) return;
+      this.cartel(logroPropio(l), 6500, 'logrado'); SUENAN.golpe(l.some(x => x.secreto) ? 's' : Math.max(...l.map(x => x.dif)));
+    },
+    logroAjeno(pid, ids) {
+      const p = e.jugadores[pid], l = ids.map(logroDe).filter(Boolean); if (enInicio || !p || !l.length) return;
+      this.cartel(logroEnMesa(l, `<span class="pj" style="--c:${colorDe(p)}">${quienEs(p)}</span>`), 4600, 'compra');
     },
     // Un rival compró un tesoro: se avisa quién y cuántos guarda, sin decir qué salió.
     compra(pid) {

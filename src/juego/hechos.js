@@ -3,8 +3,9 @@
 // Al terminar va con el resultado, el servidor lo guarda y de ahí salen los logros de cuenta (servidor/logros.mjs). No cambia nada del juego.
 // Las partidas que empezaron antes de que esto existiera no tienen e.hechos: esas no anotan nada.
 import { CARITAS, RES, TERRENOS } from './consts.js';
+import { EN_PARTIDA } from './logroscuenta.js';
 import { resumenDados } from './conteo.js';
-import { puntos, puertosDe, rutaMasLarga, totalRes } from './reglas.js';
+import { caminosDe, puntos, puertosDe, rutaMasLarga, totalRes } from './reglas.js';
 
 export const empezarHechos = n => ({ de: Array.from({ length: n }, () => ({ van: 1 })), tiros: Array.from({ length: n }, () => []), tratos: Array.from({ length: n }, () => []), siete: false });
 // Suma n a una cuenta, o se queda con lo más alto que llegó.
@@ -73,6 +74,24 @@ export function verTrato(e, a, b, da, recibe) {
     const l = e.hechos.tratos[yo]; if (!l.includes(otro)) l.push(otro);
     if (l.length === e.jugadores.length - 1) tope(e, yo, 'todos', 1);
   }
+}
+
+// Los logros de cuenta que un jugador ya cumplió en esta partida. Los que suman varias partidas o piden ganar se saben recién al final.
+export function logrosAhora(e, pid) {
+  const h = e.hechos && e.hechos.de[pid], p = e.jugadores[pid]; if (!h || !p) return [];
+  const l = EN_PARTIDA.filter(([, k, n = 1]) => h[k] >= n).map(([id]) => id), si = (id, ok) => { if (ok) l.push(id); };
+  si('docedos', h.dos && h.doce); si('fundador', e.vertices.some(v => v.edificio && v.edificio.dueno === pid && v.edificio.nivel === 2)); si('quince', caminosDe(e, pid) >= 15); si('cinco5', p.exploradores >= 5);
+  if (e.mapa && e.mapa.etapa >= 4) { l.push('historia'); si('tortuga', (p.skins || {}).mar === 'tortuga'); }
+  return l;
+}
+// Un jugador avisa a la mesa lo que consiguió: cuáles son nuevos para su cuenta lo sabe solo su navegador. Pasa lo que de verdad cumplió, una vez por partida.
+export function avisarLogros(e, pid, ids) {
+  if (!Array.isArray(ids)) return false;
+  const ya = (e.logrados && e.logrados[pid]) || [], van = logrosAhora(e, pid).filter(id => ids.includes(id) && !ya.includes(id));
+  if (!van.length) return false;
+  e.logrados = { ...(e.logrados || {}), [pid]: [...ya, ...van] };
+  e.avisosLogro = [...(e.avisosLogro || []), { n: (e.nLogro = (e.nLogro || 0) + 1), pid, ids: van }].slice(-8);
+  return true;
 }
 
 // Lo de cada jugador para el resultado, con lo que recién se sabe al final. null si la partida no lo anotó.
