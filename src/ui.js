@@ -247,7 +247,6 @@ export function crearUI(h) {
   // El imperio y el color preferidos se eligen en "Tu isla" y quedan en este navegador: con ellos se entra a cada sala. Lo que se cambia adentro vale para esa partida.
   try { const g = localStorage.getItem('imperios-civ'); if (Object.hasOwn(CIVS, g)) favCiv = civElegida = g; } catch { /* sin almacenamiento */ }
   const elegirCiv = v => { civElegida = favCiv = v; try { localStorage.setItem('imperios-civ', v); } catch { /* sin almacenamiento */ } };
-  const rivales = 3; // contra bots la mesa es siempre de 4
   // elegirRecurso: carta que espera que se elijan materiales ({ tipo: 'invento' | 'monopolio', sel: [] }).
   let comercio = null, ayuda = false, elegirRecurso = null, aviso = '';
   let manoPrevia = {};
@@ -433,6 +432,7 @@ export function crearUI(h) {
   // Qué cambia entre la sala como está y lo que se propone, en palabras.
   function cambiosDe(s, p) {
     const a = opcionesDe(s.op), b = opcionesDe(p.op), l = [], nom = k => BONOS[k].nombre;
+    if (a.jugadores !== b.jugadores) l.push(`Se juega <b>de a ${b.jugadores}</b>, en vez de a ${a.jugadores}.`);
     if (a.meta !== b.meta) l.push(`Se gana con <b>${b.meta} puntos</b>, en vez de ${a.meta}.`);
     if (a.segundos !== b.segundos) l.push(`Turnos de <b>${b.segundos} segundos</b>, en vez de ${a.segundos}.`);
     for (const k of b.logros.filter(x => !a.logros.includes(x))) l.push(`Se suma el logro <b>${nom(k)}</b>.`);
@@ -473,7 +473,7 @@ export function crearUI(h) {
     pie: '<div><button data-a="listo" data-v="no">Todavía no</button><button class="avanzar" data-a="listo" data-v="si">Estoy listo</button></div>' }));
   const editando = () => (skinDuenio === 'yo' ? skins : skinsBots[skinDuenio]);
   // Cuántos bots puede vestir quien mira: en una sala, solo el anfitrión.
-  const botsVestibles = () => (!soyAnfitrion() || lobby.sala.impone ? 0 : conAlguien() ? lobby.sala.bots : rivales);
+  const botsVestibles = () => (!soyAnfitrion() || lobby.sala.impone ? 0 : conAlguien() ? lobby.sala.bots : quiere().op.jugadores - 1);
   // El fondo es de quien mira: a un bot no le corresponde. El retrato es de la cuenta y se cambia solo desde el perfil.
   const gruposDe = quien => GRUPOS.filter(g => !(quien === 'yo' ? ['retrato', 'puerto'] : ['mar', 'ficha', ...Object.keys(CARITAS), 'retrato', 'puerto']).includes(g.id));
   // Lo que se ve como un botón en Personalizar: todas las caritas comparten el mismo.
@@ -547,7 +547,8 @@ export function crearUI(h) {
     if (enSala && lobby.sala.propuesta) return;
     const op = opcionesDe(enSala ? quiere().op : opciones);
     avisoReglas = '';
-    if (a === 'opmeta') op.meta = Number(v);
+    if (a === 'opmesa') op.jugadores = Number(v);
+    else if (a === 'opmeta') op.meta = Number(v);
     else if (a === 'opseg') op.segundos = Number(v);
     else {
       const quedan = op.logros.includes(v) ? op.logros.filter(k => k !== v) : [...op.logros, v];
@@ -654,7 +655,7 @@ export function crearUI(h) {
     else if (a === 'formaisla') { forma.elegir(v); sonido.clic(); pintarCapa(); }
     else if (a === 'calidad') { calidad.elegir(v); sonido.clic(); pintarCapa(); }
     else if (a === 'disp') { disp = v; guardado('imperios-panel', v); sonido.clic(); if (demo) pintarDemo(); else { ponerPantalla(); pintarPanel(); } pintarCapa(); }
-    else if (a === 'opmeta' || a === 'opseg' || a === 'oplogro') cambiarOpcion(a, v);
+    else if (a === 'opmesa' || a === 'opmeta' || a === 'opseg' || a === 'oplogro') cambiarOpcion(a, v);
     else if (a === 'nada') return;
     else if (a === 'costos') { costos = !costos; gestosAbierto = utiles = false; if (!chica.matches) guardado('imperios-costos', costos ? 'si' : 'no'); sonido.clic(); repintar(); $('panel').querySelector(':is(.esquina, .utiles) [data-a=costos]').focus({ preventScroll: true }); }
     else if (a === 'utiles') { utiles = !utiles; sonido.clic(); repintar(); $('panel').querySelector('[data-a=utiles]').focus({ preventScroll: true }); }
@@ -1860,7 +1861,7 @@ export function crearUI(h) {
   // Contra bots, con estas reglas.
   function empezarSolo(op) {
     sonido.muestra(null); sorteoPend = true; sorteoVisto.clear(); turnoSorteo++; enInicio = false; comercio = null; contra = null; contraMandada = null; manoPrevia = {}; detalle = null; descarte = null; skinTab = null; ventanaSala = null; borrador = null;
-    h.empezar(civElegida, rivales, { ...opcionesDe(op), fantasia: desbloqueado() }, miColor(), misSkins(), misSkinsBots());
+    h.empezar(civElegida, opcionesDe(op).jugadores - 1, { ...opcionesDe(op), fantasia: desbloqueado() }, miColor(), misSkins(), misSkinsBots());
   }
 
   // Fuera de la red local (un dominio público) alcanza con compartir la dirección de la página.

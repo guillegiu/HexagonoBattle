@@ -89,6 +89,25 @@ try {
   r = await api('sugerir', { texto: 'beto' }); ok('sin sesión no se puede', r.s === 401, r);
   r = await api('jugadores', { texto: 'beto' }, ana); ok('el buscador dice quién ya es amigo', r.jugadores[0].lazo === 'amigos', r);
 
+  // Mesa de a 3
+  { const [w1, w2, w3, w4] = await Promise.all([ana, beto, caro, dani].map(ws)), sa = w => w.ult('sala')?.sala, propone = async n => { w1.en({ t: 'proponer', op: { ...sa(w1).op, jugadores: n }, impone: false }); await esp(50); }, vota = async (w, si) => { w.en({ t: 'votar', id: sa(w).propuesta.id, si }); await esp(50); };
+    w1.en({ t: 'crear', nombre: 'De a tres', aprobar: true, op: { jugadores: 3 } }); await esp(80); const cod = sa(w1).codigo;
+    ok('mesa de 3: sola, espera a otra persona y a un bot', sa(w1).op.jugadores === 3 && sa(w1).bots === 1, sa(w1));
+    w1.en({ t: 'opciones', op: { jugadores: 5 } }); await esp(50); ok('otro número no vale: quedan 4', sa(w1).op.jugadores === 4 && sa(w1).bots === 2, sa(w1));
+    w1.en({ t: 'opciones', op: { jugadores: 3 } }); await esp(50); ok('a solas se cambia al instante', sa(w1).bots === 1, sa(w1));
+    w4.en({ t: 'mirar', codigo: cod }); await esp(50); ok('la lista dice de cuántos es', w4.ult('mirada').sala.max === 3, w4.m);
+    w1.en({ t: 'invitar', usuario: 'beto' }); await esp(50); w2.en({ t: 'unirse', codigo: cod }); await esp(60); ok('dos personas y un bot', sa(w2)?.jugadores.length === 2 && sa(w2).bots === 1, sa(w2));
+    w3.en({ t: 'unirse', codigo: cod }); w4.en({ t: 'unirse', codigo: cod }); await esp(60); w1.en({ t: 'admitir', asiento: sa(w1).piden[0].asiento, si: true }); await esp(60);
+    ok('con tres se llena, y quien esperaba se entera', sa(w3)?.jugadores.length === 3 && sa(w3).bots === 0 && /se llenó/.test(w4.ult('negado')?.texto), w4.m);
+    w4.en({ t: 'unirse', codigo: cod }); await esp(50); ok('el cuarto no entra', /llena/.test(w4.ult('error')?.texto) && !sa(w4), w4.m);
+    await propone(4); w4.en({ t: 'unirse', codigo: cod }); await esp(50); ok('mientras se vota agrandarla, tampoco', !sa(w4) && !sa(w1).piden.length); await vota(w2, true); await vota(w3, true); ok('aceptan todos: pasa a ser de 4', sa(w3).op.jugadores === 4 && sa(w3).bots === 1, sa(w3));
+    await propone(3); w1.en({ t: 'invitar', usuario: 'dani' }); await esp(50); w4.en({ t: 'unirse', codigo: cod }); await esp(50); ok('mientras se vota achicarla no entra nadie más', !sa(w4)); await vota(w2, false); ok('un no: sigue de 4', sa(w1).op.jugadores === 4, sa(w1));
+    w4.en({ t: 'unirse', codigo: cod }); await esp(60); await propone(3); ok('con cuatro personas no se puede pasar a 3', !sa(w1).propuesta && /Son más/.test(w1.ult('error')?.texto), w1.m.slice(-2));
+    w4.en({ t: 'salir' }); w3.en({ t: 'salir' }); await esp(60); await propone(3); await vota(w2, true); w1.en({ t: 'iniciar' }); await esp(60); if (!w2.ult('iniciar')) { w2.en({ t: 'listo', id: sa(w2).listos.id, si: true }); await esp(60); }
+    const i = w2.ult('iniciar'), e3 = i && crearPartida({ humanos: i.humanos, bots: i.bots, opciones: i.op }); ok('la partida es de 3, con el mismo mapa', e3?.jugadores.length === 3 && e3.casillas.length === 19 && e3.puertos.length === 8 && e3.jugadores.filter(j => j.esBot).length === 1, i);
+    for (const w of [w1, w2, w3, w4]) w.en({ t: 'salir' }); await esp(60); for (const w of [w1, w2, w3, w4]) w.close(); await esp(60);
+    for (const t of [beto, dani]) await api('avisos', { leer: true }, t); }
+
   // Salas: pedir permiso
   const h = await ws(ana), b = await ws(beto), c = await ws(caro), d = await ws(dani), sala = w => w.ult('sala')?.sala;
   h.en({ t: 'crear', nombre: 'De Ana', civ: 'maya', color: 'rojo', bots: 0, impone: true }); await esp(80); const codigo = sala(h).codigo;

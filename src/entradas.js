@@ -2,7 +2,7 @@
 // Acá se arma lo que se ve y lo que es solo de esta pantalla (búsqueda, filtros, qué se mira). Lo demás lo lleva ui.js, que recibe los toques por data-a.
 import './entradas.css';
 import './isla.css';
-import { CIVS, COLORES, CARITAS, TERRENOS, LOGROS, META_MIN, META_MAX, SEGUNDOS, RUTA_MIN, EJERCITO_MIN, PUERTO_MIN } from './juego/consts.js';
+import { CIVS, COLORES, CARITAS, TERRENOS, LOGROS, MESAS, META_MIN, META_MAX, SEGUNDOS, RUTA_MIN, EJERCITO_MIN, PUERTO_MIN } from './juego/consts.js';
 import { icono } from './iconos.js';
 import { GRUPOS, ponerFotos, skinDe } from './vista/skins.js';
 import { forma } from './forma.js';
@@ -49,7 +49,7 @@ export function crearJugar(o) {
     gente: (x.gente || []).map(g => ({ n: g.nombre, civ: g.civ, color: g.color, retrato: g.retrato })), n: x.n });
   function deSala() {
     const l = o.lobby(), s = l.sala, mia = o.anfitrion(), q = mia && !s.propuesta ? o.quiere() : { op: s.op, impone: s.impone };
-    return { cod: s.codigo, nombre: s.nombre, meta: q.op.meta, seg: q.op.segundos, logros: q.op.logros, entra: ENTRADA(s), todos: !!q.impone, skins: mia ? o.skins() : s.aspecto, max: Math.max(4, s.jugadores.length + s.bots), mia, prepara: !!s.prepara, toca: mia && !s.propuesta && !s.listos,
+    return { cod: s.codigo, nombre: s.nombre, meta: q.op.meta, seg: q.op.segundos, logros: q.op.logros, entra: ENTRADA(s), todos: !!q.impone, skins: mia ? o.skins() : s.aspecto, max: Math.max(q.op.jugadores || 4, s.jugadores.length), son: s.jugadores.length, mia, prepara: !!s.prepara, toca: mia && !s.propuesta && !s.listos,
       gente: [...s.jugadores].sort((a, b) => (b.asiento === s.anfitrion) - (a.asiento === s.anfitrion)).map(j => ({ n: j.nombre, civ: j.civ, color: j.color, retrato: j.retrato, usuario: j.usuario, asiento: j.asiento, ausente: j.ausente, listo: !!s.listos && s.listos.aceptan.includes(j.asiento), yo: j.asiento === l.tu })) };
   }
   const enSala = () => !!o.lobby().sala;
@@ -114,7 +114,7 @@ export function crearJugar(o) {
   // Las dos ventanas del medio: armar una sala o elegir una de las abiertas.
   const CUERPO = {
     crear() {
-      const op = o.opciones(), y = o.yo(), s = { meta: op.meta, seg: op.segundos, logros: op.logros, todos: o.impone(), skins: o.skins(), mia: true, toca: true, gente: [y] }, no = o.lobby().conectado && !o.lobby().pidiendo ? '' : 'disabled';
+      const op = o.opciones(), y = o.yo(), s = { max: op.jugadores, son: 1, meta: op.meta, seg: op.segundos, logros: op.logros, todos: o.impone(), skins: o.skins(), mia: true, toca: true, gente: [y] }, no = o.lobby().conectado && !o.lobby().pidiendo ? '' : 'disabled';
       return [`${o.lobby().conectado ? '' : '<p class="e-pide" role="status"><i class="ruedita"></i>Conectando con las salas</p>'}<div class="e-crea"><div class="e-crea-sala">
           <div class="e-lamina"><img src="${fotoMapa(o.skins())}" alt=""><h3>${elMapa(o.skins())}</h3></div>
           <div class="e-bloque"><h3><label for="jnombre">Nombre de la sala</label></h3><input id="jnombre" data-f="nombre" type="text" maxlength="24" autocomplete="off" value="${esc(idea.nombre)}" placeholder="Sala de ${esc(y.nombre)}"></div>
@@ -160,6 +160,7 @@ export function crearJugar(o) {
   function condiciones(s, civ, solo, arriba = '') {
     const dudas = o.avisoReglas();
     return `<section class="e-reglas" aria-label="Reglas de la partida">${arriba}
+      <div class="e-bloque"><h3>${icono('gente')}<span>Se juega de a <b>${s.max}</b></span></h3>${s.toca ? `<div class="e-seg" role="group" aria-label="Cuántos juegan">${MESAS.map(x => `<button data-a="opmesa" data-v="${x}" class="${x === s.max ? 'on' : ''}" aria-pressed="${x === s.max}" ${x < s.son ? 'disabled' : ''}>${x} jugadores</button>`).join('')}</div>` : ''}<p>${s.toca && s.son > MESAS[0] ? 'Ya son cuatro personas en la sala.' : 'Entre personas y bots. El mapa y las reglas son los mismos.'}</p></div>
       <div class="e-bloque"><h3>${PV}<span>Gana quien llega a <b>${s.meta}</b> puntos de victoria</span></h3>${s.toca ? `<div class="e-metas" role="group" aria-label="Puntos para ganar">${metas.map(x => `<button data-a="opmeta" data-v="${x}" class="${x === s.meta ? 'on' : ''}${x < s.meta ? ' antes' : ''}" aria-pressed="${x === s.meta}">${x}</button>`).join('')}</div>` : ''}<p><b>${o.duracion[s.meta][0]}.</b> ${o.duracion[s.meta][1]}</p></div>
       <div class="e-bloque"><h3>${o.reloj(s.seg)}<span><b>${s.seg}</b> segundos por turno</span></h3>${s.toca ? `<div class="e-tiempos" role="group" aria-label="Segundos por turno">${SEGUNDOS.map(x => `<button data-a="opseg" data-v="${x}" class="${x === s.seg ? 'on' : ''}" aria-pressed="${x === s.seg}" aria-label="${x} segundos">${o.reloj(x)}${x}</button>`).join('')}</div>` : ''}<p>${solo ? 'El reloj corre cuando juegan al menos dos personas.' : `<b>${o.ritmo[s.seg][0]}.</b> ${o.ritmo[s.seg][1]}`}</p></div>
       <div class="e-bloque"><h3><span>Logros que dan 2 puntos extra</span></h3>${LOGROS.map(k => logro(k, s.logros.includes(k), s.toca, civ)).join('')}${dudas ? `<p class="avisosala" role="status">${dudas}</p>` : ''}</div></section>`;

@@ -72,8 +72,9 @@ export const RUTA_MIN = 5;
 export const EJERCITO_MIN = 3;
 // Mayor Puerto: puntos en puertos (pueblo 1, ciudad 2, por cada puerto distinto que ocupa el jugador).
 export const PUERTO_MIN = 3;
-// Opciones que se eligen antes de empezar: a cuántos puntos se juega, segundos por turno y qué logros valen.
+// Opciones que se eligen antes de empezar: de a cuántos se juega (personas y bots), a cuántos puntos se juega, segundos por turno y qué logros valen.
 export const LOGROS = ['ruta', 'ejercito', 'puerto'];
+export const MESAS = [3, 4];
 export const META_MIN = 8, META_MAX = 12;
 export const SEGUNDOS = [45, 60, 90, 120, 180];
 export const LOGROS_MIN = 2;
@@ -82,6 +83,7 @@ export function opcionesDe(op) {
   const meta = Math.round(Number(o.meta));
   const logros = LOGROS.filter(k => Array.isArray(o.logros) && o.logros.includes(k));
   return {
+    jugadores: MESAS.includes(Number(o.jugadores)) ? Number(o.jugadores) : 4,
     meta: meta >= META_MIN && meta <= META_MAX ? meta : META,
     segundos: SEGUNDOS.includes(Number(o.segundos)) ? Number(o.segundos) : 90,
     logros: logros.length >= LOGROS_MIN ? logros : [...LOGROS],

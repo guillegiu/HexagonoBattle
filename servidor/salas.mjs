@@ -12,7 +12,6 @@ import { abrirCuentas, cerrarCuentas, atenderCuentas, cuentaDe, guardarPartida, 
 import { civLibre } from '../src/juego/catalogo.js';
 
 const CIVS = Object.keys(IMPERIOS);
-const MAX = 4;
 const salas = new Map();
 const conectados = new Set();
 let nAsiento = 0, nPropuesta = 0;
@@ -97,7 +96,7 @@ function direcciones() {
 
 // Lo que se ve de una sala antes de entrar: quiénes están (primero el anfitrión), las reglas y con qué skins se juega.
 const enFila = s => [...s.miembros].sort((a, b) => (b.asiento === s.anfitrion) - (a.asiento === s.anfitrion));
-const resumen = s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: MAX, enJuego: s.enJuego, meta: s.op.meta, segundos: s.op.segundos, logros: s.op.logros, impone: s.impone, aspecto: aspectoDe(s), privada: s.privada, aprobar: s.aprobar,
+const resumen = s => ({ codigo: s.codigo, nombre: s.nombre, n: s.miembros.length, max: cupo(s), enJuego: s.enJuego, meta: s.op.meta, segundos: s.op.segundos, logros: s.op.logros, impone: s.impone, aspecto: aspectoDe(s), privada: s.privada, aprobar: s.aprobar,
   gente: enFila(s).map(m => ({ nombre: m.jugador, civ: m.civ, color: m.color, retrato: (m.skins && m.skins.retrato) || null })) });
 const aspectoDe = s => (s.impone && anfitrionDe(s) ? { ...anfitrionDe(s).skins, retrato: null } : null);
 // Varios cambios seguidos salen en un solo aviso.
@@ -125,6 +124,7 @@ const mismasSkins = (a, b) => JSON.stringify({ ...skinsDe(a), retrato: null }) =
 function cambiarSala(s, p) {
   const a = anfitrionDe(s);
   s.op = p.op; s.impone = p.impone;
+  ajustarBots(s);
   if (p.impone) a.skins = skinsDe({ ...p.skins, retrato: a.skins && a.skins.retrato });
   negarTodos(s, 'La sala cambió sus condiciones mientras esperabas. Miralas y volvé a pedir entrar.');
 }
@@ -164,9 +164,12 @@ const colorLibre = (s, ws, pedido) => {
   const libres = Object.keys(COLORES).filter(k => !s.miembros.some(x => x !== ws && x.color === k)), quiere = COLORES[pedido] ? pedido : COLOR_DE_CIV[ws.civ];
   return libres.includes(quiere) ? quiere : libres[Math.floor(Math.random() * libres.length)];
 };
-// La mesa es siempre de 4: hacen falta dos personas para empezar, y los bots completan lo que falta.
+// La mesa es de 3 o de 4, según las condiciones: hacen falta dos personas para empezar, y los bots completan lo que falta.
 const MIN = 2;
-const ajustarBots = s => { s.bots = MAX - Math.max(MIN, s.miembros.length); };
+const ajustarBots = s => { s.bots = s.op.jugadores - Math.max(MIN, s.miembros.length); };
+// Cuántos entran. Mientras se vota achicar la mesa ya vale la más chica: si no, podría entrar alguien que después no tiene lugar.
+const cupo = s => Math.min(s.op.jugadores, s.propuesta ? s.propuesta.op.jugadores : s.op.jugadores);
+const NO_ENTRAN = 'Son más en la sala que los lugares de esa mesa.';
 
 // La partida sigue en juego mientras no llegó su resultado.
 const viva = s => s.enJuego && !!s.mesa;
@@ -197,7 +200,7 @@ function entrar(s, ws, m) {
   s.miembros.push(ws);
   ws.sala = s;
   ajustarBots(s);
-  if (s.miembros.length >= MAX) negarTodos(s, 'La sala se llenó.');
+  if (s.miembros.length >= cupo(s)) negarTodos(s, 'La sala se llenó.');
 }
 function cerrar(s, texto = '', quieta = false) {
   negarTodos(s, 'La sala se cerró.');
@@ -411,7 +414,7 @@ export function recuperarSalas() {
     let d = null;
     try { d = JSON.parse(f.datos); } catch { /* ilegible: se descarta */ }
     if (!d || !Array.isArray(d.miembros) || !d.miembros.length || ya - f.cuando > GUARDA_VIEJA) { olvidar(f); continue; }
-    const s = { ...tomar(d, DE_SALA), piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(d.invitados), negados: new Set(d.negados), echados: new Set(d.echados), cayeron: new Set(d.cayeron), vacia: ya, movida: ya, tregua: ya + GRACIA_MANDO, espera: d.enJuego ? ya + GRACIA_MANDO : null, sucia: true };
+    const s = { ...tomar(d, DE_SALA), op: opcionesDe(d.op), piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(d.invitados), negados: new Set(d.negados), echados: new Set(d.echados), cayeron: new Set(d.cayeron), vacia: ya, movida: ya, tregua: ya + GRACIA_MANDO, espera: d.enJuego ? ya + GRACIA_MANDO : null, sucia: true };
     s.miembros = d.miembros.map(m => {
       if (!m.ausente) s.cayeron.add(m.asiento);
       return { ...m, ausente: s.enJuego && m.ausente ? m.ausente : ya, readyState: 3, sala: s };
@@ -495,7 +498,7 @@ function recibir(ws, m) {
       do codigo = String(1000 + Math.floor(Math.random() * 9000)); while (salas.has(codigo));
       ws.jugador = nombreDe(ws) || 'Anfitrión';
       vestir(ws, m);
-      const sala = { piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(), negados: new Set(), echados: new Set(), cayeron: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], creo: ws.cuenta.id, bots: MAX - MIN, enJuego: false, op: opcionesDe(m.op), impone: m.impone === true, privada: m.privada === true,
+      const op = opcionesDe(m.op), sala = { piden: [], miran: new Set(), vieron: new Set(), invitados: new Set(), negados: new Set(), echados: new Set(), cayeron: new Set(), aprobar: m.aprobar !== false, codigo, nombre: texto(m.nombre, 24) || `Sala de ${ws.jugador}`, anfitrion: ws.asiento, miembros: [ws], creo: ws.cuenta.id, bots: op.jugadores - MIN, enJuego: false, op, impone: m.impone === true, privada: m.privada === true,
         // Mientras el anfitrión la prepara no está en la lista ni entra nadie.
         prepara: m.prepara === true };
       ws.color = colorLibre(sala, ws, m.color);
@@ -513,7 +516,7 @@ function recibir(ws, m) {
       if (!sala) return enviar(ws, { t: 'error', texto: 'Esa sala ya no existe.' });
       if (sala.enJuego) return enviar(ws, { t: 'error', texto: 'Esa partida ya empezó.' });
       if (sala.prepara) return enviar(ws, { t: 'error', texto: 'El anfitrión todavía está preparando esa sala.' });
-      if (sala.miembros.length >= MAX) return enviar(ws, { t: 'error', texto: 'La sala está llena.' });
+      if (sala.miembros.length >= cupo(sala)) return enviar(ws, { t: 'error', texto: 'La sala está llena.' });
       if (sala.negados.has(ws.cuenta.id)) return enviar(ws, { t: 'error', texto: 'El anfitrión prefirió no sumarte a esta sala.' });
       // Sin invitación del anfitrión hay que esperar a que él diga que sí.
       if (sala.aprobar && !sala.invitados.has(ws.cuenta.id)) {
@@ -558,6 +561,7 @@ function recibir(ws, m) {
       if (!soyAnfitrion || s.enJuego) return;
       const x = s.piden.find(y => y.asiento === m.asiento);
       if (!x) return;
+      if (m.si === true && s.miembros.length >= cupo(s)) return enviar(ws, { t: 'error', texto: 'No quedan lugares en la mesa.' });
       const pedido = x.pedido;
       if (m.si === true) { soltarPedido(x); entrar(s, x, pedido); } else { s.negados.add(x.cuenta.id); soltarPedido(x, 'El anfitrión prefirió no sumarte a esta sala.'); }
       avisarSala(s);
@@ -586,7 +590,7 @@ function recibir(ws, m) {
       if (frenar(`invitar ${ws.cuenta.id}`, 20)) return enviar(ws, { t: 'error', texto: 'Mandaste muchas invitaciones. Probá de nuevo en unos minutos.' });
       s.invitados.add(u.id); s.negados.delete(u.id);
       const x = s.piden.find(y => y.cuenta.id === u.id);
-      if (x && s.miembros.length < MAX) { const pedido = x.pedido; soltarPedido(x); entrar(s, x, pedido); avisarLista(); } else avisarA(u.id, 'sala', { codigo: s.codigo, sala: s.nombre }, ws.cuenta.id);
+      if (x && s.miembros.length < cupo(s)) { const pedido = x.pedido; soltarPedido(x); entrar(s, x, pedido); avisarLista(); } else avisarA(u.id, 'sala', { codigo: s.codigo, sala: s.nombre }, ws.cuenta.id);
       avisarSala(s);
       break;
     }
@@ -626,6 +630,7 @@ function recibir(ws, m) {
     case 'proponer': {
       if (!soyAnfitrion || s.enJuego || s.propuesta || s.listos) return;
       const p = { id: ++nPropuesta, op: opcionesDe(m.op), impone: m.impone === true, skins: skinsPara(ws, m.skins), aceptan: new Set() };
+      if (p.op.jugadores < s.miembros.length) return enviar(ws, { t: 'error', texto: NO_ENTRAN });
       if (JSON.stringify(p.op) === JSON.stringify(s.op) && p.impone === s.impone && (!p.impone || mismasSkins(p.skins, ws.skins))) return enviar(ws, { t: 'cambio', si: false, texto: 'No hay nada para cambiar.' });
       s.propuesta = p;
       avisarSala(s);
@@ -698,7 +703,7 @@ enlazarSalas({
     for (const s of salas.values()) { const m = viva(s) && s.ultimo && s.miembros.find(x => x.ausente && !x.rindio && x.cuenta && x.cuenta.id === id); if (m && (!r || m.ausente >= r.m.ausente)) r = { s, m }; }
     return r && { codigo: r.s.codigo, llave: r.m.llave, nombre: r.s.nombre, con: r.s.miembros.filter(x => x !== r.m).map(x => x.jugador) };
   },
-  hay: codigo => { const s = salas.get(String(codigo)); return !!s && !s.enJuego && s.miembros.length < MAX; },
+  hay: codigo => { const s = salas.get(String(codigo)); return !!s && !s.enJuego && s.miembros.length < cupo(s); },
   empujar: id => { for (const w of conectados) if (w.cuenta && w.cuenta.id === id) enviar(w, { t: 'aviso' }); },
 });
 
