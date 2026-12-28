@@ -10,7 +10,7 @@ import { PREMIOS, OBJETOS, INVITA } from './juego/catalogo.js';
 import { hay3d } from './vista/estante.js';
 import { FORMAS, forma as formaIsla } from './forma.js';
 import { htmlGustos } from './gustos.js';
-import { crearTienda, describir, retratoObjeto, mostrarPolvo, copiarObjeto } from './tienda.js';
+import { crearTienda, describir, retratoObjeto, mostrarPolvo, copiarObjeto, pesos, decirCompra } from './tienda.js';
 import { repetirEscaparate } from './vista/escaparate.js';
 import { skinDe } from './vista/skins.js';
 import { RETRATOS } from './vista/retratos.js';
@@ -29,6 +29,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 // Quien llega con el link de un amigo (/?amigo=usuario) lo recuerda 30 días, por si crea la cuenta más tarde.
 const LLEGO = 'imperios-invita', trae = (new URLSearchParams(location.search).get('amigo') || '').toLowerCase().match(/^[a-z0-9._-]{3,40}$/)?.[0] || null;
 if (trae) { guardar(LLEGO, { usuario: trae, cuando: Date.now() }); const u = new URL(location.href); u.searchParams.delete('amigo'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+// Vuelve de pagar en Mercado Pago. La dirección se limpia: agregan muchos datos detrás.
+const PAGO = (new URLSearchParams(location.search).get('compra') || '').match(/^[0-9a-f]{36}$/)?.[0] || null;
+if (PAGO) history.replaceState(null, '', location.pathname + location.hash);
 const invitaDe = () => { const x = leer(LLEGO, null); return x && Date.now() - x.cuando < 30 * 24 * 3600000 ? x.usuario : null; };
 let sesion = leer(LLAVE, null); // { token, yo }
 if (!sesion || !sesion.token || !sesion.yo || !CIVS[sesion.yo.civ] || !COLORES[sesion.yo.color]) sesion = null;
@@ -183,7 +186,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   // Sin sesión: 'entrar', 'crear', 'clave' (la olvidó) o 'enviado'. mandado: { correo, enlace } del último mail.
   let modo = 'entrar', mandado = null;
   // Con qué se puede entrar en este servidor: { correo, google: { id, sello }, discord }. null: todavía no se sabe.
-  let opc = null, pidiendo = false;
+  let opc = null, pidiendo = false, ventas = null;
   function traerOpciones() {
     if (opc || pidiendo) return; pidiendo = true;
     pedir('opciones').then(o => { opc = sePuede() ? o : { ...o, google: null, discord: null }; }, () => { opc = { fallo: true }; }).then(() => { pidiendo = false; pintar(); });
@@ -202,6 +205,28 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   let anfitrion = null;
   if (trae && cuenta.yo) { guardar(LLEGO, null); if (trae !== cuenta.yo.usuario) setTimeout(() => visitar(trae)); }
   else if (!cuenta.yo && invitaDe()) { if (trae && !vuelta) modo = 'crear'; pedir('invita', { usuario: invitaDe() }).then(j => { if (cuenta.yo) return; anfitrion = j; pintar(); }, () => { /* se entra igual, sin el cartel */ }); }
+  // La compra que se acaba de pagar. Se pregunta cada tanto hasta que quede confirmada.
+  let compra = null;
+  if (PAGO && cuenta.yo) setTimeout(async () => {
+    const esta = compra = { estado: 'espera' }; pag = 'tienda'; pintar(); traer();
+    for (let i = 0; i < 12 && compra === esta && esta.estado === 'espera'; i++) {
+      if (i) await new Promise(r => setTimeout(r, 3000));
+      try { const d = await pedir('compra', { ref: PAGO }); Object.assign(esta, d); if (d.estado !== 'espera') { ponerYo(d.yo); if (d.estado === 'pagada' && compra === esta) suena('monumento', 0.5); traer(); } } catch (e) { if (e.estado) { if (compra === esta) compra = null; error = e.message; } }
+      pintar();
+    }
+    if (esta.estado === 'espera') { esta.tarda = true; pintar(); }
+  });
+  function htmlCompra() {
+    if (!compra) return '';
+    const c = compra, pack = c.que && c.que.startsWith('pack:'), e = c.entregado || {}, rep = (e.repetidos || []).length;
+    const [titulo, cuerpo, pie] = {
+      espera: ['Tu compra', c.tarda ? '<p>Mercado Pago todavía no confirmó el pago. Si pagaste en efectivo puede tardar unos días. Cuando se confirme, lo tuyo llega solo y te avisamos.</p><p>Si no terminaste de pagar, no se cobró nada.</p>' : '<div class="espera"><div class="ruedita"></div></div><p>Estamos confirmando tu pago con Mercado Pago.</p>', ''],
+      pagada: ['Gracias por tu compra', `<p><b>${c.que ? decirCompra(c.que) : ''}</b> ya está en tu cuenta.${rep ? ` ${veces(rep, 'objeto que conseguiste mientras pagabas quedó repetido', 'objetos que conseguiste mientras pagabas quedaron repetidos')}: los podés convertir en polvo.` : ''}</p>`, pack ? bt(`jugarcon:${c.que.slice(5)}`, `Jugar con ${CIVS[c.que.slice(5)].nombre}`, 'avanzar') : bt('cofres', 'Ir a abrirlos', 'avanzar')],
+      devuelta: ['Tu compra', '<p>Esta compra se devolvió.</p>', ''],
+      anulada: ['Tu compra', '<p>El pago no se completó y no se cobró nada. Podés probar de nuevo desde la tienda.</p>', ''],
+    }[c.estado] || ['Tu compra', '<p>El pago llegó, pero no pudimos entregarlo solo. Ya quedó anotado para revisarlo.</p>', ''];
+    return ventana({ id: `compra-${c.estado}`, titulo, clase: 'chica', cerrar: ['cuenta', 'soltar'], cuerpo, pie: pie && `<div>${pie}</div>` });
+  }
   const limpiar = () => { error = ''; aviso = ''; };
   const bt = (v, texto, clase = 'enlace', extra = '') => `<button class="${clase}" data-a="cuenta" data-v="${v}" ${extra}>${texto}</button>`;
   const mensajes = () => (error ? `<p class="avisosala" role="alert">${esc(error)}</p>` : '') + (aviso ? `<p class="avisobien" role="status">${esc(aviso)}</p>` : '');
@@ -223,12 +248,13 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const esta = pag;
     try {
       if (esta === 'perfil') { const [d, a] = await Promise.all([pedir('perfil'), pedir('amigos').catch(() => amigos)]); est = d.est; amigos = a; ponerYo(d.yo); }
-      else if (esta === 'tienda' || esta === 'logros') ponerYo((await pedir('yo')).yo);
+      else if (esta === 'tienda') { ponerYo((await pedir('yo')).yo); tienda.ofertas = cuenta.yo.compras ? (await pedir('ofertas')).ofertas : null; }
+      else if (esta === 'logros') ponerYo((await pedir('yo')).yo);
       else if (esta === 'historial') hist = await pedir('historial');
       else if (esta === 'amigos') amigos = await pedir('amigos');
       else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true, novedades: true, deamigos: true })).lista; sinver = 0; }
       else if (esta === 'ajustes') { if (ajuste !== 'cuenta') return; sesiones = (await pedir('sesiones')).n; }
-      else if (esta === 'accesos') gente = (await pedir('usuarios')).usuarios;
+      else if (esta === 'accesos') { const [g, v] = await Promise.all([pedir('usuarios'), pedir('ventas').catch(() => null)]); gente = g.usuarios; ventas = v; }
       else if (esta === 'alta' && !invitado) invitado = await pedir('altaver', { alta });
       else return;
     } catch (e) { if (pag === esta) error = e.message; }
@@ -237,7 +263,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   function ir(a, solapa) {
     soltarSugeridos();
     tienda.dejar(); if (a === 'coleccion' && cuenta.yo) tienda.entrar(solapa);
-    limpiar(); forma++; enlace = null; otro = logro = entraLogro = null; eligeLogros = todosLogros = false; filtroLogros = { ...SIN_FILTRO }; terminos = false; ajuste = 'cara'; cambia = null; modo = 'entrar'; mandado = null; tienda.soltar();
+    limpiar(); forma++; enlace = null; compra = null; otro = logro = entraLogro = null; eligeLogros = todosLogros = false; filtroLogros = { ...SIN_FILTRO }; terminos = false; ajuste = 'cara'; cambia = null; modo = 'entrar'; mandado = null; tienda.soltar();
     pag = cuenta.yo ? a || null : null;
     if (cartelito && ['amigos', 'avisos', 'cofres'].includes(pag)) cartelito.remove();
     pintar(); traer();
@@ -331,6 +357,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     }
     if (a.tipo === 'cofre') return a.n > 1 ? `Tenés <b>${a.n} cofres gratis</b> para abrir.` : 'Llegó tu <b>cofre gratis</b> de la semana.';
     if (a.tipo === 'regalo') return `Te regalaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
+    if (a.tipo === 'compra') return a.devuelta ? `Se devolvió tu compra: <b>${decirCompra(a.que)}</b>. Lo que traía ya no está en tu cuenta.` : `Se confirmó tu compra: <b>${decirCompra(a.que)}</b>. Ya está en tu cuenta.`;
     if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
     return '';
   }
@@ -340,6 +367,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
     if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
     if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '';
+    if (a.tipo === 'compra') return a.devuelta ? '' : a.que.startsWith('cofres') ? (cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '') : bt('coleccion', 'Ver colección', 'borde');
     if (DEAMIGOS.includes(a.tipo)) return bt(`ver:${a.de.usuario}`, 'Ver perfil', dice ? '' : 'borde');
     if (a.tipo === 'retiro' && dice) return bt('leer', 'Por qué');
     return a.tipo === 'amigo' && dice ? bt(`ver:${a.de.usuario}`, 'Ver perfil') : '';
@@ -429,7 +457,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     rendirse: () => { rindo = true; directo = false; pintar(); },
     cerrarcurso: () => { if (!curso) return; forzada = rindo = directo = true; pintar(); },
     rendido: () => { const c = curso; rindo = forzada = directo = false; curso = null; abandonar(c); pintar(); },
-    soltar: () => { limpiar(); if (rindo && !directo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = rindo = directo = false; } else if (terminos) terminos = false; else if (grande) grande = null; else if (entraLogro) entraLogro = null; else if (logro) logro = null; else if (eligeLogros) eligeLogros = false; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
+    soltar: () => { limpiar(); if (rindo && !directo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = rindo = directo = false; } else if (terminos) terminos = false; else if (compra) compra = null; else if (grande) grande = null; else if (entraLogro) entraLogro = null; else if (logro) logro = null; else if (eligeLogros) eligeLogros = false; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
     // Tienda y colección.
     estante: v => { tienda.estante(v); pintar(); },
     retratos: () => ir('coleccion', 'retrato'),
@@ -441,7 +469,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     pieza: v => { limpiar(); const i = v.lastIndexOf(':'); tienda.ver(v.slice(0, i)); tienda.parte(v.slice(i + 1)); pintar(); },
     repetir: () => repetirEscaparate(),
     oir: v => { tienda.oir(v, pintar); pintar(); },
-    hoja: v => { limpiar(); tienda.abrir(v); pintar(); if (v === 'movidas') { tienda.movidas = null; pedir('movimientos').then(d => { tienda.movidas = d.lista; pintar(); }, e => { error = e.message; pintar(); }); } },
+    // Se paga en la página de Mercado Pago, y de ahí se vuelve.
+    pagar: v => hacer(async () => { const { enlace: a } = await pedir('pagar', { que: v }); location.assign(a); await new Promise(r => setTimeout(r, 4000)); }),
+    hoja: v => { limpiar(); tienda.abrir(v); pintar(); if (v === 'compras') { tienda.compras = null; pedir('miscompras').then(d => { tienda.compras = d.lista; pintar(); }, e => { error = e.message; pintar(); }); } if (v === 'movidas') { tienda.movidas = null; pedir('movimientos').then(d => { tienda.movidas = d.lista; pintar(); }, e => { error = e.message; pintar(); }); } },
     comprar: v => hacer(async () => { ponerYo((await pedir('comprar', { objeto: v })).yo); suena('monumento', 0.5); aviso = 'Listo, ya es tuyo.'; }),
     poner: v => { const [g, x] = v.split(':'); limpiar(); poner(g, x || null); pintar(); },
     jugarcon: v => { ir(null); jugarCon(v); },
@@ -795,7 +825,15 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
         <small>Pasáselo solo a esa persona: con él elige su clave. Sirve una vez y vence en 7 días. No se vuelve a mostrar.</small></section>` : ''}
       <section><h3>Cuentas creadas<span>${gente.length}</span></h3><ul class="admitidos">${gente.map(u => `<li class="${u.activo ? '' : 'baja'}" style="--c:${CIVS[u.civ].color}">${hexa(rostro(u))}<span><b>${esc(u.usuario)}</b><small>${estado(u)}</small><small>${datos(u)}</small></span>
         <span class="acc">${u.activo ? bt(`regalar:${u.id}`, 'Regalar cofres', 'enlace', `aria-expanded="${regala === u.id}" aria-label="Regalar cofres a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`enlace:${u.id}`, u.lista ? 'Clave nueva' : 'Otro enlace', 'enlace', `aria-label="Enlace nuevo para ${esc(u.usuario)}"`) : ''}
-        ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}</span>${regala === u.id && u.activo ? regalo(u) : ''}</li>`).join('')}</ul></section>`;
+        ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}</span>${regala === u.id && u.activo ? regalo(u) : ''}</li>`).join('')}</ul></section>${htmlVentas()}`;
+  }
+
+  // Lo vendido, para el administrador. Primero lo que hay que atender.
+  function htmlVentas() {
+    if (!ventas) return '';
+    const COMO = { espera: 'Sin pagar', pagada: 'Pagada', devuelta: 'Devuelta', revisar: 'Cobrada sin entregar: revisar', anulada: 'No se pagó' };
+    return `<section><h3>Compras<span>${pesos(ventas.cobrado)}</span></h3><p class="nota">${{ admins: 'De prueba: solo pueden comprar los administradores.', todos: 'Abiertas a todos los mayores de 18.' }[ventas.modo] || 'Cerradas: nadie puede comprar.'}${ventas.modo ? ` Cofres con dinero: ${ventas.cofres ? 'sí' : 'no'}.` : ''} Para devolver una se usa el panel de Mercado Pago, y acá se retira sola.</p>
+      ${ventas.lista.length ? `<ul class="admitidos">${ventas.lista.map(c => `<li><span><b>${pesos(c.precio)}</b></span><span><b>${decirCompra(c.que)}</b><small>${c.quien ? esc(c.quien) : 'Cuenta borrada'}, ${fecha.format(c.cuando)}</small><small>${COMO[c.estado]}${c.pago ? `. Orden ${esc(c.pago)}` : ''}</small></span></li>`).join('')}</ul>` : ''}</section>`;
   }
 
   const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', logros: 'Tus logros', tienda: 'Tienda', cofres: 'Tus cofres', coleccion: 'Tu colección', amigos: 'Amigos', avisos: 'Avisos', ajustes: 'Ajustes', accesos: 'Accesos' };
@@ -812,15 +850,15 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Sin sesión, o con un enlace de alta abierto, no hay menú: solo la pantalla de acceso.
     get afuera() { return !cuenta.yo || pag === 'alta'; },
     get abierta() { return pag !== null && !this.afuera; },
-    cerrar() { otro = grande = logro = entraLogro = null; eligeLogros = false; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
+    cerrar() { compra = null; otro = grande = logro = entraLogro = null; eligeLogros = false; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
     // De vuelta de mirar una partida: la lista sigue como estaba, con esa abierta.
     alHistorial() { if (cuenta.yo) pag = 'historial'; },
     // Escape: cierra lo de más arriba.
     volver() { if (terminos || preguntaCurso()) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
-    get hayEncima() { return !!(preguntaCurso() || terminos || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
+    get hayEncima() { return !!(preguntaCurso() || terminos || compra || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
     // Todavía no aceptó los términos: nada se puede usar hasta que responda.
     get frena() { return faltaAceptar(); },
-    encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros), logro.propia && (cuenta.yo.avances || {})[logro.id]) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
+    encima: () => (cuenta.yo ? tienda.encima() + htmlCompra() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros), logro.propia && (cuenta.yo.avances || {})[logro.id]) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
     get curso() { return curso; }, castigo, mirado() { if (curso) cursoVisto = curso.llave; curso = null; forzada = rindo = false; },
     // Quiere entrar a otra partida con una pendiente. Devuelve si hay que frenarlo. La que quedó contra bots solo frena a otra contra bots.
     ocupada(conBots = false) { if (!curso || (curso.bots && !conBots)) return false; forzada = true; clic(); pintar(); return true; },

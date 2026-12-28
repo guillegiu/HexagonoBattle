@@ -2,6 +2,7 @@
 import './tienda.css';
 import { CARITAS, CIVS, CIVS_RESERVADAS, TERRENOS, colorDe } from './juego/consts.js';
 import { OBJETOS, SOLO_ADMIN, RAREZAS, COFRE, PREMIOS } from './juego/catalogo.js';
+import { PACKS as TRAEN } from './juego/venta.js';
 import { GRUPOS } from './vista/skins.js';
 import { ventana, polvo } from './ventana.js';
 import { caritaDe } from './caritas.js';
@@ -48,12 +49,14 @@ export const ESTANTES = [
   ['dado', 'Dados', o => o.grupo === 'dado'], ['bandidos', 'Amenazas', o => o.grupo === 'bandidos'], ['ficha', 'Fichas', o => o.grupo === 'ficha'], ['puerto', 'Puertos', o => o.grupo === 'puerto'], ['caritas', 'Reacciones', o => !!CARITAS[o.grupo]], ['retrato', 'Retratos', o => o.grupo === 'retrato'],
 ];
 const ORDEN = ['civ', 'mar', ...HEX, 'dado', 'bandidos', 'ficha', 'puerto', 'retrato', ...Object.keys(CARITAS)];
-// Un pack por cada imperio reservado, con todo lo suyo. Por ahora solo se muestran: no se pueden comprar.
+// Un pack por cada imperio reservado, con todo lo suyo. Qué trae y cuánto cuesta sale de juego/venta.js.
 const PACKS = [
-  ['muertos', 'Torres de hueso, fuego verde y un ejército que no descansa.', ['esqueleto', 'parca']],
-  ['elfos', 'Casas en los árboles, arqueros que no fallan y luces en el bosque.', ['elfo', 'ent']],
-  ['orcos', 'Colmillos, hogueras y un hacha que parte los dados.', ['orco', 'goblin']],
-].map(([civ, lema, caras]) => ({ civ, lema, dados: [`dado:${civ}`, `dado:${civ}grabado`, `ficha:${civ}`], caritas: Object.keys(CARITAS).map(c => `${c}:${civ}`), retratos: [...caras, `pueblo${civ}`, `obra${civ}`].map(r => `retrato:${r}`) }));
+  ['muertos', 'Torres de hueso, fuego verde y un ejército que no descansa.'],
+  ['elfos', 'Casas en los árboles, arqueros que no fallan y luces en el bosque.'],
+  ['orcos', 'Colmillos, hogueras y un hacha que parte los dados.'],
+].map(([civ, lema]) => { const son = (...g) => TRAEN[civ].filter(id => g.includes(id.split(':')[0])); return { civ, lema, dados: son('dado', 'ficha'), caritas: son(...Object.keys(CARITAS)), retratos: son('retrato') }; });
+export const pesos = n => `$${n.toLocaleString('es-AR')}`;
+export const decirCompra = que => { const [clase, x] = que.split(':'); return clase === 'pack' ? `Pack de ${CIVS[x].nombre}` : x === '1' ? '1 cofre' : `${x} cofres`; };
 const VALE = { legendario: 0, epico: 1, raro: 2, comun: 3 };
 const fecha = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
@@ -82,7 +85,7 @@ export function mostrarPolvo(n, foto) {
 }
 // yo(): los datos de la cuenta. puesto(grupo): qué variante lleva. bt: botón de la cuenta. ocupado(): hay un pedido en curso.
 export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos }) {
-  let estante = 'civ', pack = null, mirando = null, parte = '', oyendo = false, hoja = null, movidas = null;
+  let estante = 'civ', pack = null, mirando = null, parte = '', oyendo = false, hoja = null, movidas = null, ofertas = null, compras = null;
   const tiene = id => !!LIBRES[id] || yo().objetos.includes(id);
   // Apagado por un administrador: quien no lo tiene ni lo ve; quien lo tiene lo ve bloqueado por ahora.
   const apagado = id => (yo().apagados || []).includes(id), pausado = id => tiene(id) && apagado(id), seVe = id => tiene(id) || !(apagado(id) || SOLO_ADMIN[id]);
@@ -110,13 +113,30 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
   // El mismo cofre para todos: no depende del imperio ni del color de cada uno.
   const REINO = ['reino', '#27406b'];
   // Acá se compran los cofres, cuando esté habilitado. Los que ya se tienen se juntan y se abren en htmlCofres. Lo demás se crea con polvo, desde la colección.
+  // ofertas: lo que mandó el servidor si esta cuenta puede comprar con dinero. null: todavía no se vende.
+  const menor = () => yo().mayor === false, vende = () => (yo().compras ? ofertas : null);
+  function precioPack(civ) {
+    const o = vende() && ofertas.packs[civ]; if (!o) return 'Todavía no está disponible.';
+    const van = o.suyos ? `Ya tenés ${o.suyos} de ${o.total}.` : '';
+    if (o.motivo) return { completo: 'Ya tenés todo lo que trae.', apagado: 'No está disponible por ahora.', poco: `${van} Lo que falta conviene crearlo con polvo.` }[o.motivo];
+    return `${o.precio < ofertas.lista ? `<s><span class="oculto">Antes </span>${pesos(ofertas.lista)}</s> ` : ''}<b class="precio">${pesos(o.precio)}</b> ${van && `${van} Pagás solo lo que falta.`}`;
+  }
+  function piePack() {
+    const o = vende() && ofertas.packs[pack]; if (!o) return '<div><button class="avanzar" disabled>Todavía no está disponible</button></div>';
+    if (o.motivo) return `<p>${precioPack(pack)}</p>`;
+    return `${o.suyos ? `<p>${precioPack(pack)}</p>` : ''}<div>${menor() ? '<button class="avanzar" disabled>Solo para mayores de 18 años</button>' : bt(`pagar:pack:${pack}`, ocupado() ? 'Abriendo Mercado Pago' : `Comprar por ${pesos(o.precio)}`, 'avanzar', ocupado() ? 'disabled' : '')}</div>`;
+  }
+  function compraCofres() {
+    const l = vende() && ofertas.cofres; if (!l) return '<p class="compra"><button class="avanzar" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>';
+    return `<div class="compra preciocofres">${l.map(c => bt(`pagar:cofres:${c.n}`, `<span>${c.n === 1 ? '1 cofre' : `${c.n} cofres`}</span><b>${pesos(c.precio)}</b>`, 'avanzar', menor() || !c.hoy || ocupado() ? 'disabled' : '')).join('')}</div><p class="tenue">${menor() ? 'Las compras son solo para mayores de 18 años.' : l.every(c => c.hoy) ? 'Se paga con Mercado Pago.' : 'Los que no se pueden tocar pasan el tope de cofres por día.'}</p>`;
+  }
   function htmlTienda() {
     sinMuestras(yo().apagados || []);
     const n = quedan(), id = `cofre:${REINO.join('|')}`;
-    return `<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" tabindex="0" role="img" aria-label="El cofre del reino, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', ...REINO)}</div>
+    return `${vende() && ofertas.prueba ? '<p class="nota">Venta de prueba: por ahora solo la ven los administradores.</p>' : ''}<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" tabindex="0" role="img" aria-label="El cofre del reino, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', ...REINO)}</div>
         <div class="cofredice"><h3>Cofre del reino</h3><p>Trae ${COFRE.objetos} objetos al azar, todos distintos: imperios, mapas, hexágonos, dados, retratos y más. El último es siempre raro o mejor.</p>
         <ul class="suerte">${Object.entries(RAREZAS).map(([k, r]) => `<li class="${k}"><b class="sellorareza ${k}">${r.nombre}</b><span>${COFRE.chances[k].toLocaleString('es-AR')} %</span></li>`).join('')}</ul>
-        <p class="compra"><button class="avanzar" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>
+        ${compraCofres()}
         <p class="acciones">${bt('cofres', n ? `Ir a tus cofres, ${n === 1 ? 'tenés 1' : `tenés ${n}`}` : 'Ir a tus cofres')}${bt('hoja:chances', 'Cómo funciona')}</p></div></section>
       ${htmlPacks()}
       ${invitar()}
@@ -124,7 +144,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
         <li><span>Ganar con amigos</span><b>${polvo(PREMIOS.sala.ganar)}</b></li><li><span>Terminar con amigos</span><b>${polvo(PREMIOS.sala.terminar)}</b></li>
         <li><span>Ganar contra bots</span><b>${polvo(PREMIOS.bots.ganar)}</b></li><li><span>Terminar contra bots</span><b>${polvo(PREMIOS.bots.terminar)}</b></li></ul>
         <p class="tenue">Cada logro que tengas al final suma un poco más. Contra bots se ganan hasta ${PREMIOS.bots.dia} por día, y con amigos hasta ${PREMIOS.sala.dia.toLocaleString('es-AR')}. Los objetos repetidos también se convierten en polvo. Con el polvo creás lo que quieras desde tu colección.</p>
-        <p class="acciones">${bt('hoja:movidas', 'Tus movimientos')}${bt('leer', 'Términos y condiciones')}</p></section>`;
+        <p class="acciones">${bt('hoja:movidas', 'Tus movimientos')}${yo().compras ? bt('hoja:compras', 'Tus compras') : ''}${bt('leer', 'Términos y condiciones')}</p></section>`;
   }
   // Cada pack es un cartel a lo largo. Al tocarlo se abre su ventana: la escena a la izquierda y todo lo que trae a la derecha.
   const enLista = l => l.join(', ').replace(/, ([^,]*)$/, ' y $1');
@@ -132,7 +152,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
   function htmlPacks() {
     return `<section class="packs"><h3>Packs de imperio</h3><p>Un imperio con todo lo suyo, sin sorteo. Tocá uno para ver qué trae.</p>${PACKS.map(p => `<article class="cartelpack" style="--c:${CIVS[p.civ].color}">
       <img src="/facciones/pack/${p.civ}-alto.webp" alt="" loading="lazy">
-      <div style="--f:url(/facciones/pack/${p.civ}-gente.webp)"><h4>Pack de ${CIVS[p.civ].nombre}</h4><p>${p.lema}</p><p class="cuanto">${cuenta(p)}.</p>${bt(`pack:${p.civ}`, 'Ver qué trae', 'avanzar', `aria-label="Ver qué trae el pack de ${CIVS[p.civ].nombre}"`)}<small>Todavía no está disponible.</small></div></article>`).join('')}</section>`;
+      <div style="--f:url(/facciones/pack/${p.civ}-gente.webp)"><h4>Pack de ${CIVS[p.civ].nombre}</h4><p>${p.lema}</p><p class="cuanto">${cuenta(p)}.</p>${bt(`pack:${p.civ}`, 'Ver qué trae', 'avanzar', `aria-label="Ver qué trae el pack de ${CIVS[p.civ].nombre}"`)}<small>${precioPack(p.civ)}</small></div></article>`).join('')}</section>`;
   }
   // Lo del imperio se mira por partes: [parte de la escena, nombre, miniatura, qué es].
   const DEL_IMPERIO = [['', 'El reino', 'ciudad', 'La isla entera, con todo puesto.'], ['aldea', 'Pueblo', 'pueblo', 'Aparece con su propia animación.'], ['ciudad', 'Ciudad', 'ciudad', 'El pueblo crece y se transforma.'], ['camino', 'Camino', 'camino', 'Une pueblos y ciudades.'],
@@ -153,7 +173,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
         ${grupo('Retratos', '', p.retratos.filter(seVe).map(suelta))}
         ${grupo('Reacciones', '', p.caritas.filter(seVe).map(suelta))}
         <p class="nota">Solo cambia cómo se ve la partida: no da ventajas.</p>`,
-      pie: '<div><button class="avanzar" disabled>Todavía no está disponible</button></div>' });
+      pie: piePack() });
   }
   // Los cofres guardados, juntos en el piso. Cada uno se abre tocándolo.
   const MONTON = 40;
@@ -237,6 +257,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
     chances: () => ({ titulo: 'Cómo funciona el cofre', cuerpo: `<table class="chances"><thead><tr><th>Rareza</th><th>Lugares 1 a 4</th><th>Lugar 5</th><th>Repetido, en polvo</th></tr></thead><tbody>${Object.entries(RAREZAS).map(([k, r]) => {
       const c = COFRE.chances, sin = 100 - c.comun; const n = x => x.toLocaleString('es-AR', { maximumFractionDigits: 1 }); return `<tr><th><b class="sellorareza ${k}">${r.nombre}</b></th><td>${n(c[k])} %</td><td>${k === 'comun' ? 'Nunca' : `${n(c[k] / sin * 100)} %`}</td><td>${polvo(r.repetido)}</td></tr>`; }).join('')}</tbody></table>
       <p>Dentro de cada rareza, las fichas salen más seguido; los retratos, las reacciones, los mapas y los imperios, menos. Si pasan ${COFRE.tope} cofres sin un legendario, el siguiente lo trae seguro.</p>` }),
+    compras: () => ({ titulo: 'Tus compras', cuerpo: !compras ? '<div class="espera"><div class="ruedita"></div></div>' : compras.length ? `<ul class="movidas">${compras.map(c => `<li><span>${decirCompra(c.que)}<small>${fecha.format(c.cuando)}${{ devuelta: '. Se devolvió', revisar: '. La estamos revisando' }[c.estado] || ''}</small></span><b>${pesos(c.precio)}</b></li>`).join('')}</ul>` : '<p>Todavía no compraste nada.</p>' }),
     movidas: () => ({ titulo: 'Tus movimientos', cuerpo: !movidas ? '<div class="espera"><div class="ruedita"></div></div>' : `<ul class="movidas">${movidas.map(m => {
       const que = m.detalle && OBJETOS[m.detalle] ? describir(m.detalle).nombre : 'un objeto', texto = { bienvenida: 'Regalo de bienvenida', compra: `Creaste ${que}`, cofre: 'Abriste un cofre', repetido: `Repetido convertido en polvo: ${que}`, sala: 'Partida con amigos', bots: 'Partida contra bots', simulada: 'Compra simulada', retiro: `Se retiró ${que}: devolución` }[m.motivo] || m.motivo;
       return `<li><span>${texto}<small>${fecha.format(m.cuando)}</small></span><b class="${m.hexans < 0 ? 'menos' : 'mas'}">${m.hexans > 0 ? '+' : '−'}${Math.abs(m.hexans).toLocaleString('es-AR')}</b></li>`; }).join('')}</ul>` }),
@@ -257,7 +278,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
     parte(k) { parte = k; }, oir,
     abrir(h) { callar(); hoja = HOJAS[h] ? h : null; mirando = pack = null; },
     soltar() { callar(); const habia = !!(pack || mirando || hoja); pack = mirando = null; hoja = null; return habia; },
-    set movidas(l) { movidas = l; },
+    set movidas(l) { movidas = l; }, set compras(l) { compras = l; }, set ofertas(o) { ofertas = o; },
     estante(k) { dejar(); estante = k; }, dejar,
     // Al abrir la colección: la solapa pedida, o la primera que tenga algo nuevo.
     entrar(k) { dejar(); const con = ESTANTES.find(x => nuevosDe(x[0]).length); if (k) estante = k; else if (con) estante = con[0]; },

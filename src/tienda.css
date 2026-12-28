@@ -26,6 +26,10 @@
 @keyframes deshace { 40% { transform: scale(1.12); } to { transform: scale(0.05) rotate(200deg); opacity: 0; } } @keyframes monta { from { transform: scale(0.05); opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .polvera .antes { display: none; } .polvera .monton { opacity: 1; animation: none !important; } }
 
+/* Precios con dinero. */
+:is(.cartelpack, .escaparate) .precio { font: 700 26px/1 var(--titulo); } :is(.cartelpack, .escaparate) s { opacity: 0.8; margin-right: 4px; }
+.cofrera .preciocofres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } :is(.portada, .salon) .preciocofres .avanzar { display: grid; justify-items: center; gap: 3px; position: static; width: 100%; min-height: 62px; margin: 0; padding: 8px 4px; font-size: 16px; } .preciocofres b { font: 700 22px/1 var(--titulo); } .preciocofres .avanzar:disabled { opacity: 0.55; }
+@media (max-height: 520px) { .cofrera .preciocofres { grid-template-columns: minmax(0, 1fr); } :is(.portada, .salon) .preciocofres .avanzar { display: flex; justify-content: space-between; align-items: center; min-height: 44px; padding: 4px 22px; } }
 /* Packs de imperio: una tarjeta por imperio, con todo lo que trae a la vista. */
 .packs > h3 { font-size: 36px; margin-bottom: 4px; } .salon .packs > p { max-width: 70ch; margin: 0 0 16px; font-size: 18px; }
 .cartelpack { position: relative; min-height: 410px; overflow: hidden; background: #1b140d; border-radius: 5px; } .cartelpack + .cartelpack { margin-top: 16px; }

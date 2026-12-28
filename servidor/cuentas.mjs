@@ -16,6 +16,7 @@ import { OBJETOS, SOLO_ADMIN, COFRE, INVITA, RAREZAS, PREMIOS, BIENVENIDA, premi
 import { TERMINOS } from '../src/juego/terminos.js';
 import { crearSocial, TABLAS_SOCIAL } from './social.mjs';
 import { crearLogros, TABLA_LOGROS } from './logros.mjs';
+import { crearPagos, TABLA_COMPRAS } from './pagos.mjs';
 import { HECHOS, HECHOS_SALA } from '../src/juego/logroscuenta.js';
 import { limpiarPlano } from '../src/juego/plano.js';
 import { hayCorreo, hayDiscord, correoDe, sitioDe, SITIO, TOPE_CORREOS, mandarCorreo, nuevoSello, quienGoogle, quienDiscord } from './registro.mjs';
@@ -69,7 +70,7 @@ const TABLAS = `
   CREATE TABLE IF NOT EXISTS invitaciones (id INTEGER PRIMARY KEY, de INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, usuario INTEGER UNIQUE REFERENCES usuarios(id) ON DELETE SET NULL, cuando INTEGER NOT NULL, pagado INTEGER NOT NULL DEFAULT 0);
   CREATE INDEX IF NOT EXISTS invitaciones_de ON invitaciones (de);
   CREATE TABLE IF NOT EXISTS retirados (objeto TEXT PRIMARY KEY, cuando INTEGER NOT NULL);
-  CREATE TABLE IF NOT EXISTS catalogo (objeto TEXT PRIMARY KEY, precio INTEGER NOT NULL, repetido INTEGER NOT NULL);${TABLAS_SOCIAL}${TABLA_LOGROS}`;
+  CREATE TABLE IF NOT EXISTS catalogo (objeto TEXT PRIMARY KEY, precio INTEGER NOT NULL, repetido INTEGER NOT NULL);${TABLAS_SOCIAL}${TABLA_LOGROS}${TABLA_COMPRAS}`;
 // salas: las que están abiertas, para recuperarlas si el servidor se reinicia (ver salas.mjs).
 // invitaciones: quién llegó con el link de quién, y si ya se le pagaron los cofres a quien invitó. Si el invitado borra su cuenta el renglón queda, para que no se pueda cobrar dos veces.
 // retirados: objetos que ya no vuelven, salvo que un administrador los reponga. catalogo: lo último que costó cada uno, para poder devolverlo si se borra del código.
@@ -114,12 +115,13 @@ export function abrirCuentas({ publico = false, carpeta = null } = {}) {
   regalar();
   revisarCatalogo();
   social.contarNovedades();
+  pagos.arrancar();
   return true;
 }
 export function guardarSala(codigo, datos) { if (db) q('INSERT OR REPLACE INTO salas (codigo, datos, cuando) VALUES (?, ?, ?)').run(codigo, datos, Date.now()); }
 export function olvidarSala(codigo) { if (db) q('DELETE FROM salas WHERE codigo = ?').run(codigo); }
 export const salasGuardadas = () => (db ? q('SELECT codigo, datos, cuando FROM salas').all() : []);
-export function cerrarCuentas() { if (db) { hechas.clear(); db.close(); db = null; } }
+export function cerrarCuentas() { if (db) { pagos.parar(); hechas.clear(); db.close(); db = null; } }
 
 const nuevaAlta = id => { const t = ficha(); q('UPDATE usuarios SET alta = ?, altavence = ? WHERE id = ?').run(huella(t), Date.now() + DURA_ALTA, id); return t; };
 
@@ -157,7 +159,7 @@ const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || 
 const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), ...logros.de(u, true), estrenos: logros.estrenos(u.id), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, mayor: u.mayor === null ? null : !!u.mayor, presencia: social.presencia(u.id), objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), invitados: invitadosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
+const mia = u => ({ ...publica(u), ...logros.de(u, true), estrenos: logros.estrenos(u.id), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, mayor: u.mayor === null ? null : !!u.mayor, compras: pagos.puede(u), presencia: social.presencia(u.id), objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), invitados: invitadosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
 
 // ---- Cofres gratis: COFRE.alta la primera vez que se entra, y después uno cada COFRE.cada días, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
 const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), proximoCofre = id => (porId(id).diacofre + COFRE.cada) * DIA + HUSO;
@@ -428,6 +430,7 @@ const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.ro
   (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all()).map(({ diacofre, ...u }) => ({ ...u, cofres: cofresDe({ cofres: u.cofres, diacofre }).hay }));
 
 const social = crearSocial({ q, junto, falla, frenado, anotar: anotarFallo, conRetrato, LISTA });
+const pagos = crearPagos({ q, junto, falla, frenado, anotar: anotarFallo, porId, ganados: ganadosDe, apagados, retirados: () => new Set(q('SELECT objeto FROM retirados').all().map(o => o.objeto)), dar, mover, sumarCofres, avisar: social.avisar });
 // Para las salas: avisos, y quién es un jugador.
 export const enlazarSalas = x => social.conectar(x);
 export const jugadorPor = usuario => { try { return db ? social.quien(usuario) : null; } catch { return null; } };
@@ -460,6 +463,8 @@ const LIBRES = {
     const u = q("SELECT * FROM usuarios WHERE rol = 'admin' AND activo = 1 ORDER BY id").get();
     return { token: abrirSesion(u.id), yo: mia(u) };
   },
+  // Mercado Pago avisa que cambió un pago.
+  mercadopago: (d, { url, cabeceras }) => pagos.aviso(url, cabeceras),
   // Con qué se puede entrar en este servidor.
   opciones: (d, { esLocal }) => ({ correo: hayCorreo() || esLocal, google: process.env.GOOGLE_CLIENT_ID ? { id: process.env.GOOGLE_CLIENT_ID, sello: nuevoSello() } : null, discord: hayDiscord() ? process.env.DISCORD_CLIENT_ID : null }),
   // Crear la cuenta o recuperar la clave: el mismo enlace, según ese correo ya tenga cuenta o no.
@@ -611,6 +616,11 @@ const PROPIOS = {
     junto(() => { if (!dar(u.id, o.id, 'compra')) falla(409, 'Ya lo tenés.'); mover(u.id, -o.precio, 'compra', o.id); });
     return { yo: mia(porId(u.id)) };
   },
+  // Compras con dinero (ver pagos.mjs): qué hay y a cuánto, empezar a pagar, cómo quedó una, y las que ya hizo.
+  ofertas: (d, { u }) => ({ ofertas: pagos.ofertas(u) }),
+  pagar: (d, { u, origen, esLocal }) => pagos.pagar(u, d, sitioDe(origen, esLocal) || SITIO),
+  async compra(d, { u }) { const c = await pagos.ver(u, d.ref); return { ...c, yo: mia(porId(u.id)) }; },
+  miscompras: (d, { u }) => ({ lista: pagos.suyas(u.id) }),
   // Ya los miró en su colección: dejan de figurar como nuevos.
   vistos(d, { u }) {
     const l = Array.isArray(d.objetos) ? d.objetos.filter(o => typeof o === 'string').slice(0, 400) : [];
@@ -708,6 +718,7 @@ const DE_ADMIN = {
     return mercado(u.id);
   },
   usuarios: () => ({ usuarios: listaUsuarios() }),
+  ventas: () => pagos.todas(),
   invitar(d) {
     const usuario = usuarioDe(d.usuario) || falla(400, 'El usuario lleva de 3 a 20 letras, números, puntos o guiones, sin espacios.');
     if (q('SELECT 1 FROM usuarios WHERE usuario = ?').get(usuario)) falla(409, 'Ese usuario ya existe.');
@@ -764,7 +775,7 @@ export function atenderCuentas(req, res, { publico = false } = {}) {
     if (!db) falla(503, 'Las cuentas todavía no están activas en este servidor.');
     const que = m[1], d = await leer(req);
     const ip = (publico && req.headers['x-real-ip']) || req.socket.remoteAddress || '';
-    const con = { ip, esLocal: !publico && desdeAca(req), origen: req.headers.origin || '' };
+    const con = { ip, esLocal: !publico && desdeAca(req), origen: req.headers.origin || '', url: req.url, cabeceras: req.headers };
     if (tiene(LIBRES, que)) return LIBRES[que](d, con);
     if (!tiene(PROPIOS, que) && !tiene(DE_ADMIN, que)) falla(404, 'No existe.');
     const token = (/^Bearer (.+)$/.exec(req.headers.authorization || '') || [])[1], u = cuentaDe(token);
