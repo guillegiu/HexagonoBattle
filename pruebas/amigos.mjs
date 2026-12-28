@@ -36,7 +36,7 @@ try {
   const clave = 'solo-para-la-prueba';
   const A = (await api('alta', { alta: registro.match(/#alta=(\S+)/)[1], clave })).token;
   const crear = async (usuario, x = {}) => (await api('alta', { alta: (await api('invitar', { usuario }, A)).alta, clave, nombre: usuario[0].toUpperCase() + usuario.slice(1), ...x })).token;
-  const [ana, beto, caro, dani] = [await crear('ana'), await crear('beto'), await crear('caro', { acepto: true }), await crear('dani')];
+  const [ana, beto, caro, dani] = [await crear('ana'), await crear('beto'), await crear('caro', { acepto: true, mayor: true }), await crear('dani')];
   let r;
   for (const [quien, t] of [['un jugador', ana], ['un administrador', A]]) { const y = (await api('yo', {}, t)).yo; r = await api('cofre', {}, t); const l = (await api('avisos', {}, t)).lista; ok(`sin cofres nuevos: ${quien} no recibe los gratis ni abre sin tener`, r.s === 409 && y.sincofres && y.cofres === 0 && (await api('yo', {}, t)).yo.cofres === 0 && !l.some(a => a.tipo === 'cofre'), [r, y.cofres]); }
   // Cofres de regalo, solo desde un administrador
@@ -56,9 +56,13 @@ try {
     r = await api('yo', {}, dani); ok('al pasar los días no se pierden por el tope', r.yo.cofres === antes + 40, r.yo.cofres);
     r = await api('avisos', {}, dani); ok('y le llega el aviso', r.lista.some(a => a.tipo === 'regalo' && a.n === 40), r.lista); }
   // Términos
-  r = await api('yo', {}, ana); ok('términos sin aceptar', r.yo.terminos === false, r.yo);
-  r = await api('yo', {}, caro); ok('aceptados al crear la cuenta', r.yo.terminos === true, r.yo);
-  r = await api('terminos', {}, ana); ok('aceptarlos después', r.yo.terminos === true, r.yo);
+  r = await api('yo', {}, ana); ok('términos sin aceptar', r.yo.terminos === false && r.yo.mayor === null, r.yo);
+  r = await api('yo', {}, caro); ok('aceptados al crear la cuenta, con la edad', r.yo.terminos === true && r.yo.mayor === true, r.yo);
+  r = await api('terminos', {}, ana); ok('una página vieja los acepta sin decir la edad', r.yo.terminos === true && r.yo.mayor === null, r.yo);
+  r = await api('terminos', { mayor: 'no' }, ana); ok('la edad es sí o no', r.yo.mayor === null, r.yo);
+  r = await api('terminos', { mayor: false }, ana); ok('aceptarlos después, siendo menor', r.yo.terminos === true && r.yo.mayor === false, r.yo);
+  r = await api('terminos', {}, ana); ok('volver a aceptar no borra lo que dijo', r.yo.mayor === false, r.yo);
+  r = await api('ficha', { usuario: 'ana' }, beto); ok('nadie más ve la edad', /"nombre":"Ana"/.test(JSON.stringify(r)) && !JSON.stringify(r).includes('mayor'), r);
 
   // Amigos
   const pedir = (de, usuario, que = 'pedir') => api('amistad', { usuario, que }, de), avisos = async t => (await api('avisos', {}, t)).lista.filter(a => a.tipo !== 'cofre'); // el del cofre gratis se prueba en servidor.mjs

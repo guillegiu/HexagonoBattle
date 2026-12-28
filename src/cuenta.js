@@ -157,6 +157,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   let otro = null;
   // Amigos: { amigos, recibidas, enviadas }. Avisos: la lista, y cuántos faltan ver. terminos: si se están leyendo.
   let amigos = null, avisos = null, sinver = 0, terminos = false;
+  // Lo que contesta sobre su edad: null hasta que elige. Se guarda junto con los términos.
+  let edad = null;
+  const faltaAceptar = () => !!cuenta.yo && (cuenta.yo.terminos === false || cuenta.yo.mayor === null);
   // Para el botón de Amigos: cuántos están ahora y cuántas solicitudes esperan respuesta. postales: las fotos de las islas ya sacadas.
   let presentes = { estan: 0, piden: 0 };
   const postales = new Map();
@@ -175,7 +178,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   // directo: la pregunta se abrió desde el cartel del menú, así que al decir que no se vuelve ahí.
   // forzada: se quiso entrar a otra con esa pendiente. rindo: se le pregunta si la abandona del todo.
   let curso = null, cursoVisto = null, dejada = false, forzada = false, rindo = false, directo = false;
-  const preguntaCurso = () => !!curso && (forzada || cursoVisto !== curso.llave) && !!cuenta.yo && cuenta.yo.terminos !== false && (forzada || sinSala());
+  const preguntaCurso = () => !!curso && (forzada || cursoVisto !== curso.llave) && !!cuenta.yo && !faltaAceptar() && (forzada || sinSala());
   const castigo = () => { const n = Math.min(PREMIOS.sala.abandono, cuenta.yo ? cuenta.yo.hexans : 0); return n ? `${n} de polvo de hextorium` : 'el polvo que ibas a ganar'; };
   // Sin sesión: 'entrar', 'crear', 'clave' (la olvidó) o 'enviado'. mandado: { correo, enlace } del último mail.
   let modo = 'entrar', mandado = null;
@@ -283,7 +286,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (!enMenu()) return;
     // Ocupado: lo que viene de otra persona espera en la campana.
     const sale = nuevos.find(a => !['ocupado', 'meditando'].includes(cuenta.yo.presencia) || !a.de);
-    if (sale && cuenta.yo.terminos !== false) { mostrarAviso(sale); sonarAviso(sale); }
+    if (sale && !faltaAceptar()) { mostrarAviso(sale); sonarAviso(sale); }
     pintar();
   }
   const DEAMIGOS = ['logro', 'legendario'];
@@ -356,7 +359,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     },
     alta: async f => {
       if (f.clave !== f.repetida) throw new Error('Las dos claves no son iguales.');
-      entro(await pedir('alta', { alta, nombre: f.nombre, clave: f.clave, acepto: f.acepto === 'on' })); alta = null;
+      if (invitado.nueva && edad === null) throw new Error(FALTA_EDAD);
+      entro(await pedir('alta', { alta, nombre: f.nombre, clave: f.clave, acepto: f.acepto === 'on', mayor: edad ?? undefined })); alta = null; edad = null;
     },
     buscar: async f => buscar(f.texto),
     // Buscar a alguien para sumarlo a la mesa.
@@ -371,7 +375,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     cofres: async f => { const d = await pedir('regalarcofres', { id: regala, n: Number(f.n) }); gente = d.usuarios; regala = null; forma++; aviso = `Listo: ${d.usuario} recibió ${veces(d.n, 'cofre', 'cofres')}.`; if (d.usuario === cuenta.yo.usuario) ponerYo((await pedir('yo')).yo); },
     invitar: async f => { const d = await pedir('invitar', { usuario: f.usuario }); gente = d.usuarios; enlace = d; forma++; },
   };
-  const olvidar = () => { ponerSesion(null); est = hist = gente = amigos = avisos = null; sinver = 0; presentes = { estan: 0, piden: 0 }; pag = null; terminos = false; if (cartelito) cartelito.remove(); };
+  const olvidar = () => { ponerSesion(null); est = hist = gente = amigos = avisos = null; sinver = 0; presentes = { estan: 0, piden: 0 }; pag = null; terminos = false; edad = null; if (cartelito) cartelito.remove(); };
   const ACCIONES = {
     ir,
     // Amistad: pedir, aceptar, rechazar o quitar, con el usuario detrás.
@@ -384,8 +388,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       if (que === 'aceptar') suena('carta');
     }); },
     sacaraviso: () => { if (cartelito) cartelito.remove(); },
+    edad: v => { edad = v === 'si'; if (error === FALTA_EDAD) limpiar(); pintar(); },
     leer: () => { terminos = true; pintar(); },
-    acepto: () => hacer(async () => { ponerYo((await pedir('terminos')).yo); const a = (avisos || []).find(x => x.tipo === 'cofre' && !x.visto); if (a && enMenu()) mostrarAviso(a); }),
+    acepto: () => hacer(async () => { ponerYo((await pedir('terminos', { mayor: edad ?? undefined })).yo); edad = null; const a = (avisos || []).find(x => x.tipo === 'cofre' && !x.visto); if (a && enMenu()) mostrarAviso(a); }),
     ajuste: v => { limpiar(); ajuste = v; cambia = null; mandado = null; pintar(); traer(); },
     cambia: v => { limpiar(); cambia = cambia === v ? null : v; pintar(); const c = document.querySelector('.renglonajuste form input:not([hidden])'); if (cambia && c) c.focus({ preventScroll: true }); },
     cerrarotras: () => hacer(async () => { sesiones = (await pedir('sesiones', { cerrar: true })).n; aviso = 'Listo: quedó abierta solo esta.'; }),
@@ -495,6 +500,10 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       abajo: `${vias('O entrá con')}${opc && opc.correo ? `<p class="cambia">¿Primera vez? ${bt('modo:crear', 'Crear cuenta', 'borde')}</p>` : opc && !opc.google && !opc.discord && !opc.fallo ? '<p class="nota">Por ahora se entra con invitación. Si te olvidaste la clave, pedile un enlace nuevo a quien te invitó.</p>' : ''}${casa}`,
     };
   }
+  const FALTA_EDAD = 'Falta que nos digas si sos mayor de 18 años.';
+  function htmlEdad(dijo) {
+    return `<div class="edad" role="group" aria-label="¿Sos mayor de 18 años?"><b>¿Sos mayor de 18 años?</b><div>${[['si', 'Sí, tengo 18 o más', true], ['no', 'No, soy menor', false]].map(([v, n, x]) => bt(`edad:${v}`, n, dijo === x ? 'on' : '', `type="button" aria-pressed="${dijo === x}"`)).join('')}</div>${error === FALTA_EDAD ? `<p class="avisosala">${FALTA_EDAD}</p>` : ''}${dijo === false ? '<small role="status">Podés jugar igual, con permiso de un adulto. Si más adelante hay compras con dinero, van a ser solo para mayores de 18.</small>' : ''}</div>`;
+  }
   function htmlAlta() {
     const base = { lema: invitado && invitado.nueva ? 'Ya casi. Elegí tu nombre y tu clave.' : 'Elegí una clave y seguí jugando.' };
     if (!invitado) return { lema: LEMA, cuerpo: cargando('tu enlace'), pie: bt('irentrar', cuenta.yo ? 'Volver al juego' : 'Ir a entrar') };
@@ -506,7 +515,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
         ${campo('anombre', 'nombre', 'Cómo te ven los demás', `maxlength="16" autocomplete="nickname" value="${esc(invitado.nombre)}"`)}
         ${campo('aclave', 'clave', 'Clave, de 8 caracteres o más', 'type="password" autocomplete="new-password" minlength="8" maxlength="200"')}
         ${campo('arepe', 'repetida', 'Repetí la clave', 'type="password" autocomplete="new-password" minlength="8" maxlength="200"')}
-        ${invitado.nueva ? `<div class="acepta"><input type="checkbox" id="aacepto" name="acepto" required><label for="aacepto">Leí y acepto los términos y condiciones.</label>${bt('leer', 'Leerlos', 'enlace', 'type="button"')}</div>` : ''}</form>
+        ${invitado.nueva ? `${htmlEdad(edad)}<div class="acepta"><input type="checkbox" id="aacepto" name="acepto" required><label for="aacepto">Leí y acepto los términos y condiciones.</label>${bt('leer', 'Leerlos', 'enlace', 'type="button"')}</div>` : ''}</form>
         <p class="nota">Vas a entrar con <b>${esc(invitado.usuario)}</b>.</p>`,
       pie: `<button class="avanzar grande" type="submit" form="falta" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Guardando' : 'Guardar y entrar'}</button>`,
     };
@@ -701,11 +710,13 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   }
   // ---- Términos
   function htmlTerminos() {
-    const frena = cuenta.yo && cuenta.yo.terminos === false && pag !== 'alta';
+    const frena = faltaAceptar() && pag !== 'alta';
     if (!terminos && !frena) return '';
+    // Un servidor de antes no sabe guardar la edad: no se pregunta. Quien ya contestó tampoco la repite.
+    const pregunta = frena && cuenta.yo.mayor === null, falta = pregunta && edad === null;
     return ventana({ id: `terminos-${frena}`, titulo: frena ? 'Antes de seguir' : 'Términos y condiciones', clase: 'terminos', cerrar: frena ? null : ['cuenta', 'soltar'],
-      cuerpo: `${frena ? `${mensajes()}<p>Para jugar hay que aceptar los términos y condiciones de Hextorium.</p>` : ''}<p class="resumen">${TERMINOS.resumen}</p>${TERMINOS.partes.map(([t, l]) => `<section><h3>${t}</h3>${l.map(x => `<p>${x}</p>`).join('')}</section>`).join('')}<p class="nota">Versión ${TERMINOS.version}, del ${TERMINOS.fecha}.</p>`,
-      pie: frena ? `${bt('salir', 'Cerrar sesión', 'enlace', nada())}<div>${bt('acepto', ocupado ? 'Guardando' : 'Acepto', 'avanzar', nada())}</div>` : '' });
+      cuerpo: `${frena ? `${mensajes()}<p>${pregunta ? 'Para jugar, decinos si sos mayor de edad y aceptá' : 'Para jugar hay que aceptar'} los términos y condiciones de Hextorium.</p>${pregunta ? htmlEdad(edad) : ''}` : ''}<p class="resumen">${TERMINOS.resumen}</p>${TERMINOS.partes.map(([t, l]) => `<section><h3>${t}</h3>${l.map(x => `<p>${x}</p>`).join('')}</section>`).join('')}<p class="nota">Versión ${TERMINOS.version}, del ${TERMINOS.fecha}.</p>`,
+      pie: frena ? `${bt('salir', 'Cerrar sesión', 'enlace', nada())}<div>${bt('acepto', ocupado ? 'Guardando' : falta ? 'Falta tu edad' : 'Acepto', 'avanzar', falta ? 'disabled' : nada())}</div>` : '' });
   }
 
   // Encima de cualquier pantalla: el perfil de otro jugador o el buscador.
@@ -808,7 +819,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     volver() { if (terminos || preguntaCurso()) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
     get hayEncima() { return !!(preguntaCurso() || terminos || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
     // Todavía no aceptó los términos: nada se puede usar hasta que responda.
-    get frena() { return !!cuenta.yo && cuenta.yo.terminos === false; },
+    get frena() { return faltaAceptar(); },
     encima: () => (cuenta.yo ? tienda.encima() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros), logro.propia && (cuenta.yo.avances || {})[logro.id]) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
     get curso() { return curso; }, castigo, mirado() { if (curso) cursoVisto = curso.llave; curso = null; forzada = rindo = false; },
     // Quiere entrar a otra partida con una pendiente. Devuelve si hay que frenarlo. La que quedó contra bots solo frena a otra contra bots.

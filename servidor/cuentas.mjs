@@ -78,11 +78,12 @@ const TABLAS = `
 const LISTA = '(clave IS NOT NULL OR id IN (SELECT usuario FROM vinculos) OR id IN (SELECT usuario FROM sesiones))';
 // Columnas que se sumaron después: se agregan a las bases que ya existían.
 // visto: si su dueño ya lo miró en la colección. Lo que había antes de que existiera cuenta como visto.
+// mayor: si dijo tener 18 años o más (1) o no (0). Vacío si todavía no se le preguntó. No lo ve nadie más.
 // distintivos: los logros que eligió para mostrar en su isla.
 // obra: con qué terminó cada jugador (pueblos, ciudades, caminos, reliquias, caballeros), para contar la partida en el historial.
 // hechos: lo que hizo durante la partida (intercambios, robos, tiradas...), para los logros de cuenta. Vacío en las partidas de antes de que se anotara.
 // mapa: cómo quedó el tablero (plano.js), para verlo desde el historial. Vacío en las partidas de antes de que se guardara.
-const COLUMNAS = { partidas: { mapa: 'TEXT' }, usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0', distintivos: 'TEXT', presencia: "TEXT NOT NULL DEFAULT ''" }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''", hechos: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' }, logros: { visto: 'INTEGER NOT NULL DEFAULT 0' } };
+const COLUMNAS = { partidas: { mapa: 'TEXT' }, usuarios: { correo: 'TEXT', hexans: 'INTEGER NOT NULL DEFAULT 0', skins: 'TEXT', sinleg: 'INTEGER NOT NULL DEFAULT 0', terminos: 'INTEGER NOT NULL DEFAULT 0', aceptados: 'INTEGER', mayor: 'INTEGER', cofres: 'INTEGER NOT NULL DEFAULT 0', diacofre: 'INTEGER NOT NULL DEFAULT 0', distintivos: 'TEXT', presencia: "TEXT NOT NULL DEFAULT ''" }, enlaces: { invita: 'TEXT' }, lugares: { obra: "TEXT NOT NULL DEFAULT ''", hechos: "TEXT NOT NULL DEFAULT ''" }, objetos: { visto: 'INTEGER NOT NULL DEFAULT 1' }, logros: { visto: 'INTEGER NOT NULL DEFAULT 0' } };
 function ponerAlDia() {
   for (const [tabla, columnas] of Object.entries(COLUMNAS)) {
     const hay = db.prepare(`PRAGMA table_info(${tabla})`).all().map(c => c.name);
@@ -156,7 +157,7 @@ const retratoDe = u => { const s = skinsDeCuenta(u); return (s && s.retrato) || 
 const conRetrato = l => l.map(({ skins, ...u }) => ({ ...u, retrato: retratoDe({ id: u.id, skins }) }));
 const porId = id => q('SELECT * FROM usuarios WHERE id = ?').get(id);
 // Lo que ve cada uno de su propia cuenta: también su saldo, lo que tiene y lo que lleva puesto.
-const mia = u => ({ ...publica(u), ...logros.de(u, true), estrenos: logros.estrenos(u.id), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, presencia: social.presencia(u.id), objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), invitados: invitadosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
+const mia = u => ({ ...publica(u), ...logros.de(u, true), estrenos: logros.estrenos(u.id), correo: u.correo, conclave: !!u.clave, vias: q('SELECT via FROM vinculos WHERE usuario = ? ORDER BY via').all(u.id).map(v => v.via), hexans: u.hexans, cofres: sumarCofres(u.id), proximo: proximoCofre(u.id), sincofres: sinCofres(), sinleg: u.sinleg, terminos: u.terminos >= TERMINOS.version, mayor: u.mayor === null ? null : !!u.mayor, presencia: social.presencia(u.id), objetos: objetosDe(u.id), nuevos: q('SELECT objeto FROM objetos WHERE usuario = ? AND visto = 0').all(u.id).map(o => o.objeto), repetidos: repetidosDe(u.id), invitados: invitadosDe(u.id), apagados: [...apagados()], skins: skinsDeCuenta(u), jugo: !!q('SELECT 1 FROM lugares WHERE usuario = ? LIMIT 1').get(u.id) });
 
 // ---- Cofres gratis: COFRE.alta la primera vez que se entra, y después uno cada COFRE.cada días, a la medianoche de Argentina. Se juntan aunque no se entre, y se cuentan recién cuando la persona vuelve.
 const HUSO = 3 * 3600 * 1000, diaDe = () => Math.floor((Date.now() - HUSO) / DIA), proximoCofre = id => (porId(id).diacofre + COFRE.cada) * DIA + HUSO;
@@ -439,7 +440,8 @@ export const miroHasta = id => { if (db) logros.anotar(id, 'tribuna'); };
 // Para señalar en la lista las salas donde hay un amigo.
 export const escondido = id => !!db && social.presencia(id) === 'oculto';
 export const amigosDe = id => (db ? q('SELECT CASE WHEN de = ?1 THEN a ELSE de END AS id FROM amistades WHERE estado = 1 AND (de = ?1 OR a = ?1)').all(id).map(x => x.id) : []);
-const aceptar = id => q('UPDATE usuarios SET terminos = ?, aceptados = ? WHERE id = ?').run(TERMINOS.version, Date.now(), id);
+// Una página de antes acepta sin decir la edad: queda vacía, y se le pregunta cuando recargue.
+const aceptar = (id, mayor) => q('UPDATE usuarios SET terminos = ?, aceptados = ?, mayor = COALESCE(?, mayor) WHERE id = ?').run(TERMINOS.version, Date.now(), typeof mayor === 'boolean' ? +mayor : null, id);
 
 // Sin sesión.
 const LIBRES = {
@@ -498,21 +500,21 @@ const LIBRES = {
         q('UPDATE usuarios SET clave = ?, nombre = ? WHERE id = ?').run(cifrada, limpio(d.nombre, 16) || u.nombre, u.id); q('DELETE FROM sesiones WHERE usuario = ?').run(u.id);
         return u.id;
       });
-      if (d.acepto === true) aceptar(id);
+      if (d.acepto === true) aceptar(id, d.mayor);
       return entrarComo(id);
     }
     porAlta(d.alta);
     if (!claveValida(d.clave)) falla(400, 'La clave necesita al menos 8 caracteres.');
     const clave = await cifrar(d.clave), u = porAlta(d.alta); // se vuelve a mirar: el enlace sirve una sola vez
     q('UPDATE usuarios SET clave = ?, nombre = ?, alta = NULL, altavence = NULL, visto = ? WHERE id = ?').run(clave, limpio(d.nombre, 16) || u.nombre, Date.now(), u.id);
-    q('DELETE FROM sesiones WHERE usuario = ?').run(u.id); if (d.acepto === true) aceptar(u.id);
+    q('DELETE FROM sesiones WHERE usuario = ?').run(u.id); if (d.acepto === true) aceptar(u.id, d.mayor);
     return { token: abrirSesion(u.id), yo: mia(q('SELECT * FROM usuarios WHERE id = ?').get(u.id)) };
   },
 };
 // Con sesión: reciben los datos y el usuario.
 const PROPIOS = {
   ...social.PROPIOS,
-  terminos(d, { u }) { aceptar(u.id); return { yo: mia(porId(u.id)) }; },
+  terminos(d, { u }) { aceptar(u.id, d.mayor); return { yo: mia(porId(u.id)) }; },
   // Cuántas sesiones abiertas hay. Con { cerrar: true } deja solo esta.
   sesiones(d, { u, token }) {
     if (d.cerrar === true) q('DELETE FROM sesiones WHERE usuario = ? AND huella <> ?').run(u.id, huella(token));
