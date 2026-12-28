@@ -13,7 +13,8 @@ const TODOS = Object.keys(OBJETOS).length, IMPERIOS = Object.keys(CIVS).length, 
 // Cuántas cuentas entran en Primer Desembarco. Cuando se completan, nadie más lo puede conseguir.
 export const PIONEROS = 30;
 const TIPOS = [
-  ['unicos', 'Únicos', 'Solo para quienes llegaron a tiempo. A los demás no les figura como pendiente.', `
+  ['unicos', 'Únicos', 'Solo le figuran a quien los tiene. A los demás no les aparecen como pendientes.', `
+3|ya|masalla|Más allá del hexágono|
 3|ya|desembarco|Primer Desembarco|Creá una de las primeras ${PIONEROS} cuentas de Hextorium.`],
   ['inicio', 'Primeros pasos', 'Para que las primeras partidas ya dejen algo.', `
 1|ya|estreno|Pie en la isla|Terminá tu primera partida, ganes o pierdas.
@@ -162,6 +163,7 @@ const TIPOS = [
 
 export const DIFICULTAD = { 1: 'Fácil', 2: 'Medio', 3: 'Difícil' };
 // [{ id, nombre, nota, logros: [{ id, nombre, texto, dif, ya, secreto, unico }] }]
+// Más allá del hexágono es solo de los administradores y no lleva texto: se muestra el emblema y el nombre, nada más.
 export const nivelDe = l => (l.unico ? 'Único' : DIFICULTAD[l.dif]);
 export const LOGROS_CUENTA = TIPOS.map(([id, nombre, nota, texto]) => ({ id, nombre, nota, logros: texto.trim().split('\n').map(l => { const [d, de, clave, n, que] = l.split('|'); return { id: clave, nombre: n, texto: que, dif: Number(d), ya: de === 'ya', secreto: id === 'secretos', unico: id === 'unicos' }; }) }));
 const POR = Object.fromEntries(LOGROS_CUENTA.flatMap(g => g.logros).map(l => [l.id, l]));

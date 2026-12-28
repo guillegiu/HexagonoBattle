@@ -3,6 +3,7 @@
 import { DIBUJOS, FONDOS } from './emblemas-dibujos.js';
 import { HEX, luz } from './emblemas-piezas.js';
 import { dibujarUnico } from './emblema-unico.js';
+import { dibujarMasAlla } from './emblema-masalla.js';
 
 const COLOR = { oro: '#e4aa30', rojo: '#bd3b2a', crema: '#f0e2c0', verde: '#74a540', madera: '#80502a', tinta: '#2c1b10', azul: '#3b78b5', cielo: '#8fcbe0', acero: '#a3adb6', piedra: '#7f7a74', violeta: '#8a5bb5', naranja: '#e27a28', arcilla: '#b9623c', piel: '#dfa678', rosa: '#e08a94', pino: '#39734a' };
 const leer = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -24,6 +25,7 @@ function acomodar(L, k) {
 const hechos = {};
 export function emblema(id) {
   if (id === 'desembarco') return hechos[id] ||= dibujarUnico();
+  if (id === 'masalla') return hechos[id] ||= dibujarMasAlla();
   if (!hechos[id]) {
     const [arma, k = 1, fondo = FONDOS[id]] = DIBUJOS[id], L = acomodar(arma(), k), s = tono(fondo, -3, 0.18);
     hechos[id] = `<svg class="emblema" viewBox="-50 -50 100 100" aria-hidden="true">${marco(fondo)}<g transform="translate(2.5 3.5)">${L.map(f => poli(f[2], s)).join('')}</g>${L.map(([m, t, p]) => poli(p, tono(COLOR[m], t, 0.21))).join('')}</svg>`;

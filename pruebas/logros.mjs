@@ -79,6 +79,8 @@ try {
   // Las primeras 30 cuentas.
   const lugar = u => db.prepare('SELECT n FROM pioneros WHERE usuario = ?').get(u.id)?.n;
   r = await api('yo', {}, jefe); ok('los lugares van por orden de creación, sin contar al administrador', lugar(ana) === 1 && lugar(beto) === 2 && !lugar(jefe) && !r.yo.logros.includes('desembarco'));
+  ok('Más allá del hexágono es solo del administrador', r.yo.logros.includes('masalla') && r.yo.estrenos.includes('masalla') && !(await api('yo')).yo.logros.includes('masalla') && !(await api('yo', {}, beto)).yo.logros.includes('masalla'), r.yo.logros);
+  ok('nadie más lo puede poner en su isla', (await api('distintivos', { logros: ['masalla'] }, beto)) && !(await api('yo', {}, beto)).yo.distintivos.includes('masalla'));
   ok('qué lugar le tocó no se manda', (await api('yo')).yo.pionero === undefined && (await api('ficha', { usuario: 'ana' }, beto)).jugador.pionero === undefined);
   const amedias = Number(db.prepare("INSERT INTO usuarios (usuario, nombre, creado) VALUES ('amedias', 'x', 5)").run().lastInsertRowid);
   const mas = Array.from({ length: 29 }, (_, i) => alta(`p${i + 3}`)); r = await api('yo', {}, mas[27]); ok('la cuenta 30 entra', lugar(mas[27]) === 30 && r.yo.logros.includes('desembarco'), r.yo);

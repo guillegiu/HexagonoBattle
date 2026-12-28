@@ -69,6 +69,7 @@ export function crearLogros({ q, junto, obras, lista }) {
     q(`INSERT INTO pioneros (n, usuario) SELECT ?1 + ROW_NUMBER() OVER (ORDER BY creado, id), id FROM usuarios WHERE rol <> 'admin' AND activo = 1 AND ${lista} AND id NOT IN (SELECT usuario FROM pioneros WHERE usuario IS NOT NULL) ORDER BY creado, id LIMIT ?2`).run(n, PIONEROS - n);
   }
   const esPionero = id => !!q('SELECT 1 FROM pioneros WHERE usuario = ?').get(id);
+  const esAdmin = id => !!q("SELECT 1 FROM usuarios WHERE id = ? AND rol = 'admin'").get(id);
   function datosDe(id) {
     const filas = q('SELECT l.partida, l.civ, l.puntos, l.gano, l.abandono, l.logros, l.obra, p.modo, p.meta, p.fin FROM lugares l JOIN partidas p ON p.id = l.partida WHERE l.usuario = ? ORDER BY p.id').all(id)
       .map(f => ({ ...f, logros: f.logros ? f.logros.split(',') : [], obra: f.obra ? Object.fromEntries(f.obra.split(',').map((n, i) => [obras[i], +n])) : null, otros: [] }));
@@ -85,7 +86,7 @@ export function crearLogros({ q, junto, obras, lista }) {
   const guardados = id => q('SELECT logro FROM logros WHERE usuario = ? ORDER BY cuando, logro').all(id).map(l => l.logro).filter(l => EXISTEN.has(l));
   // Los que tiene, después de anotar los que haya cumplido desde la última vez.
   function logrosDe(id) {
-    const hay = new Set(guardados(id)), nuevos = [...cumplidos(datosDe(id)), ...(esPionero(id) ? ['desembarco'] : [])].filter(l => !hay.has(l));
+    const hay = new Set(guardados(id)), nuevos = [...cumplidos(datosDe(id)), ...(esPionero(id) ? ['desembarco'] : []), ...(esAdmin(id) ? ['masalla'] : [])].filter(l => !hay.has(l));
     if (!nuevos.length) return [...hay];
     junto(() => { for (const l of nuevos) q('INSERT OR IGNORE INTO logros (usuario, logro, cuando) VALUES (?, ?, ?)').run(id, l, Date.now()); });
     return guardados(id);

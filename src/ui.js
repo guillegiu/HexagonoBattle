@@ -1915,8 +1915,8 @@ export function crearUI(h) {
   const probeta = crearTesteo({ pintar: () => { if (enInicio && enAssets && as.pag === 'testeo') pintarCapa(); }, clic: () => sonido.clic() });
   // Los sonidos de la aparición de un logro de cuenta, según su tipo (logronuevo.js).
   const SUENAN = {
-    carga: t => (t === 3 ? sonido.suspenso(2.2) : t === 's' ? [0.35, 1.3].forEach((x, i) => setTimeout(() => sonido.suelto('cofre-tiembla', 0.4 + i * 0.2), x * 1000)) : null),
-    golpe: t => (t === 'u' ? (sonido.suelto('estandarte', 0.7), setTimeout(() => sonido.logro(), 350)) : t === 1 ? sonido.suelto('descubrir', 0.5) : t === 's' ? sonido.suelto('magia', 0.7) : sonido.logro()),
+    carga: t => (t === 'm' ? sonido.suelto('agujero-sube', 0.45) : t === 3 ? sonido.suspenso(2.2) : t === 's' ? [0.35, 1.3].forEach((x, i) => setTimeout(() => sonido.suelto('cofre-tiembla', 0.4 + i * 0.2), x * 1000)) : null),
+    golpe: t => (t === 'm' ? sonido.suelto('agujero-destello', 0.75) : t === 'u' ? (sonido.suelto('estandarte', 0.7), setTimeout(() => sonido.logro(), 350)) : t === 1 ? sonido.suelto('descubrir', 0.5) : t === 's' ? sonido.suelto('magia', 0.7) : sonido.logro()),
   };
   const hazanario = crearLogrosCuenta({ raiz, ...SUENAN, terminar: () => { YO = 0; return h.muestra('finpartida', 'roma'); }, volver: () => { if (enAssets) return h.muestra('piezas'); vestibulo.cerrar(); enAssets = true; as.pag = 'lcuenta'; as.min = false; h.assets(true); },
     irAIsla: () => { enAssets = false; h.assets(false); menu = 'salas'; avisoSala = ''; h.salas('abrir'); pintarCapa(); }, pintar: () => { if (enInicio && enAssets && as.pag === 'lcuenta') pintarCapa(); }, clic: () => sonido.clic() });

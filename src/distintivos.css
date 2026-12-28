@@ -39,3 +39,8 @@
 #listalogros ul.desecretos { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; } #listalogros ul.desecretos li:not(.nosesabe) { grid-column: 1 / -1; } #listalogros .nosesabe { width: 76px; justify-self: center; }
 /* Primer Desembarco: su halo es blanco, como el emblema. */
 .e-distin .du { --h: rgba(255, 255, 255, 0.95); }
+/* Más allá del hexágono: un halo que respira y la luz del centro que titila. */
+.e-distin .dm { --h: rgba(120, 214, 255, 1); } #entradas .e-distin .dm:not(.sin)::before { inset: -34%; background: radial-gradient(circle, rgba(214, 246, 255, 1) 22%, rgba(108, 178, 255, 0.72) 42%, rgba(126, 92, 255, 0.4) 56%, transparent 70%); animation: ehalo 4.2s ease-in-out infinite; }
+.e-distin .dm .p-luz { animation: etitila 4.2s ease-in-out infinite; } .e-distin .dm .p-rayos { animation: erayos 4.2s ease-in-out infinite; }
+@keyframes ehalo { 50% { transform: scale(1.12); opacity: 0.72; } } @keyframes etitila { 50% { transform: scale(1.22); } } @keyframes erayos { 50% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { #entradas .e-distin .dm::before, .e-distin .dm :is(.p-luz, .p-rayos) { animation: none !important; } }

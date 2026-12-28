@@ -17,7 +17,7 @@ export function crearLogrosCuenta({ raiz, pintar, clic, terminar, volver, irAIsl
   const guardar = () => { try { localStorage.setItem(LUGAR, JSON.stringify({ fuera: [...fuera] })); } catch { /* sin almacenamiento */ } };
   const chip = (v, nombre, on) => `<button class="${on ? 'on' : ''}" aria-pressed="${on}" data-a="logrocuenta" data-v="${v}">${nombre}</button>`;
   const renglon = l => `<li class="${fuera.has(l.id) ? 'fuera' : ''}"><button class="lver" data-a="logrocuenta" data-v="ver:${l.id}" aria-label="Ver ${l.nombre} en grande">${emblema(l.id)}</button>
-      <div><b>${l.nombre}</b><p>${l.texto}</p><small><i class="d${l.dif}">${nivelDe(l)}</i>${l.ya ? '' : ' Hay que empezar a contarlo'}</small></div>
+      <div><b>${l.nombre}</b><p>${l.texto || 'Solo para el administrador. No lleva texto.'}</p><small><i class="d${l.dif}">${nivelDe(l)}</i>${l.ya ? '' : ' Hay que empezar a contarlo'}</small></div>
       <button data-a="logrocuenta" data-v="saca:${l.id}" aria-label="${fuera.has(l.id) ? 'Volver a poner' : 'Sacar'} ${l.nombre}">${fuera.has(l.id) ? 'Poner' : 'Sacar'}</button></li>`;
   const aparecer = () => mostrarLogros(raiz, van.map(id => POR[id]), { carga, golpe });
   async function simular(cuantos) {
@@ -27,7 +27,7 @@ export function crearLogrosCuenta({ raiz, pintar, clic, terminar, volver, irAIsl
     fin = 'mapa'; pintar();
   }
   // Uno cualquiera de esa dificultad, distinto del que se acaba de ver.
-  const deTipo = t => { if (t === 'u') return [TODOS.find(x => x.unico).id]; const l = TODOS.filter(x => (t === 'u' ? x.unico : t === 's' ? x.secreto : !x.secreto && !x.unico && x.dif === Number(t)) && !fuera.has(x.id) && x.id !== van[0]); return l.length ? [l[Math.floor(Math.random() * l.length)].id] : UNO; };
+  const deTipo = t => { if (t === 'u') return ['desembarco']; if (t === 'm') return ['masalla']; const l = TODOS.filter(x => (t === 's' ? x.secreto : !x.secreto && !x.unico && x.dif === Number(t)) && !fuera.has(x.id) && x.id !== van[0]); return l.length ? [l[Math.floor(Math.random() * l.length)].id] : UNO; };
   const alAzar = n => { const quedan = TODOS.filter(l => !fuera.has(l.id) && !van.includes(l.id)), L = []; while (L.length < n && quedan.length) L.push(quedan.splice(Math.floor(Math.random() * quedan.length), 1)[0].id); return L.length ? L : UNO; };
   // La vuelta a tu isla de verdad: primero se la ve, y enseguida llegan los logros.
   const botonera = () => { document.getElementById('simisla')?.remove(); if (fin === 'isla') raiz.insertAdjacentHTML('beforeend', '<div class="barrafin" id="simisla"><div class="linea"><button data-a="logrocuenta" data-v="repite"><b>Repetir</b></button><button data-a="logrocuenta" data-v="otro">Ver otros logros</button><button data-a="logrocuenta" data-v="lista">Volver a Assets</button></div></div>'); };
@@ -46,7 +46,7 @@ export function crearLogrosCuenta({ raiz, pintar, clic, terminar, volver, irAIsl
       const grupos = LOGROS_CUENTA.filter(g => tipo === 'todos' || g.id === tipo).map(g => ({ ...g, ven: g.logros.filter(l => !dif || l.dif === dif) })).filter(g => g.ven.length);
       return `<div class="lcuenta">
         <section><h4>Una animación por dificultad</h4><p>Cada toque muestra un logro distinto de ese tipo, con su sonido.</p>
-          <div class="lprueba">${[['1', 'Fácil'], ['2', 'Medio'], ['3', 'Difícil'], ['s', 'Secreto'], ['u', 'Primeros 30']].map(([t, n]) => `<button data-a="logrocuenta" data-v="anima:${t}">${n}</button>`).join('')}</div>
+          <div class="lprueba">${[['1', 'Fácil'], ['2', 'Medio'], ['3', 'Difícil'], ['s', 'Secreto'], ['u', 'Primeros 30'], ['m', 'Más allá']].map(([t, n]) => `<button data-a="logrocuenta" data-v="anima:${t}">${n}</button>`).join('')}</div>
         </section>
         <section><h4>Cómo aparecen al volver a tu isla</h4><p>Ganás una partida de muestra, volvés a tu isla y ahí te esperan todos los logros nuevos juntos. Para ver uno en particular, tocá su emblema en la lista.</p>
           <div class="lprueba"><button data-a="logrocuenta" data-v="simula:1">Terminar con un logro</button><button data-a="logrocuenta" data-v="simula:4">Terminar con cuatro, uno de cada tipo</button><button data-a="logrocuenta" data-v="simula:14">Terminar con catorce</button></div>
