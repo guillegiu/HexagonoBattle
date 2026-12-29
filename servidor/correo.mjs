@@ -9,7 +9,7 @@ const NOTA = 'El enlace sirve una sola vez y vence en 24 horas. Si no lo pediste
 const LETRA = "font-family:Georgia,'Times New Roman',serif";
 
 export function armarCorreo(tipo, enlace, sitio) {
-  const t = TEXTOS[tipo], img = (n, ancho, alto, dice) => `<img src="${sitio}/correo/${n}.jpg" width="${ancho}" height="${alto}" alt="${dice}" style="display:block;width:100%;max-width:${ancho}px;height:auto;border:0;${LETRA};font-size:34px;font-weight:bold;color:#f2bd4b;text-align:center">`;
+  const t = TEXTOS[tipo], img = (n, ancho, alto, dice) => `<img src="${sitio}/correo/${n}.jpg?v=2" width="${ancho}" height="${alto}" alt="${dice}" style="display:block;width:100%;max-width:${ancho}px;height:auto;border:0;${LETRA};font-size:34px;font-weight:bold;color:#f2bd4b;text-align:center">`;
   const cofre = !t.cofre ? '' : `<tr><td style="background:#211810;padding:0">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td width="42%" valign="middle" style="padding:0">${img('cofre', 236, 210, '')}</td>
 <td valign="middle" style="padding:20px 26px 20px 18px;${LETRA}"><p style="margin:0 0 6px;font-size:21px;line-height:1.2;font-weight:bold;color:#f2bd4b">Tenés 3 cofres gratis</p><p style="margin:0;font-size:16px;line-height:1.45;color:#f5ebd3">Cada uno trae 5 objetos y te esperan en tu cuenta. Después llega otro cada semana.</p></td></tr></table></td></tr>`;

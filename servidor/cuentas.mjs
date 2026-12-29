@@ -426,7 +426,8 @@ async function comprobar(via, d, con) {
   const k = `via ip ${con.ip}`; if (frenado(k, 20)) falla(429, 'Demasiados intentos. Probá de nuevo en unos minutos.');
   try { return await VIAS[via](d, con); } catch (e) { anotarFallo(k); if (e instanceof Falla) throw e; console.error(e.message); return falla(502, 'No pudimos hablar con ese servicio. Probá de nuevo en un rato.'); }
 }
-const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, u.creado, u.cofres, u.diacofre, (u.clave IS NOT NULL OR u.id IN (SELECT usuario FROM vinculos)) AS lista,
+const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, u.creado, u.cofres, u.diacofre, (u.clave IS NOT NULL OR u.id IN (SELECT usuario FROM vinculos)) AS lista, u.correo IS NOT NULL AS conmail,
+  (SELECT COUNT(*) FROM compras c WHERE c.usuario = u.id AND c.estado IN ('pagada', 'revisar')) AS compras,
   (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all()).map(({ diacofre, ...u }) => ({ ...u, cofres: cofresDe({ cofres: u.cofres, diacofre }).hay }));
 
 const social = crearSocial({ q, junto, falla, frenado, anotar: anotarFallo, conRetrato, LISTA });
@@ -445,6 +446,9 @@ export const escondido = id => !!db && social.presencia(id) === 'oculto';
 export const amigosDe = id => (db ? q('SELECT CASE WHEN de = ?1 THEN a ELSE de END AS id FROM amistades WHERE estado = 1 AND (de = ?1 OR a = ?1)').all(id).map(x => x.id) : []);
 // Una página de antes acepta sin decir la edad: queda vacía, y se le pregunta cuando recargue.
 const aceptar = (id, mayor) => q('UPDATE usuarios SET terminos = ?, aceptados = ?, mayor = COALESCE(?, mayor) WHERE id = ?').run(TERMINOS.version, Date.now(), typeof mayor === 'boolean' ? +mayor : null, id);
+
+// Borra una cuenta con todo lo suyo. Su mail queda libre. En las partidas compartidas queda el resultado, sin su nombre.
+const quitarCuenta = u => junto(() => { q("UPDATE lugares SET nombre = 'Jugador' WHERE usuario = ?").run(u.id); if (u.correo) q('DELETE FROM enlaces WHERE correo = ?').run(u.correo); q('DELETE FROM usuarios WHERE id = ?').run(u.id); });
 
 // Sin sesión.
 const LIBRES = {
@@ -532,7 +536,7 @@ const PROPIOS = {
     if (String(d.confirma ?? '').trim().toLowerCase() !== 'borrar') falla(400, 'Escribí la palabra borrar para confirmar.');
     if (u.clave && !(await coincide(d.clave, u.clave))) { anotarFallo(k); falla(400, 'La clave no coincide.'); }
     if (u.rol === 'admin' && !q("SELECT 1 FROM usuarios WHERE rol = 'admin' AND activo = 1 AND clave IS NOT NULL AND id <> ?").get(u.id)) falla(409, 'Es la única cuenta de administrador. No se puede borrar.');
-    junto(() => { q("UPDATE lugares SET nombre = 'Jugador' WHERE usuario = ?").run(u.id); if (u.correo) q('DELETE FROM enlaces WHERE correo = ?').run(u.correo); q('DELETE FROM usuarios WHERE id = ?').run(u.id); });
+    quitarCuenta(u);
     return {};
   },
   yo(d, { u }) { q('UPDATE usuarios SET visto = ? WHERE id = ?').run(Date.now(), u.id); return { yo: mia(u) }; },
@@ -743,6 +747,16 @@ const DE_ADMIN = {
     q('UPDATE usuarios SET activo = ? WHERE id = ?').run(d.si ? 1 : 0, id);
     if (!d.si) { q('DELETE FROM sesiones WHERE usuario = ?').run(id); q('UPDATE usuarios SET alta = NULL WHERE id = ?').run(id); }
     return { usuarios: listaUsuarios() };
+  },
+  // Borra la cuenta de otro para siempre. Pide escribir su usuario, para no borrar una por otra. Las de administrador no se borran desde acá.
+  quitar(d, { u }) {
+    const x = porId(entero(d.id, 1, 1e9)) || falla(404, 'Esa cuenta ya no existe.');
+    if (x.id === u.id) falla(400, 'Tu propia cuenta se borra desde Ajustes.');
+    if (x.rol === 'admin') falla(409, 'Las cuentas de administrador no se borran desde acá.');
+    if (String(d.confirma ?? '').trim().toLowerCase() !== x.usuario) falla(400, `Para confirmar, escribí el usuario: ${x.usuario}`);
+    if (social.jugando(x.id)) falla(409, 'Está jugando una partida. Probá cuando termine.');
+    quitarCuenta(x); social.soltar(x.id);
+    return { usuario: x.usuario, usuarios: listaUsuarios() };
   },
 };
 

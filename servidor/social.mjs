@@ -94,7 +94,7 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
     },
   };
   return {
-    conectar(x) { salas = x; }, marcar(id) { vistos.set(id, Date.now()); }, quien, lazo, avisar, contarAmigos, estadoDe, presencia, contarNovedades,
+    conectar(x) { salas = x; }, jugando: id => salas.estado(id) === 'partida' || !!salas.curso(id), soltar(id) { vistos.delete(id); salas.soltar(id); }, marcar(id) { vistos.set(id, Date.now()); }, quien, lazo, avisar, contarAmigos, estadoDe, presencia, contarNovedades,
     PROPIOS: {
       amigos,
       amistad(d, { u }) {

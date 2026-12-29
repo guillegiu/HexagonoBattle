@@ -155,7 +155,7 @@ const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1
 export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, suena, bloqueada, puesto, poner, jugarCon, sinSala, viajarA, abandonar, verVieja }) {
   // pag: null (cerrada), 'alta' (creando la cuenta), 'perfil', 'historial', 'logros', 'coleccion', 'cofres', 'tienda', 'amigos', 'avisos', 'ajustes' o 'accesos'.
   // detalle: la partida del historial que está abierta.
-  let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, regala = null, enlace = null, invitado = null;
+  let detalle = null, pag = null, forma = 0, error = '', aviso = '', ocupado = false, est = null, hist = null, gente = null, regala = null, quita = null, enlace = null, invitado = null;
   // Otro jugador: null, { usuario, d } con su perfil, o { busca } con el buscador.
   let otro = null;
   // Amigos: { amigos, recibidas, enviadas }. Avisos: la lista, y cuántos faltan ver. terminos: si se están leyendo.
@@ -416,6 +416,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     },
     // Desde Accesos: cofres de regalo para la cuenta elegida.
     cofres: async f => { const d = await pedir('regalarcofres', { id: regala, n: Number(f.n) }); gente = d.usuarios; regala = null; forma++; aviso = `Listo: ${d.usuario} recibió ${veces(d.n, 'cofre', 'cofres')}.`; if (d.usuario === cuenta.yo.usuario) ponerYo((await pedir('yo')).yo); },
+    // Desde Accesos: borra la cuenta elegida.
+    quitar: async f => { const d = await pedir('quitar', { id: quita, confirma: f.confirma }); gente = d.usuarios; ventas = await pedir('ventas').catch(() => ventas); if (enlace && enlace.usuario === d.usuario) enlace = null; quita = null; forma++; aviso = `Listo: la cuenta ${d.usuario} se borró.`; },
     invitar: async f => { const d = await pedir('invitar', { usuario: f.usuario }); gente = d.usuarios; enlace = d; forma++; },
   };
   const olvidar = () => { ponerSesion(null); est = hist = gente = amigos = avisos = null; sinver = 0; presentes = { estan: 0, piden: 0 }; pag = null; terminos = false; edad = null; if (cartelito) cartelito.remove(); };
@@ -444,7 +446,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     partida: v => { detalle = detalle === +v ? null : +v; pintar(); },
     convertir: v => hacer(async () => { const foto = copiarObjeto(v), d = await pedir('convertir', v ? { objetos: [v] } : { todos: true }); ponerYo(d.yo); suena('magia', 0.45); const suma = d.hechos.reduce((s, x) => s + x.polvo, 0); if (!mostrarPolvo(suma, foto)) aviso = `Listo: sumaste ${suma.toLocaleString('es-AR')} de polvo de hextorium.`; }),
     enlace: v => hacer(async () => { const d = await pedir('enlace', { id: +v }); gente = d.usuarios; enlace = d; }),
-    regalar: v => { limpiar(); regala = regala === +v ? null : +v; pintar(); const n = document.getElementById('rcofres'); if (n) { n.focus(); n.select(); } },
+    quitar: v => { limpiar(); regala = null; quita = quita === +v ? null : +v; pintar(); const c = document.getElementById('qconfirma'); if (c) c.focus(); },
+    regalar: v => { limpiar(); quita = null; regala = regala === +v ? null : +v; pintar(); const n = document.getElementById('rcofres'); if (n) { n.focus(); n.select(); } },
     suspender: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: false })).usuarios; enlace = null; }),
     activar: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: true })).usuarios; }),
     local: () => hacer(async () => entro(await pedir('local'))),
@@ -837,14 +840,15 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   function htmlAccesos() {
     if (!gente) return cargando('los accesos');
     const estado = u => !u.activo ? 'Suspendido' : !u.lista ? 'Todavía no entró' : `${veces(u.partidas, 'partida', 'partidas')}${u.visto ? `, visto ${fecha.format(u.visto)}` : ''}`;
-    const datos = u => `Creada el ${fecha.format(u.creado)}. ${u.cofres ? `Tiene ${veces(u.cofres, 'cofre', 'cofres')}` : 'Sin cofres'}`;
+    const datos = u => `Creada el ${fecha.format(u.creado)}. ${u.cofres ? `Tiene ${veces(u.cofres, 'cofre', 'cofres')}` : 'Sin cofres'}. ${u.conmail ? 'Con mail' : 'Sin mail'}`;
     const regalo = u => `<form class="regalo" data-forma="cofres"><label for="rcofres">Cofres para ${esc(u.usuario)}</label><div><input id="rcofres" name="n" type="number" inputmode="numeric" min="1" max="100" step="1" value="1" required>${enviar('Regalar')}${bt(`regalar:${u.id}`, 'Cancelar', 'enlace', 'type="button"')}</div></form>`;
+    const borra = u => `<form class="regalo" data-forma="quitar"><p>Se borran su perfil, sus objetos, su polvo y sus amigos${u.conmail ? ', y su mail queda libre para otra cuenta' : ''}. <b>No se puede deshacer.</b>${u.compras ? ` Tiene ${veces(u.compras, 'compra hecha', 'compras hechas')} con dinero: pierde lo que compró.` : ''}</p><label for="qconfirma">Para confirmar, escribí ${esc(u.usuario)}</label><div><input id="qconfirma" class="largo" name="confirma" required maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false">${enviar('Borrar para siempre', 'peligro')}${bt(`quitar:${u.id}`, 'Cancelar', 'enlace', 'type="button"')}</div></form>`;
     return `<form data-forma="invitar"><h3>Invitar a alguien</h3>${campo('iusuario', 'usuario', 'Usuario, sin espacios', 'maxlength="20" autocomplete="off" autocapitalize="none" spellcheck="false"')}${enviar('Crear acceso', 'borde')}</form>
       ${enlace ? `<section class="invita"><h3>Enlace para ${esc(enlace.usuario)}</h3><div><input id="enlacealta" readonly value="${esc(`${location.origin}/#alta=${enlace.alta}`)}" aria-label="Enlace de alta"><button data-a="cuenta" data-v="copiar">Copiar</button></div>
         <small>Pasáselo solo a esa persona: con él elige su clave. Sirve una vez y vence en 7 días. No se vuelve a mostrar.</small></section>` : ''}
       <section><h3>Cuentas creadas<span>${gente.length}</span></h3><ul class="admitidos">${gente.map(u => `<li class="${u.activo ? '' : 'baja'}" style="--c:${CIVS[u.civ].color}">${hexa(rostro(u))}<span><b>${esc(u.usuario)}</b><small>${estado(u)}</small><small>${datos(u)}</small></span>
         <span class="acc">${u.activo ? bt(`regalar:${u.id}`, 'Regalar cofres', 'enlace', `aria-expanded="${regala === u.id}" aria-label="Regalar cofres a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`enlace:${u.id}`, u.lista ? 'Clave nueva' : 'Otro enlace', 'enlace', `aria-label="Enlace nuevo para ${esc(u.usuario)}"`) : ''}
-        ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}</span>${regala === u.id && u.activo ? regalo(u) : ''}</li>`).join('')}</ul></section>${htmlVentas()}`;
+        ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}${u.rol === 'admin' ? '' : bt(`quitar:${u.id}`, 'Borrar', 'enlace', `aria-expanded="${quita === u.id}" aria-label="Borrar la cuenta de ${esc(u.usuario)}"`)}</span>${regala === u.id && u.activo ? regalo(u) : quita === u.id ? borra(u) : ''}</li>`).join('')}</ul></section>${htmlVentas()}`;
   }
 
   // Lo vendido, para el administrador. Primero lo que hay que atender.

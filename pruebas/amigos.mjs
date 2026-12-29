@@ -276,6 +276,16 @@ try {
   r = await api('borrar', { clave, confirma: 'Borrar' }, ana2); ok('borra', r.s === 200, r);
   ok('no queda nada suyo', (await api('yo', {}, ana2)).s === 401 && (await api('entrar', { usuario: 'ana', clave })).s === 401 && (await api('ficha', { usuario: 'ana' }, beto)).s === 404 && !(await api('amigos', {}, beto)).amigos.length);
   ok('en las partidas queda sin nombre', base(q => q.prepare("SELECT nombre, usuario FROM lugares WHERE lugar = 0").get()).nombre === 'Jugador');
+  // Un administrador borra una cuenta: no mientras juega, y al borrarla se corta su conexión
+  { const vera = await crear('vera', { acepto: true, mayor: true }), id = (await api('usuarios', {}, A)).usuarios.find(x => x.usuario === 'vera').id, quitar = () => api('quitar', { id, confirma: 'vera' }, A);
+    const v = await ws(vera), k = await ws(A); let corto = false; v.on('close', () => { corto = true; });
+    k.en({ t: 'crear', aprobar: false }); await esp(60); v.en({ t: 'unirse', codigo: sala(k).codigo }); await esp(60); k.en({ t: 'iniciar' }); await esp(60); v.en({ t: 'listo' }); k.en({ t: 'listo' }); await esp(80);
+    r = await api('ficha', { usuario: 'vera' }, A); ok('vera juega', !!v.ult('iniciar'), [r, v.m.map(m => m.t), k.m.at(-1)]);
+    r = await quitar(); ok('no se borra a quien está jugando', r.s === 409 && !corto, r);
+    k.en({ t: 'salir' }); v.en({ t: 'salir' }); await esp(80); k.close(); v.close(); await esp(80); r = await quitar();
+    if (r.s === 409) ok('tampoco si puede volver a su partida', !!(await api('avisos', {}, vera)).curso, r); else ok('después sí', r.s === 200, r);
+    const nora = await crear('nora'), w = await ws(nora); let fin = false; w.on('close', () => { fin = true; }); await esp(60);
+    r = await api('quitar', { id: (await api('usuarios', {}, A)).usuarios.find(x => x.usuario === 'nora').id, confirma: 'nora' }, A); await esp(120); ok('al borrarla se corta su conexión', r.s === 200 && fin, r); }
 } catch (e) { mal++; console.log(e); }
 await apagar();
 fs.rmSync(dir, { recursive: true, force: true });

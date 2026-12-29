@@ -704,6 +704,8 @@ enlazarSalas({
     return r && { codigo: r.s.codigo, llave: r.m.llave, nombre: r.s.nombre, con: r.s.miembros.filter(x => x !== r.m).map(x => x.jugador) };
   },
   hay: codigo => { const s = salas.get(String(codigo)); return !!s && !s.enJuego && s.miembros.length < cupo(s); },
+  // Se borró su cuenta: se le corta la conexión.
+  soltar: id => { for (const w of [...conectados]) if (w.cuenta && w.cuenta.id === id) w.close(); },
   empujar: id => { for (const w of conectados) if (w.cuenta && w.cuenta.id === id) enviar(w, { t: 'aviso' }); },
 });
 
