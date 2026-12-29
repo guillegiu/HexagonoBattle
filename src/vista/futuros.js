@@ -82,9 +82,9 @@ function niebla(g, color, rnd, n = 6) {
 }
 
 // Animales que caminan de un lugar a otro y se paran a comer. Cada uno: { g, cabeza, vel, pica }.
-function pasear(g, bichos, rnd, evitar = [], rmax = 0.64) {
+function pasear(g, bichos, rnd, evitar = [], rmax = 0.64, sep = 0.17) {
   const libre = (x, z) => Math.hypot(x, z - FICHA_Z) > 0.36 && evitar.every(([ex, ez, er]) => Math.hypot(x - ex, z - ez) > er);
-  const sitios = lugares(bichos.length, rnd, { sep: 0.17, rmax, libre: 0.38, evitar });
+  const sitios = lugares(bichos.length, rnd, { sep, rmax, libre: 0.38, evitar });
   const vivos = bichos.slice(0, sitios.length).map((b, i) => {
     g.add(b.g);
     return { ...b, x: sitios[i][0], z: sitios[i][1], tx: sitios[i][0], tz: sitios[i][1], pausa: rnd() * 3, k: 0, giro: rnd() * TAU, f: rnd() * 6 };
@@ -606,7 +606,8 @@ function unicornios(g, rnd) {
     caja(cab, 0.014, 0.075, 0.012, M(crin), -0.014, 0.004, 0); caja(cab, 0.022, 0.012, 0.014, M(crin), 0.004, 0.08, 0);
     palo(d, [-0.052, 0.1, 0], [-0.09, 0.045, 0], 0.013, 0.007, M(crin));
   } });
-  vida(g, pasear(g, [uni(0xf07ac0, 1.05), uni(0x8a7af0, 1.05), uni(0x4ac0d8, 1), uni(0xf8a03a, 0.65)], rnd, [[0, -0.42, 0.14], [-0.38, -0.42, 0.18], [0.38, -0.42, 0.18]]),
+  vida(g, pasear(g, [uni(0xf07ac0, 1.05), uni(0x8a7af0, 1.05), uni(0x4ac0d8, 1), uni(0xf8a03a, 0.65),
+    uni(0x5fc86a, 1), uni(0xf0504a, 0.95), uni(0xa06ae0, 0.65), uni(0xf07ac0, 0.6)], rnd, [[0, -0.42, 0.14], [-0.38, -0.42, 0.18], [0.38, -0.42, 0.18]], 0.64, 0.14),
     lluvia(g, 20, [0xfff3a0, 0xffb0e0, 0xb0e8ff], rnd, { sube: true, brilla: true, tam: 0.014, vel: 0.1, alto: 0.6 }));
 }
 
@@ -627,7 +628,7 @@ function ovejasZombi(g, rnd) {
   for (const [x, z] of lugares(9, rnd, { sep: 0.12, evitar: [cripta] })) cono(g, 0.018, 0.05, 4, M(0x5a6a42), x, 0, z, rnd() * 3);
   const manos = lugares(2, rnd, { sep: 0.4, rmax: 0.5, evitar: [cripta] }).map(([x, z]) => { const m = grupo(g, x, z), v = M(0x7aa06a); cil(m, 0.013, 0.015, 0.06, 6, v); for (let i = -1; i < 2; i++) palo(m, [i * 0.007, 0.055, 0], [i * 0.018, 0.092, 0.006], 0.005, 0.004, v); return m; });
   const zombi = () => ovejaZombi(rnd);
-  vida(g, pasear(g, Array.from({ length: 5 }, zombi), rnd, [cripta, ...tumbas.map(([x, z]) => [x, z, 0.09])]), niebla(g, 0x9ae0b0, rnd, 7), murcielagos(g, 2, rnd),
+  vida(g, pasear(g, Array.from({ length: 9 }, zombi), rnd, [cripta, ...tumbas.map(([x, z]) => [x, z, 0.09])], 0.64, 0.14), niebla(g, 0x9ae0b0, rnd, 7), murcielagos(g, 2, rnd),
     t => manos.forEach((m, i) => { m.position.y = -0.03 + Math.sin(t * 1.1 + i * 2) * 0.03; m.rotation.z = Math.sin(t * 2.3 + i) * 0.25; }));
 }
 
@@ -642,7 +643,8 @@ function llamas(g, rnd) {
   // Pirca: muro bajo de piedras.
   for (let i = 0; i < 19; i++) { const a = 4.6 + i * 0.105; for (let y = 0; y < 2; y++) caja(g, 0.07, 0.035, 0.05, M(uno([0x9a9488, 0x85807a, 0xaaa498], rnd)), Math.cos(a + y * 0.05) * 0.75, y * 0.033, Math.sin(a + y * 0.05) * 0.75).rotation.y = -(a + Math.PI / 2) + (rnd() - 0.5) * 0.2; }
   for (const [x, z] of lugares(12, rnd, { sep: 0.12, evitar: [casa] })) for (let i = 0; i < 4; i++) cono(g, 0.007, 0.07, 3, M(0xd8c060), x + Math.cos(i * 1.6) * 0.012, 0, z + Math.sin(i * 1.6) * 0.012).rotation.set(Math.sin(i * 1.6) * 0.3, 0, -Math.cos(i * 1.6) * 0.3);
-  vida(g, pasear(g, [llama(0xf6eedc, 0xd8304a, 1.1), llama(0x9a6a42, 0x2d7dd2, 1.1), llama(0xf6eedc, 0x8a3ab0, 1.05), llama(0xc8a27a, 0x1e9e7a, 1), llama(0xffffff, 0xf08a2a, 0.65)], rnd, [casa], 0.6));
+  vida(g, pasear(g, [llama(0xf6eedc, 0xd8304a, 1.1), llama(0x9a6a42, 0x2d7dd2, 1.1), llama(0xf6eedc, 0x8a3ab0, 1.05), llama(0xc8a27a, 0x1e9e7a, 1), llama(0xffffff, 0xf08a2a, 0.65),
+    llama(0x6a4a34, 0xf0c030, 1.05), llama(0xf6eedc, 0x2d9a4a, 1), llama(0x9a6a42, 0xd8304a, 0.65), llama(0xc8a27a, 0x2d7dd2, 0.6)], rnd, [casa], 0.6, 0.14));
 }
 
 // ---------- Montaña (piedra)
