@@ -121,16 +121,16 @@ try {
     r = await api('via', { via: 'google', credencial: firmar({ nonce: sello, sub: '50', email: 'gabi@gmail.com' }), invita: 'ana' }); ok('una cuenta que ya existía no', (await api('yo', {}, ana2)).yo.invitados.n === 2, r);
     r = await api('via', { via: 'google', credencial: firmar({ nonce: sello, sub: '52', email: 'ines@gmail.com', given_name: 'Ines' }), invita: { x: 1 } }); ok('un link roto no impide crear la cuenta', r.s === 200, r);
     r = await api('borrar', { confirma: 'borrar' }, hugo); r = (await api('yo', {}, ana2)).yo; ok('si el invitado borra su cuenta el renglón queda', r.invitados.n === 2, r.invitados); }
-  // Un administrador borra una cuenta y el mail queda libre
-  { base(q => q.exec("UPDATE usuarios SET rol = 'admin', correo = NULL WHERE usuario = 'ana'")); const jefa = ana2, mail = 'libre@prueba.test';
+  // Un administrador borra una cuenta con su propia clave, y el mail queda libre
+  { base(q => q.exec("UPDATE usuarios SET rol = 'admin', correo = NULL WHERE usuario = 'ana'")); const jefa = ana2, miclave = `${clave}-2`, mail = 'libre@prueba.test';
     await api('correo', { correo: mail }); const leo = await api('alta', { alta: enlace()[2], nombre: 'Leo', clave }), de = l => l.usuarios.find(x => x.usuario === leo.yo.usuario);
     let l = await api('usuarios', {}, jefa); const id = de(l).id, ella = l.usuarios.find(x => x.usuario === 'ana').id; ok('la lista dice si tiene mail, sin mostrarlo', de(l).conmail === 1 && !JSON.stringify(l).includes(mail), de(l));
     await api('correo', { correo: mail }); const viejo = enlace()[2];
     ok('un jugador no borra a nadie', (await api('quitar', { id: ella, confirma: 'ana' }, leo.token)).s === 403);
-    ok('pide el usuario', (await api('quitar', { id, confirma: 'otro' }, jefa)).s === 400 && (await api('quitar', { id }, jefa)).s === 400);
+    ok('pide la clave de quien borra, no la de la cuenta borrada', (await api('quitar', { id, clave }, jefa)).s === 400 && (await api('quitar', { id }, jefa)).s === 400 && (await api('quitar', { id, confirma: leo.yo.usuario }, jefa)).s === 400 && !!de(await api('usuarios', {}, jefa)));
     ok('ni a sí misma', (await api('quitar', { id: ella, confirma: 'ana' }, jefa)).s === 400); ok('ni a quien no existe', (await api('quitar', { id: 99999, confirma: 'x' }, jefa)).s === 404 && (await api('quitar', {}, jefa)).s === 404);
-    base(q => q.prepare("UPDATE usuarios SET rol = 'admin' WHERE id = ?").run(id)); ok('ni a otro administrador', (await api('quitar', { id, confirma: leo.yo.usuario }, jefa)).s === 409); base(q => q.prepare("UPDATE usuarios SET rol = 'jugador' WHERE id = ?").run(id));
-    l = await api('quitar', { id, confirma: leo.yo.usuario.toUpperCase() }, jefa); ok('la borra', l.s === 200 && !de(l), l);
+    base(q => q.prepare("UPDATE usuarios SET rol = 'admin' WHERE id = ?").run(id)); ok('ni a otro administrador', (await api('quitar', { id, clave: miclave }, jefa)).s === 409); base(q => q.prepare("UPDATE usuarios SET rol = 'jugador' WHERE id = ?").run(id));
+    l = await api('quitar', { id, clave: miclave }, jefa); ok('la borra', l.s === 200 && !de(l), l);
     ok('se cierra su sesión y no entra más', (await api('yo', {}, leo.token)).s === 401 && (await api('entrar', { usuario: mail, clave })).s === 401);
     ok('sus enlaces no sirven más', (await api('alta', { alta: viejo, clave })).s >= 400);
     r = await api('micorreo', { correo: mail }, jefa); r = await api('alta', { alta: enlace()[2] }, jefa); l = await api('yo', {}, jefa); ok('el mail queda libre para la administradora', r.s === 200 && l.yo.correo === mail, [r, l.yo.correo]); }

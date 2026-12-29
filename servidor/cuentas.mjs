@@ -748,12 +748,16 @@ const DE_ADMIN = {
     if (!d.si) { q('DELETE FROM sesiones WHERE usuario = ?').run(id); q('UPDATE usuarios SET alta = NULL WHERE id = ?').run(id); }
     return { usuarios: listaUsuarios() };
   },
-  // Borra la cuenta de otro para siempre. Pide escribir su usuario, para no borrar una por otra. Las de administrador no se borran desde acá.
-  quitar(d, { u }) {
+  // Borra la cuenta de otro para siempre. Pide la clave de quien la borra; si entra sin clave (en su computadora, o con Google), el usuario a borrar. Las de administrador no se borran desde acá.
+  async quitar(d, { u }) {
     const x = porId(entero(d.id, 1, 1e9)) || falla(404, 'Esa cuenta ya no existe.');
     if (x.id === u.id) falla(400, 'Tu propia cuenta se borra desde Ajustes.');
     if (x.rol === 'admin') falla(409, 'Las cuentas de administrador no se borran desde acá.');
-    if (String(d.confirma ?? '').trim().toLowerCase() !== x.usuario) falla(400, `Para confirmar, escribí el usuario: ${x.usuario}`);
+    if (u.clave) {
+      const k = `clave ${u.id}`;
+      if (frenado(k, 8)) falla(429, 'Demasiados intentos. Probá de nuevo en unos minutos.');
+      if (!(await coincide(d.clave, u.clave))) { anotarFallo(k); falla(400, 'Tu clave no coincide. No se borró nada.'); }
+    } else if (String(d.confirma ?? '').trim().toLowerCase() !== x.usuario) falla(400, `Para confirmar, escribí el usuario: ${x.usuario}`);
     if (social.jugando(x.id)) falla(409, 'Está jugando una partida. Probá cuando termine.');
     quitarCuenta(x); social.soltar(x.id);
     return { usuario: x.usuario, usuarios: listaUsuarios() };
