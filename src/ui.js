@@ -1912,7 +1912,7 @@ export function crearUI(h) {
     frena: () => (lobby.sala.propuesta ? 'Falta que contesten el cambio que propusiste.' : sinProponer() ? 'Proponé o descartá los cambios antes de empezar.' : ''),
     cambio: htmlCambio, pedido: p => vestibulo.pedido(p), invitada: () => salaInvitada, curso: () => (vestibulo.curso ? { ...vestibulo.curso, enJuego: true, cierra: true } : lobby.vuelta), castigo: () => vestibulo.castigo(), ocupada: () => vestibulo.ocupada(),
     aviso: () => ({ texto: avisoSala, bien: avisoBien }), avisoReglas: () => avisoReglas, boton: () => vestibulo.boton(), enlace: enlaceSala, mirar: codigo => h.salas('mirar', { codigo }),
-    nace: (civ, dura) => sonido.aparicion(civ, 'aldea', dura), loseta: () => sonido.loseta(), llegada: () => llegada, carita: (que, id) => (id ? caritaDe(id, que) : carita(que)), cerrado: civCerrada, oculto: k => miCuenta.apagado(`civ:${k}`) && !miCuenta.esSuyo(`civ:${k}`), suyo,
+    nace: (civ, dura) => sonido.aparicion(civ, 'aldea', dura), loseta: () => sonido.loseta(), llegada: () => llegada, ensayar: () => (isla3d ? isla3d.ensayar() : null), carita: (que, id) => (id ? caritaDe(id, que) : carita(que)), cerrado: civCerrada, oculto: k => miCuenta.apagado(`civ:${k}`) && !miCuenta.esSuyo(`civ:${k}`), suyo,
     opciones: () => opciones, impone: () => impone.si, nueva: () => { avisoSala = avisoReglas = ''; opciones = opcionesDe({ logros: opciones.logros }); },
     crear: ({ nombre, entra }) => { avisoSala = ''; h.salas('crear', { jugador: leerNombre(), sala: nombre.trim(), privada: entra === 'privada', aprobar: entra === 'permiso', ...preferido(), op: { ...opciones, fantasia: desbloqueado() }, skins: misSkins(), impone: impone.si }); },
     logros: () => miCuenta.yo || {}, cofres: () => (miCuenta.yo && miCuenta.yo.cofres) || 0,
@@ -2621,10 +2621,18 @@ export function crearUI(h) {
   function ponerEscenaPortada(p) {
     p.prepend(escena);
     (portadas = portadas || import('./vista/portadas.js')).then(m => { m.ponerPortada(escena); // Lo que hace falta al tocar Jugar se baja antes, con la portada ya a la vista.
-      setTimeout(() => import('./vista/mesa3d.js').catch(() => {}), 1500); }, err => { portadas = null; console.error(err); });
+      setTimeout(() => adelantarIsla(m), 1500); }, err => { portadas = null; console.error(err); });
   }
+  // Tu isla se arma escondida mientras se mira la portada, así al tocar Jugar no hay que esperar ni se traba.
+  const enPortada = () => enInicio && !enAssets && !enGuia && menu === 'casa' && !vestibulo.afuera;
+  async function adelantarIsla(m) {
+    try { await import('./vista/mesa3d.js'); } catch { return; }
+    if (!enPortada() || viajando || m.portadaElegida() !== 'isla' || navigator.deviceMemory < 3 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    isla3d = m; jugar.adelantar();
+  }
+  let isla3d = null;
   // De la portada a tu isla: un golpe de agua sale del botón mientras se prepara, y atrás una ola da vuelta la tierra y el mar hasta dejar lo tuyo.
-  let viajando = false, llegada = null;
+  let viajando = false, llegada = null, listaPendiente = false;
   const pausa = ms => new Promise(ok => setTimeout(ok, ms));
   async function viajar(boton) {
     if (viajando) return;
@@ -2647,6 +2655,7 @@ export function crearUI(h) {
     llegada = null; if (escena.parentNode === velo) escena.remove(); velo.remove(); p.calmar();
     // Los paneles esperan a que la ola ya haya pasado por la isla.
     await pausa(2100);
+    if (listaPendiente) { listaPendiente = false; if (enInicio && !enAssets && menu === 'salas') { pintarCapa(); void raiz.offsetWidth; } }
     raiz.classList.remove('llegando');
   }
   // Al arrancar una partida, tu isla queda encima como una foto y se funde con el mapa que se está dando vuelta.
@@ -2654,7 +2663,7 @@ export function crearUI(h) {
   function dejarIsla() {
     const f = enInicio || despedida || matchMedia('(prefers-reduced-motion: reduce)').matches ? null : jugar.foto();
     if (f) { const velo = despedida = document.createElement('div'); velo.className = 'alba'; velo.append(f); $('ui').append(velo); setTimeout(() => soltarIsla(velo), 3000); }
-    jugar.apagar();
+    jugar.apagar(enPortada());
   }
   function soltarIsla(velo = despedida) {
     if (!velo || velo !== despedida) return;
@@ -2855,6 +2864,8 @@ export function crearUI(h) {
       const llega = enInicio && lobby.sala && (lobby.sala.piden || []).length > pedian;
       if (llega) sonido.aviso();
       if (enInicio && !enAssets && menu === 'salas') {
+        // Durante la ola la lista no se ve: se redibuja una sola vez, al final.
+        if (!s && raiz.classList.contains('llegando')) { listaPendiente = true; return; }
         if (!s && jugar.refrescar()) return;
         pintarCapa();
         // En el celular el pedido queda más abajo que la portada: se lo trae a la vista.

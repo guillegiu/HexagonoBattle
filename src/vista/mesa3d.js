@@ -46,10 +46,12 @@ const respiro = () => new Promise(f => setTimeout(f, 0));
 // nace(civ, dura): empieza a aparecer el pueblo de ese imperio. loseta(): una casilla se planta.
 // prepara(si): empieza o termina de armar otro mapa, que puede llevar un rato.
 // llegada: { partir(), lista() } si se viene de la portada. Se arranca viendo lo mismo que allá, y una ola va dando vuelta la tierra y el mar hasta dejar tu isla.
-export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, prepara = () => {}, llegada = null } = {}) {
+// antes: { ensayar() } para armarla escondida mientras se mira la portada. Queda lista y quieta hasta salir(llegada).
+export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, prepara = () => {}, llegada = null, antes: previa = null } = {}) {
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true }), cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 220), calmo = matchMedia('(prefers-reduced-motion: reduce)');
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; const dejar = calidad.seguir(r);
   let m = null, clave = '', quienes = '', dado = '', pide = 0, espera = 0, t = 3, antes = 0, W = 0, H = 0, vivo = true, encuadre = null, cuadro = 0, foco = 0, cerca = 0, obra = null, previo = null;
+  let guardada = !!previa, sale = () => {}; const salida = guardada ? new Promise(ok => { sale = ok; }) : null;
 
   function numero(i, sf) {
     const [x, z] = FORMA[i], f = sf ? crearFicha(sf.id, NUM[i]) : ficha(NUM[i], x, z + FICHA_Z);
@@ -82,7 +84,7 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, prepara
     for (const i of FORMA.keys()) {
       const l = hacer(i, skins); losetas.push(l); pies.push(l.c.children[0].material); e.add(l.c); if (l.f) e.add(l.f);
       if (l.c.userData.animar) v.push(l.c.userData.animar);
-      { await respiro(); if (!sigue()) { soltar(e); return null; } }
+      { await (guardada ? cuadroSiguiente() : respiro()); if (!sigue()) { soltar(e); return null; } }
     }
     let otro = null;
     if (d) {
@@ -188,7 +190,8 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, prepara
     mirar(0, n);
     const listos = [];
     for (const o of [...n.e.children]) { if (o.isLight || !o.visible) continue; const de = performance.now(); listos.push(r.compileAsync(o, cam, n.e).catch(() => {})); if (performance.now() - de > 3) await cuadroSiguiente(); if (!sigue()) return false; }
-    await Promise.race([Promise.all(listos), new Promise(f => setTimeout(f, m && !m.quieta ? 6000 : 2500))]);
+    const tope = ms => new Promise(f => setTimeout(f, ms));
+    await Promise.race([Promise.all(listos), guardada ? salida.then(() => tope(2500)) : tope(m && !m.quieta ? 6000 : 2500)]);
     if (!sigue()) return false;
     // La primera vez que se dibuja cada cosa hay que subirla a la placa de video: va de a poco, un grupo por cuadro, así lo que se ve no se traba. Se dibuja un solo punto.
     const cosas = n.e.children.filter(o => !o.isLight && o.visible), tanda = Math.ceil(cosas.length / 14);
@@ -204,10 +207,28 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, prepara
     for (const o of cosas) o.visible = true;
     return sigue();
   }
+  // Una ola de prueba, que no se ve, para que la de verdad no espere a la placa de video. Queda guardada hasta que la otra esté lista.
+  async function ensayar(n) {
+    const casa = previa.ensayar(); if (!casa) return null;
+    const ola = crearOla(casa, FORMA), dorsos = crearDorsos();
+    for (const c of casa.casillas) { const v = ola.pintar(c); ola.g.add(v); dorsos.poner(v); }
+    n.e.add(ola.g); mirar(0, n);
+    await Promise.race([r.compileAsync(ola.g, cam, n.e).catch(() => {}), salida]);
+    await enCuadro(() => { if (!vivo || m !== n) return; mirar(0, n); r.setScissor(0, 0, 1, 1); r.setScissorTest(true); r.render(n.e, cam); r.setScissorTest(false); });
+    ola.g.removeFromParent();
+    // La forma de las casillas es la misma de la portada: no se tira.
+    return () => { dorsos.quitar(); ola.quitar(); for (const c of casa.casillas) c.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); };
+  }
   async function preparar(n) {
+    const sigue = () => vivo && m === n;
     // Primero queda todo listo: mientras tanto la portada sigue viva encima.
-    if (!await calentar(n, () => vivo)) return;
-    const primera = vivo && llegada.partir(); if (!primera) return;
+    if (!await calentar(n, sigue)) return;
+    let soltarEnsayo = null;
+    if (guardada) { soltarEnsayo = await ensayar(n); await salida; }
+    try { await llegar(n, sigue); } finally { if (soltarEnsayo) soltarEnsayo(); }
+  }
+  async function llegar(n, sigue) {
+    const primera = sigue() && llegada && llegada.partir(); if (!primera) return;
     let casa = primera;
     const ola = crearOla(casa, FORMA), dorsos = crearDorsos();
     const lista = n.losetas.map((l, i) => {
@@ -352,7 +373,7 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, prepara
     copia.getAnimations().forEach(a => a.cancel()); copia.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 750, easing: 'ease-in-out' });
   }
   function andar(ms) {
-    if (!vivo) return; cuadro = requestAnimationFrame(andar); if (m) calidad.medir(ms);
+    if (!vivo) return; cuadro = requestAnimationFrame(andar); if (m && !guardada) calidad.medir(ms);
     if (!m || m.quieta || document.hidden || ms - antes < (m.entrada || m.giros || m.cambios.length || !calidad.nivel ? 0 : 30)) return;
     // Un equipo lento muestra menos cuadros, pero el giro dura lo mismo.
     const dt = Math.min(0.15, (ms - antes) / 1000); antes = ms; if (!calmo.matches) t += dt;
@@ -375,6 +396,8 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, prepara
       espera = setTimeout(async () => {
         const sigue = () => vivo && mio === pide;
         // Lo que está girando termina antes de empezar otra cosa.
+        // Lo que se armó escondido y ya no es lo que lleva puesto se hace de nuevo.
+        if (guardada && m) { m.quitar(); m = null; }
         while (m && (m.quieta || m.entrada || m.giros || m.cambios.length)) { await new Promise(f => setTimeout(f, 60)); if (!sigue()) return; }
         if (m && !calmo.matches && m.sentados === quienes) {
           const van = elegidas(skins), otras = Object.keys(van).filter(x => van[x] !== m.ids[x]);
@@ -393,14 +416,17 @@ export function crearMesa(lienzo, marco, copia, { nace: alNacer, loseta, prepara
         try { n = await armar(skins, sigue); if (n && cambiaMapa) await calentar(n, sigue); } finally { clearTimeout(avisa); if (cambiaMapa && sigue()) prepara(false); }
         if (!n) return;
         if (!sigue()) return n.quitar(m && m.e);
-        const entra = llegada && !m && !calmo.matches, otroMar = !!m && m.ids.mar !== n.ids.mar && !calmo.matches; const deAntes = m; if (m) fundir();
+        const entra = (llegada || guardada) && !m && !calmo.matches, otroMar = !!m && m.ids.mar !== n.ids.mar && !calmo.matches; const deAntes = m; if (m) fundir();
         m = n; if (deAntes) setTimeout(() => deAntes.quitar(n.e), 900);
         n.quieta = entra; sentar(JSON.parse(quienes)); tirar(dado);
         if (!entra) { if (otroMar) darVueltas(n); return; }
         try { await preparar(n); } catch (err) { console.error(err); }
-        n.quieta = false; antes = performance.now(); if (vivo) lienzo.classList.add('listo'); llegada.lista();
+        if (m !== n) return;
+        n.quieta = false; antes = performance.now(); if (vivo) lienzo.classList.add('listo'); if (llegada) llegada.lista();
       }, m ? 60 : 0);
     },
-    soltar() { vivo = false; pide++; clearTimeout(espera); cancelAnimationFrame(cuadro); dejar(); if (m) m.quitar(); r.dispose(); r.forceContextLoss(); },
+    // Se entró a Jugar: lo que se armó escondido sale a la vista, con la ola si hay llegada.
+    salir(l) { if (!guardada) return; guardada = false; llegada = l; sale(); },
+    soltar() { vivo = false; sale(); pide++; clearTimeout(espera); cancelAnimationFrame(cuadro); dejar(); if (m) m.quitar(); r.dispose(); r.forceContextLoss(); },
   };
 }

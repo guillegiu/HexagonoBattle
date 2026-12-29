@@ -63,16 +63,17 @@ export function ponerEscaparate(raiz) {
     const f = { ArrowLeft: [-0.25, 0], ArrowRight: [0.25, 0], ArrowUp: [0, 0.15], ArrowDown: [0, -0.15] }[ev.key];
     if (f) { ev.preventDefault(); mano.giro += f[0]; mano.alto += f[1]; tocar(); } else if (ev.key === '+' || ev.key === '-') { acercar(ev.key === '+' ? 0.88 : 1.14); tocar(); }
   };
-  if (k === clave) { if (o) { m.classList.add('lista'); dibujar(0); } seguir(); return; }
+  const n = Number(m.dataset.cuantos) || 1;
+  if (k === clave) { if (o) { if (o.cuantos) o.cuantos(n, calmo.matches); m.classList.add('lista'); dibujar(0); } seguir(); return; }
   soltar(); clave = k; marco = m; t = tCam = 0; mano.giro = mano.alto = 0; mano.zoom = 1; quieto = 0;
   const yo = ++pedido;
   // Un respiro para que la ventana aparezca antes de armar la escena.
   requestAnimationFrame(() => setTimeout(async () => {
     if (yo !== pedido) return;
     try {
-      const n = await armar(id, parte, { r, sonido: CON_SONIDO });
-      if (yo !== pedido) { n.quitar(); return; }
-      o = n;
+      const e = await armar(id, parte, { r, sonido: CON_SONIDO });
+      if (yo !== pedido) { e.quitar(); return; }
+      o = e; if (o.cuantos) o.cuantos(Number(marco.dataset.cuantos) || n, true);
       o.cuadro(0, 0); await r.compileAsync(o.escena, o.cam || cam);
       if (yo !== pedido || !marco) return;
       dibujar(0); marco.classList.add('lista'); seguir();

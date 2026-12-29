@@ -85,7 +85,7 @@ export function mostrarPolvo(n, foto) {
 }
 // yo(): los datos de la cuenta. puesto(grupo): qué variante lleva. bt: botón de la cuenta. ocupado(): hay un pedido en curso.
 export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos }) {
-  let estante = 'civ', pack = null, mirando = null, parte = '', oyendo = false, hoja = null, movidas = null, ofertas = null, compras = null;
+  let estante = 'civ', pack = null, mirando = null, parte = '', oyendo = false, hoja = null, llevo = 1, movidas = null, ofertas = null, compras = null;
   const tiene = id => !!LIBRES[id] || yo().objetos.includes(id);
   // Apagado por un administrador: quien no lo tiene ni lo ve; quien lo tiene lo ve bloqueado por ahora.
   const apagado = id => (yo().apagados || []).includes(id), pausado = id => tiene(id) && apagado(id), seVe = id => tiene(id) || !(apagado(id) || SOLO_ADMIN[id]);
@@ -128,12 +128,16 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
   }
   function compraCofres() {
     const l = vende() && ofertas.cofres; if (!l) return '<p class="compra"><button class="avanzar" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>';
-    return `<div class="compra preciocofres">${l.map(c => bt(`pagar:cofres:${c.n}`, `<span>${c.n === 1 ? '1 cofre' : `${c.n} cofres`}</span><b>${pesos(c.precio)}</b>`, 'avanzar', menor() || !c.hoy || ocupado() ? 'disabled' : '')).join('')}</div><p class="tenue">${menor() ? 'Las compras son solo para mayores de 18 años.' : l.every(c => c.hoy) ? 'Se paga con Mercado Pago.' : 'Los que no se pueden tocar pasan el tope de cofres por día.'}</p>`;
+    // Primero se elige cuántos, y se ven en la vidriera; después se paga.
+    const c = l.find(x => x.n === llevo) || l[0], uno = l.find(x => x.n === 1), ahorra = uno ? uno.precio * c.n - c.precio : 0, dice = n => (n === 1 ? '1 cofre' : `${n} cofres`);
+    return `<div class="cantidades" role="group" aria-label="Cuántos cofres">${l.map(x => bt(`cuantos:${x.n}`, `<span>${dice(x.n)}</span><b>${pesos(x.precio)}</b>`, `cantidad${x === c ? ' on' : ''}`, `aria-pressed="${x === c}"`)).join('')}</div>
+        <div class="compra">${bt(`pagar:cofres:${c.n}`, ocupado() ? 'Un momento' : `Comprar ${dice(c.n)} por ${pesos(c.precio)}`, 'avanzar', menor() || !c.hoy || ocupado() ? 'disabled' : '')}</div>
+        <p class="tenue">${menor() ? 'Las compras son solo para mayores de 18 años.' : !c.hoy ? 'Con esos pasarías el tope de cofres por día.' : `${ahorra > 0 ? `Ahorrás ${pesos(ahorra)}. ` : ''}Se paga con Mercado Pago.`}</p>`;
   }
   function htmlTienda() {
     sinMuestras(yo().apagados || []);
     const n = quedan(), id = `cofre:${REINO.join('|')}`;
-    return `${vende() && ofertas.prueba ? '<p class="nota">Venta de prueba: por ahora solo la ven los administradores.</p>' : ''}<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" tabindex="0" role="img" aria-label="El cofre del reino, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', ...REINO)}</div>
+    return `${vende() && ofertas.prueba ? '<p class="nota">Venta de prueba: por ahora solo la ven los administradores.</p>' : ''}<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" data-cuantos="${vende() ? llevo : 1}" tabindex="0" role="img" aria-label="${vende() && llevo > 1 ? `${llevo} cofres del reino` : 'El cofre del reino'}, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', ...REINO)}</div>
         <div class="cofredice"><h3>Cofre del reino</h3><p>Trae ${COFRE.objetos} objetos al azar, todos distintos: imperios, mapas, hexágonos, dados, retratos y más. El último es siempre raro o mejor.</p>
         <ul class="suerte">${Object.entries(RAREZAS).map(([k, r]) => `<li class="${k}"><b class="sellorareza ${k}">${r.nombre}</b><span>${COFRE.chances[k].toLocaleString('es-AR')} %</span></li>`).join('')}</ul>
         ${compraCofres()}
@@ -275,7 +279,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
     // Dentro de un pack: qué se mira. Vacío, el pack entero.
     delpack(v) { callar(); const [id, k = ''] = v.split('|'); mirando = cosa(id) ? id : null; parte = mirando ? k : ''; },
     ver(id) { callar(); pack = null; mirando = cosa(id) && seVe(id) ? id : null; parte = ''; hoja = null; },
-    parte(k) { parte = k; }, oir,
+    parte(k) { parte = k; }, oir, cuantos(n) { llevo = Number(n) || 1; },
     abrir(h) { callar(); hoja = HOJAS[h] ? h : null; mirando = pack = null; },
     soltar() { callar(); const habia = !!(pack || mirando || hoja); pack = mirando = null; hoja = null; return habia; },
     set movidas(l) { movidas = l; }, set compras(l) { compras = l; }, set ofertas(o) { ofertas = o; },

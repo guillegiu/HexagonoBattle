@@ -241,14 +241,19 @@ export function crearJugar(o) {
     const v = document.querySelector('#entradas .e-ventana'), q = lienzo && lienzo.getBoundingClientRect(), b = v && v.getBoundingClientRect();
     if (b && b.width) { cartelMapa.style.left = `${b.left - q.left + b.width / 2}px`; cartelMapa.style.top = `${b.top - q.top + b.height / 2}px`; }
   }
+  // escondida: se arma antes de tocar Jugar, mientras se mira la portada, y así la ola sale enseguida.
+  let escondite = null;
+  function crear(escondida) {
+    telon = new Image(); telon.className = 'e-telon'; telon.alt = '';
+    lienzo = document.createElement('canvas'); lienzo.className = 'e-mundo'; lienzo.setAttribute('aria-hidden', 'true');
+    copia = document.createElement('canvas'); copia.className = 'e-copia'; copia.setAttribute('aria-hidden', 'true');
+    const mio = ++turno;
+    import('./vista/mesa3d.js').then(({ crearMesa }) => { if (mio !== turno) return; mesa = crearMesa(lienzo, () => { const v = document.querySelector('#entradas .e-ventana'); return v && v.getBoundingClientRect(); }, copia, { nace: o.nace, loseta: o.loseta, prepara: armando, ...(escondite ? { antes: { ensayar: o.ensayar } } : { llegada: o.llegada() }) }); mundo(); }, err => console.error(err));
+    if (escondida) { escondite = document.createElement('div'); escondite.className = 'e-escondite'; escondite.append(lienzo, copia); document.body.append(escondite); }
+  }
   function colgar(raiz) {
-    if (!lienzo) {
-      telon = new Image(); telon.className = 'e-telon'; telon.alt = '';
-      lienzo = document.createElement('canvas'); lienzo.className = 'e-mundo'; lienzo.setAttribute('aria-hidden', 'true');
-      copia = document.createElement('canvas'); copia.className = 'e-copia'; copia.setAttribute('aria-hidden', 'true');
-      const mio = ++turno;
-      import('./vista/mesa3d.js').then(({ crearMesa }) => { if (mio !== turno) return; mesa = crearMesa(lienzo, () => { const v = document.querySelector('#entradas .e-ventana'); return v && v.getBoundingClientRect(); }, copia, { nace: o.nace, loseta: o.loseta, prepara: armando, llegada: o.llegada() }); mundo(); }, err => console.error(err));
-    }
+    if (!lienzo) crear(false);
+    if (escondite) { escondite.remove(); escondite = null; if (mesa) mesa.salir(o.llegada()); }
     raiz.querySelector('.e-todo').prepend(telon, lienzo, copia); if (cartelMapa) raiz.querySelector('.e-todo').append(cartelMapa);
     mundo();
   }
@@ -309,7 +314,9 @@ export function crearJugar(o) {
     // Viaja a la isla de otro jugador, o vuelve a la propia con null.
     visitar(j) { visita = j; modal = mirada = elige = viendo = null; },
     foto: () => (mesa ? mesa.foto() : null),
-    // Fuera de esta pantalla no se dibuja nada.
-    apagar() { if (!lienzo) return; turno++; if (mesa) mesa.soltar(); if (cartelMapa) cartelMapa.remove(); cartelMapa = null; lienzo.remove(); telon.remove(); copia.remove(); lienzo = telon = copia = mesa = null; anterior = ''; antesModal = antesElige = modal = mirada = elige = viendo = visita = null; },
+    // Va armando la isla propia sin mostrarla. Si ya está, la pone al día con lo que se lleva puesto.
+    adelantar() { if (enSala() || visita) return; if (!lienzo) crear(true); else if (escondite) mundo(); },
+    // Fuera de esta pantalla no se dibuja nada. enPortada: ahí se conserva la que está escondida.
+    apagar(enPortada) { if (!lienzo || (enPortada && escondite)) return; if (escondite) { escondite.remove(); escondite = null; } turno++; if (mesa) mesa.soltar(); if (cartelMapa) cartelMapa.remove(); cartelMapa = null; lienzo.remove(); telon.remove(); copia.remove(); lienzo = telon = copia = mesa = null; anterior = ''; antesModal = antesElige = modal = mirada = elige = viendo = visita = null; },
   };
 }

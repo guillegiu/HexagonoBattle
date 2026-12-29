@@ -24,6 +24,7 @@ import { tropa } from './huestes.js';
 import { M } from './modelos.js';
 import { casilla, objeto3d } from './objetos3d.js';
 import { RETRATOS, crearRetrato } from './retratos.js';
+import { crearCofrera } from './cofrera.js';
 import { TERR, lugares, isla, cielo, luces, agua, nubes, motas, malla, mate, oro } from './portadas.js';
 
 const ALTO = 0.2, TAU = Math.PI * 2, W = Math.sqrt(3);
@@ -46,7 +47,7 @@ function base() {
 
 // ---- Salón: un pedestal con la luz de la rareza, para lo que se mira de a uno.
 function salon(id, { suelo = -1.25, ancho = 1.15 } = {}) {
-  const b = base(), e = b.escena, c = LUZ[(OBJETOS[id] || { rareza: id.startsWith('cofre:') ? 'legendario' : 'comun' }).rareza];
+  const b = base(), e = b.escena, c = LUZ[(OBJETOS[id] || { rareza: 'comun' }).rareza];
   cielo(e, mezcla(c, 0x0e0a10, 0.84), mezcla(c, 0x1c120c, 0.72), 0.75);
   luces(e, { sol: 0xfff0d6, fuerza: 3.3, de: [3.5, 7, 5.5], hemi: [mezcla(c, 0xffffff, 0.72), 0x5a4632, 1.55], lado: 3.4 });
   const contra = new THREE.DirectionalLight(c, 2.2); contra.position.set(-4, 3.5, -5); e.add(contra);
@@ -255,18 +256,14 @@ async function sola(id, enc, op) {
   b.v.push(t => { for (const f of o.vivos) f(t); g.position.y = Math.sin(t * 1.2) * 0.04; });
   return { ...cerrar(b, enc), quitar() { o.quitar(); b.quitar(); } };
 }
-// El cofre de la tienda, con algunas de las cosas que pueden salir dándole vueltas.
-// Las primeras seis que estén en el mercado: lo apagado no se muestra.
+// Los cofres de la tienda, con algunas de las cosas que pueden salir pasando por detrás (cofrera.js).
+// Las primeras siete que estén en el mercado: lo apagado no se muestra.
 const MUESTRAS = ['dado:lava', 'retrato:dragon', 'montana:volcan', 'risa:orcos', 'bandidos:aranas', 'ficha:oro', 'dado:hielo', 'retrato:ballena', 'ficha:muertos', 'enojo:elfos', 'bandidos:goblins', 'retrato:abeja'];
 let fuera = [];
 export const sinMuestras = ids => { fuera = ids; };
 async function cofre(id) {
-  const b = salon(id, { suelo: -0.95, ancho: 1.5 }), [c, ...L] = await Promise.all([id, ...MUESTRAS.filter(x => OBJETOS[x] && !fuera.includes(x)).slice(0, 6)].map(x => objeto3d(x))), g = grupo(b.escena);
-  g.add(c.g); g.scale.setScalar(1.1); const caja = new THREE.Box3().setFromObject(g); g.position.y = b.suelo - caja.min.y; sombras(g);
-  b.v.push(t => { const u = (t % 4.5) / 0.6; g.rotation.z = u < 1 ? Math.sin(u * 25) * 0.035 * (1 - u) : 0; });
-  const P = L.map((o, i) => { const p = grupo(b.escena), q = grupo(p); q.add(o.g); q.rotation.x = o.tilt * 0.6; p.scale.setScalar(0.44); sombras(p); return { p, q, o, a: i / L.length * TAU }; });
-  b.v.push(t => { for (const { p, q, o, a } of P) { const w = a + t * 0.32; p.position.set(Math.cos(w) * 1.95, 0.75 + Math.sin(w * 2 + a) * 0.18 - Math.sin(w) * 0.55, Math.sin(w) * 1.3); q.rotation.y = o.vaiven ? Math.sin(t * 0.8 + a) * 0.4 : t * 0.6 + a; for (const f of o.vivos) f(t); } });
-  return { ...cerrar(b, { mira: [0, 0.15, 0], radio: 2.45, alto: 0.2, giro: 0, vaiven: 0.12 }), quitar() { for (const o of [c, ...L]) o.quitar(); b.quitar(); } };
+  const b = base(), c = await crearCofrera(b, id.slice(6), MUESTRAS.filter(x => OBJETOS[x] && !fuera.includes(x)).slice(0, 7));
+  return { ...cerrar(b, c.enc, { cuantos: c.cuantos }), quitar() { c.quitar(); b.quitar(); } };
 }
 // Un pack de imperio: su tierra con sus construcciones, y en el aire los dados, las fichas, las caritas y los retratos que trae.
 // ancho: repartido a lo largo, para el cartel de la tienda; si no, en ronda, para la vitrina.

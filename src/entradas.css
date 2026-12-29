@@ -48,6 +48,7 @@
 .e-nada { text-align: center; padding: 30px 14px; } .e-nada h2 { font-size: 30px; margin-bottom: 10px !important; } .e-nada p { margin-bottom: 16px !important; }
 
 /* En casa: la isla propia, con quién sos abajo. Al elegir una sala, sus datos suben. */
+.e-escondite { position: fixed; inset: 0; z-index: -1; visibility: hidden; pointer-events: none; overflow: hidden; }
 .e-copia { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
 .e-mia .e-datos { justify-self: center; width: min(720px, 100%); box-sizing: border-box; overflow: visible; } .e-mia .e-datos > header { justify-content: flex-start; padding: 14px 18px; } .e-mia header > div { flex: 1; min-width: 0; } .e-mia header .hexa { --t: 74px; flex: none; } .e-mia h2 { font-size: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-bottom: 3px; }
 .llega .e-datos { animation: e-asoma 0.4s cubic-bezier(0.2, 0.9, 0.3, 1); } .e-datos { position: relative; }

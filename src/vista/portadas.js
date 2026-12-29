@@ -35,9 +35,16 @@ export function luces(escena, { sol, fuerza, de, hemi, lado = 7 }) {
   escena.add(s, new THREE.HemisphereLight(...hemi));
 }
 export function agua(padre, vivos, color, lado, n, y, alto = 0.09) {
-  const geo = new THREE.PlaneGeometry(lado, lado, n, n).rotateX(-Math.PI / 2), m = new THREE.Mesh(geo, mate(color, { roughness: 0.75 })), p = geo.attributes.position;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(lado, lado, n, n).rotateX(-Math.PI / 2), mate(color, { roughness: 0.75 })), reloj = { value: 0 }, golpea = { value: new THREE.Vector3() };
+  // Las olas las mueve la placa de video. El golpe es el mismo que sube() le da a las casillas.
+  m.material.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { reloj, golpea });
+    s.vertexShader = s.vertexShader.replace('#include <common>', 'uniform float reloj; uniform vec3 golpea;\n#include <common>').replace('#include <begin_vertex>', `#include <begin_vertex>
+      transformed.y += (sin(position.x * 0.9 + reloj * 0.9) + sin(position.z * 1.1 - reloj * 0.7) + sin((position.x + position.z) * 0.6 + reloj * 0.5)) * ${alto.toFixed(4)};
+      if (golpea.z >= 0.) { float g = (distance(position.xz, golpea.xy) - golpea.z) / 1.5; transformed.y += 0.32 * exp(-g * g); }`);
+  };
   m.position.y = y; m.receiveShadow = true; padre.add(m);
-  vivos.push(t => { for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, (Math.sin(x * 0.9 + t * 0.9) + Math.sin(z * 1.1 - t * 0.7) + Math.sin((x + z) * 0.6 + t * 0.5)) * alto + (golpe.r < 0 ? 0 : sube(x, z))); } p.needsUpdate = true; });
+  vivos.push(t => { reloj.value = t; golpea.value.set(golpe.x, golpe.z, golpe.r); });
 }
 export function nubes(padre, vivos, n, { radio, alto, talla, color = 0xffffff, semilla = 7 }) {
   const r = azar(semilla), mat = mate(color, { roughness: 1 }), geo = new THREE.IcosahedronGeometry(1, 1);
@@ -152,8 +159,9 @@ function crearVista(donde, tapada) {
     calmar() { golpe.r = -1; },
     // Lo que se ve justo ahora, para que la escena que sigue arranque idéntica: la foto, desde dónde se miraba y las casillas.
     // Con lo que dio la vez anterior, lo pone al día sin volver a armarlo.
-    partir(previa) {
-      if (!escena || !W || def.id !== 'isla' || golpe.r < 0) return null;
+    // ensayo: sin que nadie haya tocado Jugar, para ir preparando la ola.
+    partir(previa, ensayo) {
+      if (!escena || !W || def.id !== 'isla' || (golpe.r < 0 && !ensayo)) return null;
       dibujar(0); escena.updateMatrixWorld(); const f = document.createElement('canvas'); f.width = lienzo.width; f.height = lienzo.height; f.getContext('2d').drawImage(lienzo, 0, 0);
       return { foto: f, pose, vp: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), toque: { x: golpe.x, z: golpe.z }, casillas: escena.children.filter(o => o.userData.celda).map((o, i) => (previa ? igualar(previa.casillas[i], o) : o.clone())) };
     }, poner(marco, id) {
@@ -173,6 +181,7 @@ export function ponerPortada(el) {
 export const tocar = (x, y) => { if (vista) vista.tocar(x, y); };
 export const calmar = () => { if (vista) vista.calmar(); };
 export const partir = previa => (vista ? vista.partir(previa) : null);
+export const ensayar = () => (vista ? vista.partir(null, true) : null);
 // La página de Assets: se mira cada una y se prueba en la portada de este navegador.
 export function montarPortadas(el, clic) {
   viendo = viendo || portadaElegida();
