@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.hextorium.app",
+      "sha256_cert_fingerprints": [
+        "28:31:E5:B8:4C:2E:0B:C7:1C:0D:95:38:66:F0:6D:C1:48:11:ED:C4:CB:8F:DE:D8:63:4B:CA:CB:9D:57:05:F1"
+      ]
+    }
+  }
+]

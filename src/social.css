@@ -140,3 +140,5 @@
 /* ¿Sos mayor de 18 años? Al crear la cuenta y al aceptar los términos. */
 .edad { margin: 14px 0; } .edad > b { display: block; margin-bottom: 8px; font-size: 18px; } .edad > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .edad small { display: block; margin-top: 8px; font-size: 16px; line-height: 1.35; }
 .edad > div button { min-height: 48px; padding: 6px 10px; border: 2px solid #b8934f; border-radius: 4px; background: #fff7e2; color: #2a1a05; font: 700 17px/1.2 var(--texto); } .edad > div button:hover { border-color: #8a2a18; } .edad > div button.on { background: #8a2a18; border-color: #8a2a18; color: #fff2d2; }
+/* La página de Privacidad se abre aparte: es un enlace, con la misma cara que los botones de al lado. */
+.piedetexto a.enlace, .renglonajuste a.borde { display: inline-flex; align-items: center; box-sizing: border-box; } .renglonajuste a.borde { text-decoration: none; font-weight: 700; }

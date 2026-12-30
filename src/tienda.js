@@ -3,6 +3,7 @@ import './tienda.css';
 import { CARITAS, CIVS, CIVS_RESERVADAS, TERRENOS, colorDe } from './juego/consts.js';
 import { OBJETOS, SOLO_ADMIN, RAREZAS, COFRE, PREMIOS } from './juego/catalogo.js';
 import { PACKS as TRAEN, VENTA } from './juego/venta.js';
+import { EN_APP } from './enapp.js';
 import { GRUPOS } from './vista/skins.js';
 import { ventana, polvo } from './ventana.js';
 import { caritaDe } from './caritas.js';
@@ -114,19 +115,22 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
   const REINO = ['reino', '#27406b'];
   // Acá se compran los cofres, cuando esté habilitado. Los que ya se tienen se juntan y se abren en htmlCofres. Lo demás se crea con polvo, desde la colección.
   // ofertas: lo que mandó el servidor si esta cuenta puede comprar con dinero. null: todavía no se vende.
-  const menor = () => yo().mayor === false, vende = () => (yo().compras ? ofertas : null);
+  const menor = () => yo().mayor === false, vende = () => (yo().compras && !EN_APP ? ofertas : null);
   function precioPack(civ) {
-    const o = vende() && ofertas.packs[civ]; if (!o) return 'Todavía no está disponible.';
+    const o = vende() && ofertas.packs[civ]; if (!o) return EN_APP ? 'Próximamente' : 'Todavía no está disponible.';
     const van = o.suyos ? `Ya tenés ${o.suyos} de ${o.total}.` : '';
     if (o.motivo) return { completo: 'Ya tenés todo lo que trae.', apagado: 'No está disponible por ahora.', poco: `${van} Lo que falta conviene crearlo con polvo.` }[o.motivo];
     return `${o.precio < ofertas.lista ? `<s><span class="oculto">Antes </span>${pesos(ofertas.lista)}</s> ` : ''}<b class="precio">${pesos(o.precio)}</b> ${van && `${van} Pagás solo lo que falta.`}`;
   }
   function piePack() {
-    const o = vende() && ofertas.packs[pack]; if (!o) return '<div><button class="avanzar" disabled>Todavía no está disponible</button></div>';
+    const o = vende() && ofertas.packs[pack]; if (!o) return '<div><button class="avanzar" disabled>' + (EN_APP ? 'Próximamente' : 'Todavía no está disponible') + '</button></div>';
     if (o.motivo) return `<p>${precioPack(pack)}</p>`;
     return `${o.suyos ? `<p>${precioPack(pack)}</p>` : ''}<div>${menor() ? '<button class="avanzar" disabled>Solo para mayores de 18 años</button>' : bt(`pagar:pack:${pack}`, ocupado() ? 'Abriendo Mercado Pago' : `Comprar por ${pesos(o.precio)}`, 'avanzar', ocupado() ? 'disabled' : '')}</div>${menor() ? '' : `<p>Lo podés devolver hasta ${VENTA.arrepentirse} días después de comprarlo.</p>`}`;
   }
   function compraCofres() {
+    // En la app se ven las cantidades, sin precio, y el botón apagado.
+    if (EN_APP) return `<div class="cantidades" role="group" aria-label="Cuántos cofres">${Object.keys(VENTA.cofres).map(Number).map(n => bt(`cuantos:${n}`, `<span>${n === 1 ? '1 cofre' : `${n} cofres`}</span>`, `cantidad${n === llevo ? ' on' : ''}`, `aria-pressed="${n === llevo}"`)).join('')}</div>
+        <div class="compra"><button class="avanzar" disabled>Próximamente</button></div>`;
     const l = vende() && ofertas.cofres; if (!l) return '<p class="compra"><button class="avanzar" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>';
     // Primero se elige cuántos, y se ven en la vidriera; después se paga.
     const c = l.find(x => x.n === llevo) || l[0], uno = l.find(x => x.n === 1), ahorra = uno ? uno.precio * c.n - c.precio : 0, dice = n => (n === 1 ? '1 cofre' : `${n} cofres`);
@@ -137,7 +141,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
   function htmlTienda() {
     sinMuestras(yo().apagados || []);
     const n = quedan(), id = `cofre:${REINO.join('|')}`;
-    return `${vende() && ofertas.prueba ? '<p class="nota">Venta de prueba: por ahora solo la ven los administradores.</p>' : ''}<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" data-cuantos="${vende() ? llevo : 1}" tabindex="0" role="img" aria-label="${vende() && llevo > 1 ? `${llevo} cofres del reino` : 'El cofre del reino'}, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', ...REINO)}</div>
+    return `${vende() && ofertas.prueba ? '<p class="nota">Venta de prueba: por ahora solo la ven los administradores.</p>' : ''}<section class="cofrera"><div class="cofrefoto">${hay3d() && !hoja ? `<div class="lienzo3d" data-objeto="${id}" data-parte="" data-cuantos="${vende() || EN_APP ? llevo : 1}" tabindex="0" role="img" aria-label="${(vende() || EN_APP) && llevo > 1 ? `${llevo} cofres del reino` : 'El cofre del reino'}, con algunas de las cosas que pueden salir"><i class="ruedita" aria-hidden="true"></i></div>` : figura('cofre', ...REINO)}</div>
         <div class="cofredice"><h3>Cofre del reino</h3><p>Trae ${COFRE.objetos} objetos al azar, todos distintos: imperios, mapas, hexágonos, dados, retratos y más. El último es siempre raro o mejor.</p>
         <ul class="suerte">${Object.entries(RAREZAS).map(([k, r]) => `<li class="${k}"><b class="sellorareza ${k}">${r.nombre}</b><span>${COFRE.chances[k].toLocaleString('es-AR')} %</span></li>`).join('')}</ul>
         ${compraCofres()}

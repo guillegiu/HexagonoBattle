@@ -17,6 +17,7 @@ import { RETRATOS } from './vista/retratos.js';
 import { figura } from './tesoro.js';
 import { TERMINOS } from './juego/terminos.js';
 import { VENTA } from './juego/venta.js';
+import { EN_APP } from './enapp.js';
 import './social.css';
 import { htmlLogros, htmlLogro, htmlCambiar, htmlSolapaLogros, htmlListaLogros, ventanaElegir, oculto, decirLogros, juntar, SIN_FILTRO, MUESTRA } from './distintivos.js';
 import { partidaBots } from './guardada.js';
@@ -534,7 +535,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     resuelto: v => hacer(async () => { ventas = await pedir('resuelto', { id: +v }); }),
     // Se paga en la página de Mercado Pago, y de ahí se vuelve.
     cuantos: v => { limpiar(); tienda.cuantos(v); pintar(); },
-    pagar: v => { if (!cuenta.yo.correo) { limpiar(); pideMail = { que: v }; traerOpciones(); pintar(); } else hacer(() => irAPagar(v)); },
+    pagar: v => { if (EN_APP) return; if (!cuenta.yo.correo) { limpiar(); pideMail = { que: v }; traerOpciones(); pintar(); } else hacer(() => irAPagar(v)); },
     // Ya abrió el enlace que confirma su mail: sigue con lo que estaba comprando.
     mailhecho: () => hacer(async () => { ponerYo((await pedir('yo')).yo); if (!cuenta.yo.correo) throw new Error('Todavía no figura confirmado. Abrí el enlace que te mandamos y tocá Confirmar.'); const v = pideMail.que; pideMail = null; await irAPagar(v); }),
     otromail: () => { limpiar(); pideMail = { que: pideMail.que }; pintar(); },
@@ -891,6 +892,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     return `<ul class="listaajustes">${renglon('sesiones', 'Sesiones abiertas', sesiones === null ? 'Contando' : sesiones === 1 ? 'Solo esta' : `${sesiones}, contando esta`, sesiones > 1 ? bt('cerrarotras', 'Cerrar las demás', 'borde', nada()) : '')}
         ${renglon('salir', 'Este dispositivo', `Entraste como ${esc(yo.nombre)}`, bt('salir', 'Cerrar sesión', 'borde', nada()))}
         ${renglon('terminos', 'Términos y condiciones', 'Qué pasa con tus objetos, tu polvo y tus datos', bt('leer', 'Leer', 'borde'))}
+        ${EN_APP ? renglon('privacidad', 'Privacidad', 'Qué guardamos y para qué', '<a class="borde" href="/privacidad.html" target="_blank" rel="noopener">Leer</a>') : ''}
         ${conVentas() ? renglon('arrepentimiento', 'Botón de arrepentimiento', 'Devolver una compra hecha con dinero', bt('arrepentimiento', 'Pedir', 'borde')) : ''}
         ${renglon('borrar', 'Borrar la cuenta', 'Para siempre, con todo lo que tiene', 'Borrar', borrar)}</ul>`;
   }
@@ -970,7 +972,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     htmlAcceso() {
       const x = pag === 'alta' ? htmlAlta() : htmlEntrar();
       return `<div class="portada tapa acceso" data-pag="acceso-${pag === 'alta' ? 'alta' : modo}-${forma}"><section class="titular"><h1>Hextorium</h1><p>${x.lema}</p></section>
-        <section class="entrada">${mensajes()}${x.cuerpo}${x.pie ? `<div class="piecita">${x.pie}</div>` : ''}${x.abajo || ''}<p class="piedetexto">${bt('leer', 'Términos y condiciones')}${botonArrepentir()}</p></section></div>${htmlArrepentir()}${htmlTerminos()}`;
+        <section class="entrada">${mensajes()}${x.cuerpo}${x.pie ? `<div class="piecita">${x.pie}</div>` : ''}${x.abajo || ''}<p class="piedetexto">${bt('leer', 'Términos y condiciones')}${EN_APP ? '<a class="enlace" href="/privacidad.html" target="_blank" rel="noopener">Privacidad</a>' : ''}${botonArrepentir()}</p></section></div>${htmlArrepentir()}${htmlTerminos()}`;
     },
     // La ventana grande de la cuenta, con todo adentro, y lo que se abra encima.
     html() {
