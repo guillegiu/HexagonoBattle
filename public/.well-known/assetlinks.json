@@ -7,7 +7,9 @@
       "namespace": "android_app",
       "package_name": "com.hextorium.app",
       "sha256_cert_fingerprints": [
-        "28:31:E5:B8:4C:2E:0B:C7:1C:0D:95:38:66:F0:6D:C1:48:11:ED:C4:CB:8F:DE:D8:63:4B:CA:CB:9D:57:05:F1"
+        "28:31:E5:B8:4C:2E:0B:C7:1C:0D:95:38:66:F0:6D:C1:48:11:ED:C4:CB:8F:DE:D8:63:4B:CA:CB:9D:57:05:F1",
+        "1E:E6:B9:C9:22:22:DF:BB:7F:03:85:70:64:A8:CC:93:6E:08:92:FA:CE:6F:A4:33:5B:C1:16:44:47:16:FD:EE",
+        "BE:13:7F:EA:38:37:D9:7C:04:DF:F2:6C:C2:90:24:D1:0A:4A:8E:91:87:2F:89:A5:8D:4A:0D:22:E8:84:FD:03"
       ]
     }
   }
