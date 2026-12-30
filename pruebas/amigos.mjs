@@ -45,6 +45,19 @@ try {
     for (const n of [0, -3, 1.5, '4', 101, null]) { r = await api('regalarcofres', { id, n }, A); ok(`no se regalan ${JSON.stringify(n)}`, r.s === 400, r); }
     r = await api('regalarcofres', { id: 9999, n: 1 }, A); ok('ni a quien no existe', r.s === 404, r);
     r = await api('regalarcofres', { id, n: 40 }, A); ok('le suma los cofres y lo dice la lista', r.s === 200 && r.usuarios.find(x => x.id === id).cofres === antes + 40 && !JSON.stringify(r).includes('diacofre'), r);
+    // Un objeto elegido, también solo desde un administrador
+    { const flor = await crear('flor'), id = (await api('usuarios', {}, A)).usuarios.find(x => x.usuario === 'flor').id, pide = (o, t = A) => api('regalarobjeto', { id, objeto: o }, t), suyos = (await api('objetosde', { id }, A)).tiene, o = Object.keys(OBJETOS).find(x => !suyos.includes(x) && OBJETOS[x].rareza === 'legendario'), otro = Object.keys(OBJETOS).find(x => !suyos.includes(x) && x !== o);
+      r = await pide(o, ana); ok('un jugador no regala objetos', r.s === 403, r); r = await api('objetosde', { id }, ana); ok('ni mira los de otro', r.s === 403, r);
+      for (const x of ['nada:nada', 'retrato:tortuga', '__proto__', 5, null]) { r = await pide(x); ok(`no se regala ${JSON.stringify(x)}`, r.s === 404, r); }
+      r = await api('regalarobjeto', { id: 9999, objeto: o }, A); ok('ni un objeto a quien no existe', r.s === 404, r);
+      r = await pide(o); const y = (await api('yo', {}, flor)).yo; ok('el objeto queda en su colección, como nuevo', r.s === 200 && y.objetos.includes(o) && y.nuevos.includes(o), [r, y.nuevos]);
+      r = await pide(o); ok('no se regala lo que ya tiene', r.s === 409, r);
+      const avisos = x => api('avisos', x, flor).then(q => q.lista.filter(a => a.tipo === 'obsequio'));
+      ok('una página vieja no recibe un aviso que no sabe mostrar', !(await avisos({ leer: true })).length);
+      let l = await avisos({ obsequios: true }); ok('le llega un solo aviso, sin leer', l.length === 1 && l[0].objeto === o && !l[0].visto && !l[0].de, l);
+      await api('avisos', { vio: l[0].id }, ana); ok('otro no se lo marca como visto', !(await avisos({ obsequios: true }))[0].visto);
+      l = await avisos({ obsequios: true, vio: l[0].id }); ok('después de mirarlo queda visto', l[0].visto, l);
+      await api('mercado', { objeto: otro, si: false }, A); r = await pide(otro); ok('no se regala lo que está fuera del mercado', r.s === 409 && !(await api('yo', {}, flor)).yo.objetos.includes(otro), r); await api('mercado', { objeto: otro, si: true }, A); }
     { const eva = await crear('eva'), idEva = (await api('usuarios', {}, A)).usuarios.find(x => x.usuario === 'eva').id;
       await api('regalarcofres', { id: idEva, n: 2 }, A);
       r = await api('cofre', {}, eva); ok('los que tiene los abre', r.s === 200 && r.salen.length === COFRE.objetos && r.yo.cofres === 1, r);

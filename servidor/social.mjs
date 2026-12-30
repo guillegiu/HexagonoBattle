@@ -106,9 +106,11 @@ export function crearSocial({ q, junto, falla, frenado, anotar, conRetrato, LIST
       },
       // Los avisos, del más nuevo al más viejo. Con { leer: true } quedan todos vistos. curso: la partida que dejó y sigue, para volver a entrar.
       avisos(d, { u }) {
+        // vio: uno solo que ya miró, como un regalo.
+        if (Number.isInteger(d.vio)) q('UPDATE avisos SET visto = 1 WHERE usuario = ? AND id = ?').run(u.id, d.vio);
         const filas = q(`SELECT x.id, x.tipo, x.datos, x.cuando, x.visto, x.de, o.usuario, o.nombre, o.civ, o.color, o.skins, o.activo FROM avisos x LEFT JOIN usuarios o ON o.id = x.de WHERE x.usuario = ? ORDER BY x.id DESC`).all(u.id);
-        // Una página abierta de antes no sabe mostrar las novedades ni lo de los amigos: se le guardan para cuando recargue.
-        const nosabe = [...(d.novedades === true ? [] : ['novedad']), ...(d.deamigos === true ? [] : ['logro', 'legendario'])];
+        // Una página abierta de antes no sabe mostrar las novedades, lo de los amigos ni los regalos: se le guardan para cuando recargue.
+        const nosabe = [...(d.novedades === true ? [] : ['novedad']), ...(d.deamigos === true ? [] : ['logro', 'legendario']), ...(d.obsequios === true ? [] : ['obsequio'])];
         const lista = filas.filter(f => (!f.de || f.activo) && !nosabe.includes(f.tipo)).map(f => {
           const datos = JSON.parse(f.datos), de = f.de ? conRetrato([{ id: f.de, usuario: f.usuario, nombre: f.nombre, civ: f.civ, color: f.color, skins: f.skins }])[0] : null;
           if (de) delete de.id;

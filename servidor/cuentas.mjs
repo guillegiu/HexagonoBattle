@@ -741,6 +741,19 @@ const DE_ADMIN = {
     junto(() => { sumarCofres(u.id); q('UPDATE usuarios SET cofres = cofres + ? WHERE id = ?').run(n, u.id); social.avisar(u.id, 'regalo', { n }); });
     return { usuario: u.usuario, n, usuarios: listaUsuarios() };
   },
+  // Para elegir qué regalarle: lo que ya ganó, y lo que hoy está fuera del mercado.
+  objetosde(d) {
+    const u = porId(entero(d.id, 1, 1e9)) || falla(404, 'Esa cuenta ya no existe.');
+    return { usuario: u.usuario, tiene: ganadosDe(u.id), no: [...apagados()] };
+  },
+  // Le da un objeto del catálogo a una cuenta y le avisa.
+  regalarobjeto(d) {
+    const u = q('SELECT id, usuario FROM usuarios WHERE id = ? AND activo = 1').get(entero(d.id, 1, 1e9)) || falla(404, 'Ese usuario no está activo.');
+    if (typeof d.objeto !== 'string' || !Object.hasOwn(OBJETOS, d.objeto)) falla(404, 'Eso no está en el catálogo.');
+    if (apagados().has(d.objeto)) falla(409, 'Ese objeto está fuera del mercado. Para regalarlo hay que prenderlo antes.');
+    junto(() => { if (!dar(u.id, d.objeto, 'regalo')) falla(409, `${u.usuario} ya tiene ese objeto.`); social.avisar(u.id, 'obsequio', { objeto: d.objeto }); });
+    return { usuario: u.usuario, objeto: d.objeto };
+  },
   activar(d, { u }) {
     const id = entero(d.id, 1, 1e9);
     if (id === u.id) falla(400, 'No podés suspender tu propia cuenta.');

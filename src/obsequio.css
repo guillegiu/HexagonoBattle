@@ -1,0 +1,28 @@
+/* La ventana del administrador para elegir qué regalar */
+.obsequiar .estantes { margin: 0; padding: 10px 16px; }
+.obsequiar .obj.yatiene { opacity: 0.5; cursor: default; }
+.obsequiar .obj.llevo .cinta { background: var(--oro); color: #2a1a05; }
+
+/* El regalo, para quien lo recibe */
+#obsequio { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 42%, #5b1626, #260a12 58%, #12060a); color: var(--papel); font: 400 20px/1.3 var(--texto); animation: obsentra 0.35s ease-out; }
+#obsequio.sale { opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.obsrayos { position: absolute; left: 50%; top: 42%; width: 170vmax; aspect-ratio: 1; translate: -50% -50%; background: repeating-conic-gradient(color-mix(in oklab, var(--r) 22%, transparent) 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(circle, #000 0, transparent 55%); mask: radial-gradient(circle, #000 0, transparent 55%); animation: obsgira 70s linear infinite; }
+.obssuben { position: absolute; inset: 0; } .obssuben i { position: absolute; bottom: -40px; width: var(--n); color: #e0566c; opacity: 0; animation: obssube var(--d) var(--e) linear infinite; } .obssuben svg { display: block; width: 100%; }
+.obscaja { position: relative; display: grid; justify-items: center; width: min(620px, 100vw); box-sizing: border-box; padding: 16px; text-align: center; }
+.obscaja p { margin: 0; }
+.obsfrase { font: 600 clamp(38px, 10.500vw, 68px)/1 var(--titulo); color: #ffe3a6; text-shadow: 0 3px 18px rgba(0, 0, 0, 0.6); text-wrap: balance; animation: obscae 0.6s 0.15s ease-out both; }
+.obspieza { width: min(400px, 84vw, 58dvh); aspect-ratio: 316 / 228; margin: 10px 0 4px; display: grid; place-items: center; filter: drop-shadow(0 0 34px color-mix(in oklab, var(--r) 60%, transparent)); animation: obsbrota 0.8s 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.obspieza > :is(canvas, img) { width: 100%; height: 100%; object-fit: contain; } .obspieza .trio { width: 46%; } .obspieza .trio > * { width: 100%; height: auto; }
+.obsdice { display: grid; justify-items: center; animation: obscae 0.6s 0.7s ease-out both; }
+.obsdice p { font-size: 24px; } .obsdice p b { font: 600 34px/1.1 var(--titulo); display: block; }
+.obsdice small { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 10px; margin-top: 8px; font-size: 18px; } .obsdice small span { padding: 3px 12px 4px; border-radius: 14px; background: var(--r); color: var(--rt); font-weight: 700; }
+.obsdice > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
+.obsdice button { min-height: 48px; padding: 8px 22px; border: 0; border-radius: 4px; font: 700 19px var(--texto); cursor: pointer; } .obsver { background: #efbd52; color: #2a1a05; } .obsver:hover { background: #ffd57a; } .obscerrar { background: rgba(0, 0, 0, 0.4); color: inherit; } .obscerrar:hover { background: rgba(0, 0, 0, 0.65); }
+.obsdice button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@keyframes obsentra { from { opacity: 0; } } @keyframes obsgira { to { rotate: 1turn; } } @keyframes obscae { from { opacity: 0; transform: translateY(16px); } } @keyframes obsbrota { from { opacity: 0; transform: scale(0.4); } }
+@keyframes obssube { 8% { opacity: 0.75; } 60% { opacity: 0.5; } 100% { opacity: 0; transform: translate(var(--v), -105vh); } }
+/* Celular acostado: la pieza a un lado y el texto al otro. */
+@media (max-height: 520px) {
+  .obscaja { grid-template-columns: auto minmax(0, 1fr); width: min(760px, 100vw); column-gap: 18px; align-items: center; } .obsfrase { grid-column: 1 / -1; font-size: 42px; } .obsdice > div { margin-top: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { #obsequio, #obsequio * { animation: none !important; } .obssuben { display: none; } }

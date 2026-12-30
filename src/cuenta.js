@@ -10,7 +10,7 @@ import { PREMIOS, OBJETOS, INVITA } from './juego/catalogo.js';
 import { hay3d } from './vista/estante.js';
 import { FORMAS, forma as formaIsla } from './forma.js';
 import { htmlGustos } from './gustos.js';
-import { crearTienda, describir, retratoObjeto, mostrarPolvo, copiarObjeto, pesos, decirCompra } from './tienda.js';
+import { crearTienda, ESTANTES, describir, retratoObjeto, mostrarPolvo, copiarObjeto, pesos, decirCompra } from './tienda.js';
 import { repetirEscaparate } from './vista/escaparate.js';
 import { skinDe } from './vista/skins.js';
 import { RETRATOS } from './vista/retratos.js';
@@ -19,6 +19,7 @@ import { TERMINOS } from './juego/terminos.js';
 import './social.css';
 import { htmlLogros, htmlLogro, htmlCambiar, htmlSolapaLogros, htmlListaLogros, ventanaElegir, oculto, decirLogros, juntar, SIN_FILTRO, MUESTRA } from './distintivos.js';
 import { partidaBots } from './guardada.js';
+import { htmlElegirObsequio, mostrarObsequio, FRASE } from './obsequio.js';
 import { NOMBRE_VIA, LOGO_DISCORD, sePuede, ponerGoogle, irADiscord, vuelta } from './ingreso.js';
 
 const LLAVE = 'imperios-cuenta', COLA = 'imperios-resultados';
@@ -160,6 +161,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   let otro = null;
   // Amigos: { amigos, recibidas, enviadas }. Avisos: la lista, y cuántos faltan ver. terminos: si se están leyendo.
   let amigos = null, avisos = null, sinver = 0, terminos = false;
+  // El objeto que un administrador está por regalar: { id, usuario, tiene, no, estante, objeto }.
+  let obsequia = null;
   // Lo que contesta sobre su edad: null hasta que elige. Se guarda junto con los términos.
   let edad = null;
   const faltaAceptar = () => !!cuenta.yo && (cuenta.yo.terminos === false || cuenta.yo.mayor === null);
@@ -266,7 +269,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       else if (esta === 'logros') ponerYo((await pedir('yo')).yo);
       else if (esta === 'historial') hist = await pedir('historial');
       else if (esta === 'amigos') amigos = await pedir('amigos');
-      else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true, novedades: true, deamigos: true })).lista; sinver = 0; }
+      else if (esta === 'avisos') { avisos = (await pedir('avisos', { leer: true, novedades: true, deamigos: true, obsequios: true })).lista; sinver = 0; }
       else if (esta === 'ajustes') { if (ajuste !== 'cuenta') return; sesiones = (await pedir('sesiones')).n; }
       else if (esta === 'accesos') { const [g, v] = await Promise.all([pedir('usuarios'), pedir('ventas').catch(() => null)]); gente = g.usuarios; ventas = v; }
       else if (esta === 'alta' && !invitado) invitado = await pedir('altaver', { alta });
@@ -303,7 +306,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     const v = partidaBots.vencida(cuenta.yo.usuario);
     if (v) try { await pedir('vencio', { clave: v.clave }); partidaBots.avisada(); } catch { /* se vuelve a probar en la próxima vuelta */ }
     if (!cuenta.yo) return;
-    let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos', { novedades: true, deamigos: true })); } catch { c = curso && !curso.bots ? curso : null; }
+    let l, c, g; try { ({ lista: l, curso: c, gente: g } = await pedir('avisos', { novedades: true, deamigos: true, obsequios: true })); } catch { c = curso && !curso.bots ? curso : null; }
     if (!cuenta.yo) return;
     // Sin una partida en sala pendiente, la que haya quedado contra bots en este equipo.
     const b = c || !enMenu() ? null : partidaBots.leer(cuenta.yo.usuario); clearTimeout(cierre); if (b) { const cuando = partidaBots.vence(b); c = { bots: true, llave: b.clave, nombre: 'Tu partida contra bots', con: [], hora: new Date(cuando).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }) }; cierre = setTimeout(() => { if (enMenu()) traerAvisos(); }, Math.max(0, cuando - Date.now()) + 500); }
@@ -314,7 +317,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (curso && dejada) cursoVisto = curso.llave; dejada = false;
     const antes = avisos, nuevos = l.filter(a => !a.visto && antes && !antes.some(b => b.id === a.id)), faltan = l.filter(a => !a.visto).length;
     const igual = antes && JSON.stringify(antes) === JSON.stringify(l) && sinver === faltan;
-    avisos = l; sinver = faltan;
+    avisos = l; sinver = faltan; verObsequios();
     // Al entrar, el cofre del día se muestra aunque no haya llegado recién.
     // Una novedad del juego, también.
     if (!antes) for (const t of ['abandono', 'novedad', 'cofre']) { const a = l.find(x => x.tipo === t && !x.visto); if (a) nuevos.push(a); }
@@ -325,9 +328,25 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (nuevos.some(a => a.tipo === 'amistad' || a.tipo === 'amigo') && amigos) try { amigos = await pedir('amigos'); } catch { /* queda lo que había */ }
     if (!enMenu()) return;
     // Ocupado: lo que viene de otra persona espera en la campana.
-    const sale = nuevos.find(a => !['ocupado', 'meditando'].includes(cuenta.yo.presencia) || !a.de);
+    const sale = nuevos.find(a => a.tipo !== 'obsequio' && (!['ocupado', 'meditando'].includes(cuenta.yo.presencia) || !a.de));
     if (sale && !faltaAceptar()) { mostrarAviso(sale); sonarAviso(sale); }
     pintar();
+  }
+  // Un objeto regalado se muestra a pantalla completa, de a uno. Si está jugando o mirando otra cosa, espera.
+  const mostrados = new Set(); let mostrando = false, reintento;
+  async function verObsequios() {
+    clearTimeout(reintento);
+    const a = cuenta.yo && !mostrando && (avisos || []).findLast(x => x.tipo === 'obsequio' && !x.visto && !mostrados.has(x.id) && OBJETOS[x.objeto]);
+    if (!a) return;
+    if (!enMenu() || document.hidden || faltaAceptar() || preguntaCurso() || document.querySelector('#cofreabre, #logronuevo, .lienzo3d, #ui.en-guia')) { reintento = setTimeout(verObsequios, 2500); return; }
+    mostrando = true; mostrados.add(a.id); if (cartelito) cartelito.remove();
+    const de = cuenta.yo.usuario, ver = await mostrarObsequio(a.objeto, suena); mostrando = false;
+    if (!cuenta.yo || cuenta.yo.usuario !== de) return;
+    a.visto = true; sinver = avisos.filter(x => !x.visto).length;
+    await Promise.allSettled([pedir('avisos', { vio: a.id, novedades: true, deamigos: true, obsequios: true }), pedir('yo').then(d => ponerYo(d.yo))]);
+    if (!enMenu()) return;
+    if (ver) ACCIONES.obsver(a.objeto); else pintar();
+    verObsequios();
   }
   const DEAMIGOS = ['logro', 'legendario'];
   const mirarAvisos = () => { if (cuenta.yo && enMenu() && !document.hidden && Date.now() - ultimoToque < 600000) traerAvisos(); };
@@ -371,6 +390,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     }
     if (a.tipo === 'cofre') return a.n > 1 ? `Tenés <b>${a.n} cofres gratis</b> para abrir.` : 'Llegó tu <b>cofre gratis</b> de la semana.';
     if (a.tipo === 'regalo') return `Te regalaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
+    if (a.tipo === 'obsequio') return `<i lang="en">${FRASE}.</i> Te regalaron <b>${OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto'}</b>.`;
     if (a.tipo === 'compra') return a.devuelta ? `Se devolvió tu compra: <b>${decirCompra(a.que)}</b>. Lo que traía ya no está en tu cuenta.` : `Se confirmó tu compra: <b>${decirCompra(a.que)}</b>. Ya está en tu cuenta.`;
     if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
     return '';
@@ -381,6 +401,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'amistad') return `${bt(`amistad:aceptar:${a.de.usuario}`, 'Aceptar', 'borde')}${bt(`amistad:rechazar:${a.de.usuario}`, 'Rechazar')}`;
     if (a.tipo === 'sala') return a.vale ? `<button class="borde" data-a="entrarsala" data-v="${a.codigo}">Entrar</button>` : dice ? '<small>Ya no se puede entrar.</small>' : '';
     if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '';
+    if (a.tipo === 'obsequio') return OBJETOS[a.objeto] && cuenta.yo.objetos.includes(a.objeto) ? bt(`obsver:${a.objeto}`, 'Verlo', 'borde') : '';
     if (a.tipo === 'compra') return a.devuelta ? '' : a.que.startsWith('cofres') ? (cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '') : bt('coleccion', 'Ver colección', 'borde');
     if (DEAMIGOS.includes(a.tipo)) return bt(`ver:${a.de.usuario}`, 'Ver perfil', dice ? '' : 'borde');
     if (a.tipo === 'retiro' && dice) return bt('leer', 'Por qué');
@@ -448,6 +469,12 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     enlace: v => hacer(async () => { const d = await pedir('enlace', { id: +v }); gente = d.usuarios; enlace = d; }),
     quitar: v => { limpiar(); regala = null; quita = quita === +v ? null : +v; pintar(); const c = document.getElementById('qconfirma'); if (c) c.focus(); },
     regalar: v => { limpiar(); quita = null; regala = regala === +v ? null : +v; pintar(); const n = document.getElementById('rcofres'); if (n) { n.focus(); n.select(); } },
+    // Desde Accesos: un objeto de regalo para la cuenta elegida.
+    obsequiar: v => hacer(async () => { quita = regala = null; const d = await pedir('objetosde', { id: +v }); obsequia = { ...d, id: +v, estante: 'civ', objeto: null }; }),
+    obsestante: v => { limpiar(); obsequia.estante = v; obsequia.objeto = null; pintar(); },
+    obselijo: v => { limpiar(); obsequia.objeto = v; pintar(); },
+    obsmandar: () => hacer(async () => { const x = obsequia, d = await pedir('regalarobjeto', { id: x.id, objeto: x.objeto }); obsequia = null; aviso = `Listo: ${d.usuario} recibió ${describir(d.objeto).nombre}.`; if (d.usuario === cuenta.yo.usuario) traerAvisos(); }),
+    obsver: async v => { if (!cuenta.yo.objetos.includes(v)) return; await ir('coleccion'); tienda.estante(ESTANTES.find(e => e[2](OBJETOS[v]))[0]); tienda.ver(v); pintar(); },
     suspender: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: false })).usuarios; enlace = null; }),
     activar: v => hacer(async () => { gente = (await pedir('activar', { id: +v, si: true })).usuarios; }),
     local: () => hacer(async () => entro(await pedir('local'))),
@@ -475,7 +502,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     rendirse: () => { rindo = true; directo = false; pintar(); },
     cerrarcurso: () => { if (!curso) return; forzada = rindo = directo = true; pintar(); },
     rendido: () => { const c = curso; rindo = forzada = directo = false; curso = null; abandonar(c); pintar(); },
-    soltar: () => { limpiar(); if (rindo && !directo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = rindo = directo = false; } else if (terminos) terminos = false; else if (compra) compra = null; else if (pideMail) pideMail = null; else if (grande) grande = null; else if (entraLogro) entraLogro = null; else if (logro) logro = null; else if (eligeLogros) eligeLogros = false; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
+    soltar: () => { limpiar(); if (rindo && !directo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = rindo = directo = false; } else if (terminos) terminos = false; else if (obsequia) obsequia = null; else if (compra) compra = null; else if (pideMail) pideMail = null; else if (grande) grande = null; else if (entraLogro) entraLogro = null; else if (logro) logro = null; else if (eligeLogros) eligeLogros = false; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
     // Tienda y colección.
     estante: v => { tienda.estante(v); pintar(); },
     retratos: () => ir('coleccion', 'retrato'),
@@ -847,7 +874,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       ${enlace ? `<section class="invita"><h3>Enlace para ${esc(enlace.usuario)}</h3><div><input id="enlacealta" readonly value="${esc(`${location.origin}/#alta=${enlace.alta}`)}" aria-label="Enlace de alta"><button data-a="cuenta" data-v="copiar">Copiar</button></div>
         <small>Pasáselo solo a esa persona: con él elige su clave. Sirve una vez y vence en 7 días. No se vuelve a mostrar.</small></section>` : ''}
       <section><h3>Cuentas creadas<span>${gente.length}</span></h3><ul class="admitidos">${gente.map(u => `<li class="${u.activo ? '' : 'baja'}" style="--c:${CIVS[u.civ].color}">${hexa(rostro(u))}<span><b>${esc(u.usuario)}</b><small>${estado(u)}</small><small>${datos(u)}</small></span>
-        <span class="acc">${u.activo ? bt(`regalar:${u.id}`, 'Regalar cofres', 'enlace', `aria-expanded="${regala === u.id}" aria-label="Regalar cofres a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`enlace:${u.id}`, u.lista ? 'Clave nueva' : 'Otro enlace', 'enlace', `aria-label="Enlace nuevo para ${esc(u.usuario)}"`) : ''}
+        <span class="acc">${u.activo ? bt(`regalar:${u.id}`, 'Regalar cofres', 'enlace', `aria-expanded="${regala === u.id}" aria-label="Regalar cofres a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`obsequiar:${u.id}`, 'Regalar objeto', 'enlace', `aria-label="Regalar un objeto a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`enlace:${u.id}`, u.lista ? 'Clave nueva' : 'Otro enlace', 'enlace', `aria-label="Enlace nuevo para ${esc(u.usuario)}"`) : ''}
         ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}${u.rol === 'admin' ? '' : bt(`quitar:${u.id}`, 'Borrar', 'enlace', `aria-expanded="${quita === u.id}" aria-label="Borrar la cuenta de ${esc(u.usuario)}"`)}</span>${regala === u.id && u.activo ? regalo(u) : quita === u.id ? borra(u) : ''}</li>`).join('')}</ul></section>${htmlVentas()}`;
   }
 
@@ -873,15 +900,15 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Sin sesión, o con un enlace de alta abierto, no hay menú: solo la pantalla de acceso.
     get afuera() { return !cuenta.yo || pag === 'alta'; },
     get abierta() { return pag !== null && !this.afuera; },
-    cerrar() { compra = pideMail = null; otro = grande = logro = entraLogro = null; eligeLogros = false; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
+    cerrar() { obsequia = compra = pideMail = null; otro = grande = logro = entraLogro = null; eligeLogros = false; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
     // De vuelta de mirar una partida: la lista sigue como estaba, con esa abierta.
     alHistorial() { if (cuenta.yo) pag = 'historial'; },
     // Escape: cierra lo de más arriba.
     volver() { if (terminos || preguntaCurso()) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
-    get hayEncima() { return !!(preguntaCurso() || terminos || compra || pideMail || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
+    get hayEncima() { return !!(preguntaCurso() || terminos || obsequia || compra || pideMail || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
     // Todavía no aceptó los términos: nada se puede usar hasta que responda.
     get frena() { return faltaAceptar(); },
-    encima: () => (cuenta.yo ? tienda.encima() + htmlMail() + htmlCompra() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros), logro.propia && (cuenta.yo.avances || {})[logro.id]) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
+    encima: () => (cuenta.yo ? tienda.encima() + (obsequia ? htmlElegirObsequio(obsequia, { bt, esc, ocupado, mensajes }) : '') + htmlMail() + htmlCompra() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros), logro.propia && (cuenta.yo.avances || {})[logro.id]) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
     get curso() { return curso; }, castigo, mirado() { if (curso) cursoVisto = curso.llave; curso = null; forzada = rindo = false; },
     // Quiere entrar a otra partida con una pendiente. Devuelve si hay que frenarlo. La que quedó contra bots solo frena a otra contra bots.
     ocupada(conBots = false) { if (!curso || (curso.bots && !conBots)) return false; forzada = true; clic(); pintar(); return true; },
