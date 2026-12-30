@@ -10,21 +10,25 @@
 // Para devolver la plata se usa el panel de Mercado Pago: llega el aviso y acá se retira lo entregado.
 
 import crypto from 'node:crypto';
-import { OBJETOS } from '../src/juego/catalogo.js';
+import { OBJETOS, RAREZAS } from '../src/juego/catalogo.js';
 import { VENTA, PACKS, ofertaPack } from '../src/juego/venta.js';
 import { TERMINOS } from '../src/juego/terminos.js';
 
 const E = process.env, DIA = 24 * 3600 * 1000;
 const API = E.MERCADOPAGO_API || 'https://api.mercadopago.com';
-// Falta escribir en los términos cómo son las compras: hasta entonces solo compran los administradores. Las pruebas, con su Mercado Pago de mentira, no esperan.
+// Mientras los términos no expliquen las compras solo compran los administradores. Las pruebas, con su Mercado Pago de mentira, no esperan.
 const FALTAN = TERMINOS.version < VENTA.terminos && !E.MERCADOPAGO_API;
 // Cuánto tiempo sirve el enlace de pago, y hasta cuándo se pregunta por una compra que quedó esperando (en efectivo se puede pagar días después).
 const DURA = DIA, ESPERA = 10 * DIA, CADA = 5 * 60 * 1000;
 // Las ya pagadas se vuelven a mirar una vez por día, por si se devolvió la plata y el aviso no llegó.
 const VUELVE = 60 * DIA;
+// Los días para arrepentirse que dicen los términos, y uno más porque se cuentan enteros.
+const ARREPENTIRSE = (VENTA.arrepentirse + 1) * DIA;
 
 // que: "pack:orcos" o "cofres:5". lista: los objetos que se pagaron. entregado: qué se dio y si era nuevo o repetido.
 // pago: el número de la orden en Mercado Pago. estado: espera, pagada, anulada (venció o falló), devuelta o revisar (se cobró y no se pudo entregar).
+// abiertos: cada cofre que se abrió y qué salió. compra: con cuál se pagó, o vacío si era gratis. Sirve para el registro de cada uno y para saber qué retirar si se devuelve.
+// arrepentimientos: lo que llega por el botón de arrepentimiento, con el código que se le dio a la persona. hecho: cuándo se resolvió.
 // Si alguien borra su cuenta la compra queda, sin su nombre, para las cuentas del negocio.
 export const TABLA_COMPRAS = `
   CREATE TABLE IF NOT EXISTS compras (
@@ -32,7 +36,11 @@ export const TABLA_COMPRAS = `
     estado TEXT NOT NULL DEFAULT 'espera', enlace TEXT, pago TEXT UNIQUE, entregado TEXT, cuando INTEGER NOT NULL, cerrada INTEGER, mirada INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS compras_usuario ON compras (usuario, id);
-  CREATE INDEX IF NOT EXISTS compras_estado ON compras (estado, mirada);`;
+  CREATE INDEX IF NOT EXISTS compras_estado ON compras (estado, mirada);
+  CREATE TABLE IF NOT EXISTS abiertos (id INTEGER PRIMARY KEY, usuario INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE, compra INTEGER REFERENCES compras(id) ON DELETE SET NULL, salen TEXT NOT NULL, cuando INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS abiertos_usuario ON abiertos (usuario, id);
+  CREATE INDEX IF NOT EXISTS abiertos_compra ON abiertos (compra);
+  CREATE TABLE IF NOT EXISTS arrepentimientos (id INTEGER PRIMARY KEY, codigo TEXT NOT NULL UNIQUE, correo TEXT NOT NULL, nota TEXT NOT NULL DEFAULT '', usuario INTEGER REFERENCES usuarios(id) ON DELETE SET NULL, compra INTEGER REFERENCES compras(id) ON DELETE SET NULL, cuando INTEGER NOT NULL, hecho INTEGER);`;
 
 // La firma del aviso, igual que la arma su biblioteca oficial (sdk-nodejs, src/utils/webhook).
 export function firmaVale({ firma, pedido, id, secreto }) {
@@ -97,7 +105,8 @@ export function crearPagos({ q, junto, falla, frenado, anotar, porId, ganados, a
       const monto = p.precio.toFixed(2), r = await llamar('/v1/orders', {
         type: 'online', processing_mode: 'manual', total_amount: monto, external_reference: ref, expiration_time: 'P1D', payer: { email: u.correo },
         items: [{ title: p.titulo, quantity: 1, unit_price: monto, external_code: p.que.replace(':', '-') }],
-        config: { statement_descriptor: 'HEXTORIUM', ...(sitio.startsWith('https://') ? { online: { success_url: vuelta, pending_url: vuelta, failure_url: vuelta, auto_return: 'approved' } } : {}) }, // solo aceptan https
+        config: { statement_descriptor: 'HEXTORIUM', payment_method: { max_installments: 1 }, // en un solo pago, sin cuotas
+          ...(sitio.startsWith('https://') ? { online: { success_url: vuelta, pending_url: vuelta, failure_url: vuelta, auto_return: 'approved' } } : {}) }, // solo aceptan https
       }, ref);
       if (!r || typeof r.checkout_url !== 'string' || typeof r.id !== 'string') throw new Error('Mercado Pago: la compra volvió sin enlace');
       q('UPDATE compras SET enlace = ?, pago = ? WHERE ref = ?').run(r.checkout_url, r.id, ref);
@@ -121,12 +130,54 @@ export function crearPagos({ q, junto, falla, frenado, anotar, porId, ganados, a
   function quitar(c) {
     if (!c.usuario) return;
     const e = JSON.parse(c.entregado || '{}');
-    if (e.cofres) { q('UPDATE usuarios SET cofres = MAX(0, cofres - ?) WHERE id = ?').run(e.cofres, c.usuario); return; }
-    for (const id of e.repetidos || []) sacarRepetido(c.usuario, id);
-    for (const id of e.nuevos || []) if (!sacarRepetido(c.usuario, id)) {
-      q("DELETE FROM objetos WHERE usuario = ? AND objeto = ? AND origen = 'dinero'").run(c.usuario, id);
-      if (id.startsWith('civ:')) q("UPDATE usuarios SET civ = 'egipto' WHERE id = ? AND civ = ?").run(c.usuario, id.slice(4));
+    if (e.cofres) {
+      const suyos = q('SELECT salen FROM abiertos WHERE compra = ?').all(c.id).map(x => JSON.parse(x.salen)), salio = suyos.flat();
+      q('UPDATE usuarios SET cofres = MAX(0, cofres - ?) WHERE id = ?').run(Math.max(0, e.cofres - suyos.length), c.usuario);
+      return sacarTodo(c.usuario, salio.filter(o => o.nuevo).map(o => o.id), salio.filter(o => !o.nuevo).map(o => o.id), 'cofre');
     }
+    sacarTodo(c.usuario, e.nuevos || [], e.repetidos || [], 'dinero');
+  }
+  // Primero los repetidos y después los que eran nuevos. Lo que ya no está porque se convirtió o se retiró del juego se descuenta en polvo, sin bajar de cero.
+  function sacarTodo(usuario, nuevos, repetidos, origen) {
+    const cobrar = (id, polvo) => { const n = Math.min(porId(usuario).hexans, polvo); if (n > 0) mover(usuario, -n, 'devuelta', id); };
+    for (const id of repetidos) if (!sacarRepetido(usuario, id) && Object.hasOwn(OBJETOS, id)) cobrar(id, RAREZAS[OBJETOS[id].rareza].repetido);
+    for (const id of nuevos) if (!sacarRepetido(usuario, id)) {
+      if (!q('DELETE FROM objetos WHERE usuario = ? AND objeto = ? AND origen = ?').run(usuario, id, origen).changes) { if (Object.hasOwn(OBJETOS, id)) cobrar(id, OBJETOS[id].precio); continue; }
+      if (id.startsWith('civ:')) q("UPDATE usuarios SET civ = 'egipto' WHERE id = ? AND civ = ?").run(usuario, id.slice(4));
+    }
+  }
+  // ---- Registro de cofres abiertos
+  // Un cofre abierto no se devuelve: si no, se podría comprar, mirar qué salió, devolver y probar de nuevo sin gastar. Con uno abierto, toda esa compra queda firme.
+  const abiertosDe = compra => q('SELECT COUNT(*) AS n FROM abiertos WHERE compra = ?').get(compra).n;
+  // De qué compra sale el que se abre. Primero se gastan los gratis, para que lo pagado siga cerrado mientras se pueda. habia: cuántos tenía.
+  // Los que están en un pedido de devolución quedan quietos hasta que se resuelva: si no, se abrirían mientras tanto.
+  function deCompra(usuario, habia) {
+    const l = q("SELECT c.id, c.entregado, (SELECT COUNT(*) FROM abiertos a WHERE a.compra = c.id) AS abrio, EXISTS (SELECT 1 FROM arrepentimientos r WHERE r.compra = c.id AND r.hecho IS NULL) AS quieta FROM compras c WHERE c.usuario = ? AND c.estado = 'pagada' AND c.que LIKE 'cofres:%' ORDER BY c.id").all(usuario)
+      .map(c => ({ id: c.id, quieta: c.quieta, faltan: ((JSON.parse(c.entregado || '{}').cofres) || 0) - c.abrio })).filter(c => c.faltan > 0);
+    const suma = x => x.reduce((s, c) => s + c.faltan, 0), libres = l.filter(c => !c.quieta), quedan = habia - suma(l.filter(c => c.quieta));
+    if (quedan < 1) falla(409, 'Los cofres que te quedan están en un pedido de devolución. No se pueden abrir hasta que se resuelva.');
+    return libres.length && quedan <= suma(libres) ? libres[0].id : null;
+  }
+  const PAGINA = 20;
+  function abiertos(usuario, antes) {
+    const l = q("SELECT a.id, a.salen, a.cuando, c.estado FROM abiertos a LEFT JOIN compras c ON c.id = a.compra WHERE a.usuario = ? AND a.id < ? ORDER BY a.id DESC LIMIT ?").all(usuario, Number.isInteger(antes) && antes > 0 ? antes : Number.MAX_SAFE_INTEGER, PAGINA + 1);
+    return { total: q('SELECT COUNT(*) AS n FROM abiertos WHERE usuario = ?').get(usuario).n, mas: l.length > PAGINA, lista: l.slice(0, PAGINA).map(a => ({ id: a.id, cuando: a.cuando, salen: JSON.parse(a.salen), pago: !!a.estado, devuelto: a.estado === 'devuelta' })) };
+  }
+
+  // ---- Botón de arrepentimiento (Disposición 954/2025): sin registrarse ni otro trámite, y con un código que se muestra en el momento.
+  // u: quien lo pide, si entró a su cuenta. La plata la devuelve una persona, desde Mercado Pago.
+  function arrepentir(d, u, ip, correoDe) {
+    const correo = correoDe(d.correo) || falla(400, 'Escribí un mail válido, para poder contestarte.'), k = `arrepentir ${ip}`;
+    const c = u && d.compra ? q('SELECT id FROM compras WHERE ref = ? AND usuario = ?').get(String(d.compra).slice(0, 64), u.id) || falla(404, 'No encontramos esa compra.') : null;
+    const ya = c && q('SELECT codigo FROM arrepentimientos WHERE compra = ? AND hecho IS NULL').get(c.id); if (ya) return { codigo: ya.codigo };
+    if (c && abiertosDe(c.id)) falla(409, 'Ya abriste cofres de esta compra, así que no se puede devolver.');
+    if (frenado(k, 10)) falla(429, 'Mandaste varios pedidos. Probá de nuevo en unos minutos.');
+    anotar(k);
+    const codigo = `ARR-${crypto.randomBytes(5).toString('hex').toUpperCase()}`;
+    q('INSERT INTO arrepentimientos (codigo, correo, nota, usuario, compra, cuando) VALUES (?, ?, ?, ?, ?, ?)').run(codigo, correo, String(d.nota ?? '').replace(/\s+/g, ' ').trim().slice(0, 300), u ? u.id : null, c && c.id, Date.now());
+    for (const a of q("SELECT id FROM usuarios WHERE rol = 'admin' AND activo = 1").all()) avisar(a.id, 'arrepentimiento', { codigo });
+    console.log(`Compras: llegó un pedido de arrepentimiento, ${codigo}.`);
+    return { codigo };
   }
   // Aplica lo que Mercado Pago dice de una orden. Se puede repetir cuantas veces haga falta.
   function aplicar(o) {
@@ -143,7 +194,7 @@ export function crearPagos({ q, junto, falla, frenado, anotar, porId, ganados, a
       } else if (['refunded', 'charged_back'].includes(o.status)) {
         if (c.estado === 'devuelta') return;
         if (c.estado === 'pagada') { quitar(c); if (c.usuario) avisar(c.usuario, 'compra', { que: c.que, devuelta: true }); }
-        cerrar('devuelta');
+        cerrar('devuelta'); q('UPDATE arrepentimientos SET hecho = ? WHERE compra = ? AND hecho IS NULL').run(Date.now(), c.id);
       } else if (['canceled', 'expired', 'failed'].includes(o.status) && c.estado === 'espera') cerrar('anulada');
     });
   }
@@ -177,10 +228,14 @@ export function crearPagos({ q, junto, falla, frenado, anotar, porId, ganados, a
 
   const fila = c => ({ que: c.que, precio: c.precio, estado: c.estado, cuando: c.cuando });
   return {
-    puede, ofertas, pagar, ver, aviso,
-    suyas: id => q("SELECT * FROM compras WHERE usuario = ? AND estado NOT IN ('espera', 'anulada') ORDER BY id DESC LIMIT 50").all(id).map(fila),
+    puede, ofertas, pagar, ver, aviso, abiertos, arrepentir, vendiendo: () => modo() === 'todos',
+    // Anota un cofre abierto. habia: cuántos tenía antes. gasto: si salió de los suyos (los de prueba de un administrador no).
+    abrio(usuario, salen, habia, gasto) { q('INSERT INTO abiertos (usuario, compra, salen, cuando) VALUES (?, ?, ?, ?)').run(usuario, gasto ? deCompra(usuario, habia) : null, JSON.stringify(salen), Date.now()); },
+    resolver(id) { q('UPDATE arrepentimientos SET hecho = ? WHERE id = ? AND hecho IS NULL').run(Date.now(), id); },
+    suyas: id => q("SELECT * FROM compras WHERE usuario = ? AND estado NOT IN ('espera', 'anulada') ORDER BY id DESC LIMIT 50").all(id).map(c => ({ ...fila(c), ref: c.ref, arrepiente: c.estado === 'pagada' && Date.now() - c.cerrada < ARREPENTIRSE && !abiertosDe(c.id), abierta: c.estado === 'pagada' && abiertosDe(c.id) > 0, pedido: (q('SELECT codigo FROM arrepentimientos WHERE compra = ? AND hecho IS NULL').get(c.id) || {}).codigo || null })),
     // Para el administrador: lo último, y lo cobrado en total.
-    todas: () => ({ modo: modo(), cofres: hayCofres(), cobrado: q("SELECT COALESCE(SUM(precio), 0) AS n FROM compras WHERE estado = 'pagada'").get().n, lista: q("SELECT c.*, u.usuario AS quien FROM compras c LEFT JOIN usuarios u ON u.id = c.usuario ORDER BY c.estado <> 'revisar', c.id DESC LIMIT 60").all().map(c => ({ ...fila(c), id: c.id, quien: c.quien, pago: c.pago })) }),
+    todas: () => ({ modo: modo(), cofres: hayCofres(), cobrado: q("SELECT COALESCE(SUM(precio), 0) AS n FROM compras WHERE estado = 'pagada'").get().n, lista: q("SELECT c.*, u.usuario AS quien FROM compras c LEFT JOIN usuarios u ON u.id = c.usuario ORDER BY c.estado <> 'revisar', c.id DESC LIMIT 60").all().map(c => ({ ...fila(c), id: c.id, quien: c.quien, pago: c.pago, ...(c.que.startsWith('cofres:') ? { abrio: q('SELECT COUNT(*) AS n FROM abiertos WHERE compra = ?').get(c.id).n } : {}) })),
+      arrepentidos: q('SELECT a.id, a.codigo, a.correo, a.nota, a.cuando, a.hecho, u.usuario AS quien, c.que, c.pago FROM arrepentimientos a LEFT JOIN usuarios u ON u.id = a.usuario LEFT JOIN compras c ON c.id = a.compra ORDER BY a.hecho IS NOT NULL, a.id DESC LIMIT 40').all() }),
     arrancar() { if (!hay()) return; console.log(`Compras: Mercado Pago configurado, ${{ admins: 'solo para administradores', todos: 'abiertas a todos' }[modo()] || 'cerradas'}.`); if (FALTAN && E.COMPRAS === 'todos') console.log('Compras: no se abren a todos hasta que los términos las expliquen.'); reloj = setInterval(repasar, CADA); reloj.unref(); },
     parar() { clearInterval(reloj); },
   };

@@ -42,7 +42,7 @@
 /* Términos. */
 .terminos section p + p { margin-top: 8px; } .terminos .vrollo { font-size: 18px; line-height: 1.45; } .terminos .resumen { padding: 14px 18px; background: #fff7e2; border: 2px solid #b8934f; border-radius: 4px; font-weight: 700; }
 .acepta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 44px; } :is(.salon, .acceso) form .acepta input { width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; flex: none; accent-color: #d9962a; } .acepta label { flex: 1 1 200px; padding: 8px 0; font-size: 17px; }
-.piedetexto { margin: 14px 0 0; } .piedetexto .enlace { min-height: 44px; font-weight: 400; }
+.piedetexto { display: flex; flex-wrap: wrap; gap: 0 22px; margin: 14px 0 0; } .piedetexto .enlace { min-height: 44px; font-weight: 400; }
 
 /* Ajustes: renglones con su valor, y el formulario se abre ahí mismo. */
 .salon .vrollo.vrollo.ajustes { display: block; } .salon .vrollo.ajustes > * { max-width: 780px; margin: 26px 0 0 !important; } .salon .vrollo.ajustes > :first-child { margin-top: 0 !important; }

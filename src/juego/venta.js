@@ -4,7 +4,8 @@ import { OBJETOS } from './catalogo.js';
 
 // En pesos. minimo: por debajo no se vende un pack, porque lo que falta conviene crearlo con polvo. tope: cuántos cofres puede comprar una persona por día.
 // terminos: la versión de los términos que explica las compras. Con una anterior no se le puede abrir la venta a todos.
-export const VENTA = { terminos: 4, pack: 7500, minimo: 1000, tope: 12, cofres: { 1: 1000, 5: 4500, 12: 9600 } };
+// arrepentirse: cuántos días corridos hay para devolver una compra.
+export const VENTA = { terminos: 4, arrepentirse: 10, pack: 7500, minimo: 1000, tope: 12, cofres: { 1: 1000, 5: 4500, 12: 9600 } };
 
 const CARAS = { muertos: ['esqueleto', 'parca'], elfos: ['elfo', 'ent'], orcos: ['orco', 'goblin'] };
 // { orcos: ['civ:orcos', 'dado:orcos', ...] }

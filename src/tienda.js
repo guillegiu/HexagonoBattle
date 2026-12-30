@@ -2,7 +2,7 @@
 import './tienda.css';
 import { CARITAS, CIVS, CIVS_RESERVADAS, TERRENOS, colorDe } from './juego/consts.js';
 import { OBJETOS, SOLO_ADMIN, RAREZAS, COFRE, PREMIOS } from './juego/catalogo.js';
-import { PACKS as TRAEN } from './juego/venta.js';
+import { PACKS as TRAEN, VENTA } from './juego/venta.js';
 import { GRUPOS } from './vista/skins.js';
 import { ventana, polvo } from './ventana.js';
 import { caritaDe } from './caritas.js';
@@ -84,8 +84,8 @@ export function mostrarPolvo(n, foto) {
   return true;
 }
 // yo(): los datos de la cuenta. puesto(grupo): qué variante lleva. bt: botón de la cuenta. ocupado(): hay un pedido en curso.
-export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos }) {
-  let estante = 'civ', pack = null, mirando = null, parte = '', oyendo = false, hoja = null, llevo = 1, movidas = null, ofertas = null, compras = null;
+export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos, arrepentir }) {
+  let estante = 'civ', pack = null, mirando = null, parte = '', oyendo = false, hoja = null, llevo = 1, movidas = null, ofertas = null, compras = null, abiertos = null; // abiertos: { total, mas, lista, de }; de: de quién son, si los mira un administrador
   const tiene = id => !!LIBRES[id] || yo().objetos.includes(id);
   // Apagado por un administrador: quien no lo tiene ni lo ve; quien lo tiene lo ve bloqueado por ahora.
   const apagado = id => (yo().apagados || []).includes(id), pausado = id => tiene(id) && apagado(id), seVe = id => tiene(id) || !(apagado(id) || SOLO_ADMIN[id]);
@@ -124,7 +124,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
   function piePack() {
     const o = vende() && ofertas.packs[pack]; if (!o) return '<div><button class="avanzar" disabled>Todavía no está disponible</button></div>';
     if (o.motivo) return `<p>${precioPack(pack)}</p>`;
-    return `${o.suyos ? `<p>${precioPack(pack)}</p>` : ''}<div>${menor() ? '<button class="avanzar" disabled>Solo para mayores de 18 años</button>' : bt(`pagar:pack:${pack}`, ocupado() ? 'Abriendo Mercado Pago' : `Comprar por ${pesos(o.precio)}`, 'avanzar', ocupado() ? 'disabled' : '')}</div>`;
+    return `${o.suyos ? `<p>${precioPack(pack)}</p>` : ''}<div>${menor() ? '<button class="avanzar" disabled>Solo para mayores de 18 años</button>' : bt(`pagar:pack:${pack}`, ocupado() ? 'Abriendo Mercado Pago' : `Comprar por ${pesos(o.precio)}`, 'avanzar', ocupado() ? 'disabled' : '')}</div>${menor() ? '' : `<p>Lo podés devolver hasta ${VENTA.arrepentirse} días después de comprarlo.</p>`}`;
   }
   function compraCofres() {
     const l = vende() && ofertas.cofres; if (!l) return '<p class="compra"><button class="avanzar" disabled>Comprar cofres</button><small>Todavía no está disponible.</small></p>';
@@ -132,7 +132,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
     const c = l.find(x => x.n === llevo) || l[0], uno = l.find(x => x.n === 1), ahorra = uno ? uno.precio * c.n - c.precio : 0, dice = n => (n === 1 ? '1 cofre' : `${n} cofres`);
     return `<div class="cantidades" role="group" aria-label="Cuántos cofres">${l.map(x => bt(`cuantos:${x.n}`, `<span>${dice(x.n)}</span><b>${pesos(x.precio)}</b>`, `cantidad${x === c ? ' on' : ''}`, `aria-pressed="${x === c}"`)).join('')}</div>
         <div class="compra">${bt(`pagar:cofres:${c.n}`, ocupado() ? 'Un momento' : `Comprar ${dice(c.n)} por ${pesos(c.precio)}`, 'avanzar', menor() || !c.hoy || ocupado() ? 'disabled' : '')}</div>
-        <p class="tenue">${menor() ? 'Las compras son solo para mayores de 18 años.' : !c.hoy ? 'Con esos pasarías el tope de cofres por día.' : `${ahorra > 0 ? `Ahorrás ${pesos(ahorra)}. ` : ''}Se paga con Mercado Pago.`}</p>`;
+        <p class="tenue">${menor() ? 'Las compras son solo para mayores de 18 años.' : !c.hoy ? 'Con esos pasarías el tope de cofres por día.' : `${ahorra > 0 ? `Ahorrás ${pesos(ahorra)}. ` : ''}Se paga con Mercado Pago, en un solo pago. Un cofre abierto no se devuelve; cerrado, hasta ${VENTA.arrepentirse} días.`}</p>`;
   }
   function htmlTienda() {
     sinMuestras(yo().apagados || []);
@@ -148,7 +148,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
         <li><span>Ganar con amigos</span><b>${polvo(PREMIOS.sala.ganar)}</b></li><li><span>Terminar con amigos</span><b>${polvo(PREMIOS.sala.terminar)}</b></li>
         <li><span>Ganar contra bots</span><b>${polvo(PREMIOS.bots.ganar)}</b></li><li><span>Terminar contra bots</span><b>${polvo(PREMIOS.bots.terminar)}</b></li></ul>
         <p class="tenue">Cada logro que tengas al final suma un poco más. Contra bots se ganan hasta ${PREMIOS.bots.dia} por día, y con amigos hasta ${PREMIOS.sala.dia.toLocaleString('es-AR')}. Los objetos repetidos también se convierten en polvo. Con el polvo creás lo que quieras desde tu colección.</p>
-        <p class="acciones">${bt('hoja:movidas', 'Tus movimientos')}${yo().compras ? bt('hoja:compras', 'Tus compras') : ''}${bt('leer', 'Términos y condiciones')}</p></section>`;
+        <p class="acciones">${bt('hoja:movidas', 'Tus movimientos')}${yo().compras ? bt('hoja:compras', 'Tus compras') : ''}${bt('leer', 'Términos y condiciones')}${arrepentir()}</p></section>`;
   }
   // Cada pack es un cartel a lo largo. Al tocarlo se abre su ventana: la escena a la izquierda y todo lo que trae a la derecha.
   const enLista = l => l.join(', ').replace(/, ([^,]*)$/, ' y $1');
@@ -188,7 +188,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
       <p>${n ? `Tocá ${n === 1 ? 'el cofre para abrirlo' : 'cualquiera para abrirlo'}. Trae ${COFRE.objetos} objetos al azar. ` : ''}${resta === 1 ? 'El próximo trae un legendario seguro.' : `Legendario asegurado, como mucho, en ${resta} cofres.`}</p>
       ${n ? `<div class="monton-cofres${n < 4 ? ' pocos' : ''}">${Array.from({ length: Math.min(n, MONTON) }, (_, i) => `<button data-a="cuenta" data-v="cofre" ${no} aria-label="Abrir el cofre ${i + 1} de ${n}">${figura('cofre', ...REINO)}<span>Abrir</span></button>`).join('')}</div>${n > MONTON ? `<p class="tenue">Y ${n - MONTON} más, que aparecen a medida que abrís.</p>` : ''}` : `<div class="sincofres">${figura('cofre', ...REINO)}</div>`}
       <p class="tenue">${llegan}</p>
-      <p class="acciones">${prueba ? bt('cofre', 'Abrir uno de prueba', 'borde', no) : ''}${bt('hoja:chances', 'Cómo funciona')}${bt('tienda', 'Ir a la tienda')}</p></section>`;
+      ${n && yo().compras ? '<p class="tenue">Si abrís un cofre comprado, esa compra ya no se puede devolver. Los gratis se abren primero.</p>' : ''}<p class="acciones">${prueba ? bt('cofre', 'Abrir uno de prueba', 'borde', no) : ''}${bt('hoja:abiertos', 'Los que abriste')}${bt('hoja:chances', 'Cómo funciona')}${bt('tienda', 'Ir a la tienda')}</p></section>`;
   }
   // Copias de más: quedan guardadas hasta convertirlas en polvo.
   function htmlRepetidos() {
@@ -261,9 +261,11 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
     chances: () => ({ titulo: 'Cómo funciona el cofre', cuerpo: `<table class="chances"><thead><tr><th>Rareza</th><th>Lugares 1 a 4</th><th>Lugar 5</th><th>Repetido, en polvo</th></tr></thead><tbody>${Object.entries(RAREZAS).map(([k, r]) => {
       const c = COFRE.chances, sin = 100 - c.comun; const n = x => x.toLocaleString('es-AR', { maximumFractionDigits: 1 }); return `<tr><th><b class="sellorareza ${k}">${r.nombre}</b></th><td>${n(c[k])} %</td><td>${k === 'comun' ? 'Nunca' : `${n(c[k] / sin * 100)} %`}</td><td>${polvo(r.repetido)}</td></tr>`; }).join('')}</tbody></table>
       <p>Dentro de cada rareza, las fichas salen más seguido; los retratos, las reacciones, los mapas y los imperios, menos. Si pasan ${COFRE.tope} cofres sin un legendario, el siguiente lo trae seguro.</p>` }),
-    compras: () => ({ titulo: 'Tus compras', cuerpo: !compras ? '<div class="espera"><div class="ruedita"></div></div>' : compras.length ? `<ul class="movidas">${compras.map(c => `<li><span>${decirCompra(c.que)}<small>${fecha.format(c.cuando)}${{ devuelta: '. Se devolvió', revisar: '. La estamos revisando' }[c.estado] || ''}</small></span><b>${pesos(c.precio)}</b></li>`).join('')}</ul>` : '<p>Todavía no compraste nada.</p>' }),
+    compras: () => ({ titulo: 'Tus compras', cuerpo: !compras ? '<div class="espera"><div class="ruedita"></div></div>' : compras.length ? `<ul class="movidas">${compras.map(c => `<li><span>${decirCompra(c.que)}<small>${fecha.format(c.cuando)}${{ devuelta: '. Se devolvió', revisar: '. La estamos revisando' }[c.estado] || ''}</small>${c.pedido ? `<small>Pediste devolverla. Tu código: <b class="codigo">${c.pedido}</b></small>` : c.arrepiente ? bt(`arrepentirme:${c.ref}`, 'Me arrepentí de esta compra') : c.abierta ? '<small>Ya abriste cofres de esta compra: no se devuelve.</small>' : ''}</span><b>${pesos(c.precio)}</b></li>`).join('')}</ul>` : '<p>Todavía no compraste nada.</p>' }),
+    abiertos: () => ({ titulo: abiertos && abiertos.de ? `Cofres que abrió ${abiertos.de}` : 'Cofres que abriste', cuerpo: !abiertos ? '<div class="espera"><div class="ruedita"></div></div>' : !abiertos.lista.length ? `<p>Todavía no hay ninguno. ${abiertos.de ? 'Se anotan' : 'Acá queda cada cofre que abras y lo que salió. Se anotan'} desde el 29 de diciembre de 2026.</p>` : `<ol class="abiertos">${abiertos.lista.map(a => `<li><h3>${fecha.format(a.cuando)}<span>${a.devuelto ? 'Comprado y devuelto' : a.pago ? 'Comprado' : 'Gratis'}</span></h3><ul>${a.salen.map(s => {
+      const hay = Object.hasOwn(OBJETOS, s.id), d = hay ? describir(s.id) : { nombre: 'Un objeto que ya no está', tipo: '' }; return `<li><i style="background:${hay ? RAREZAS[d.rareza].color : '#999'}"></i><span>${d.nombre}<small>${d.tipo}${hay ? `. ${RAREZAS[d.rareza].nombre}` : ''}</small></span><em>${s.nuevo ? 'Nuevo' : 'Repetido'}</em></li>`; }).join('')}</ul>${a.devuelto ? '<p>Lo que salió de este cofre se retiró con la devolución.</p>' : ''}</li>`).join('')}</ol>${abiertos.mas ? `<p class="centro">${bt('masabiertos', 'Ver más', 'borde', ocupado() ? 'disabled' : '')}</p>` : ''}` }),
     movidas: () => ({ titulo: 'Tus movimientos', cuerpo: !movidas ? '<div class="espera"><div class="ruedita"></div></div>' : `<ul class="movidas">${movidas.map(m => {
-      const que = m.detalle && OBJETOS[m.detalle] ? describir(m.detalle).nombre : 'un objeto', texto = { bienvenida: 'Regalo de bienvenida', compra: `Creaste ${que}`, cofre: 'Abriste un cofre', repetido: `Repetido convertido en polvo: ${que}`, sala: 'Partida con amigos', bots: 'Partida contra bots', simulada: 'Compra simulada', retiro: `Se retiró ${que}: devolución` }[m.motivo] || m.motivo;
+      const que = m.detalle && OBJETOS[m.detalle] ? describir(m.detalle).nombre : 'un objeto', texto = { bienvenida: 'Regalo de bienvenida', compra: `Creaste ${que}`, cofre: 'Abriste un cofre', repetido: `Repetido convertido en polvo: ${que}`, sala: 'Partida con amigos', bots: 'Partida contra bots', simulada: 'Compra simulada', retiro: `Se retiró ${que}: devolución`, devuelta: `Devolviste una compra: ${que} ya no estaba` }[m.motivo] || m.motivo;
       return `<li><span>${texto}<small>${fecha.format(m.cuando)}</small></span><b class="${m.hexans < 0 ? 'menos' : 'mas'}">${m.hexans > 0 ? '+' : '−'}${Math.abs(m.hexans).toLocaleString('es-AR')}</b></li>`; }).join('')}</ul>` }),
   };
   return {
@@ -282,7 +284,7 @@ export function crearTienda({ yo, puesto, bt, ocupado, mensajes, invitar, vistos
     parte(k) { parte = k; }, oir, cuantos(n) { llevo = Number(n) || 1; },
     abrir(h) { callar(); hoja = HOJAS[h] ? h : null; mirando = pack = null; },
     soltar() { callar(); const habia = !!(pack || mirando || hoja); pack = mirando = null; hoja = null; return habia; },
-    set movidas(l) { movidas = l; }, set compras(l) { compras = l; }, set ofertas(o) { ofertas = o; },
+    set movidas(l) { movidas = l; }, set compras(l) { compras = l; }, get abiertos() { return abiertos; }, set abiertos(l) { abiertos = l; }, set ofertas(o) { ofertas = o; },
     estante(k) { dejar(); estante = k; }, dejar,
     // Al abrir la colección: la solapa pedida, o la primera que tenga algo nuevo.
     entrar(k) { dejar(); const con = ESTANTES.find(x => nuevosDe(x[0]).length); if (k) estante = k; else if (con) estante = con[0]; },

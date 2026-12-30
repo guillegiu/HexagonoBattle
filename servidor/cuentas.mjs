@@ -426,7 +426,7 @@ async function comprobar(via, d, con) {
   const k = `via ip ${con.ip}`; if (frenado(k, 20)) falla(429, 'Demasiados intentos. Probá de nuevo en unos minutos.');
   try { return await VIAS[via](d, con); } catch (e) { anotarFallo(k); if (e instanceof Falla) throw e; console.error(e.message); return falla(502, 'No pudimos hablar con ese servicio. Probá de nuevo en un rato.'); }
 }
-const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, u.creado, u.cofres, u.diacofre, (u.clave IS NOT NULL OR u.id IN (SELECT usuario FROM vinculos)) AS lista, u.correo IS NOT NULL AS conmail,
+const listaUsuarios = () => conRetrato(q(`SELECT u.id, u.usuario, u.nombre, u.rol, u.civ, u.skins, u.activo, u.visto, u.creado, u.cofres, u.diacofre, (u.clave IS NOT NULL OR u.id IN (SELECT usuario FROM vinculos)) AS lista, u.correo IS NOT NULL AS conmail, (SELECT COUNT(*) FROM abiertos a WHERE a.usuario = u.id) AS abrio,
   (SELECT COUNT(*) FROM compras c WHERE c.usuario = u.id AND c.estado IN ('pagada', 'revisar')) AS compras,
   (SELECT COUNT(*) FROM lugares l WHERE l.usuario = u.id) AS partidas FROM usuarios u ORDER BY u.id`).all()).map(({ diacofre, ...u }) => ({ ...u, cofres: cofresDe({ cofres: u.cofres, diacofre }).hay }));
 
@@ -468,9 +468,11 @@ const LIBRES = {
     return { token: abrirSesion(u.id), yo: mia(u) };
   },
   // Mercado Pago avisa que cambió un pago.
+  // Botón de arrepentimiento: anda igual sin haber entrado.
+  arrepentir: (d, { ip, cabeceras }) => pagos.arrepentir(d, cuentaDe((/^Bearer (.+)$/.exec(cabeceras.authorization || '') || [])[1]), ip, correoDe),
   mercadopago: (d, { url, cabeceras }) => pagos.aviso(url, cabeceras),
   // Con qué se puede entrar en este servidor.
-  opciones: (d, { esLocal }) => ({ correo: hayCorreo() || esLocal, google: process.env.GOOGLE_CLIENT_ID ? { id: process.env.GOOGLE_CLIENT_ID, sello: nuevoSello() } : null, discord: hayDiscord() ? process.env.DISCORD_CLIENT_ID : null }),
+  opciones: (d, { esLocal }) => ({ ventas: pagos.vendiendo(), correo: hayCorreo() || esLocal, google: process.env.GOOGLE_CLIENT_ID ? { id: process.env.GOOGLE_CLIENT_ID, sello: nuevoSello() } : null, discord: hayDiscord() ? process.env.DISCORD_CLIENT_ID : null }),
   // Crear la cuenta o recuperar la clave: el mismo enlace, según ese correo ya tenga cuenta o no.
   async correo(d, con) {
     const correo = correoDe(d.correo) || falla(400, 'Ese mail no parece estar bien escrito.'), u = conCorreo(correo);
@@ -625,6 +627,8 @@ const PROPIOS = {
   pagar: (d, { u, origen, esLocal }) => pagos.pagar(u, d, sitioDe(origen, esLocal) || SITIO),
   async compra(d, { u }) { const c = await pagos.ver(u, d.ref); return { ...c, yo: mia(porId(u.id)) }; },
   miscompras: (d, { u }) => ({ lista: pagos.suyas(u.id) }),
+  // Los cofres que abrió y qué salió de cada uno.
+  abiertos: (d, { u }) => pagos.abiertos(u.id, d.antes),
   // Ya los miró en su colección: dejan de figurar como nuevos.
   vistos(d, { u }) {
     const l = Array.isArray(d.objetos) ? d.objetos.filter(o => typeof o === 'string').slice(0, 400) : [];
@@ -635,8 +639,8 @@ const PROPIOS = {
   cofre(d, { u }) {
     const salen = junto(() => {
       sumarCofres(u.id);
-      const { sinleg } = porId(u.id);
-      if (!q('UPDATE usuarios SET cofres = cofres - 1 WHERE id = ? AND cofres > 0').run(u.id).changes && (sinCofres() || u.rol !== 'admin')) falla(409, sinCofres() ? 'No te quedan cofres.' : 'No te quedan cofres. Cada semana llega otro.');
+      const { sinleg, cofres: habia } = porId(u.id), gasto = q('UPDATE usuarios SET cofres = cofres - 1 WHERE id = ? AND cofres > 0').run(u.id).changes;
+      if (!gasto && (sinCofres() || u.rol !== 'admin')) falla(409, sinCofres() ? 'No te quedan cofres.' : 'No te quedan cofres. Cada semana llega otro.');
       if (!porId(u.id).cofres) q("DELETE FROM avisos WHERE usuario = ? AND tipo = 'cofre'").run(u.id);
       const lista = sortearCofre(sinleg, () => crypto.randomInt(2 ** 32) / 2 ** 32, apagados()).map(o => {
         const nuevo = dar(u.id, o.id, 'cofre');
@@ -644,6 +648,7 @@ const PROPIOS = {
         return { id: o.id, nuevo };
       });
       q('UPDATE usuarios SET sinleg = ? WHERE id = ?').run(lista.some(o => OBJETOS[o.id].rareza === 'legendario') ? 0 : sinleg + 1, u.id);
+      pagos.abrio(u.id, lista, habia, !!gasto);
       return lista;
     });
     const legendarios = salen.map(o => o.id).filter(o => OBJETOS[o].rareza === 'legendario'); if (legendarios.length) social.contarAmigos(u.id, 'legendario', legendarios);
@@ -723,6 +728,8 @@ const DE_ADMIN = {
   },
   usuarios: () => ({ usuarios: listaUsuarios() }),
   ventas: () => pagos.todas(),
+  abiertosde: d => pagos.abiertos(entero(d.id, 1, 1e9), d.antes),
+  resuelto(d) { pagos.resolver(entero(d.id, 1, 1e9)); return pagos.todas(); },
   invitar(d) {
     const usuario = usuarioDe(d.usuario) || falla(400, 'El usuario lleva de 3 a 20 letras, números, puntos o guiones, sin espacios.');
     if (q('SELECT 1 FROM usuarios WHERE usuario = ?').get(usuario)) falla(409, 'Ese usuario ya existe.');

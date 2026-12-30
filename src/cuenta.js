@@ -16,6 +16,7 @@ import { skinDe } from './vista/skins.js';
 import { RETRATOS } from './vista/retratos.js';
 import { figura } from './tesoro.js';
 import { TERMINOS } from './juego/terminos.js';
+import { VENTA } from './juego/venta.js';
 import './social.css';
 import { htmlLogros, htmlLogro, htmlCambiar, htmlSolapaLogros, htmlListaLogros, ventanaElegir, oculto, decirLogros, juntar, SIN_FILTRO, MUESTRA } from './distintivos.js';
 import { partidaBots } from './guardada.js';
@@ -163,6 +164,8 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   let amigos = null, avisos = null, sinver = 0, terminos = false;
   // El objeto que un administrador está por regalar: { id, usuario, tiene, no, estante, objeto }.
   let obsequia = null;
+  // El pedido de devolución que se está escribiendo: { ref, que } si es de una compra, y codigo cuando ya se mandó.
+  let arrepiente = null;
   // Lo que contesta sobre su edad: null hasta que elige. Se guarda junto con los términos.
   let edad = null;
   const faltaAceptar = () => !!cuenta.yo && (cuenta.yo.terminos === false || cuenta.yo.mayor === null);
@@ -247,7 +250,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   const limpiar = () => { error = ''; aviso = ''; };
   const bt = (v, texto, clase = 'enlace', extra = '') => `<button class="${clase}" data-a="cuenta" data-v="${v}" ${extra}>${texto}</button>`;
   const mensajes = () => (error ? `<p class="avisosala" role="alert">${esc(error)}</p>` : '') + (aviso ? `<p class="avisobien" role="status">${esc(aviso)}</p>` : '');
-  const tienda = crearTienda({ yo: () => cuenta.yo, puesto, bt, ocupado: () => ocupado, mensajes, invitar: () => htmlLink(), vistos: l => pedir('vistos', { objetos: l }).catch(() => { /* queda como nuevo para la próxima */ }) });
+  const tienda = crearTienda({ yo: () => cuenta.yo, puesto, bt, ocupado: () => ocupado, mensajes, invitar: () => htmlLink(), arrepentir: () => { traerOpciones(); return botonArrepentir(); }, vistos: l => pedir('vistos', { objetos: l }).catch(() => { /* queda como nuevo para la próxima */ }) });
   async function hacer(fn) {
     if (ocupado) return;
     ocupado = true; limpiar(); pintar();
@@ -392,6 +395,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'regalo') return `Te regalaron <b>${veces(a.n, 'cofre', 'cofres')}</b>.`;
     if (a.tipo === 'obsequio') return `<i lang="en">${FRASE}.</i> Te regalaron <b>${OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto'}</b>.`;
     if (a.tipo === 'compra') return a.devuelta ? `Se devolvió tu compra: <b>${decirCompra(a.que)}</b>. Lo que traía ya no está en tu cuenta.` : `Se confirmó tu compra: <b>${decirCompra(a.que)}</b>. Ya está en tu cuenta.`;
+    if (a.tipo === 'arrepentimiento') return `Alguien pidió devolver una compra. Código <b>${esc(a.codigo)}</b>.`;
     if (a.tipo === 'retiro') return `Retiramos <b>${a.objeto && OBJETOS[a.objeto] ? describir(a.objeto).nombre : 'un objeto que tenías'}</b> del juego. Te devolvimos ${polvo(a.polvo)}.`;
     return '';
   }
@@ -403,6 +407,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     if (a.tipo === 'cofre' || a.tipo === 'regalo') return cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '';
     if (a.tipo === 'obsequio') return OBJETOS[a.objeto] && cuenta.yo.objetos.includes(a.objeto) ? bt(`obsver:${a.objeto}`, 'Verlo', 'borde') : '';
     if (a.tipo === 'compra') return a.devuelta ? '' : a.que.startsWith('cofres') ? (cuenta.yo.cofres ? bt('cofres', 'Ver cofres', 'borde') : '') : bt('coleccion', 'Ver colección', 'borde');
+    if (a.tipo === 'arrepentimiento') return bt('accesos', 'Ver pedido', 'borde');
     if (DEAMIGOS.includes(a.tipo)) return bt(`ver:${a.de.usuario}`, 'Ver perfil', dice ? '' : 'borde');
     if (a.tipo === 'retiro' && dice) return bt('leer', 'Por qué');
     return a.tipo === 'amigo' && dice ? bt(`ver:${a.de.usuario}`, 'Ver perfil') : '';
@@ -410,7 +415,14 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
 
   const entro = d => { guardar(LLEGO, null); anfitrion = null; est = null; hist = null; amigos = avisos = null; sinver = 0; setTimeout(traerAvisos, 300); ponerSesion({ token: d.token, yo: d.yo }); mandarCola(); ir(null); };
 
+  // Los cofres abiertos: los de uno, o los de otra cuenta si mira un administrador.
+  function verAbiertos(u = null) {
+    limpiar(); tienda.abiertos = null; tienda.abrir('abiertos'); pintar();
+    pedir(u ? 'abiertosde' : 'abiertos', u ? { id: u.id } : {}).then(d => { tienda.abiertos = { ...d, id: u && u.id, de: u && esc(u.usuario) }; pintar(); }, e => { error = e.message; pintar(); });
+  }
+
   const ENVIOS = {
+    arrepentir: async f => { const d = await pedir('arrepentir', { correo: f.correo, nota: f.nota, compra: arrepiente.ref }); arrepiente = { codigo: d.codigo, correo: f.correo.trim() }; },
     entrar: async f => entro(await pedir('entrar', { usuario: f.usuario, clave: f.clave })),
     // Pide el enlace para crear la cuenta o para elegir otra clave.
     correo: async f => { const d = await pedir('correo', { correo: f.correo, invita: invitaDe() }); mandado = { correo: f.correo.trim(), enlace: d.enlace }; modo = 'enviado'; },
@@ -502,7 +514,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     rendirse: () => { rindo = true; directo = false; pintar(); },
     cerrarcurso: () => { if (!curso) return; forzada = rindo = directo = true; pintar(); },
     rendido: () => { const c = curso; rindo = forzada = directo = false; curso = null; abandonar(c); pintar(); },
-    soltar: () => { limpiar(); if (rindo && !directo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = rindo = directo = false; } else if (terminos) terminos = false; else if (obsequia) obsequia = null; else if (compra) compra = null; else if (pideMail) pideMail = null; else if (grande) grande = null; else if (entraLogro) entraLogro = null; else if (logro) logro = null; else if (eligeLogros) eligeLogros = false; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
+    soltar: () => { limpiar(); if (rindo && !directo) rindo = false; else if (preguntaCurso()) { cursoVisto = curso.llave; forzada = rindo = directo = false; } else if (terminos) terminos = false; else if (arrepiente) arrepiente = null; else if (obsequia) obsequia = null; else if (compra) compra = null; else if (pideMail) pideMail = null; else if (grande) grande = null; else if (entraLogro) entraLogro = null; else if (logro) logro = null; else if (eligeLogros) eligeLogros = false; else if (tienda.soltar()) { /* se cerró la hoja de la tienda */ } else if (otro && otro.busca && otro.usuario) otro = { busca: otro.busca }; else otro = null; pintar(); },
     // Tienda y colección.
     estante: v => { tienda.estante(v); pintar(); },
     retratos: () => ir('coleccion', 'retrato'),
@@ -514,13 +526,19 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     pieza: v => { limpiar(); const i = v.lastIndexOf(':'); tienda.ver(v.slice(0, i)); tienda.parte(v.slice(i + 1)); pintar(); },
     repetir: () => repetirEscaparate(),
     oir: v => { tienda.oir(v, pintar); pintar(); },
+    masabiertos: () => hacer(async () => { const h = tienda.abiertos, u = h.lista.at(-1), d = await pedir(h.id ? 'abiertosde' : 'abiertos', { id: h.id, antes: u && u.id }); tienda.abiertos = { ...h, mas: d.mas, lista: [...h.lista, ...d.lista] }; }),
+    cofresde: v => { const u = gente.find(x => x.id === +v); if (u) verAbiertos(u); },
+    // Botón de arrepentimiento: solo, o desde una compra.
+    arrepentimiento: () => { limpiar(); arrepiente = {}; pintar(); },
+    arrepentirme: ref => { limpiar(); tienda.soltar(); arrepiente = { ref }; pintar(); },
+    resuelto: v => hacer(async () => { ventas = await pedir('resuelto', { id: +v }); }),
     // Se paga en la página de Mercado Pago, y de ahí se vuelve.
     cuantos: v => { limpiar(); tienda.cuantos(v); pintar(); },
     pagar: v => { if (!cuenta.yo.correo) { limpiar(); pideMail = { que: v }; traerOpciones(); pintar(); } else hacer(() => irAPagar(v)); },
     // Ya abrió el enlace que confirma su mail: sigue con lo que estaba comprando.
     mailhecho: () => hacer(async () => { ponerYo((await pedir('yo')).yo); if (!cuenta.yo.correo) throw new Error('Todavía no figura confirmado. Abrí el enlace que te mandamos y tocá Confirmar.'); const v = pideMail.que; pideMail = null; await irAPagar(v); }),
     otromail: () => { limpiar(); pideMail = { que: pideMail.que }; pintar(); },
-    hoja: v => { limpiar(); tienda.abrir(v); pintar(); if (v === 'compras') { tienda.compras = null; pedir('miscompras').then(d => { tienda.compras = d.lista; pintar(); }, e => { error = e.message; pintar(); }); } if (v === 'movidas') { tienda.movidas = null; pedir('movimientos').then(d => { tienda.movidas = d.lista; pintar(); }, e => { error = e.message; pintar(); }); } },
+    hoja: v => { if (v === 'abiertos') { verAbiertos(); return; } limpiar(); tienda.abrir(v); pintar(); if (v === 'compras') { tienda.compras = null; pedir('miscompras').then(d => { tienda.compras = d.lista; pintar(); }, e => { error = e.message; pintar(); }); } if (v === 'movidas') { tienda.movidas = null; pedir('movimientos').then(d => { tienda.movidas = d.lista; pintar(); }, e => { error = e.message; pintar(); }); } },
     comprar: v => hacer(async () => { ponerYo((await pedir('comprar', { objeto: v })).yo); suena('monumento', 0.5); aviso = 'Listo, ya es tuyo.'; }),
     poner: v => { const [g, x] = v.split(':'); limpiar(); poner(g, x || null); pintar(); },
     jugarcon: v => { ir(null); jugarCon(v); },
@@ -581,7 +599,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   }
   const FALTA_EDAD = 'Falta que nos digas si sos mayor de 18 años.';
   function htmlEdad(dijo) {
-    return `<div class="edad" role="group" aria-label="¿Sos mayor de 18 años?"><b>¿Sos mayor de 18 años?</b><div>${[['si', 'Sí, tengo 18 o más', true], ['no', 'No, soy menor', false]].map(([v, n, x]) => bt(`edad:${v}`, n, dijo === x ? 'on' : '', `type="button" aria-pressed="${dijo === x}"`)).join('')}</div>${error === FALTA_EDAD ? `<p class="avisosala">${FALTA_EDAD}</p>` : ''}${dijo === false ? '<small role="status">Podés jugar igual, con permiso de un adulto. Si más adelante hay compras con dinero, van a ser solo para mayores de 18.</small>' : ''}</div>`;
+    return `<div class="edad" role="group" aria-label="¿Sos mayor de 18 años?"><b>¿Sos mayor de 18 años?</b><div>${[['si', 'Sí, tengo 18 o más', true], ['no', 'No, soy menor', false]].map(([v, n, x]) => bt(`edad:${v}`, n, dijo === x ? 'on' : '', `type="button" aria-pressed="${dijo === x}"`)).join('')}</div>${error === FALTA_EDAD ? `<p class="avisosala">${FALTA_EDAD}</p>` : ''}${dijo === false ? '<small role="status">Podés jugar igual, con permiso de un adulto. Las compras con dinero son solo para mayores de 18.</small>' : ''}</div>`;
   }
   function htmlAlta() {
     const base = { lema: invitado && invitado.nueva ? 'Ya casi. Elegí tu nombre y tu clave.' : 'Elegí una clave y seguí jugando.' };
@@ -798,6 +816,18 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       pie: frena ? `${bt('salir', 'Cerrar sesión', 'enlace', nada())}<div>${bt('acepto', ocupado ? 'Guardando' : falta ? 'Falta tu edad' : 'Acepto', 'avanzar', falta ? 'disabled' : nada())}</div>` : '' });
   }
 
+  // Botón de arrepentimiento: está al pie de la entrada, en la tienda y en Ajustes. Se ve sin haber entrado, y el código aparece en el momento.
+  const conVentas = () => (opc && opc.ventas) || !!(cuenta.yo && cuenta.yo.compras);
+  const botonArrepentir = () => (conVentas() ? bt('arrepentimiento', 'Botón de arrepentimiento') : '');
+  function htmlArrepentir() {
+    if (!arrepiente) return '';
+    if (arrepiente.codigo) return ventana({ id: 'arrepentir-listo', titulo: 'Recibimos tu pedido', clase: 'chica', cerrar: ['cuenta', 'soltar'], cuerpo: `<p>Tu código es</p><p class="codigo grande">${esc(arrepiente.codigo)}</p><p>Guardalo: identifica tu pedido. Te devolvemos la plata por el mismo medio con el que pagaste, y te escribimos a <b>${esc(arrepiente.correo)}</b> si hace falta algo.</p>`, pie: `<div>${bt('soltar', 'Listo', 'avanzar')}</div>` });
+    return ventana({ id: 'arrepentir', titulo: 'Botón de arrepentimiento', clase: 'chica', cerrar: ['cuenta', 'soltar'],
+      cuerpo: `${mensajes()}<p>Tenés ${VENTA.arrepentirse} días corridos desde que compraste para arrepentirte, sin explicar por qué. Se te devuelve toda la plata, y lo que vino con la compra sale de tu cuenta.</p><p><b>Los cofres se devuelven cerrados.</b> Si ya abriste alguno de esa compra, no se puede devolver.</p>
+        <form id="farrepentir" class="mailpago" data-forma="arrepentir">${campo('acorreo', 'correo', 'Tu mail', `type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" value="${esc((cuenta.yo && cuenta.yo.correo) || '')}"`)}${arrepiente.ref ? '' : '<label for="anota">Qué compraste, o tu usuario (opcional)</label><input id="anota" name="nota" maxlength="300" autocomplete="off">'}</form>`,
+      pie: `<div><button class="avanzar" type="submit" form="farrepentir" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Mandando' : 'Pedir la devolución'}</button></div>` });
+  }
+
   // Encima de cualquier pantalla: el perfil de otro jugador o el buscador.
   function htmlOtro() {
     if (!otro) return '';
@@ -861,6 +891,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     return `<ul class="listaajustes">${renglon('sesiones', 'Sesiones abiertas', sesiones === null ? 'Contando' : sesiones === 1 ? 'Solo esta' : `${sesiones}, contando esta`, sesiones > 1 ? bt('cerrarotras', 'Cerrar las demás', 'borde', nada()) : '')}
         ${renglon('salir', 'Este dispositivo', `Entraste como ${esc(yo.nombre)}`, bt('salir', 'Cerrar sesión', 'borde', nada()))}
         ${renglon('terminos', 'Términos y condiciones', 'Qué pasa con tus objetos, tu polvo y tus datos', bt('leer', 'Leer', 'borde'))}
+        ${conVentas() ? renglon('arrepentimiento', 'Botón de arrepentimiento', 'Devolver una compra hecha con dinero', bt('arrepentimiento', 'Pedir', 'borde')) : ''}
         ${renglon('borrar', 'Borrar la cuenta', 'Para siempre, con todo lo que tiene', 'Borrar', borrar)}</ul>`;
   }
 
@@ -874,7 +905,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
       ${enlace ? `<section class="invita"><h3>Enlace para ${esc(enlace.usuario)}</h3><div><input id="enlacealta" readonly value="${esc(`${location.origin}/#alta=${enlace.alta}`)}" aria-label="Enlace de alta"><button data-a="cuenta" data-v="copiar">Copiar</button></div>
         <small>Pasáselo solo a esa persona: con él elige su clave. Sirve una vez y vence en 7 días. No se vuelve a mostrar.</small></section>` : ''}
       <section><h3>Cuentas creadas<span>${gente.length}</span></h3><ul class="admitidos">${gente.map(u => `<li class="${u.activo ? '' : 'baja'}" style="--c:${CIVS[u.civ].color}">${hexa(rostro(u))}<span><b>${esc(u.usuario)}</b><small>${estado(u)}</small><small>${datos(u)}</small></span>
-        <span class="acc">${u.activo ? bt(`regalar:${u.id}`, 'Regalar cofres', 'enlace', `aria-expanded="${regala === u.id}" aria-label="Regalar cofres a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`obsequiar:${u.id}`, 'Regalar objeto', 'enlace', `aria-label="Regalar un objeto a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`enlace:${u.id}`, u.lista ? 'Clave nueva' : 'Otro enlace', 'enlace', `aria-label="Enlace nuevo para ${esc(u.usuario)}"`) : ''}
+        <span class="acc">${u.abrio ? bt(`cofresde:${u.id}`, 'Cofres abiertos', 'enlace', `aria-label="Cofres que abrió ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`regalar:${u.id}`, 'Regalar cofres', 'enlace', `aria-expanded="${regala === u.id}" aria-label="Regalar cofres a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`obsequiar:${u.id}`, 'Regalar objeto', 'enlace', `aria-label="Regalar un objeto a ${esc(u.usuario)}"`) : ''}${u.activo ? bt(`enlace:${u.id}`, u.lista ? 'Clave nueva' : 'Otro enlace', 'enlace', `aria-label="Enlace nuevo para ${esc(u.usuario)}"`) : ''}
         ${u.usuario === cuenta.yo.usuario ? '' : u.activo ? bt(`suspender:${u.id}`, 'Suspender', 'enlace', `aria-label="Suspender a ${esc(u.usuario)}"`) : bt(`activar:${u.id}`, 'Reactivar', 'enlace', `aria-label="Reactivar a ${esc(u.usuario)}"`)}${u.rol === 'admin' ? '' : bt(`quitar:${u.id}`, 'Borrar', 'enlace', `aria-expanded="${quita === u.id}" aria-label="Borrar la cuenta de ${esc(u.usuario)}"`)}</span>${regala === u.id && u.activo ? regalo(u) : quita === u.id ? borra(u) : ''}</li>`).join('')}</ul></section>${htmlVentas()}`;
   }
 
@@ -882,8 +913,9 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
   function htmlVentas() {
     if (!ventas) return '';
     const COMO = { espera: 'Sin pagar', pagada: 'Pagada', devuelta: 'Devuelta', revisar: 'Cobrada sin entregar: revisar', anulada: 'No se pagó' };
-    return `<section><h3>Compras<span>${pesos(ventas.cobrado)}</span></h3><p class="nota">${{ admins: 'De prueba: solo pueden comprar los administradores.', todos: 'Abiertas a todos los mayores de 18.' }[ventas.modo] || 'Cerradas: nadie puede comprar.'}${ventas.modo ? ` Cofres con dinero: ${ventas.cofres ? 'sí' : 'no'}.` : ''} Para devolver una se usa el panel de Mercado Pago, y acá se retira sola.</p>
-      ${ventas.lista.length ? `<ul class="admitidos">${ventas.lista.map(c => `<li><span><b>${pesos(c.precio)}</b></span><span><b>${decirCompra(c.que)}</b><small>${c.quien ? esc(c.quien) : 'Cuenta borrada'}, ${fecha.format(c.cuando)}</small><small>${COMO[c.estado]}${c.pago ? `. Orden ${esc(c.pago)}` : ''}</small></span></li>`).join('')}</ul>` : ''}</section>`;
+    return `<section><h3>Compras<span>${pesos(ventas.cobrado)}</span></h3><p class="nota">${{ admins: 'De prueba: solo pueden comprar los administradores.', todos: 'Abiertas a todos los mayores de 18.' }[ventas.modo] || 'Cerradas: nadie puede comprar.'}${ventas.modo ? ` Cofres con dinero: ${ventas.cofres ? 'sí' : 'no'}.` : ''} Para devolver una se usa el panel de Mercado Pago, y acá se retira sola. Si ya abrió algún cofre de esa compra, no corresponde devolverla.</p>
+      ${(ventas.arrepentidos || []).length ? `<h4>Pedidos de arrepentimiento</h4><ul class="admitidos">${ventas.arrepentidos.map(a => `<li class="${a.hecho ? 'baja' : ''}"><span><b>${esc(a.codigo)}</b><small>${esc(a.correo)}${a.quien ? `, cuenta ${esc(a.quien)}` : ''}</small><small>${a.que ? `${decirCompra(a.que)}${a.pago ? `, orden ${esc(a.pago)}` : ''}. ` : ''}${fecha.format(a.cuando)}${a.hecho ? `. Resuelto el ${fecha.format(a.hecho)}` : ''}</small>${a.nota ? `<small>Dice: ${esc(a.nota)}</small>` : ''}</span><span class="acc">${a.hecho ? '' : bt(`resuelto:${a.id}`, 'Marcar resuelto', 'enlace', nada())}</span></li>`).join('')}</ul>` : ''}
+      ${ventas.lista.length ? `<ul class="admitidos">${ventas.lista.map(c => `<li><span><b>${pesos(c.precio)}</b></span><span><b>${decirCompra(c.que)}</b><small>${c.quien ? esc(c.quien) : 'Cuenta borrada'}, ${fecha.format(c.cuando)}</small><small>${COMO[c.estado]}${c.pago ? `. Orden ${esc(c.pago)}` : ''}${c.abrio ? `. Abrió ${veces(c.abrio, 'cofre', 'cofres')}${c.estado === 'pagada' ? ': no se devuelve' : ''}` : ''}</small></span></li>`).join('')}</ul>` : ''}</section>`;
   }
 
   const TITULOS = { perfil: 'Tu perfil', historial: 'Tus partidas', logros: 'Tus logros', tienda: 'Tienda', cofres: 'Tus cofres', coleccion: 'Tu colección', amigos: 'Amigos', avisos: 'Avisos', ajustes: 'Ajustes', accesos: 'Accesos' };
@@ -900,15 +932,15 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     // Sin sesión, o con un enlace de alta abierto, no hay menú: solo la pantalla de acceso.
     get afuera() { return !cuenta.yo || pag === 'alta'; },
     get abierta() { return pag !== null && !this.afuera; },
-    cerrar() { obsequia = compra = pideMail = null; otro = grande = logro = entraLogro = null; eligeLogros = false; terminos = false; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
+    cerrar() { obsequia = compra = pideMail = null; otro = grande = logro = entraLogro = null; eligeLogros = false; terminos = false; arrepiente = null; if (cartelito) cartelito.remove(); tienda.soltar(); tienda.dejar(); if (pag !== null && pag !== 'alta') { pag = null; limpiar(); enlace = null; } },
     // De vuelta de mirar una partida: la lista sigue como estaba, con esa abierta.
     alHistorial() { if (cuenta.yo) pag = 'historial'; },
     // Escape: cierra lo de más arriba.
-    volver() { if (terminos || preguntaCurso()) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
-    get hayEncima() { return !!(preguntaCurso() || terminos || obsequia || compra || pideMail || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
+    volver() { if (terminos || arrepiente || preguntaCurso()) { ACCIONES.soltar(); clic(); return; } if (this.afuera || this.frena) return; if (this.hayEncima) ACCIONES.soltar(); else ir(null); clic(); },
+    get hayEncima() { return !!(preguntaCurso() || terminos || arrepiente || obsequia || compra || pideMail || grande || logro || entraLogro || eligeLogros || otro || tienda.encima()); },
     // Todavía no aceptó los términos: nada se puede usar hasta que responda.
     get frena() { return faltaAceptar(); },
-    encima: () => (cuenta.yo ? tienda.encima() + (obsequia ? htmlElegirObsequio(obsequia, { bt, esc, ocupado, mensajes }) : '') + htmlMail() + htmlCompra() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros), logro.propia && (cuenta.yo.avances || {})[logro.id]) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlTerminos(),
+    encima: () => (cuenta.yo ? tienda.encima() + (obsequia ? htmlElegirObsequio(obsequia, { bt, esc, ocupado, mensajes }) : '') + htmlMail() + htmlCompra() + htmlOtro() + (eligeLogros ? ventanaElegir(cuenta.yo.logros || [], cuenta.yo.distintivos || []) : '') + (logro ? htmlLogro(logro.id, logro.propia ? cuenta.yo.distintivos || [] : null, logro.propia && !(cuenta.yo.logros || []).includes(logro.id), !logro.propia && oculto(logro.id, cuenta.yo.logros), logro.propia && (cuenta.yo.avances || {})[logro.id]) : '') + (entraLogro ? htmlCambiar(entraLogro, cuenta.yo.distintivos || []) : '') + htmlFoto() + htmlCurso() : '') + htmlArrepentir() + htmlTerminos(),
     get curso() { return curso; }, castigo, mirado() { if (curso) cursoVisto = curso.llave; curso = null; forzada = rindo = false; },
     // Quiere entrar a otra partida con una pendiente. Devuelve si hay que frenarlo. La que quedó contra bots solo frena a otra contra bots.
     ocupada(conBots = false) { if (!curso || (curso.bots && !conBots)) return false; forzada = true; clic(); pintar(); return true; },
@@ -938,7 +970,7 @@ export function crearPantallasCuenta({ enMenu, sala, pintar, hexa, foto, clic, s
     htmlAcceso() {
       const x = pag === 'alta' ? htmlAlta() : htmlEntrar();
       return `<div class="portada tapa acceso" data-pag="acceso-${pag === 'alta' ? 'alta' : modo}-${forma}"><section class="titular"><h1>Hextorium</h1><p>${x.lema}</p></section>
-        <section class="entrada">${mensajes()}${x.cuerpo}${x.pie ? `<div class="piecita">${x.pie}</div>` : ''}${x.abajo || ''}<p class="piedetexto">${bt('leer', 'Términos y condiciones')}</p></section></div>${htmlTerminos()}`;
+        <section class="entrada">${mensajes()}${x.cuerpo}${x.pie ? `<div class="piecita">${x.pie}</div>` : ''}${x.abajo || ''}<p class="piedetexto">${bt('leer', 'Términos y condiciones')}${botonArrepentir()}</p></section></div>${htmlArrepentir()}${htmlTerminos()}`;
     },
     // La ventana grande de la cuenta, con todo adentro, y lo que se abra encima.
     html() {

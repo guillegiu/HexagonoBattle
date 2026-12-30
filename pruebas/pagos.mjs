@@ -75,6 +75,7 @@ try {
   ok('abre el pago con el precio del servidor', c.enlace && p0.total_amount === '7500.00' && p0.items[0].unit_price === '7500.00' && p0.external_reference === c.ref && p0.type === 'online' && p0.processing_mode === 'manual' && llaves.at(-1) === c.ref, p0);
   ok('vuelve a la página', p0.config.online.success_url === `https://hextorium.com/?compra=${c.ref}` && p0.config.online.auto_return === 'approved', p0);
   ok('de la persona manda solo el mail', p0.payer.email === 'ana@prueba.example' && Object.keys(p0.payer).length === 1, p0);
+  ok('en un solo pago, sin cuotas', p0.config.payment_method.max_installments === 1, p0.config);
   ok('tocar dos veces no arma dos compras', (await api('pagar', { que: 'pack:orcos' }, ana)).ref === c.ref);
   ok('sin pagar no se entrega', (await api('compra', { ref: c.ref }, ana)).estado === 'espera' && !(await yo(ana)).objetos.includes('civ:orcos'));
   ok('otro no ve esa compra', (await api('compra', { ref: c.ref }, beto)).s === 404);
@@ -114,6 +115,51 @@ try {
   ok('los cofres llegan al volver, sin aviso', v.estado === 'pagada' && v.yo.cofres === antes + 5, v);
   ok('con cinco comprados hoy, doce ya no', (await api('pagar', { que: 'cofres:12' }, beto)).s === 409 && (await api('ofertas', {}, beto)).ofertas.cofres.map(x => x.hoy).join() === 'true,true,false');
   ok('cantidades inventadas no', (await api('pagar', { que: 'cofres:2' }, beto)).s === 404 && (await api('pagar', { que: 'cofres:toString' }, beto)).s === 404 && (await api('pagar', { que: 'pack:constructor' }, beto)).s === 404);
+
+  // Cofres comprados: con uno abierto ya no se devuelve. Si igual anulan el pago desde afuera, lo que salió se retira
+  {
+    const caro = await nueva('caro', 1), id = base(b => b.prepare("SELECT id FROM usuarios WHERE usuario = 'caro'").get().id);
+    base(b => b.prepare('UPDATE usuarios SET cofres = 2, hexans = 5000 WHERE id = ?').run(id));
+    base(b => { for (const [o, d] of Object.entries(OBJETOS)) if (d.rareza === 'comun') b.prepare("INSERT OR IGNORE INTO objetos (usuario, objeto, origen, cuando) VALUES (?, ?, 'cofre', 1)").run(id, o); }); // así salen repetidos seguro
+    const h = await yo(caro), x = await api('pagar', { que: 'cofres:5' }, caro), px = pago(x.ref, VENTA.cofres[5]); await avisar(px.id);
+    ok('los comprados se suman a los gratis', (await yo(caro)).cofres === 7);
+    const sacados = []; for (let i = 0; i < 5; i++) sacados.push((await api('cofre', {}, caro)).salen);
+    const r = await api('abiertos', {}, caro);
+    ok('queda cada cofre abierto con lo que salió', r.total === 5 && JSON.stringify(r.lista.map(a => a.salen).reverse()) === JSON.stringify(sacados), r);
+    ok('primero se gastan los gratis', r.lista.map(a => a.pago).reverse().join() === 'false,false,true,true,true', r.lista);
+    ok('sin sesión no se ven', (await api('abiertos')).s === 401 && (await api('abiertosde', { id }, ana)).s === 403 && (await api('abiertosde', { id }, A)).total === 5);
+    const y = await yo(caro), rep = sacados.slice(2).flat().filter(o => !o.nuevo).map(o => o.id), conv = y.repetidos[0];
+    ok('convierte uno en polvo antes de devolver', conv && (await api('convertir', { objetos: [conv.objeto] }, caro)).s === 200, conv);
+    const gratis = sacados.slice(0, 2).flat(), pagos3 = sacados.slice(2).flat();
+    { const n = await api('arrepentir', { correo: 'caro@prueba.example', compra: x.ref }, caro), m = (await api('miscompras', {}, caro)).lista[0]; ok('con un cofre abierto la compra no se devuelve', n.s === 409 && /abriste/.test(n.error) && !m.arrepiente && m.abierta && !m.pedido, { n, m }); }
+    px.status = 'refunded'; await avisar(px.id); await avisar(px.id);
+    const z = await yo(caro);
+    ok('se van los dos cofres sin abrir', z.cofres === 0, z.cofres);
+    ok('queda lo de los gratis y se va lo de los comprados', gratis.every(o => z.objetos.includes(o.id)) && pagos3.filter(o => o.nuevo).every(o => !z.objetos.includes(o.id)), { gratis, pagos3 });
+    const vale = o => ({ comun: 60, raro: 150, epico: 450, legendario: 1800 })[OBJETOS[o].rareza];
+    const total = v => v.hexans + v.repetidos.reduce((s, q) => s + q.n * vale(q.objeto), 0), espera = 5000 + gratis.filter(o => !o.nuevo).reduce((s, o) => s + vale(o.id), 0);
+    ok('los repetidos comprados se van, o se cobran en polvo', total(z) === espera, { tiene: total(z), espera, rep });
+    ok('en el registro figura devuelto', (await api('abiertos', {}, caro)).lista.map(a => a.devuelto).join() === 'true,true,true,false,false');
+  }
+  // Cofres cerrados: se devuelven, y mientras tanto no se pueden abrir
+  {
+    const lila = await nueva('lila', 1), id = base(b => b.prepare("SELECT id FROM usuarios WHERE usuario = 'lila'").get().id);
+    base(b => b.prepare('UPDATE usuarios SET cofres = 1 WHERE id = ?').run(id));
+    const h0 = (await yo(lila)).cofres, x = await api('pagar', { que: 'cofres:5' }, lila), px = pago(x.ref, VENTA.cofres[5]); await avisar(px.id);
+    const p = await api('arrepentir', { correo: 'lila@prueba.example', compra: x.ref }, lila);
+    ok('con los cofres cerrados pide arrepentirse y tiene código', /^ARR-[0-9A-F]{10}$/.test(p.codigo) && (await api('arrepentir', { correo: 'lila@prueba.example', compra: x.ref }, lila)).codigo === p.codigo && (await api('miscompras', {}, lila)).lista[0].pedido === p.codigo, p);
+    const r = []; for (let i = 0; i <= h0; i++) r.push((await api('cofre', {}, lila)).s);
+    ok('los gratis se abren igual y los pedidos no', r.join() === [...Array(h0).fill(200), 409].join() && (await yo(lila)).cofres === 5 && (await api('abiertos', {}, lila)).lista.every(a => !a.pago), r);
+    px.status = 'refunded'; await avisar(px.id); const z = await yo(lila);
+    ok('devuelta: se van los cinco y el pedido queda resuelto', z.cofres === 0 && (await api('ventas', {}, A)).arrepentidos.find(a => a.codigo === p.codigo).hecho > 0, z.cofres);
+    const y = await api('pagar', { que: 'cofres:1' }, lila); await avisar(pago(y.ref, VENTA.cofres[1]).id); const k = await api('arrepentir', { correo: 'lila@prueba.example', compra: y.ref }, lila);
+    const frena = (await api('cofre', {}, lila)).s, idp = (await api('ventas', {}, A)).arrepentidos.find(a => a.codigo === k.codigo).id; await api('resuelto', { id: idp }, A);
+    ok('si el pedido se cierra sin devolver, el cofre se puede abrir', frena === 409 && (await api('cofre', {}, lila)).s === 200 && (await api('abiertos', {}, lila)).lista[0].pago, frena);
+  }
+  // Sin haber entrado
+  { const p = await api('arrepentir', { correo: 'quien@prueba.example', nota: 'compré <b>dos</b>' }); ok('el botón de arrepentimiento anda sin cuenta', p.s === 200 && p.codigo && (await api('ventas', {}, A)).arrepentidos.some(a => a.codigo === p.codigo && !a.quien) && (await api('avisos', {}, A)).lista.some(a => a.tipo === 'arrepentimiento' && a.codigo === p.codigo), p);
+    ok('con mail inventado no', (await api('arrepentir', { correo: 'nada' })).s === 400); ok('no se pide por la compra de otro', (await api('arrepentir', { correo: 'q@prueba.example', compra: c.ref }, chico)).s === 404);
+    const l = []; for (let i = 0; i < 12; i++) l.push((await api('arrepentir', { correo: 'quien@prueba.example' })).s); ok('no se puede llenar de pedidos', l.at(-1) === 429, l); }
 
   // Quién puede
   ok('menor de 18 no compra', (await api('pagar', { que: 'pack:orcos' }, chico)).s === 403);
