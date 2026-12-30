@@ -194,6 +194,10 @@ const ui = crearUI({
   cerrarTrato: con => pedir({ t: 'cerrar', con }),
   cancelarOferta: () => pedir({ t: 'cancelar' }),
   centrar: () => mundo.camaraInicial(),
+  // En qué punto de la pantalla está cada casilla, para que lo cosechado salga de ahí.
+  brotan(ids) {
+    return Object.fromEntries(ids.map(id => { const c = mundo.estado.casillas[id], p = mundo.cam.position.clone().set(c.x, 0.35, c.z).project(mundo.cam); return [id, { x: (p.x + 1) / 2 * innerWidth, y: (1 - p.y) / 2 * innerHeight }]; }));
+  },
   // Marca en el mapa todo lo del jugador de este navegador y lleva la vista ahí.
   pasear: si => mundo.pasear(si),
   comoFue, verVieja,

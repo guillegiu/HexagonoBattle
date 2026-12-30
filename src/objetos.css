@@ -1,0 +1,71 @@
+/* Recursos como objetos: casilleros en la mano, al comerciar, descartar y robar. Lo tapado, que no se sabe qué es, va en una bolsa. */
+:root { --bolsa: url(/iconos/bolsa.svg) center / 74% auto no-repeat, radial-gradient(circle at 50% 38%, #5a4526, #17120b 88%); }
+.objetovuela { position: fixed; left: 0; top: 0; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.5)); will-change: transform; }
+#ui #panel .naipe.objeto { --nw: 66px; --nh: 74px; width: var(--nw); height: var(--nh); padding: 0; gap: 0; box-shadow: none; overflow: visible; }
+#ui #panel .naipe.objeto .cosa { position: absolute; inset: 0; display: block; pointer-events: none; }
+#ui #panel .naipe.objeto img { position: absolute; left: 50%; top: 50%; width: 80%; aspect-ratio: 1; object-fit: contain; translate: -50% -50%; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55)); }
+#ui #panel .naipe.objeto small { position: absolute; left: 0; right: 0; bottom: 3px; z-index: 1; color: #f4ecd8; text-shadow: 0 1px 2px #000, 0 0 3px #000; font-size: 12px; }
+#ui #panel .naipe.objeto .cant { z-index: 3; }
+#ui #panel .naipe.objeto.sube { animation: none; }
+#ui #panel .naipe.objeto.vacio { opacity: 1; filter: none; }
+#ui #panel .naipe.objeto.vacio .cosa { opacity: 0.35; filter: grayscale(1); }
+#ui #panel .naipe.objeto.vacio .cant { background: #4a4234; color: #d8cba8; }
+
+/* Casilleros */
+#ui #panel .naipe.objeto.o-casillero { border-radius: 9px; border: 2px solid #7a6640; background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--c) 42%, #2b241a), #17120b 88%); box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 236, 190, 0.18); }
+#ui #panel .naipe.objeto.o-casillero img { top: 41%; width: 74%; }
+
+/* Sueltos y montones */
+#ui #panel .naipe.objeto:is(.o-suelto, .o-monton) { border: 0; background: none; }
+#ui #panel .naipe.objeto:is(.o-suelto, .o-monton)::before { content: ''; position: absolute; left: 10%; right: 10%; bottom: 3px; height: 12px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent); }
+#ui #panel .naipe.objeto.o-suelto { --nw: 68px; }
+#ui #panel .naipe.objeto.o-suelto small, #ui #panel .naipe.objeto.o-monton small { display: none; }
+#ui #panel .naipe.objeto.o-suelto img { width: 100%; }
+#ui #panel .naipe.objeto.o-suelto .cant, #ui #panel .naipe.objeto.o-monton .cant { top: auto; bottom: -3px; right: -2px; }
+#ui #panel .naipe.objeto.o-monton { --nw: 78px; }
+#ui #panel .o-monton .cosa img { width: 52%; top: auto; bottom: 4px; translate: -50% 0; }
+#ui #panel .o-monton .c1 img { width: 66%; }
+#ui #panel .o-monton :is(.c2, .c3) img:nth-child(1), #ui #panel .o-monton :is(.c4, .c5) img:nth-child(1) { left: 28%; }
+#ui #panel .o-monton :is(.c2, .c3) img:nth-child(2) { left: 72%; }
+#ui #panel .o-monton .c3 img:nth-child(3) { bottom: 38%; z-index: -1; }
+#ui #panel .o-monton :is(.c4, .c5) img { width: 46%; }
+#ui #panel .o-monton :is(.c4, .c5) img:nth-child(1) { left: 21%; }
+#ui #panel .o-monton :is(.c4, .c5) img:nth-child(2) { left: 50%; }
+#ui #panel .o-monton :is(.c4, .c5) img:nth-child(3) { left: 79%; }
+#ui #panel .o-monton :is(.c4, .c5) img:nth-child(4) { left: 35%; bottom: 36%; z-index: -1; }
+#ui #panel .o-monton .c5 img:nth-child(5) { left: 65%; bottom: 36%; z-index: -1; }
+#ui #panel .o-monton .cosa { isolation: isolate; }
+#ui #panel .contip.res .tip .objetotip { display: block; width: 110px; height: 110px; margin: 4px auto 8px; object-fit: contain; }
+
+/* Un objeto que acaba de caer en su lugar */
+#ui #panel .naipe.objeto.cae .cosa { animation: objetoCae 0.45s ease-out; }
+#ui #panel .naipe.objeto.cae .cant { animation: objetoSuma 0.45s ease-out; }
+@keyframes objetoCae { 0% { transform: scale(1.28, 0.78); } 45% { transform: scale(0.92, 1.12) translateY(-5px); } 100% { transform: none; } }
+@keyframes objetoSuma { 0% { transform: scale(1.7); background: #fff3b0; } 100% { transform: none; } }
+
+@media (max-width: 840px), (max-height: 520px) {
+  #ui #panel .naipe.objeto { --nw: 50px; --nh: 58px; }
+  #ui #panel .naipe.objeto.o-suelto { --nw: 49px; }
+  #ui #panel .naipe.objeto.o-monton { --nw: 50px; }
+  #ui #panel .naipe.objeto small { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { #ui #panel .naipe.objeto.cae :is(.cosa, .cant) { animation: none; } }
+#ui.en-inicio.demo-hud #vuelos { display: block; }
+#ui.en-inicio.demo-hud #capa > .apantalla.objmin { display: flex; flex-flow: row nowrap; gap: 8px; align-items: center; align-self: start; width: max-content; max-width: none; }
+#capa > .objmin button { white-space: nowrap; margin: 0; }
+@media (max-height: 520px) { #ui.en-inicio.demo-hud #capa > .apantalla.objmin { justify-self: start; } }
+
+/* Casilleros fuera de la mano: descartar, elegir, comerciar, el robo y Assets. */
+:is(.naipe, .naipito, .mofrente, .tres):has(> .item) { background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--c, #c9a85a) 42%, #2b241a), #17120b 88%); }
+:is(.naipe, .naipito, .mofrente, .tres):has(> .item) > svg { display: none; }
+.naipe > .arte.item, .naipito > .arte.item, .mofrente > .arte.item, .tres > .arte.item { inset: 6% 8% auto; width: 84%; height: 66%; object-fit: contain; border-radius: 0; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.55)); }
+.naipe:has(> .item) { height: 76px; width: 68px; border-color: #7a6640; color: #f4ecd8; box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.75); justify-content: flex-end; }
+.naipe .arte.item ~ small { background: none; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+button.naipe:has(> .item):not(.des):hover { background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--c) 62%, #2b241a), #17120b 92%); border-color: #f6d98a; }
+.naipe.vacio:has(> .item) { opacity: 1; filter: none; } .naipe.vacio > .arte.item { opacity: 0.35; filter: grayscale(1); }
+.mercado .naipito:has(> .item) { aspect-ratio: 0.92; }
+.naipito:has(> .item) small { background: none; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+.mercado .naipito:has(> .item) em { left: 4px; top: 4px; translate: none; min-width: 32px; height: 32px; padding: 0 5px; font-size: 23px; box-shadow: 0 0 0 2px #fff2d2; }
+.mofrente > .arte.item { inset: 8% 8% auto; height: 64%; }
+.robo .mogira > .dorsal, .cartarobada, .sabemos .cartita.dorso.res { background: var(--bolsa); }
+.abanico.grande .naipe.tapada > span { aspect-ratio: 1; background: var(--bolsa); border: 2px solid #7a6640; box-sizing: border-box; }

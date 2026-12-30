@@ -88,13 +88,14 @@ export function crearMomentos(raiz) {
     // Robo: la carta pasa de la víctima al ladrón en un recuadro a la izquierda, sin tapar a la amenaza que se está mudando en el mapa.
     // medio: en el tutorial, sin mapa que mirar, va centrado. frente solo llega a quienes pueden verla.
     // desde: el lugar de la carta elegida en el abanico, si roba quien mira.
-    robo({ victima, ladron, frente, leyenda, desde, medio, alEmpezar }) {
+    robo({ victima, ladron, color = '', frente, leyenda, desde, medio, alEmpezar }) {
       const ms = frente ? 3100 : 2500;
       sumar(ms, () => {
         if (alEmpezar) alEmpezar();
         el.className = 'visible robo';
         const parte = (p, clase, cuenta) => `<div class="moparte ${clase}" style="--c:${p.color}">${p.cara}<b>${p.nombre}</b><em>${cuenta}</em></div>`;
         el.innerHTML = `<div class="morobo"><div class="mofila">${parte(victima, 'pierde', '−1')}<i></i>${parte(ladron, 'gana', '+1')}</div><p class="moleyenda" role="status">${leyenda}</p></div>${carta(frente)}`;
+        if (color) el.querySelector('.mofrente').style.setProperty('--c', color);
         const caja = el.firstElementChild;
         ubicar(caja, medio);
         const [a, b] = [...el.querySelectorAll('.moparte')], c = el.querySelector('.mocarta');

@@ -41,6 +41,7 @@ import { CORREDORES } from './vista/rutas.js';
 import { HAZANAS } from './vista/hazanas.js';
 import { HUESTES, MAREAS } from './vista/huestes.js';
 import { PROPUESTAS, TAMANOS_PROPUESTA } from './propuestas.js';
+import { objetoHtml, volarObjetos, cosechaDe } from './objetos.js';
 import { cuenta as miCuenta, crearPantallasCuenta } from './cuenta.js';
 import { ventana, polvo } from './ventana.js';
 import { icono as dibujo } from './iconos.js';
@@ -96,7 +97,9 @@ const DIBUJO_CARTA = {
 // en los demás casos la imagen se quita y queda el dibujo de siempre.
 window.__sinImagen = sinImagen;
 const foto = (src, clase = 'arte') => `<img class="${clase}" src="${fuente(src)}" alt="" draggable="false" onerror="__sinImagen(this)">`;
-const arteRes = r => ICONOS[r] + foto(`/recursos/${r}.jpeg`);
+const arteRes = r => ICONOS[r] + foto(`/iconos/${r}.png`, 'arte item');
+// La carta ilustrada de antes: queda solo en Assets, para comparar.
+const arteAntes = r => ICONOS[r] + foto(`/recursos/${r}.jpeg`);
 // Cada carta de evolución tiene una ilustración por civilización.
 const LAMINA = { explorador: 'caballero', monumento: 'monumento', carreteras: 'carreteras', invento: 'invento', monopolio: 'monopolio' };
 const lamina = (tipo, civ) => (LAMINA[tipo] && civ ? `/cartas/${LAMINA[tipo]}-${civ}.jpeg` : null);
@@ -122,7 +125,7 @@ const sumaDe = lote => RES.reduce((s, r) => s + (lote[r] || 0), 0);
 // Dibujos chicos de línea para las tarjetas de jugadores.
 const glifo = cuerpo => `<svg class="gl" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${cuerpo}</svg>`;
 const GL = {
-  mano: glifo('<rect x="3" y="5" width="9" height="12" rx="1.5" transform="rotate(-10 7 11)"/><rect x="8.5" y="4" width="9" height="12" rx="1.5" transform="rotate(8 13 10)"/>'),
+  mano: glifo('<path d="M7.500 6.800 6 2.500l2.300 1L10 2l1.700 1.500 2.300-1-1.500 4.300C16.500 9 18 12 17.500 15c-.4 2.400-3 3-7.500 3s-7.100-.6-7.500-3C2 12 3.500 9 7.500 6.800zM7 7.200h6"/>'),
   carta: glifo('<path d="M3 9.500V8a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v1.500M3 9.500V16h14V9.500zM8.300 8.200h3.400v3.600H8.300z"/>'),
   espada: glifo('<path d="M15.5 2.5l2 2-9 9-2.5.5.5-2.5zM4.5 11.5l4 4M3 17l2.5-2.5"/>'),
   ruta: glifo('<path d="M3 16c3-1 2-5 5-6s3-4 4.5-6M12.5 4l4-1.5-1 4"/><circle cx="3" cy="16" r="1.2"/>'),
@@ -1186,7 +1189,7 @@ export function crearUI(h) {
     const gente = [...porJug].map(([pid, n]) => {
       const p = e.jugadores[pid], cartas = totalRes(p);
       const obras = [n[2] ? `${n[2]} ${n[2] > 1 ? 'ciudades' : 'ciudad'}` : '', n[1] ? `${n[1]} ${n[1] > 1 ? 'pueblos' : 'pueblo'}` : ''].filter(Boolean).join(' y ');
-      return `<span class="frena" style="--c:${colorDe(p)}">${cara(p, 'cara mini')}<span><b>${nombreDe(p)}</b>${obras}${pid === YO ? '' : `, ${cartas} ${cartas === 1 ? 'carta' : 'cartas'}`}</span></span>`;
+      return `<span class="frena" style="--c:${colorDe(p)}">${cara(p, 'cara mini')}<span><b>${nombreDe(p)}</b>${obras}${pid === YO ? '' : `, ${cartas} ${cartas === 1 ? 'recurso' : 'recursos'}`}</span></span>`;
     }).join('');
     return `<em>${t.nombre}${c.num ? ` <strong>${c.num}</strong> · sale ${pips(c.num)} de 36` : ' · no produce'}</em>
       <span class="frenados">${gente || '<em>No hay construcciones: no frena a nadie.</em>'}</span>
@@ -1218,7 +1221,7 @@ export function crearUI(h) {
       const sel = detalle && detalle.clase === 'jugador' && detalle.id === p.id;
       const piezas = [['camino', 'Caminos', caminosDe(e, p.id)], ['aldea', 'Pueblos', cuenta(e, p.id, 1)], ['ciudad', 'Ciudades', cuenta(e, p.id, 2)]]
         .map(([t, n, usadas]) => `<span class="${usadas >= LIMITES[t] ? 'agotado' : ''}" title="${n} que le quedan por construir: ${LIMITES[t] - usadas} de ${LIMITES[t]}">${GL[t]}<b>${LIMITES[t] - usadas}</b></span>`).join('');
-      return `<div class="jug${activo ? ' activo' : ''}${sel ? ' sel' : ''}${p.id === YO ? ' yo' : ''}${p.ausente ? ' ausente' : ''}${jugAbierta === p.id ? ' abierta' : ''}" data-a="verjug" data-v="${p.id}" style="--c:${civ.color}" title="${chica.matches ? 'Tocá para ver sus piezas en el mapa y sus cartas.' : jugAbierta === p.id ? 'Tocá para achicarla.' : 'Tocá para ver sus cartas y piezas.'}">
+      return `<div class="jug${activo ? ' activo' : ''}${sel ? ' sel' : ''}${p.id === YO ? ' yo' : ''}${p.ausente ? ' ausente' : ''}${jugAbierta === p.id ? ' abierta' : ''}" data-a="verjug" data-v="${p.id}" style="--c:${civ.color}" title="${chica.matches ? 'Tocá para ver sus piezas en el mapa y lo que tiene.' : jugAbierta === p.id ? 'Tocá para achicarla.' : 'Tocá para ver lo que tiene y sus piezas.'}">
         ${cara(p)}
         <div class="nom"><b>${quienEs(p)}</b><span>${civ.nombre}${p.ausente ? ' · desconectado' : ''}</span></div>
         <div class="pts" title="Puntos de victoria${p.id !== YO && !fin ? ' a la vista' : ''}: se gana con ${metaJ()}${secretos(p) ? `. Tenés ${secretos(p)} en secreto por tus reliquias: los rivales no las ven.` : ''}">${PV}<b>${puntos(e, p.id, fin)}</b>${secretos(p) ? `<i class="secreto">+${secretos(p)}</i>` : ''}</div>
@@ -1646,13 +1649,36 @@ export function crearUI(h) {
     </div>`;
   }
 
+  // Los recursos van en casilleros. Con null irían las cartas de antes.
+  const conObjetos = () => 'casillero';
+  // Lo cosechado que todavía viene en camino: el casillero lo suma recién cuando cae.
+  const porLlegar = Object.fromEntries(RES.map(r => [r, 0]));
+  async function llevarObjetos(vuelos, mesa, mio, sigue) {
+    const boton = r => document.querySelector(`#panel .naipe.objeto[data-v="${r}"]`);
+    const poner = (r, cae) => {
+      const b = boton(r), n = Math.max(0, mesa.jugadores[mio].res[r] - porLlegar[r]);
+      if (!b || !sigue()) return;
+      b.innerHTML = objetoHtml(r, n, conObjetos() || 'casillero', RES_INFO[r].nombre);
+      b.classList.toggle('vacio', !n);
+      if (cae) { b.classList.remove('cae'); void b.offsetWidth; b.classList.add('cae'); sonido.clic(); }
+    };
+    const mios = vuelos.filter(v => v.pid === mio);
+    for (const v of mios) porLlegar[v.r]++;
+    for (const r of new Set(mios.map(v => v.r))) poner(r);
+    await volarObjetos(vuelos, {
+      capa: $('vuelos'), sigue,
+      destino: v => (v.pid === mio && (boton(v.r) || $('panel').querySelector('.minis'))) || document.querySelector(`#jugadores .jug[data-v="${v.pid}"]`),
+      alLlegar: v => { if (v.pid === mio) { porLlegar[v.r]--; poner(v.r, true); } },
+    });
+  }
   function manoHtml(yo, animar) {
+    const obj = conObjetos();
     return RES.map(r => {
-      const n = yo.res[r];
+      const n = Math.max(0, yo.res[r] - porLlegar[r]);
       const sube = animar && manoPrevia[r] !== undefined && n > manoPrevia[r];
-      return `<div class="contip res${recMenu === r ? ' abierto' : ''}"><button data-a="tocares" data-v="${r}" aria-expanded="${recMenu === r}" aria-label="${RES_INFO[r].nombre}: tenés ${n}. Ver qué podés hacer" class="naipe${n ? '' : ' vacio'}${n > 1 ? ' pila' : ''}${sube ? ' sube' : ''}" style="--c:${RES_INFO[r].color}">
-        <span class="cant">${n}</span>${arteRes(r)}<small>${RES_INFO[r].nombre}</small></button>
-        <div class="tip">${foto(`/recursos/${r}.jpeg`, 'lamina')}<b>${RES_INFO[r].nombre}</b>${n ? `Tenés ${n} en la mano.` : 'No tenés ninguno.'}<i>Tocalo para comerciar o comprar.</i></div></div>`;
+      return `<div class="contip res${recMenu === r ? ' abierto' : ''}"><button data-a="tocares" data-v="${r}" aria-expanded="${recMenu === r}" aria-label="${RES_INFO[r].nombre}: tenés ${n}. Ver qué podés hacer" class="naipe${obj ? ` objeto o-${obj}` : ''}${n ? '' : ' vacio'}${n > 1 && !obj ? ' pila' : ''}${sube ? ' sube' : ''}" style="--c:${RES_INFO[r].color}">
+        ${obj ? objetoHtml(r, n, obj, RES_INFO[r].nombre) : `<span class="cant">${n}</span>${arteAntes(r)}<small>${RES_INFO[r].nombre}</small>`}</button>
+        <div class="tip">${obj ? foto(`/iconos/${r}.png`, 'objetotip') : foto(`/recursos/${r}.jpeg`, 'lamina')}<b>${RES_INFO[r].nombre}</b>${n ? `Tenés ${n} en la mano.` : 'No tenés ninguno.'}<i>Tocalo para comerciar o comprar.</i></div></div>`;
     }).join('');
   }
 
@@ -1711,6 +1737,23 @@ export function crearUI(h) {
     demo = h.muestra('pantalla');
     raiz.classList.add('demo-hud');
     pintarDemo();
+  }
+  // De qué punto de la pantalla sale cada objeto. Si la casilla quedó afuera de la vista, del borde más cercano.
+  function conLugar(van) {
+    const p = h.brotan([...new Set(van.map(v => v.casilla).filter(c => c !== undefined))]), entre = (x, m) => Math.max(40, Math.min(m - 40, x));
+    return van.map(v => { const q = p[v.casilla] || { x: innerWidth / 2, y: innerHeight * 0.42 }; return { ...v, x: entre(q.x, innerWidth), y: entre(q.y, innerHeight) }; });
+  }
+  // La cosecha de una tirada. Lo que cobró cada uno manda; de qué casilla salió se deduce del número, y si no se sabe, sale del medio.
+  function cosechar(ganancias) {
+    const mesa = e, sale = cosechaDe(e, e.dados ? e.dados[0] + e.dados[1] : 0, YO), van = [];
+    for (const p of [e.jugadores[YO], ...e.jugadores.filter(q => q.id !== YO)]) for (const r of RES) {
+      const suyos = sale.filter(v => v.pid === p.id && v.r === r);
+      for (let k = 0; k < Math.min((ganancias[p.id] || {})[r] || 0, p.id === YO ? 6 : 4); k++) van.push(suyos[k] || { r, pid: p.id });
+    }
+    if (!van.length) return;
+    // En una sala el estado se reemplaza con cada novedad: siempre se mira el último.
+    const viva = { get jugadores() { return (e || mesa).jugadores; } };
+    llevarObjetos(conLugar(van), viva, YO, () => !enInicio && !!e && e.fase !== 'fin');
   }
   function quitarDemo() {
     if (!demo) return;
@@ -2264,7 +2307,7 @@ export function crearUI(h) {
       const pie = [];
       if (lado === 'da') pie.push(`<span>tenés <b>${yo.res[r]}</b></span>`);
       if (antes) { if (antes[lado][r] || n) pie.push(`<span class="${antes[lado][r] !== n ? 'cambio' : ''}">${antes[lado][r] === n ? 'igual' : `antes <b>${antes[lado][r]}</b>`}</span>`); }
-      return `<div class="celda${n ? ' con' : ''}"><button class="naipito" data-a="tsum" ${v} ${lleno ? 'disabled' : ''} aria-label="Sumar 1 ${nombre} a ${que}. Van ${n}">${naipito(r, n)}<u aria-hidden="true">+</u></button>
+      return `<div class="celda${n ? ' con' : ''}"><button class="naipito" style="--c:${RES_INFO[r].color}" data-a="tsum" ${v} ${lleno ? 'disabled' : ''} aria-label="Sumar 1 ${nombre} a ${que}. Van ${n}">${naipito(r, n)}<u aria-hidden="true">+</u></button>
         <div class="pasitos"><button data-a="tres" ${v} ${n ? '' : 'disabled'} aria-label="Sacar 1 ${nombre} de ${que}">−</button><button class="mas" data-a="tsum" ${v} ${lleno ? 'disabled' : ''} tabindex="-1" aria-hidden="true">+</button></div>${pie.join('')}</div>`;
     }).join('')}</div></section>`;
     return `<div class="mesas">${fila('da', 'Vos das', 'de tu mano')}${fila('rec', 'Vos recibís', 'lo que querés')}</div>`;
@@ -2275,11 +2318,11 @@ export function crearUI(h) {
     return `<button data-a="tbanco" data-v="${r}" class="${p ? 'puerto' : ''}" ${si ? '' : 'disabled'} title="${t} de ${n} por 1 a elección${p ? ', gracias a tu puerto' : ''}. ${si ? 'Tocá para ponerlo en la mesa' : `Tenés ${yo.res[r]}`}" aria-label="${t} de ${n} por 1 a elección${p ? ', por tu puerto' : ''}. Tenés ${yo.res[r]}">${icono(r)}<b>${t}:1</b>${p ? '<small>puerto</small>' : ''}</button>`;
   }).join('')}</div></div>`;
   // El trato dicho en palabras, justo arriba de los botones: lo último que se lee antes de confirmar.
-  const resumenHtml = (da, rec, nota = '', clase = '') => `<p class="resumen" role="status">${sumaDe(da) || sumaDe(rec) ? `Das <b class="d">${loteTexto(da)}</b> y recibís <b class="r">${loteTexto(rec)}</b>` : 'Tocá una carta para sumarla, y el botón de menos para sacarla.'}${nota ? `<small class="${clase}">${nota}</small>` : ''}</p>`;
+  const resumenHtml = (da, rec, nota = '', clase = '') => `<p class="resumen" role="status">${sumaDe(da) || sumaDe(rec) ? `Das <b class="d">${loteTexto(da)}</b> y recibís <b class="r">${loteTexto(rec)}</b>` : 'Tocá un recurso para sumarlo, y el botón de menos para sacarlo.'}${nota ? `<small class="${clase}">${nota}</small>` : ''}</p>`;
   // Un trato ya planteado, en pilas. pie(r) agrega una línea debajo de cada carta que das.
   // p: con quién es el trato; sin nadie, es la oferta propia puesta para todos.
   const acuerdoHtml = (da, recibe, pie = () => '', p = null) => {
-    const pilas = (lote, f) => `<div class="pilas">${RES.filter(r => lote[r] > 0).map(r => `<div class="pila"><span class="naipito">${naipito(r, lote[r])}</span>${f(r)}</div>`).join('')}</div>`;
+    const pilas = (lote, f) => `<div class="pilas">${RES.filter(r => lote[r] > 0).map(r => `<div class="pila"><span class="naipito" style="--c:${RES_INFO[r].color}">${naipito(r, lote[r])}</span>${f(r)}</div>`).join('')}</div>`;
     return `<div class="acuerdo"><section class="da"><h3>Vos das<small>${p ? `lo que pide ${p.nombre}` : 'lo que ofrecés'}</small></h3>${pilas(da, pie)}</section>${FLECHAS}<section class="rec"><h3>${p ? `${p.nombre} te da` : 'Vos recibís'}<small>${p ? 'lo que ofrece' : 'lo que pedís'}</small></h3>${pilas(recibe, () => '')}</section></div>`;
   };
 
@@ -2390,7 +2433,7 @@ export function crearUI(h) {
       ${acuerdoHtml(o.recibe, o.da, r => (yo.res[r] >= o.recibe[r] ? `tenés ${yo.res[r]}, te ${yo.res[r] - o.recibe[r] === 1 ? 'queda' : 'quedan'} ${yo.res[r] - o.recibe[r]}` : `<b class="no">tenés ${yo.res[r]}</b>`), p)}
       <p class="tumano">Tu mano ${RES.map(r => `<span class="${yo.res[r] ? '' : 'cero'}">${icono(r)}${yo.res[r]}</span>`).join('')}</p>
       <footer>
-        <button class="izq flechita" data-a="ofertamin" aria-label="Minimizar la propuesta" title="Esconde la propuesta un momento para mirar el mapa o tus cartas. Queda un botón para volver a abrirla.">▾</button>
+        <button class="izq flechita" data-a="ofertamin" aria-label="Minimizar la propuesta" title="Esconde la propuesta un momento para mirar el mapa o tus recursos. Queda un botón para volver a abrirla.">▾</button>
         <button data-a="responder" data-v="no">Rechazar</button>
         <button data-a="contraabrir" title="Proponele otras cantidades u otros recursos">Contraofertar</button>
         <button class="avanzar" data-a="responder" data-v="si" ${alcanza ? '' : 'disabled'}>Aceptar</button>
@@ -2412,7 +2455,7 @@ export function crearUI(h) {
     const mono = el.tipo === 'monopolio';
     // En el Monopolio cada material muestra cuántas cartas tienen en total los rivales en la mano: no se sabe de qué.
     const sub = mono
-      ? `Elegí un material: cada rival te entrega todos los que tenga. Entre todos tienen ${e.jugadores.reduce((s, p) => s + (p.id === YO ? 0 : totalRes(p)), 0)} cartas en la mano.`
+      ? `Elegí un material: cada rival te entrega todos los que tenga. Entre todos tienen ${e.jugadores.reduce((s, p) => s + (p.id === YO ? 0 : totalRes(p)), 0)} recursos en la mano.`
       : `Tomá ${RECURSOS_INVENTO} materias primas de la reserva, iguales o distintas. Llevás ${el.sel.length} de ${RECURSOS_INVENTO}${el.sel.length ? ': ' + el.sel.map(r => mini(r)).join('') : '.'}`;
     return `<div class="caja">
       <h2>${CARTAS[el.tipo].nombre}</h2>
@@ -2540,13 +2583,13 @@ export function crearUI(h) {
     </div>`;
   }
 
-  // Una carta del abanico, boca abajo: k es cuánto se aleja del centro, y con eso se inclina y baja.
+  // Una bolsa del abanico, cerrada: k es cuánto se aleja del centro, y con eso se inclina y baja.
   const dorso = (i, n) => {
     const k = i - (n - 1) / 2, paso = Math.min(6, 44 / n);
-    return `<button class="naipe tapada" data-a="robar" data-v="${i}" aria-label="Robar la carta ${i + 1} de ${n}" style="--i:${i};--gira:${(k * paso).toFixed(1)}deg;--baja:${(k * k * paso * 0.55).toFixed(1)}px"><span></span></button>`;
+    return `<button class="naipe tapada" data-a="robar" data-v="${i}" aria-label="Robar la bolsa ${i + 1} de ${n}" style="--i:${i};--gira:${(k * paso).toFixed(1)}deg;--baja:${(k * k * paso * 0.55).toFixed(1)}px"><span></span></button>`;
   };
 
-  // Saqueo: primero a quién (si hay más de un rival en la casilla) y después cuál de sus cartas, boca abajo.
+  // Saqueo: primero a quién (si hay más de un rival en la casilla) y después cuál de sus bolsas, sin saber qué hay adentro.
   function htmlVictima() {
     const v = victimaActual();
     if (v === null || v === undefined) {
@@ -2554,14 +2597,14 @@ export function crearUI(h) {
         <h2>¿A quién saquea la amenaza?</h2>
         <div class="linea">${ctx.elegirVictima.map(id => {
           const p = e.jugadores[id];
-          return `<button data-a="victima" data-v="${id}" style="--c:${colorDe(p)}" class="civ">${cara(p, 'cara')}<b>${p.nombre}</b><span>${totalRes(p)} ${totalRes(p) === 1 ? 'carta' : 'cartas'}</span></button>`;
+          return `<button data-a="victima" data-v="${id}" style="--c:${colorDe(p)}" class="civ">${cara(p, 'cara')}<b>${p.nombre}</b><span>${totalRes(p)} ${totalRes(p) === 1 ? 'recurso' : 'recursos'}</span></button>`;
         }).join('')}</div>
       </div>`;
     }
     const p = e.jugadores[v];
     const n = totalRes(p);
     return `<div class="caja cajarobo" style="--c:${colorDe(p)}">
-      <div class="devictima">${cara(p, 'cara')}<div><h2>Robale una carta a ${p.nombre}</h2><p>Tiene ${n}, boca abajo. Tocá la que te quieras llevar.</p></div></div>
+      <div class="devictima">${cara(p, 'cara')}<div><h2>Robale un recurso a ${p.nombre}</h2><p>Tiene ${n}, cada uno en su bolsa. Tocá la que te quieras llevar.</p></div></div>
       <div class="abanico grande">${Array.from({ length: n }, (_, i) => dorso(i, n)).join('')}</div>
     </div>`;
   }
@@ -3028,9 +3071,10 @@ export function crearUI(h) {
       const L = est.jugadores[r.ladron], V = est.jugadores[r.victima], parte = p => ({ nombre: p.id === yo ? 'Vos' : p.nombre, color: colorDe(p), cara: cara(p, 'cara') });
       const mio = r.ladron === yo, sufro = r.victima === yo, que = RES_INFO[r.recurso] && RES_INFO[r.recurso].nombre, res = `<b class="oro">1 ${(que || '').toLowerCase()}</b>`;
       momentos.robo({
+        color: RES_INFO[r.recurso] && RES_INFO[r.recurso].color,
         victima: parte(V), ladron: parte(L), desde: mio ? desdeRobo : null, medio: !!practica,
         frente: mio || sufro ? `${arteRes(r.recurso)}<strong>${que}</strong>` : null,
-        leyenda: mio ? `Le robaste ${res} a ${V.nombre}` : sufro ? `${L.nombre} te robó ${res}` : `${L.nombre} le robó una carta a ${V.nombre}`,
+        leyenda: mio ? `Le robaste ${res} a ${V.nombre}` : sufro ? `${L.nombre} te robó ${res}` : `${L.nombre} le robó un recurso a ${V.nombre}`,
         alEmpezar: () => sonido.saqueo(mio || sufro),
       });
       if (mio) desdeRobo = null;
@@ -3190,17 +3234,19 @@ export function crearUI(h) {
     },
     // Cosecha de una tirada: los recursos vuelan desde el mapa hasta la tarjeta de cada jugador
     // que cosechó, y al lado queda un rato el detalle de lo que sumó.
-    cosecha(ganancias) {
-      if (enInicio || !e) return;
+    // mesa: la partida de muestra, cuando se ve desde Assets. antes: los íconos salen del centro, como con las cartas.
+    cosecha(ganancias, mesa = null, antes = false) {
+      if (!mesa && (enInicio || !e)) return;
+      if (!mesa) cosechar(ganancias);
       const capa = $('vuelos');
       const cx = innerWidth / 2, cy = innerHeight * 0.42;
-      e.jugadores.forEach(p => {
+      (mesa || e).jugadores.forEach(p => {
         const lote = ganancias[p.id];
         const tarjeta = document.querySelector(`#jugadores .jug[data-v="${p.id}"]`);
         if (!lote || !sumaDe(lote) || !tarjeta) return;
         const rc = tarjeta.getBoundingClientRect();
         let i = 0;
-        for (const r of RES) for (let k = 0; k < Math.min(lote[r], 4); k++) {
+        if (antes) for (const r of RES) for (let k = 0; k < Math.min(lote[r], 4); k++) {
           const img = document.createElement('img');
           img.className = 'vuelo';
           img.src = `/iconos/${r}.png`;
@@ -3219,6 +3265,8 @@ export function crearUI(h) {
           setTimeout(() => img.remove(), 4000);
           i++;
         }
+        // En la muestra de Assets, en celular, las tarjetas no se ven: no hay dónde poner el detalle.
+        if (mesa && !rc.width) return;
         const chip = document.createElement('div');
         chip.className = 'ganancia';
         chip.style.setProperty('--c', colorDe(p));

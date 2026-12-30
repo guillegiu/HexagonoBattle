@@ -32,7 +32,7 @@ const TECLADO = 'Con el teclado: W A S D mueven, Q y E giran.';
 // Los botones de la partida, uno por uno. sel: qué se ilumina (si son varios, todo junto). ve: cómo se muestra el panel en ese momento.
 // ya: lo que se abre solo para mostrarlo. Los que en esta pantalla no están se saltean.
 const PARADAS = [
-  { sel: '#jugadores .jug.yo', n: 'Los jugadores', t: 'Cada tarjeta muestra la cara y los puntos de alguien. La que está en juego se enciende. Tocá una para ver cuántas cartas, caballeros y piezas tiene.' },
+  { sel: '#jugadores .jug.yo', n: 'Los jugadores', t: 'Cada tarjeta muestra la cara y los puntos de alguien. La que está en juego se enciende. Tocá una para ver cuántos recursos, caballeros y piezas tiene.' },
   { sel: '#panel .mispv', n: 'Tus puntos', t: 'Cuántos llevás y cuántos hacen falta para ganar. Un pueblo vale 1, una ciudad 2, cada reliquia 1 y cada logro 2.' },
   { sel: '#panel .mano > .res', n: 'Tus recursos', t: `${RES.map(r => RES_INFO[r].nombre).join(', ').replace(/, ([^,]*)$/, ' y $1')}. El número es cuántos tenés. Tocá uno para ver en qué se gasta o para cambiarlo.` },
   { sel: '#panel .totalmano', n: 'Cartas en la mano', t: `Cuántos recursos sumás. Con más de ${LIMITE_MANO}, si sale un 7 perdés la mitad: conviene gastar antes.` },
@@ -51,7 +51,7 @@ const PARADAS = [
   { sel: '#completa', n: 'Pantalla completa', t: 'Agranda el juego a toda la pantalla. Con el mismo botón volvés.' },
   { sel: '#ayudaboton', n: 'Ayuda', t: 'Las reglas en corto, por si te olvidás de algo en plena partida.' },
   { sel: '#audio .abreaudio', n: 'Música y efectos', t: 'Silenciá o cambiá el volumen de cada uno por separado.' },
-  { sel: '#tuerca', n: 'Más de la partida', t: 'El registro de lo que pasó, los logros, las cartas, las reglas, los ajustes y la salida de la partida.' },
+  { sel: '#tuerca', n: 'Más de la partida', t: 'El registro de lo que pasó, los logros, los tesoros, las reglas, los ajustes y la salida de la partida.' },
 ];
 
 // pantalla(estado, ve): pone los botones de la partida con ese estado, o los saca si no hay estado.
@@ -102,7 +102,7 @@ export function crearGuia(raiz, { mundo, sonido, robo, pantalla, alAbrir, alCerr
   function pasoAmenaza() {
     paso = 3;
     const deRival = c => c.vertices.map(v => demo.vertices[v].edificio).find(x => x && x.dueno !== 0);
-    pintar(`<p>Cuando en los dados sale un 7, la amenaza se muda. El hexágono que elijas deja de producir y le robás una carta a un rival de ahí.</p><p class="nota">${dedo() ? 'Tocá un hexágono marcado para verlo, y otra vez para mandarla.' : 'Hacé clic en uno de los hexágonos marcados.'}</p>`);
+    pintar(`<p>Cuando en los dados sale un 7, la amenaza se muda. El hexágono que elijas deja de producir y le robás un recurso a un rival de ahí.</p><p class="nota">${dedo() ? 'Tocá un hexágono marcado para verlo, y otra vez para mandarla.' : 'Hacé clic en uno de los hexágonos marcados.'}</p>`);
     mundo.marcar(demo, { casillas: demo.casillas.filter(c => c.id !== demo.barbaros && deRival(c)).map(c => c.id) }, async (_, id) => {
       const mio = turno, victima = deRival(demo.casillas[id]).dueno;
       demo.barbaros = id;
@@ -250,7 +250,7 @@ export function htmlAyuda(meta) {
       ${ficha('ganar', 'Tu turno', `<p>Tirá los dados: cada pueblo que toque ese número cosecha. Después comprá, comerciá o usá un tesoro, y terminá el turno. Gana quien llega a ${meta} puntos.</p>`)}
       ${ficha('pueblo', 'Pueblos y ciudades', '<p>Un pueblo vale 1 punto y una ciudad, 2. Entre dos pueblos tiene que quedar al menos una esquina libre, y tenés que llegar con un camino.</p>')}
       ${ficha('camino', 'Caminos', '<p>Salen de tus pueblos o de otro camino tuyo. La cadena más larga, desde 5 seguidos, puede sumarte 2 puntos.</p>')}
-      ${ficha('amenaza', 'La amenaza', '<p>Con un 7 o un Caballero la mandás a un hexágono: deja de producir y le robás una carta a un rival de ahí. Con un 7, además, quien tenga más de 7 cartas pierde la mitad.</p>')}
+      ${ficha('amenaza', 'La amenaza', '<p>Con un 7 o un Caballero la mandás a un hexágono: deja de producir y le robás un recurso a un rival de ahí. Con un 7, además, quien tenga más de 7 recursos pierde la mitad.</p>')}
     </div>` });
 }
 
