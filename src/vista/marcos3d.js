@@ -5,6 +5,7 @@
 // Las medidas son píxeles: x = 0 es el borde del panel y lo negativo queda afuera; y = 0 es el borde de abajo.
 
 import * as THREE from 'three';
+import { anotar, apagar } from './dibujantes.js';
 import { M, poner, caja, cil, cono } from './modelos.js';
 import { bola, torno, barra, en } from './construcciones.js';
 
@@ -459,6 +460,7 @@ export const MARCOS3D = {
 let r = null, escena = null, cam = null, sol = null;
 function preparar() {
   if (r) return;
+  anotar('marcos', () => false, () => { apagar(r); r = null; });
   r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   r.setClearColor(0, 0);
   r.shadowMap.enabled = true;

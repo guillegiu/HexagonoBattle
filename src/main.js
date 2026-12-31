@@ -5,6 +5,7 @@
 import { FUTUROS } from './vista/futuros.js';
 import { vestirMapa } from './vista/claridad.js';
 import { gustos } from './gustos.js';
+import { aliviar } from './vista/dibujantes.js';
 import '@fontsource-variable/grenze-gotisch';
 import '@fontsource/alegreya-sans/400.css';
 import '@fontsource/alegreya-sans/700.css';
@@ -230,6 +231,13 @@ const ui = crearUI({
 // Lo que pasa en el mapa fuera de la vista se avisa con unas ondas en el borde de la pantalla.
 const onda = crearOnda(document.getElementById('ui'), mundo);
 mundo.alCuadro = () => onda.cuadro();
+// El navegador no deja volver a dibujar el mapa ni insistiendo: se dice y se ofrece recargar.
+mundo.alPerder = si => {
+  const hay = document.getElementById('sindibujo'); if (!si) { if (hay) hay.remove(); return; } if (hay) return;
+  const d = document.createElement('div'); d.id = 'sindibujo'; d.setAttribute('role', 'alert');
+  d.innerHTML = '<b>El teléfono dejó de dibujar el mapa</b><p>Suele ser por falta de memoria. Cerrá otras aplicaciones y recargá el juego.</p><button>Recargar</button>';
+  d.querySelector('button').onclick = () => location.reload(); document.body.append(d);
+};
 const cinematica = crearCinematica(document.getElementById('ui'), mundo, () => sonido.clic());
 const raizUI = document.getElementById('ui'), pistaCursor = crearPista(raizUI, mundo.r.domElement);
 const guia = crearGuia(raizUI, {
@@ -707,7 +715,7 @@ function armarMapa() { historiaVista = null; ui.traerAmigos(); comienzo = Date.n
   // Solo al arrancar: quien vuelve a una partida empezada encuentra el mapa armado. Lo pesado espera a que termine de formarse.
   const forma = e.fase === 'sorteo' && !e.sorteo.tiros.some(Boolean) && !calmo.matches && !document.hidden, id = partida;
   ui.formando(forma ? mundo.formar(e, () => sonido.loseta()) : null, forma ? Promise.all([mundo.alistar(), import('./vista/tesoros.js').then(m => m.calentar()).catch(() => {})]) : null);
-  setTimeout(() => { if (!e || id !== partida) return; mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); ui.entibiar(e); }, forma ? 3200 : 1200);
+  setTimeout(() => { if (!e || id !== partida) return; aliviar('tesoros'); mundo.prepararDados(e.jugadores.map(p => skinDe(p.skins, 'dado')).filter(Boolean).map(d => d.id)); ui.entibiar(e); }, forma ? 3200 : 1200);
 }
 
 function nueva() {

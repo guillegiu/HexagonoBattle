@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CIVS } from '../juego/consts.js';
 import { crearConstruccion } from './construcciones.js';
 import { crearCaminoNuevo } from './caminos.js';
+import { anotar, apagar } from './dibujantes.js';
 
 const LADO = 220;
 let r = null, escena = null, cam = null, pivote = null;
@@ -39,6 +40,7 @@ function carta() {
 
 function preparar(civ, color = null) {
   if (!r) {
+    anotar('vitrina', () => lienzos.some(l => l.isConnected), () => { apagar(r); r = null; civActual = null; piezas = {}; });
     r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     r.setSize(LADO, LADO, false);
     escena = new THREE.Scene();
@@ -70,7 +72,7 @@ function preparar(civ, color = null) {
 function pintar() {
   const t = (performance.now() - t0) / 1000;
   lienzos = lienzos.filter(l => l.isConnected);
-  if (!lienzos.length) { cuadro = 0; return; }
+  if (!lienzos.length || !r) { cuadro = 0; return; }
   for (const l of lienzos) {
     const p = piezas[l.dataset.pieza];
     if (!p) continue;

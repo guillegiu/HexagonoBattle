@@ -26,6 +26,7 @@ import { Victoria, texturaLuz } from './victoria.js';
 import { Conquista } from './conquista.js';
 import { Oceano, crearMar } from './oceano.js';
 import { calidad } from './calidad.js';
+import { aliviar, perdido } from './dibujantes.js';
 import { entre, salta, espiral, voltear, crearDorsos } from './losetas.js';
 
 const CALMO = matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,11 +60,10 @@ function texturaNumero(num) {
 export class Mundo {
   constructor(cont) {
     this.cont = cont;
-    this.r = new THREE.WebGLRenderer({ antialias: true });
-    this.r.shadowMap.enabled = true;
-    this.r.shadowMap.type = THREE.PCFShadowMap;
-    calidad.seguir(this.r);
-    cont.appendChild(this.r.domElement);
+    this.nuevoDibujante();
+    // El lienzo que recibe los toques es siempre este, aunque después dibuje otro.
+    this.dom = this.r.domElement;
+    cont.appendChild(this.dom);
 
     this.escena = new THREE.Scene();
     this.escena.background = new THREE.Color(0x9fd2ea);
@@ -208,10 +208,59 @@ export class Mundo {
     this.r.setAnimationLoop(ms => this.cuadro(ms));
   }
 
+  nuevoDibujante() {
+    const r = new THREE.WebGLRenderer({ antialias: true });
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    this.r = r;
+    this.noSeguir = calidad.seguir(r);
+    r.domElement.addEventListener('webglcontextlost', () => { if (this.r === r) this.revivir(); });
+    r.domElement.addEventListener('webglcontextrestored', () => {
+      if (this.r === r) r.shadowMap.needsUpdate = true;
+      // Volvió tarde: ya dibuja otro.
+      else r.getContext().getExtension('WEBGL_lose_context')?.loseContext();
+    });
+  }
+
+  // El navegador le cortó el dibujo al mapa: pasa en celulares, por falta de memoria o al volver de otra aplicación.
+  // La partida sigue, pero no se ve nada. Se hace lugar, se espera un momento a que vuelva solo y, si no, se dibuja con otro.
+  revivir() {
+    if (this.reviviendo) return;
+    this.reviviendo = true;
+    calidad.aflojar(); aliviar();
+    let veces = 0;
+    const probar = () => {
+      if (!perdido(this.r)) { this.reviviendo = false; if (this.alPerder) this.alPerder(false); return; }
+      if (!document.hidden) {
+        veces++;
+        try { this.cambiarDibujante(); } catch { /* todavía no deja: se vuelve a probar */ }
+        if (!perdido(this.r)) return probar();
+        if (veces === 3 && this.alPerder) this.alPerder(true);
+      }
+      setTimeout(probar, Math.min(5000, 700 * (veces + 1)));
+    };
+    setTimeout(probar, 900);
+  }
+
+  // Un dibujante nuevo, en un lienzo nuevo debajo del de siempre, que queda transparente para recibir los toques.
+  cambiarDibujante() {
+    const viejo = this.r, dejar = this.noSeguir;
+    this.nuevoDibujante();
+    if (perdido(this.r)) { const malo = this.r; this.noSeguir(); this.r = viejo; this.noSeguir = dejar; malo.dispose(); return; }
+    dejar(); viejo.setAnimationLoop(null); viejo.dispose();
+    if (viejo.domElement !== this.dom) viejo.domElement.remove();
+    this.r.domElement.style.position = 'absolute'; this.r.domElement.style.inset = '0';
+    this.dom.style.position = 'relative'; this.dom.style.opacity = '0';
+    this.cont.insertBefore(this.r.domElement, this.dom);
+    this.ajustar();
+    this.r.setAnimationLoop(ms => this.cuadro(ms));
+  }
+
   ajustar() {
     const w = this.cont.clientWidth || window.innerWidth;
     const h = this.cont.clientHeight || window.innerHeight;
     this.r.setSize(w, h);
+    this.dom.style.width = w + 'px'; this.dom.style.height = h + 'px';
     this.cam.aspect = w / h;
     this.cam.updateProjectionMatrix();
     this.dados.cam.aspect = w / h;
@@ -329,7 +378,7 @@ export class Mundo {
   alistar() {
     const mio = this.alistando = {};
     if (this.alVestir) this.alVestir();
-    return Promise.race([this.r.compileAsync(this.escena, this.cam).catch(() => {}), new Promise(ok => setTimeout(ok, 1800))]).then(() => { if (this.alistando === mio) this.alistando = null; });
+    return Promise.race([Promise.resolve().then(() => this.r.compileAsync(this.escena, this.cam)).catch(() => {}), new Promise(ok => setTimeout(ok, 1800))]).then(() => { if (this.alistando === mio) this.alistando = null; });
   }
 
   cuadro(ms) {
@@ -376,6 +425,8 @@ export class Mundo {
     this.levantadas.forEach((o, i) => { o.position.y = ALTO + 0.13 + Math.sin(this.tiempo * 4 + i) * 0.035; });
     this.moverConTeclas(dt);
     this.ctl.update();
+    // Una pellizcada rara puede dejar la cámara sin lugar, y ahí no se ve nada: se vuelve a la vista de siempre.
+    if (!Number.isFinite(this.cam.position.x + this.cam.position.y + this.cam.position.z + this.ctl.target.x + this.ctl.target.z)) { this.ctl._sphericalDelta.set(0, 0, 0); this.ctl._panOffset.set(0, 0, 0); this.ctl.target.y = 0; this.camaraInicial(); this.ctl.update(); }
     if (this.alCuadro) this.alCuadro();
     // Con el bramido del kraken todo el mapa se mece y vibra: la vista se tuerce solo para dibujar y vuelve a su lugar.
     const tiembla = CALMO.matches ? 0 : Math.max(this.oceano.temblor, this.otroMar ? this.otroMar.temblor : 0) * 0.0055 * (this.oceano.modo === 'hoy' ? 1 : vibra()), T = this.tiempo;

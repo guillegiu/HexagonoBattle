@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { armarChica } from './escenarios.js';
 import { camara } from './encuadre.js';
+import { anotar, apagar } from './dibujantes.js';
 
 const TOPE = 44, RATO = 6, ANCHO = 316, ALTO = 228;
 export const hay3d = (() => { let si = null; return () => { if (si === null) { try { const x = document.createElement('canvas').getContext('webgl2'); si = !!x; if (x) x.getExtension('WEBGL_lose_context')?.loseContext(); } catch { si = false; } } return si; }; })();
@@ -11,6 +12,10 @@ let r = null, cam, ojo = null, pide = 0, t = 0, antes = 0, turno = 0, armando = 
 const lienzos = new Map(), objetos = new Map(), calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function motor() {
   if (r) return;
+  anotar('estante', () => armando || [...lienzos.values()].some(l => l.isConnected), () => {
+    if (pide) { cancelAnimationFrame(pide); clearTimeout(pide); pide = 0; }
+    ojo.disconnect(); lienzos.clear(); for (const o of objetos.values()) if (o) o.quitar(); objetos.clear(); apagar(r); r = null;
+  });
   r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   r.setPixelRatio(1); r.setSize(ANCHO, ALTO, false); r.toneMapping = THREE.ACESFilmicToneMapping;
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false;

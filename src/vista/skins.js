@@ -3,6 +3,7 @@
 // Los dados los ven todos cuando tira. Acá está el catálogo y el taller que saca las fotos.
 
 import * as THREE from 'three';
+import { anotar, apagar, perdido } from './dibujantes.js';
 import { CARITAS, COLORES, TERRENOS, CIVS } from '../juego/consts.js';
 import { crearAdornos, crearBloqueo } from './piezas.js';
 import { FUTUROS, crearFuturo } from './futuros.js';
@@ -75,7 +76,10 @@ const PIEZAS = {
   barco: (g, civ, color) => { const b = crearBarco(civ, color); b.rotation.y = 0.6; g.add(b); },
 };
 function sacar(clave) {
+  // Con el dibujo cortado las fotos saldrían vacías, y quedan guardadas: se empieza con otro.
+  if (r && perdido(r)) { apagar(r); r = null; }
   if (!r) {
+    anotar('fotos', () => andando, () => { apagar(r); r = null; });
     r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     r.setSize(ANCHO, ALTURA, false);
     r.shadowMap.enabled = true;

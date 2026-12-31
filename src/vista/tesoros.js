@@ -1,6 +1,7 @@
 // Tesoros: los cofres de cada imperio y lo que traen adentro (guerreros, reliquias y artefactos), todo en 3D.
 // Todo va con caras planas y colores lisos, igual que las piezas del mapa. Un solo renderizador dibuja todo: retratos quietos, piezas que giran en un <canvas> y la apertura a pantalla completa.
 import * as THREE from 'three';
+import { anotar, apagar, perdido } from './dibujantes.js';
 import { crearCaminoNuevo } from './caminos.js';
 import { M } from './modelos.js';
 import { mat, carahueso } from './construcciones.js';
@@ -219,7 +220,10 @@ export function pieza(tipo, civ, color = CIVS[civ].color) {
 const LADO = 512;
 let r = null, esc, cam, sitio, contra, ocupado = false;
 function motor() {
+  // Si el navegador le cortó el dibujo, las fotos saldrían vacías: se empieza con otro.
+  if (r && !ocupado && perdido(r)) { apagar(r); r = null; }
   if (r) return;
+  anotar('tesoros', () => ocupado || atendiendo || vivosL.some(v => v.l.isConnected), () => { apagar(r); r = null; });
   r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   r.debug.checkShaderErrors = false; r.setPixelRatio(1); r.setSize(LADO, LADO, false);
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1;
@@ -238,11 +242,11 @@ function encuadrar(o, giro) {
   cam.aspect = 1; cam.clearViewOffset(); cam.position.set(0, y + d * Math.sin(sube), d * Math.cos(sube)); cam.lookAt(0, y, 0); cam.updateProjectionMatrix();
   sitio.rotation.y = giro;
 }
-function dibujar(o, t, giro) { sitio.clear(); sitio.add(o.g); for (const f of o.vivos) f(t); encuadrar(o, giro); r.render(esc, cam); }
+function dibujar(o, t, giro) { motor(); sitio.clear(); sitio.add(o.g); for (const f of o.vivos) f(t); encuadrar(o, giro); r.render(esc, cam); }
 const volcar = l => { const x = l.getContext('2d'); x.clearRect(0, 0, l.width, l.height); x.drawImage(r.domElement, 0, 0, l.width, l.height); };
 
 // Prepara los materiales de una pieza antes de dibujarla, sin trabar la página.
-async function listar(o) { motor(); if (!o.lista) o.lista = r.compileAsync(o.g, cam, esc); await o.lista; await libre(); }
+async function listar(o) { motor(); if (o.con !== r) { o.con = r; o.lista = r.compileAsync(o.g, cam, esc); } await o.lista; await libre(); }
 
 // Deja listo el dibujante de las fotos mientras la pantalla está quieta: crearlo traba un momento.
 export function calentar() { motor(); r.render(esc, cam); }
@@ -326,7 +330,7 @@ export async function abrirCofre(marco, { tipo, civ, color = CIVS[civ].color, lu
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, relic = tipo === 'monumento';
   const [c, o] = await Promise.all([pieza('cofre', civ, color), tipo === 'nada' ? { g: new THREE.Group(), vivos: [], frente: 0 } : pieza(tipo, civ, color)]);
   const obj3 = premios.length ? await import('./objetos3d.js') : null, objetos = obj3 ? await Promise.all(premios.map(id => obj3.objeto3d(id))) : [];
-  motor(); await libre(); if (!marco.isConnected) { for (const x of objetos) x.quitar(); return null; } ocupado = true;
+  await libre(); if (!marco.isConnected) { for (const x of objetos) x.quitar(); return null; } motor(); ocupado = true;
   const S = new THREE.Group(), figura = grupo(S), cof = grupo(S), lz = new THREE.Color(luz || (relic ? 0xffd45c : c.luz)); sitio.clear(); sitio.rotation.y = 0; sitio.add(S);
   cof.add(c.g); figura.add(o.g); c.g.position.set(0, 0, 0); c.cerr.userData.p = c.cerr.position.clone();
   // Columna de luz, resplandor, polvo y monedas que saltan.

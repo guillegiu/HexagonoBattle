@@ -1,6 +1,7 @@
 // La escena de la portada: representa al juego, no a un imperio. Hay varias para elegir (Assets, "Portada del juego").
 // Lleva su propio dibujante, que descansa cuando la portada no está o la tapa una ventana.
 import * as THREE from 'three';
+import { anotar, apagar } from './dibujantes.js';
 import { casilla } from './objetos3d.js';
 import { crearDado } from './dadostema.js';
 import { calidad } from './calidad.js';
@@ -116,7 +117,8 @@ function igualar(copia, o) {
 }
 
 // donde(ancho, alto): el lugar libre de la página, en fracciones { x, y, w, h }. tapada(): si conviene dejar de dibujar.
-function crearVista(donde, tapada) {
+let cuantas = 0;
+function crearVista(donde, tapada, alSoltar) {
   const lienzo = document.createElement('canvas'); lienzo.setAttribute('aria-hidden', 'true');
   const r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; calidad.seguir(r);
@@ -126,6 +128,8 @@ function crearVista(donde, tapada) {
     if (escena) escena.traverse(m => { if (m.geometry) m.geometry.dispose(); for (const x of [m.material].flat()) if (x) { if (x.map) x.map.dispose(); x.dispose(); } if (m.isLight && m.shadow && m.shadow.map) m.shadow.map.dispose(); });
     escena = null; vivos = [];
   }
+  const nombre = 'portada' + ++cuantas;
+  anotar(nombre, () => !!el && el.isConnected, () => { cancelAnimationFrame(pide); removeEventListener('resize', seguir); soltar(); apagar(r); alSoltar(); });
   function dibujar(dt) {
     const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
     if (w !== W || h !== H) { W = w; H = h; r.setSize(w, h, false); }
@@ -174,7 +178,7 @@ function crearVista(donde, tapada) {
 let vista = null, muestra = null, viendo = null;
 // En la portada, el texto va a la izquierda (o abajo, en un celular parado) y la escena ocupa el resto.
 export function ponerPortada(el) {
-  if (!vista) vista = crearVista((w, h) => (w > 840 || h <= 520 ? { x: 0.68, y: 0.52, w: 0.6, h: 0.84 } : document.querySelector('.acceso') ? { x: 0.5, y: 0.18, w: 0.8, h: 0.3 } : { x: 0.5, y: 0.27, w: 0.94, h: 0.46 }), () => !!document.querySelector('.salon'));
+  if (!vista) vista = crearVista((w, h) => (w > 840 || h <= 520 ? { x: 0.68, y: 0.52, w: 0.6, h: 0.84 } : document.querySelector('.acceso') ? { x: 0.5, y: 0.18, w: 0.8, h: 0.3 } : { x: 0.5, y: 0.27, w: 0.94, h: 0.46 }), () => !!document.querySelector('.salon'), () => { vista = null; });
   vista.poner(el, portadaElegida());
 }
 // El paso de la portada a tu isla: ver viajar() en ui.js y la ola en losetas.js.
@@ -185,7 +189,7 @@ export const ensayar = () => (vista ? vista.partir(null, true) : null);
 // La página de Assets: se mira cada una y se prueba en la portada de este navegador.
 export function montarPortadas(el, clic) {
   viendo = viendo || portadaElegida();
-  if (!muestra) muestra = crearVista(() => ({ x: 0.5, y: 0.52, w: 0.92, h: 0.9 }), () => false);
+  if (!muestra) muestra = crearVista(() => ({ x: 0.5, y: 0.52, w: 0.92, h: 0.9 }), () => false, () => { muestra = null; });
   const pintar = () => {
     const p = PORTADAS.find(x => x.id === viendo), puesta = portadaElegida() === viendo;
     el.innerHTML = `<div class="achips">${PORTADAS.map(x => `<button class="${x.id === viendo ? 'on' : ''}" aria-pressed="${x.id === viendo}" data-ver="${x.id}">${x.nombre}</button>`).join('')}</div><div class="escenario"></div>

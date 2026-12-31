@@ -1,6 +1,7 @@
 // Retratos: la cara con la que cada cuenta se muestra a los demás. Son figuras del propio juego: animales, guerreros y criaturas.
 // Los de los imperios son de todos; estos se consiguen. La imagen plana de cada uno está en public/retratos y sale de fotoRetrato.
 import * as THREE from 'three';
+import { anotar, apagar } from './dibujantes.js';
 import { M } from './modelos.js';
 import { oveja, crearAnimal, crearCaminante, crearMolino } from './piezas.js';
 import { crearConstruccion } from './construcciones.js';
@@ -115,6 +116,7 @@ let taller = null;
 // Saca la imagen plana de un retrato, de lado por lado.
 export function fotoRetrato(id, lado = 256) {
   if (!taller) {
+    anotar('retratos', () => false, () => { apagar(taller.r); taller = null; });
     const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), escena = new THREE.Scene(), sol = new THREE.DirectionalLight(0xfff0d6, 2.7), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
     r.shadowMap.enabled = true; sol.position.set(2.5, 4, 4); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -0.002; Object.assign(sol.shadow.camera, { left: -2, right: 2, top: 3, bottom: -2, near: 0.5, far: 14 });
     escena.add(sol, sol.target, new THREE.HemisphereLight(0xffffff, 0x8a7a66, 1.55)); taller = { r, escena, cam, sol };

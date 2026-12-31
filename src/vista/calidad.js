@@ -37,6 +37,8 @@ export const calidad = {
   // Antes de dibujar cada cuadro: decide si toca renovar las sombras.
   // almenos: cada cuántos cuadros alcanza en esa pantalla.
   sombras(r, almenos = 1) { r.cuantos = (r.cuantos || 0) + 1; if (r.cuantos % Math.max(almenos, NIVELES[cual()].sombra) === 0) r.shadowMap.needsUpdate = true; },
+  // El celular le cortó el dibujo al mapa, casi siempre por falta de memoria: en automática se sigue con la imagen más liviana.
+  aflojar() { if (modo === 'auto' && CELULAR && nivel < 2) { previa = 0; fijo = true; cambiar(2); } },
   // Un cuadro de pantalla. Cuenta el cuadro típico: unos tirones sueltos, por cargar algo, no bajan la imagen.
   medir(ms) {
     const d = ms - antes; antes = ms;

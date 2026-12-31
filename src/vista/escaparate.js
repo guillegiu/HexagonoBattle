@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { armar } from './escenarios.js';
 import { camara } from './encuadre.js';
+import { anotar, apagar } from './dibujantes.js';
 import { sonido, SONIDOS_SKIN } from '../sonido.js';
 
 const CON_SONIDO = {
@@ -14,6 +15,7 @@ const mano = { giro: 0, alto: 0, zoom: 1 }, calmo = matchMedia('(prefers-reduced
 let quieto = 0, pinza = 0;
 function motor() {
   if (r) return;
+  anotar('escaparate', () => !!marco && marco.isConnected, () => { cancelAnimationFrame(pide); pide = 0; soltar(); apagar(r); r = null; W = H = 0; });
   lienzo = document.createElement('canvas');
   r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
   r.setPixelRatio(Math.min(devicePixelRatio, 1.6)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping;
